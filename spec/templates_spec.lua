@@ -6,7 +6,6 @@ local modules = require("src/data/modules")
 local profiles = require("src/settings/profiles")
 local profilestring = require("src/settings/profilestring")
 local samples = require("spec/support/samples")
-local savedgroups = require("src/settings/savedgroups")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
 local templates = require("src/settings/templates")
@@ -28,7 +27,7 @@ describe("templates", function()
   it(
     "shows less in Leveling than in Endgame, and less again in Essentials, which leaves the game its buff bars",
     function()
-      -- What name leaves out: its modules off, its bars off or never shown, and whether it reminds of an overload.
+      -- What name leaves out: the parts and bars it has off, and whether it reminds of an overload.
       local function without(name)
         local s, out = loaded(name), {}
         local on = modules.state(s, {})
@@ -39,17 +38,20 @@ describe("templates", function()
           out[#out + 1] = not s.bars()[bar].on and bar or nil
         end
         for _, group in ipairs(s.groupNames()) do
-          out[#out + 1] = s.group(group).rule.show == "never" and s.group(group).title or nil
+          out[#out + 1] = not s.group(group).on and s.group(group).title or nil
+        end
+        for _, group in ipairs(s.buffGroupNames()) do
+          out[#out + 1] = not s.buffGroup(group).on and "Defensives buffs" or nil
         end
         out[#out + 1] = #s.missingBuffs().families == 0 and "overload" or nil
         local hides = modules.hides(on, s.appearance(), {})
         return table.concat(out, " "), hides.buffs or hides.debuffs
       end
-      assert.are.same({ "ammo", true }, { without("Endgame") })
-      assert.are.same({ "ammo meter nameplates enemyNames overload", true }, { without("Leveling") })
+      assert.are.same({ "", true }, { without("Endgame") })
+      assert.are.same({ "nameplates enemyNames meter overload", true }, { without("Leveling") })
       assert.are.same({
-        "party ammo buffRows playerDebuffs missingBuffs meter nameplates enemyNames familiarLife familiarPoints "
-          .. "Utility Defensives Conjures overload",
+        "party combatBuffs upkeepBuffs playerDebuffs nameplates enemyNames meter familiarLife familiarPoints "
+          .. "Utility Defensives Conjures Defensives buffs overload",
         false,
       }, { without("Essentials") })
     end
@@ -60,7 +62,8 @@ describe("templates", function()
     assert.are.same({ families = { "overload" } }, s.missingBuffs())
     local look = defaults.appearance()
     look.playerWidth, look.playerHeight, look.targetWidth, look.targetHeight = 220, 40, 220, 40
-    look.combatBuffsIcon, look.font, look.plateFont, look.meter = 32, "verdana", "verdana", true
+    look.combatBuffsIcon, look.font, look.meter = 32, "verdana", true
+    look.targetPlateFont, look.playerPlateFont, look.enemyPlateFont = "verdana", "verdana", "verdana"
     look.labels.playerPrayer.on = true
     assert.are.same(look, s.appearance())
   end)
@@ -88,20 +91,12 @@ describe("templates", function()
     assert.are.same(untouched.anchors(), s.anchors())
   end)
 
-  it("draws a black line round every icon, which the border every bar shares changes for all of them", function()
+  it("draws a black line round every icon of the cooldown bars and the ammo in use", function()
     local s = loaded("Endgame")
-    local function borders()
-      local out = {}
-      for _, name in ipairs(s.groupNames()) do
-        out[savedgroups.tile(s.group(name), s.tileColours(), "border", s.appearance().hudBorder)] = true
-      end
-      return out
+    assert.are.same(tileborder.HUD.square, s.ammo().icon.border)
+    for _, name in ipairs(s.groupNames()) do
+      assert.are.same(tileborder.HUD.square, s.group(name).border, name)
     end
-    s.addGroup()
-    assert.are.same({ [tileborder.HUD.square] = true }, borders())
-    local blue = tileborder.new(0x3a8dde, 3, false)
-    s.setTileColour("border", blue)
-    assert.are.same({ [blue] = true }, borders())
   end)
 
   it("marks what is kept up on the buff rows with a border and a flash, and cooldown icons with a flash", function()
@@ -145,8 +140,8 @@ describe("templates", function()
         look.fonts.body,
         labels.font(percent.labels.value, look, "body", percent.family),
         look.party.duo.family,
-        look.plates.family,
-        style.plateFont(look.plates, 1),
+        look.plates.target.family,
+        style.plateFont(look.plates.player, 1),
       }, template.name)
     end
     assert.are.equal("museo", settings.load(fakeStore({ upgraded = { version = 8 } })).appearance().font)
@@ -270,12 +265,12 @@ describe("templates", function()
       off[#off + 1] = not state[module.id] and module.id or nil
     end
     assert.are.same({
+      "unitFrames",
       "playerFrame",
       "targetFrame",
       "cooldownBars",
       "resourceBars",
       "castBar",
-      "ammo",
       "playerDebuffs",
       "targetDebuffs",
       "meter",
@@ -286,7 +281,8 @@ describe("templates", function()
     end
     local sized = defaults.appearance()
     sized.playerWidth, sized.playerHeight, sized.targetWidth, sized.targetHeight = 220, 40, 220, 40
-    sized.combatBuffsIcon, sized.font, sized.plateFont = 32, "verdana", "verdana"
+    sized.combatBuffsIcon, sized.font = 32, "verdana"
+    sized.targetPlateFont, sized.playerPlateFont, sized.enemyPlateFont = "verdana", "verdana", "verdana"
     assert.are.same(sized, look)
   end)
 
@@ -314,7 +310,6 @@ describe("templates", function()
   it("keeps each Skilling bar as it starts, so turning the bars on shows the defaults", function()
     local defaults = loaded("Endgame")
     local s = loaded("Skilling")
-    modules.set(s, "castBar", true)
     assert.are.same(defaults.bars(), s.bars())
     assert.are.same(defaults.groupNames(), s.groupNames())
     for _, name in ipairs(defaults.groupNames()) do

@@ -1,0 +1,128 @@
+-- The icons of the cooldown bars in the options window: src/options/cooldownicons, with magic in hand.
+local fake = require("spec/support/fake_ui")
+local ids = require("src/data/ids")
+local presets = require("src/data/presets")
+local rig = require("spec/support/optionsrig")
+local samples = require("spec/support/samples")
+
+describe("cooldown icons", function()
+  local r, saved, needs, room
+
+  before_each(function()
+    fake.reset()
+    needs, room = {}, true
+    r = rig.create({
+      unlocks = {
+        missing = function(key)
+          return needs[key]
+        end,
+        version = function()
+          return 0
+        end,
+      },
+      room = function()
+        return room
+      end,
+    })
+    saved = r.saved
+    r.deps.tracker.onVar("COMBATV2_MAINHAND_STYLE", nil, 1)
+    r.window.open("cooldowns")
+    rig.frame()
+  end)
+
+  -- Opens the popup the "+" does and lists what reads name.
+  local function find(name)
+    rig.press("+")
+    rig.type("Find by name", name)
+  end
+
+  it(
+    "shows the list of the style in hand, and keeps one for each style and for a weapon type once it has one",
+    function()
+      local any = #saved.keys("major", "magic")
+      assert.are.equal(any, #rig.icons())
+      samples.pick("Dual wield")
+      rig.frame()
+      assert.are.equal(0, #rig.icons())
+      assert.is_truthy(fake.find(function(_, d)
+        return d.content and d.content:find("^Empty, so the bar shows the list for any weapon")
+      end))
+      find("wild magic")
+      rig.press("Add")
+      rig.escape()
+      assert.are.same({ "MAGIC_WILD_MAGIC" }, saved.keys("major", "magic.dual"))
+      assert.are.equal(any, #saved.keys("major", "magic"))
+      samples.pick("Every style")
+      rig.frame()
+      assert.is_true(saved.group("major").shared)
+      samples.pick("Melee")
+      rig.frame()
+      assert.is_false(saved.group("major").shared)
+    end
+  )
+
+  it("clears the list that shows once that is confirmed", function()
+    rig.press("Clear")
+    fake.press("Cancel")
+    assert.is_true(#saved.keys("major", "magic") > 0)
+    rig.press("Clear")
+    fake.press("Clear", 2)
+    rig.frame()
+    assert.are.same({ 0, 0 }, { #saved.keys("major", "magic"), #rig.icons() })
+    assert.is_true(#saved.keys("major", "ranged") > 0)
+  end)
+
+  it("says which bars have an ability it finds, and what the player still needs for it", function()
+    find("wild magic")
+    assert.is_true(rig.shows("60s, in Rotation"))
+    rig.press("Add")
+    assert.is_true(rig.shows("60s, in Major and Rotation", "Added"))
+    rig.press("Added")
+    assert.is_true(rig.shows("60s, in Rotation"))
+    rig.escape()
+    needs.MAGIC_WILD_MAGIC = "level 85 Magic"
+    find("wild magic")
+    assert.is_true(rig.shows("Needs level 85 Magic"))
+  end)
+
+  it("says why it adds nothing while the game has no room", function()
+    room = false
+    find("wild magic")
+    rig.press("Add")
+    assert.is_true(rig.shows("The game has no room for more icons"))
+    assert.is_nil(table.concat(saved.keys("major", "magic"), " "):find("WILD_MAGIC"))
+  end)
+
+  it("keeps the name and picture of an ability RuneUI does not name itself", function()
+    find("impact")
+    rig.press("Add")
+    assert.are.same({ name = "Impact", icon = 100 }, saved.known().MAGIC_IMPACT)
+  end)
+
+  it("names the ability the player has not unlocked as why its icon is hidden", function()
+    needs.MAGIC_SUNSHINE = "The World Wakes"
+    rig.press("All icons")
+    rig.press("Sunshine")
+    assert.is_true(rig.shows("Hidden: needs The World Wakes"))
+  end)
+
+  it("sets up each ability of an icon that shows either of two by the weapon held", function()
+    local two = presets.BY_HANDS[ids.FLURRY_HURRICANE_KEY]
+    saved.add("major", "magic", ids.FLURRY_HURRICANE_KEY)
+    r.window.open("cooldowns")
+    rig.drag(rig.icons()[#rig.icons()], 0, 0)
+    rig.type(presets.INFO[two.two].name, "Spin")
+    rig.pick("Weapon type", "Dual wield")
+    rig.type(presets.INFO[two.dual].name, "Cut")
+    assert.are.same({ "Spin", "Cut" }, { saved.tileIcon(two.two).text, saved.tileIcon(two.dual).text })
+  end)
+
+  it("turns an icon's name on as one is typed, and has it follow the bar again once that is cleared", function()
+    local key = saved.keys("major", "magic")[2]
+    rig.drag(rig.icons()[2], 0, 0)
+    rig.type(presets.INFO[key].name, "Sun")
+    assert.are.same({ "Sun", true }, { saved.tileIcon(key).text, saved.tileIcon(key).labels.name.on })
+    rig.type("Sun", "")
+    assert.is_nil(saved.tileIcon(key))
+  end)
+end)

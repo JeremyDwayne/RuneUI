@@ -1,7 +1,7 @@
 -- How an icon marks a buff or debuff that is missing or running out: a src/settings/tileborder border just inside its
--- own, dashed while missing, and a flash of a colour as it nears its end and as it then goes. The Style page holds both
--- for what the player keeps up, and a buff's icon, a buff row and a cooldown bar can each have either of their own.
--- Pure.
+-- own, dashed while missing, and a flash of a colour as it nears its end and as it then goes. Global settings holds
+-- both for what the player keeps up, and a buff's icon, a buff row and a cooldown bar can each have either of their
+-- own. Pure.
 local bardefs = require("src/settings/bardefs")
 local colour = require("src/lib/colour")
 local fields = require("src/settings/fields")
@@ -9,12 +9,12 @@ local tileborder = require("src/settings/tileborder")
 
 local alerts = {}
 
--- What the Style page's Default means.
+-- What Global settings' Default means.
 alerts.DEFAULTS = { alertBorder = tileborder.new(bardefs.GOLD, 1, false), alertFlash = 0xffffff }
 -- Neither a border nor a flash, by field.
 alerts.OFF = { alertBorder = tileborder.new(bardefs.GOLD, 0, false), alertFlash = "none" }
 
--- Both fields as the Style page, a row or a bar holds them, "default" for what is above it.
+-- Both fields as Global settings, a row or a bar holds them, "default" for what is above it.
 alerts.FIELDS = {
   alertBorder = tileborder.field("default"),
   alertFlash = fields.colour({ "default", "none" }, "default"),
@@ -36,7 +36,7 @@ function alerts.of(field, kept, art, row, shared)
   return not isOff(field, held) and held or nil
 end
 
--- Both fields as the Style page sets them, from the saved appearance.
+-- Both fields as Global settings sets them, from the saved appearance.
 function alerts.shared(appearance)
   local shared = {}
   for field, default in pairs(alerts.DEFAULTS) do

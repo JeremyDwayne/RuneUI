@@ -47,7 +47,8 @@ function buffgroups.create(deps)
   local groups = {}
 
   -- The model of entry, a src/settings/savedauras group entry, from the find functions groups.update takes, or nil.
-  local function modelOf(find, entry)
+  -- shown is the group's src/settings/timerbars SHOWN id.
+  local function modelOf(find, entry, shown)
     if not find.shows(entry) then
       return nil
     end
@@ -57,21 +58,25 @@ function buffgroups.create(deps)
     end
     local model = find[type(entry) == "string" and "ability" or "buff"](entry)
     if saved.keepsUp(entry) then
-      model = model or find.missing(entry)
+      if model == nil and shown ~= "active" then
+        model = find.missing(entry)
+      end
       if model ~= nil then
         model.kept = true
       end
     end
+    if shown == "missing" and model ~= nil and not model.missing then
+      return nil
+    end
     return model
   end
 
-  -- Redraws every group with the buff icons' bars when asBars, from find, whose functions each return a
-  -- src/track/auras model or nil while it is not running: buff(sprite) on the game's buff bar, ability(key) an
-  -- ability's buff, player(sprite) a debuff on you and target(sprite) one on your target. missing(entry) gives the tile
-  -- of a kept up buff that is not running, or nil, and shows(entry) says whether the weapon worn shows entry. A group
-  -- shows nothing while on is false, as with the Buff rows module off, or while it is turned off itself. Returns
-  -- whether a group's bounds changed.
-  function groups.update(find, asBars, on)
+  -- Redraws every group from find, whose functions each return a src/track/auras model or nil while it is not running:
+  -- buff(sprite) on the game's buff bar, ability(key) an ability's buff, player(sprite) a debuff on you and
+  -- target(sprite) one on your target. missing(entry) gives the tile of a kept up buff that is not running, or nil, and
+  -- shows(entry) says whether the weapon worn shows entry. A group shows nothing while on, whether their module is, is
+  -- false, or while it is turned off itself. Returns whether a group's bounds changed.
+  function groups.update(find, on)
     local moved = match()
     for _, name in ipairs(names) do
       local list, from = models[name], sources[name]
@@ -82,7 +87,7 @@ function buffgroups.create(deps)
       local shown = on and group.on
       if shown then
         for _, entry in ipairs(group.sprites) do
-          local model = modelOf(find, entry)
+          local model = modelOf(find, entry, group.timers.shown)
           if model then
             list[#list + 1] = model
             from[#list] = entry
@@ -93,7 +98,7 @@ function buffgroups.create(deps)
       element.inUse = shown
       local own = edges[name]
       own.player, own.target = saved.rowTile(name, "border", "player"), saved.rowTile(name, "border", "target")
-      if element.update(list, asBars, saved.auraTimers(name), from, own) then
+      if element.update(list, group.timers, from, own) then
         moved = true
       end
     end

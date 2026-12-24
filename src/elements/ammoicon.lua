@@ -8,13 +8,13 @@ local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
-local savedgroups = require("src/settings/savedgroups")
 local style = require("src/settings/style")
+local tileicon = require("src/settings/tileicon")
 local zoomicon = require("src/elements/zoomicon")
 
 local ammoicon = {}
 
--- Each label's text role while it follows the Style page's size, by src/settings/savedammo LABELS id.
+-- Each label's text role while it follows Global settings' size, by src/settings/savedammo LABELS id.
 ammoicon.ROLES = { name = "small", stacks = "body", earned = "seconds" }
 local ROLES = ammoicon.ROLES
 
@@ -61,8 +61,8 @@ function ammoicon.create(root)
 
   -- Shows the model's icon size pixels square with its top left at x, y, in border, zoomed as settings say but for an
   -- earned buff's, and dimmed while its cooldown runs.
-  local function showIcon(model, settings, x, y, size, border, look, colours)
-    local tint, background, shade = UNTINTED, savedgroups.tile(settings, colours, "background", look.hudBorder), nil
+  local function showIcon(model, settings, x, y, size, border, look)
+    local tint, background, shade = UNTINTED, tileicon.held(settings, "background", look.hudBorder), nil
     if model.cooldown ~= nil then
       tint, background, shade = icontile.dimmed(tint, background, 1 - settings.cooling / 100)
     end
@@ -78,7 +78,7 @@ function ammoicon.create(root)
     end
   end
 
-  local function paint(model, settings, look, colours)
+  local function paint(model, settings, look)
     if blocks == nil then
       build()
     end
@@ -89,10 +89,10 @@ function ammoicon.create(root)
     local name = settings.short and model.short or model.name
     local mode = text.on and settings.name or "none"
     local nameW, nameH = labels.width(name, text.points), text.points + 4
-    local blocked = settings.stacks == "blocks" and model.max ~= nil and not earned
+    local blocked = settings.stacks == "blocks" and own.stacks.on and model.max ~= nil and not earned
 
     -- Everything sits this far into the layer, which a border outside the icon draws in.
-    local border = savedgroups.tile(settings, colours, "border", look.hudBorder)
+    local border = tileicon.held(settings, "border", look.hudBorder)
     local out = icontile.reach(border, size)
     -- The icon's place and the end of what is under it so far, from there.
     local w, h, iconX, foot = size, size, 0, size + out
@@ -118,7 +118,7 @@ function ammoicon.create(root)
       h = foot + PAD + ammoelement.BLOCKS_H
     end
 
-    showIcon(model, settings, out + iconX, out, size, border, look, colours)
+    showIcon(model, settings, out + iconX, out, size, border, look)
     highlight.show(parts, "next", buffed.rgb, earned and buffed.border or "none")
 
     -- A name under or beside the icon sits on a plate in the highlight's colour while the buff runs.

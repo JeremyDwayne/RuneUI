@@ -15,7 +15,6 @@ local DATA = {
   "data/windowframes",
   "data/debuffs",
   "track/frames",
-  "options/partypage",
   "track/buffmatch",
   "settings/templates",
   "track/ammo",
@@ -23,6 +22,12 @@ local DATA = {
   "data/families",
   "data/spirits",
   "elements/unitframe",
+  "ui/form",
+  "options/tabstrip",
+  "options/globalpreview",
+  "options/partypreview",
+  "options/platespreview",
+  "options/meterpreview",
 }
 
 local wanted = { Sprite = {}, Interface = {}, Component = {}, Inv = {}, Obj = {} }

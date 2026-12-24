@@ -1,6 +1,7 @@
 local fakeStore = require("spec/support/fake_store")
 local alerts = require("src/settings/alerts")
 local ids = require("src/data/ids")
+local modules = require("src/data/modules")
 local savedupgrade = require("src/settings/savedupgrade")
 local settings = require("src/settings/settings")
 local showrules = require("src/track/showrules")
@@ -281,7 +282,7 @@ describe("savedupgrade", function()
     end
   )
 
-  it("gives a new profile the thinner sizes, as Reset defaults does", function()
+  it("gives a new profile the thinner sizes, as Reset HUD does", function()
     local s = settings.load(fakeStore({}))
     local look, bars = s.appearance(), s.bars()
     assert.are.same(
@@ -298,7 +299,7 @@ describe("savedupgrade", function()
     })
   end)
 
-  it("keeps the sizes an earlier profile drew with and the ones its player chose, until Reset defaults", function()
+  it("keeps the sizes an earlier profile drew with and the ones its player chose, until Reset HUD", function()
     local store = fakeStore({
       upgraded = { version = 5 },
       appearance = { frameHeight = 60, frameWidth = 300 },
@@ -650,7 +651,7 @@ describe("savedupgrade", function()
   it("keeps an earlier profile's square borders, and starts a new one on rounded", function()
     local function borders(data)
       local look = settings.load(fakeStore(data)).appearance()
-      return { look.hudBorder, look.border }
+      return { look.hudBorder, look.playerBorder }
     end
     assert.are.same({ "rounded", "hud" }, borders({}))
     assert.are.same({ "square", "hud" }, borders({ upgraded = { version = 20 }, appearance = { border = "runeui" } }))
@@ -681,12 +682,12 @@ describe("savedupgrade", function()
     })
   end)
 
-  it("keeps a border the ammo icon had of its own, and has one with none follow every bar's", function()
+  it("keeps a border the ammo icon had of its own, and gives one with none the default", function()
     local function border(icon)
       return settings.load(fakeStore({ upgraded = { version = 22 }, ammo = { icon = icon } })).ammo().icon.border
     end
     assert.are.same(
-      { tileborder.HUD.rounded, tileborder.HUD.square, "all" },
+      { tileborder.HUD.rounded, tileborder.HUD.square, "default" },
       { border({ border = "rounded" }), border({ border = "square" }), border({ border = "hud" }) }
     )
   end)
@@ -724,6 +725,117 @@ describe("savedupgrade", function()
     s = load({}, { auraTimers = { upkeepBuffs = bars }, buffGroups = { { id = 1, title = "Mine", timers = bars } } })
     assert.are.same({ "none", "default", "default", "none" }, rows(s, "alertFlash"))
     assert.are.equal("default", s.appearance().alertFlash)
+  end)
+
+  it("gives each cooldown bar and the ammo icon what they shared, and turns off a bar that never showed", function()
+    local blue, red = tileborder.new(0x5fd3ff, 2, false), tileborder.new(0xc8281c, 1, false)
+    local s = settings.load(fakeStore({
+      upgraded = { version = 24 },
+      appearance = { globalSwipe = false, swipeOpacity = 70 },
+      bars = { names = { "custom1" }, background = 0x445566, border = blue },
+      ["bar/major"] = { background = "all", border = red, rule = { show = "never", styles = { magic = true } } },
+      ["bar/custom1"] = { title = "Mine" },
+      ammo = { icon = { on = true, border = "all" } },
+    }))
+    local major, custom, icon = s.group("major"), s.group("custom1"), s.ammo().icon
+    assert.are.same({ false, false, 70, 0x445566, red }, {
+      major.on,
+      major.swipe,
+      major.swipeOpacity,
+      major.background,
+      major.border,
+    })
+    assert.are.same(showrules.read({ styles = { magic = true } }), major.rule)
+    assert.are.same({ true, 0x445566, blue }, { custom.on, custom.background, custom.border })
+    assert.are.same({ true, 0x445566, blue }, { icon.on, icon.background, icon.border })
+  end)
+
+  it("gives each unit frame, nameplate and name what they shared, the target's nameplate the HUD's font", function()
+    local function load(appearance)
+      return settings.load(fakeStore({ upgraded = { version = 24 }, appearance = appearance })).appearance()
+    end
+    local look = load({
+      border = "game",
+      targetPercentFirst = true,
+      plateFont = "cinzel",
+      plateTextSize = 15,
+      plateEdge = "outline",
+      font = "verdana",
+      textStep = -2,
+      edge = "outlineShadow",
+    })
+    assert.are.same({ "game", "game", "short", "percentFirst" }, {
+      look.playerBorder,
+      look.targetBorder,
+      look.playerLifepoints,
+      look.targetLifepoints,
+    })
+    local function plate(kind)
+      return { look[kind .. "PlateFont"], look[kind .. "PlateTextSize"], look[kind .. "PlateEdge"] }
+    end
+    assert.are.same({ { "cinzel", 15, "outline" }, { "cinzel", 15, "outline" }, { "verdana", 11, "outlineShadow" } }, {
+      plate("player"),
+      plate("enemy"),
+      plate("target"),
+    })
+    look = load({ lifepoints = "amount", playerPercentFirst = true })
+    assert.are.same({ "amount", "amount" }, { look.playerLifepoints, look.targetLifepoints })
+    assert.are.same(settings.load(fakeStore()).appearance(), load({ restyleWindows = false }))
+  end)
+
+  it("gives each bar of buffs and debuffs the bar under its icons and whether it shows what is missing", function()
+    local function load(appearance)
+      local groups = { { id = 1, title = "Mine", sprites = {}, timers = { show = "bars" } } }
+      return settings.load(fakeStore({ upgraded = { version = 24 }, appearance = appearance, buffGroups = groups }))
+    end
+    local s = load({ auraBars = true, missingBuffs = false })
+    local mine = s.buffGroup(s.buffGroupNames()[1]).timers
+    assert.are.same({ "bars", true, "active" }, { mine.show, mine.iconBar, mine.shown })
+    local upkeep, debuffs = s.auraTimers("upkeepBuffs"), s.auraTimers("targetDebuffs")
+    assert.are.same({ true, "active", true }, { upkeep.iconBar, upkeep.shown, debuffs.iconBar })
+    upkeep = load({}).auraTimers("upkeepBuffs")
+    assert.are.same({ false, "all" }, { upkeep.iconBar, upkeep.shown })
+  end)
+
+  it("keeps what showed on its own while its module was off, with the module on and its other parts off", function()
+    -- The parts of the HUD that show, by name, for a profile of version 24 that saved data.
+    local function showing(data)
+      data.upgraded = { version = 24 }
+      local s = settings.load(fakeStore(data))
+      local on, out = modules.state(s, {}), {}
+      for _, name in ipairs({ "castBar", "combatBuffs", "upkeepBuffs", "playerDebuffs", "targetDebuffs" }) do
+        out[#out + 1] = on[name] and name or nil
+      end
+      out[#out + 1] = on.cooldownBars and s.ammo().icon.on and "ammo" or nil
+      out[#out + 1] = on.cooldownBars and s.group("major").on and "major" or nil
+      out[#out + 1] = on.resourceBars and s.bars().resource.on and "resource" or nil
+      out[#out + 1] = on.buffRows and s.anyBuffGroup() and "mine" or nil
+      return table.concat(out, " "), s
+    end
+    local ALL = "castBar combatBuffs upkeepBuffs playerDebuffs targetDebuffs major resource mine"
+    local function off(...)
+      local look, data = {}, { buffGroups = { { id = 1, title = "Mine", sprites = {} } } }
+      for _, field in ipairs({ ... }) do
+        look[field] = false
+      end
+      data.appearance = look
+      return data
+    end
+    assert.are.equal(ALL, (showing(off())))
+    assert.are.equal(ALL:gsub(" major", ""), (showing(off("cooldownBars"))))
+    local ammo = off("cooldownBars")
+    ammo.ammo = { icon = { on = true } }
+    assert.are.equal(ALL:gsub("major", "ammo"), (showing(ammo)))
+    assert.are.equal(ALL:gsub(" resource", ""), (showing(off("resourceBars"))))
+    local cast = off("resourceBars")
+    cast.resourceBars = { castbar = { on = false } }
+    assert.are.equal(ALL:gsub("castBar ", ""):gsub(" resource", ""), (showing(cast)))
+    assert.are.equal("castBar playerDebuffs targetDebuffs major resource", (showing(off("buffRows"))))
+    assert.are.equal("castBar major resource", (showing(off("buffRows", "playerDebuffs", "targetDebuffs"))))
+    local missing = off("buffRows", "playerDebuffs", "targetDebuffs")
+    missing.missingBuffs = { families = { "overload" } }
+    local shown, s = showing(missing)
+    assert.are.same({ "castBar upkeepBuffs major resource", "missing" }, { shown, s.auraTimers("upkeepBuffs").shown })
   end)
 
   it("matches debuff bars to the unit frame they hang from unless the player gave them a width", function()

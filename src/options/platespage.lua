@@ -1,0 +1,171 @@
+-- The Nameplates page: a tab for the player's target, whose nameplate stands in for the game's target panel, one for
+-- other players and one for enemies.
+local frames = require("src/track/frames")
+local labels = require("src/settings/labels")
+local modules = require("src/data/modules")
+local platespreview = require("src/options/platespreview")
+local rows = require("src/options/rows")
+local savedappearance = require("src/settings/savedappearance")
+local style = require("src/settings/style")
+
+local platespage = {}
+
+-- Where the target's debuffs can go: along the top or bottom of the nameplate, from its left, middle or right, or
+-- beside it. side and align are the settings each saves.
+local POSITIONS = {}
+for _, side in ipairs(savedappearance.PLATE_SIDES) do
+  if side.id == "left" or side.id == "right" then
+    POSITIONS[#POSITIONS + 1] = { id = side.id, label = side.label, side = side.id }
+  else
+    for _, align in ipairs(labels.ALIGNS) do
+      local label = align.id == "center" and side.label or side.label .. " " .. align.label:lower()
+      POSITIONS[#POSITIONS + 1] = { id = side.id .. align.id, label = label, side = side.id, align = align.id }
+    end
+  end
+end
+
+-- How the player docks the game's target panel to the target, and undocks it.
+local DOCK = "To put it over your target, right click its padlock and pick Dock Combat Target."
+local UNDOCK = "To move it off your target, untick Hide game target panel and right click its padlock."
+
+-- The rows for the text of a kind of nameplate, "target", "player" or "enemy", whose fields that word starts.
+local function textRows(ctx, kind)
+  local look, family = ctx.look, kind .. "PlateFont"
+  return {
+    look.pick("Font", family, style.FAMILIES),
+    look.number("Text size", kind .. "PlateTextSize", savedappearance.TEXT_SIZE, {
+      drawn = function(size)
+        return style.plateFont({ family = ctx.saved.appearance()[family], size = size }, 1)
+      end,
+    }),
+    look.pick("Font outline", kind .. "PlateEdge", style.EDGES),
+  }
+end
+
+local function nameColour(ctx, label, field)
+  return ctx.look.colour(label, field, style.PLATE_COLOURS, function(value)
+    return style.colourRgb(value, style.DEFAULT_COLOURS[field])
+  end)
+end
+
+local function debuffPosition(ctx)
+  local set = ctx.saves("setAppearance")
+  return {
+    kind = "pick",
+    label = "Debuff position",
+    choices = POSITIONS,
+    get = function()
+      local look = ctx.saved.appearance()
+      for _, position in ipairs(POSITIONS) do
+        if
+          position.side == look.targetPlateSide and (position.align or look.targetPlateAlign) == look.targetPlateAlign
+        then
+          return position.id
+        end
+      end
+    end,
+    set = function(id)
+      local position = style.find(POSITIONS, id)
+      set("targetPlateSide", position.side)
+      set("targetPlateAlign", position.align or ctx.saved.appearance().targetPlateAlign)
+    end,
+  }
+end
+
+local function target(ctx)
+  local saved, look = ctx.saved, ctx.look
+  return {
+    id = "target",
+    label = "Target",
+    group = "nameplates",
+    enable = ctx.switch("Enable nameplate", "targetPlate"),
+    -- It is drawn over the game's panel, which hides only while RuneUI's target frame is on.
+    waits = function(state)
+      if not modules.shows(saved, "targetFrame") then
+        return "the target frame is off"
+      elseif not saved.appearance().hideTargetPanel then
+        return "the game's target panel shows"
+      end
+      return not state.hasTarget and "no target" or nil
+    end,
+    preview = platespreview.create,
+    sections = function()
+      local docked = ctx.targetDocked()
+      return {
+        layout = {
+          debuffPosition(ctx),
+          look.number("Debuffs per row", "targetPlatePer", savedappearance.PLATE_PER),
+          look.number("Debuff icon size", "targetPlateIcon", savedappearance.AURA_ICON),
+        },
+        text = {
+          textRows(ctx, "target"),
+          look.pick("Lifepoints text", "targetPlateHealth", frames.PLATE_LIFEPOINTS),
+        },
+        visibility = {
+          look.tick("Hide game target panel", "hideTargetPanel"),
+          { kind = "note", label = "Game target panel", text = docked and "Docked" or "Undocked" },
+          { kind = "help", label = docked and UNDOCK or DOCK },
+        },
+      }
+    end,
+  }
+end
+
+local function names(ctx, id, label, switch, sections)
+  return {
+    id = id,
+    label = label,
+    group = "nameplates",
+    enable = ctx.switch("Enable names", switch),
+    waits = function() end,
+    preview = platespreview.create,
+    sections = sections,
+  }
+end
+
+local function players(ctx)
+  return names(ctx, "players", "Players", "nameplates", function()
+    return {
+      style = { nameColour(ctx, "Name colour", "plateNameColour") },
+      text = textRows(ctx, "player"),
+    }
+  end)
+end
+
+local function enemies(ctx)
+  local saved = ctx.saved
+  return names(ctx, "enemies", "Enemies", "enemyNames", function()
+    local count = saved.hiddenNpcCount()
+    return {
+      style = {
+        nameColour(ctx, "Name colour", "plateEnemyColour"),
+        nameColour(ctx, "Boss name colour", "plateBossColour"),
+      },
+      text = { textRows(ctx, "enemy"), ctx.look.tick("Abbreviate boss names", "shortBossNames") },
+      -- Those hidden from the right click menu.
+      visibility = rows.when(count > 0, {
+        {
+          kind = "button",
+          label = "Hidden enemies",
+          text = "Show " .. count .. " hidden",
+          press = ctx.saves("showNpcs"),
+        },
+      }),
+    }
+  end)
+end
+
+function platespage.create(ctx)
+  return {
+    id = "plates",
+    label = "Nameplates",
+    switch = ctx.switch("Nameplates", "plates"),
+    tabs = {
+      { id = "target", label = "Target", parts = { target(ctx) } },
+      { id = "players", label = "Players", parts = { players(ctx) } },
+      { id = "enemies", label = "Enemies", parts = { enemies(ctx) } },
+    },
+  }
+end
+
+return platespage

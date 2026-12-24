@@ -1,5 +1,5 @@
 -- Saved cooldown bars: each one's settings and ability lists under a key of its own, "bar/" and its name, and what
--- they share, the added bars, the tile colours and the icons changed, under "bars". Pure: reads and writes go through a
+-- they share, the added bars, their order and the icons changed, under "bars". Pure: reads and writes go through a
 -- store with get(key), set(key, table) and delete(key), so specs use a fake.
 local buffmatch = require("src/track/buffmatch")
 local edits = require("src/settings/edits")
@@ -34,12 +34,15 @@ savedgroups.ABILITIES = {
   { id = "ready", label = "Ready" },
   { id = "cooling", label = "On cooldown" },
 }
--- The ranges of a bar's icon size, icons per row and spacing, and its title's length.
-savedgroups.SIZE_MIN = 24
-savedgroups.SIZE_MAX = 56
-savedgroups.PER_ROW_MAX = 40
-savedgroups.GAP_MAX = 20
-local TITLE_MAX = 20
+-- The ranges of a bar's icon size, icons per row and spacing, of its icons' opacity on cooldown and of the global
+-- cooldown wipe's, both in percent, and the longest title.
+savedgroups.SIZE = { min = 24, max = 56 }
+savedgroups.PER_ROW = { min = 1, max = 40 }
+savedgroups.GAP = { min = 0, max = 20 }
+savedgroups.COOLING = { min = 0, max = 100, step = 2 }
+savedgroups.SWIPE_OPACITY = { min = 10, max = 100, step = 5 }
+savedgroups.TITLE_MAX = 20
+local TITLE_MAX = savedgroups.TITLE_MAX
 -- The store key of the added bars' names, and what a bar's name follows in its own key.
 savedgroups.INDEX = "bars"
 savedgroups.PREFIX = "bar/"
@@ -58,8 +61,8 @@ local LABEL_DEFAULTS = labeldefs.defaults(tileicon.LABELS)
 -- How an icon shows its ability's running buff: its time large in the running buff highlight's colour, with the
 -- highlight's border or over a bar that empties as it runs, or not at all.
 savedgroups.BUFF_STYLES = {
-  { id = "large", label = "Time and border" },
-  { id = "bar", label = "Time and bar" },
+  { id = "large", label = "Inherit (Global)" },
+  { id = "bar", label = "Duration bar" },
   { id = "off", label = "Off" },
 }
 -- The edge of an icon the bars of its charges, its stacks and its running buff's time are on.
@@ -69,19 +72,6 @@ savedgroups.INDICATORS = {
   { id = "left", label = "Left" },
   { id = "right", label = "Right" },
 }
--- What every bar's icons take, "default" reading as src/settings/tileicon's. A bar's own "all" follows them.
-local EVERY_BAR = { background = fields.colour({ "default" }, "default"), border = tileborder.field("default") }
-
--- The background or border, by field, of a bar's icons: the bar's own, that of every bar, all, or the
--- src/settings/tileicon default for shape.
-function savedgroups.tile(group, all, field, shape)
-  local held = group[field]
-  if held == "all" then
-    held = all and all[field] or "default"
-  end
-  return held == "default" and tileicon.default(field, shape) or held
-end
-
 -- The list a per-style group shows before any combat style is known.
 local NO_KEYS = {}
 
@@ -97,20 +87,22 @@ local function stringsOnly(list)
 end
 
 -- Each of a bar's settings, a title, size, icons per row, grow and shared starting at the bar's own. buffRow says
--- whether the buff rows still show a buff while one of the bar's icons shows its time, and targetTime whether an icon
--- shows the time its ability's debuff has left on the target.
+-- whether the buff rows still show a buff while one of the bar's icons shows its time, targetTime whether an icon
+-- shows the time its ability's debuff has left on the target, and swipe whether the global cooldown runs as a clock
+-- wipe over each ready icon.
 local SETTINGS = {
+  on = fields.bool(true),
   title = {
     check = function(value)
       return util.title(value, TITLE_MAX)
     end,
   },
-  size = fields.number({ min = savedgroups.SIZE_MIN, max = savedgroups.SIZE_MAX }),
-  perRow = fields.number({ min = 1, max = savedgroups.PER_ROW_MAX }),
-  gap = fields.number({ min = 0, max = savedgroups.GAP_MAX }, 2),
+  size = fields.number(savedgroups.SIZE),
+  perRow = fields.number(savedgroups.PER_ROW),
+  gap = fields.number(savedgroups.GAP, 2),
   grow = fields.option(grows.ALL),
   shared = fields.bool(),
-  cooling = fields.number({ min = 0, max = 100 }, 38),
+  cooling = fields.number(savedgroups.COOLING, 38),
   rule = { check = showrules.read },
   abilities = fields.option(savedgroups.ABILITIES, "all"),
   readyBorder = fields.bool(false),
@@ -119,8 +111,10 @@ local SETTINGS = {
   indicators = fields.option(savedgroups.INDICATORS, "top"),
   buffRow = fields.bool(false),
   targetTime = fields.bool(true),
-  background = fields.colour({ "all" }, "all"),
-  border = tileborder.field("all"),
+  swipe = fields.bool(true),
+  swipeOpacity = fields.strict(savedgroups.SWIPE_OPACITY, 45),
+  background = fields.colour({ "default" }, "default"),
+  border = tileborder.field("default"),
 }
 
 -- A bar's record from saved, a stored table or nil, with default's or SETTINGS' value for anything missing or
@@ -243,17 +237,10 @@ local function readGroups(store)
   return groups, added, true, readOrder(index.order, savedgroups.saved(store))
 end
 
--- Gives group the label settings, buff style and edge of the indicators source has.
-local function matchLabels(group, source)
-  group.labels = labels.read(source.labels, LABEL_DEFAULTS)
-  group.buffStyle, group.indicators = source.buffStyle, source.indicators
-end
-
 -- Loads the bars from store, dropping malformed values.
 function savedgroups.load(store)
   local groups, added, stored, order = readGroups(store)
   local savedIndex = util.tableOr(store.get(savedgroups.INDEX))
-  local all = fields.read(EVERY_BAR, savedIndex)
   -- The weapon specials used from an Essence of Finality.
   local essence = stringsOnly(savedIndex.essence)
   local edit
@@ -262,14 +249,11 @@ function savedgroups.load(store)
     edit.changed("icons", preview)
   end)
 
-  -- Saves the added bars' names, the background and border for every bar, the specials used from an Essence of Finality
-  -- and the changed icons.
+  -- Saves the added bars' names, the specials used from an Essence of Finality and the changed icons.
   local function saveIndex()
     store.set(savedgroups.INDEX, {
       names = added,
       order = order,
-      background = all.background,
-      border = all.border,
       essence = essence,
       icons = changedIcons.saving(),
     })
@@ -326,19 +310,6 @@ function savedgroups.load(store)
 
   local s = {}
 
-  -- What every bar's icons take until the bar has its own: { background, border }, each "default" or a src/lib/colour
-  -- and a src/settings/tileborder. Read only.
-  function s.tileColours()
-    return all
-  end
-
-  -- Saves the background or border, by field, for every bar, or with preview shows it, and returns whether it changed,
-  -- as edits.put.
-  function s.setTileColour(field, value, preview)
-    local def = EVERY_BAR[field]
-    return edit.put("all", all, field, def and def.check(value), preview)
-  end
-
   s.groupsVersion = edit.version
 
   -- Names of the bars in use, in the order the player put them in, a new one last.
@@ -387,31 +358,13 @@ function savedgroups.load(store)
     return edit.put(name, group and group.timers, field, timerbars.check(field, value), preview)
   end
 
-  -- Gives every other bar what matchLabels does of name's, saving the bars that change.
-  function s.copyLabels(name)
-    local source = groups[name]
-    for other, group in pairs(groups) do
-      local same = group.buffStyle == source.buffStyle and group.indicators == source.indicators
-      for id, setting in pairs(source.labels) do
-        same = same and labels.same(setting, group.labels[id])
-      end
-      if not same then
-        matchLabels(group, source)
-        edit.changed(other)
-      end
-    end
-  end
-
-  -- Puts what matchLabels copies of name's bar back to its defaults.
-  function s.resetLabels(name)
-    matchLabels(groups[name], savedgroups.bar())
-    edit.changed(name)
-  end
-
-  -- Adds an empty bar with its labels where Major's are and returns its name.
+  -- Adds an empty bar with its labels, the way it shows a running buff and the edge of its stacks strip as Major's are,
+  -- and returns its name.
   function s.addGroup()
     local name = addNew()
-    matchLabels(groups[name], groups.major)
+    local group, major = groups[name], groups.major
+    group.labels = labels.read(major.labels, LABEL_DEFAULTS)
+    group.buffStyle, group.indicators = major.buffStyle, major.indicators
     edit.changed(name)
     return name
   end
@@ -420,7 +373,7 @@ function savedgroups.load(store)
   function s.duplicateGroup(name)
     local group = groups[name]
     local copy = readGroup(group, group)
-    copy.title = util.title(group.title:sub(1, TITLE_MAX - 5) .. " copy", TITLE_MAX)
+    copy.title = util.copyTitle(group.title, TITLE_MAX)
     return addNew(copy)
   end
 
@@ -461,14 +414,14 @@ function savedgroups.load(store)
     return s.keys(name, style)
   end
 
-  -- Whether a bar holds an ability whose debuff's time it shows, which needs the target read, worked out once for
-  -- each change to the bars.
+  -- Whether a bar that is on holds an ability whose debuff's time it shows, which needs the target read, worked out
+  -- once for each change to the bars.
   local readsTarget, targetVersion = false, nil
   function s.groupsReadTarget()
     if targetVersion ~= edit.version() then
       targetVersion, readsTarget = edit.version(), false
       for _, group in pairs(groups) do
-        readsTarget = readsTarget or group.targetTime and holdsDebuff(group)
+        readsTarget = readsTarget or group.on and group.targetTime and holdsDebuff(group)
       end
     end
     return readsTarget
@@ -494,6 +447,15 @@ function savedgroups.load(store)
       table.remove(list, at)
       edit.changed(name)
     end
+  end
+
+  -- Takes every key out of name's list for style.
+  function s.clear(name, style)
+    local list = listFor(name, style)
+    for i = #list, 1, -1 do
+      list[i] = nil
+    end
+    edit.changed(name)
   end
 
   -- Moves key to index within name's list for style.
@@ -535,8 +497,7 @@ function savedgroups.load(store)
     edit.changed("essence")
   end
 
-  s.tileIcon, s.setTileIcon = changedIcons.get, changedIcons.set
-  s.setTileLabel, s.resetTileIcon = changedIcons.setLabel, changedIcons.reset
+  s.tileIcon, s.setTileIcon, s.setTileLabel = changedIcons.get, changedIcons.set, changedIcons.setLabel
 
   return s
 end

@@ -10,7 +10,7 @@ local util = require("src/lib/util")
 
 local party = {}
 
--- Group size tiers, smallest first, each with the largest group it covers and its name on the Party page.
+-- Group size tiers, smallest first, each with the largest group it covers and its name on the Party frames page.
 party.TIERS = {
   { id = "duo", label = "Duo", upTo = 2 },
   { id = "party", label = "Party", upTo = 5 },
@@ -18,7 +18,7 @@ party.TIERS = {
   { id = "raid", label = "Raid" },
 }
 -- Each tier's cell width and height, the most cells in a row and in a column, and whether the player's own
--- cell shows, with GRID_DEFAULTS, party.LOOK_DEFAULTS and labels, each label's setting by id.
+-- cell shows, with GRID_DEFAULTS, LOOK_DEFAULTS and labels, each label's setting by id.
 party.TIER_DEFAULTS = {
   duo = { w = 120, h = 45, columns = 2, rows = 2, showSelf = false },
   party = { w = 120, h = 45, columns = 5, rows = 5, showSelf = false },
@@ -28,9 +28,9 @@ party.TIER_DEFAULTS = {
 -- The way each tier's grid grows, one of src/lib/grows WAYS: along rows of up to the tier's columns, or down or up
 -- columns of up to its rows. The corner it starts at stays put as the group grows.
 local GRID_DEFAULTS = { grow = "downright" }
--- How each tier's cells look until the player changes them. "hud" follows the Style page's font, edge and text
+-- How each tier's cells look until the player changes them. "hud" follows Global settings' font, edge and text
 -- colour, healthColour is a src/lib/healthcolour value once they have one, and lifepoints is one of party.LIFEPOINTS.
-party.LOOK_DEFAULTS = {
+local LOOK_DEFAULTS = {
   colour = "default",
   healthColour = false,
   border = "hud",
@@ -42,9 +42,9 @@ party.LOOK_DEFAULTS = {
 -- Where each tier's tags sit until the player changes them, as src/lib/tagplaces arrange takes them: the place's id,
 -- "row" or "column" growth, the tags in a line, how many show before the rest are counted, and their text size.
 party.TAG_DEFAULTS = { tagPlace = "in7", tagGrow = "row", tagLine = 3, tagMost = 3, tagSize = 10 }
--- A cell's labels in the order the Party page's Labels tab lists them. In a Raid cell's one line the name keeps the
+-- A cell's labels in the order the Party frames page lists them. In a Raid cell's one line the name keeps the
 -- line's height wherever it is placed.
-party.LABELS = { labeldefs.new("name", "Name", 2), labeldefs.new("number", "Health", 8) }
+party.LABELS = { labeldefs.new("name", 2), labeldefs.new("number", 8) }
 
 -- Each of tier id's labels' default setting by id, in new tables. A Raid cell's name starts at the left over its
 -- tags.
@@ -57,7 +57,7 @@ function party.defaultLabels(id)
 end
 
 for id, tier in pairs(party.TIER_DEFAULTS) do
-  for _, defaults in ipairs({ GRID_DEFAULTS, party.LOOK_DEFAULTS, party.TAG_DEFAULTS }) do
+  for _, defaults in ipairs({ GRID_DEFAULTS, LOOK_DEFAULTS, party.TAG_DEFAULTS }) do
     for field, value in pairs(defaults) do
       tier[field] = value
     end
@@ -69,11 +69,11 @@ for id, tier in pairs(party.TIER_DEFAULTS) do
   end
 end
 -- What a cell's number shows of its member's lifepoints. Where a member out of view is, or Dead, shows in its place
--- whichever is picked.
+-- whichever is picked, and alone with Status only.
 party.LIFEPOINTS = {
   { id = "amount", label = "Amount" },
   { id = "percent", label = "Percent" },
-  { id = "none", label = "None" },
+  { id = "none", label = "Status only" },
 }
 -- The most cells the grid shows, and the space between two.
 local MAX_CELLS = 30
@@ -216,6 +216,11 @@ function party.tracker()
     local key = party.key(name)
     local seen = (inView[key] or 0) + (isNear and 1 or -1)
     inView[key] = seen > 0 and seen or nil
+  end
+
+  -- How many players the group had when it was last read, or nil for none.
+  function t.size()
+    return #rows > 0 and #rows or nil
   end
 
   -- Whether the roster holds a member with party.key key.

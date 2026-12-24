@@ -1,0 +1,141 @@
+-- What a page of the options window lists and does: its parts and their icons, the buttons over its preview, and the
+-- search that opens a setting's page.
+local fake = require("spec/support/fake_ui")
+local presets = require("src/data/presets")
+local rig = require("spec/support/optionsrig")
+local samples = require("spec/support/samples")
+
+describe("options page", function()
+  local r, saved
+
+  before_each(function()
+    fake.reset()
+    r = rig.create()
+    saved = r.saved
+  end)
+
+  it("turns a module off from the sidebar and a part from its header, keeping its settings", function()
+    r.window.open("cooldowns")
+    rig.press("Cooldown manager")
+    fake.tick(fake.tickBeside("Cooldown manager"))
+    rig.frame()
+    assert.is_false(saved.appearance().cooldownBars)
+    assert.is_true(rig.shows("Hidden: Cooldown manager is off", "Icon size"))
+    fake.tick(fake.tickBeside("Cooldown manager"))
+    rig.press("Enable bar")
+    assert.is_false(saved.group("major").on)
+    assert.is_true(rig.shows("Hidden: turned off", "Icon size"))
+    rig.press("Major")
+    assert.is_true(rig.shows("Off"))
+  end)
+
+  it("opens the page of a setting the search found, with the setting marked", function()
+    r.window.open("global")
+    for typed, found in pairs({ ["prayer bar"] = "Prayer bar height", ["swipe op"] = "Global cooldown swipe" }) do
+      rig.press("Search settings")
+      rig.type("Type a setting, such as keybind", typed)
+      rig.press("Open")
+      assert.is_true(samples.chosen(samples.label(found)), found)
+    end
+    -- It marks nothing once another page shows.
+    rig.press("Unit frames")
+    assert.is_false(samples.chosen(samples.label("Prayer bar height")))
+  end)
+
+  it("adds a bar, then names, copies, moves and deletes it from the list over the preview", function()
+    -- The bars after the five a new profile has.
+    local function titles()
+      local list = {}
+      for i, name in ipairs(saved.groupNames()) do
+        list[i] = saved.group(name).title
+      end
+      return table.concat(list, ", ", 6)
+    end
+    r.window.open("cooldowns")
+    rig.press("Major")
+    rig.press("+ New bar")
+    assert.is_true(rig.shows("Bar 3", "Nothing on this bar yet. Click the + to add to it."))
+    rig.press("Bar 3")
+    rig.mark("Bar 3", 1)
+    rig.type("Bar 3", "Zuk")
+    rig.press("Save")
+    rig.press("Zuk")
+    rig.mark("Zuk", 2)
+    assert.are.equal("Zuk, Zuk copy", titles())
+    rig.press("Zuk copy")
+    rig.drag(rig.grips()[7], 0, -40)
+    assert.are.equal("Zuk copy, Zuk", titles())
+    rig.mark("Zuk copy", 3)
+    assert.is_true(rig.shows("Delete Zuk copy?"))
+    rig.press("Delete")
+    assert.are.equal("Zuk", titles())
+    -- The first of the tab shows in place of what went.
+    assert.is_true(rig.shows("Major"))
+  end)
+
+  it("says why a bar the game has no room for is not copied", function()
+    r = rig.create({
+      room = function()
+        return false
+      end,
+    })
+    local bars = #r.saved.groupNames()
+    r.window.open("cooldowns")
+    rig.press("Major")
+    rig.mark("Major", 2)
+    assert.is_true(rig.shows("The game has no room for more icons"))
+    assert.are.equal(bars, #r.saved.groupNames())
+  end)
+
+  it("opens edit mode on the part from Move, once the part is on", function()
+    saved.setAppearance("playerFrame", false)
+    r.window.open("frames")
+    rig.press("Move")
+    assert.are.same({ true, false }, { rig.shows("Turn it on to move it."), r.window.editing() })
+    rig.press("Enable frame")
+    rig.press("Move")
+    assert.is_true(r.window.editing())
+  end)
+
+  it("shows the settings of an icon picked from the list, and the bar's again once it is taken off", function()
+    local first = saved.keys("major", "magic")[2]
+    local name = presets.INFO[first].name
+    r.window.open("cooldowns")
+    rig.press("All icons")
+    rig.press(name)
+    assert.is_true(rig.shows(name, "Custom name", "Remove", "Changes show on every bar with this icon."))
+    assert.is_false(rig.shows("Icon size"))
+    rig.press("Remove")
+    assert.is_true(rig.shows("All icons", "Icon size"))
+    assert.are_not.equal(first, saved.keys("major", "magic")[2])
+  end)
+
+  it("applies the ticked sections to the parts ticked, and nothing while either has none", function()
+    local width = saved.appearance().targetWidth
+    saved.setAppearance("playerWidth", 300)
+    saved.setAppearance("playerReversed", true)
+    r.window.open("frames")
+    rig.press("Apply to")
+    rig.press("Apply")
+    assert.are.same({ true, false }, { rig.shows("Apply Player to"), saved.appearance().targetReversed })
+    fake.press("Target", 2)
+    fake.press("Layout", 2)
+    rig.press("Apply")
+    assert.are.same({ false, true, width }, {
+      rig.shows("Apply Player to"),
+      saved.appearance().targetReversed,
+      saved.appearance().targetWidth,
+    })
+  end)
+
+  it("puts the ticked sections back as a new profile has them", function()
+    local width = saved.appearance().playerWidth
+    saved.setAppearance("playerWidth", 300)
+    saved.setAppearance("playerReversed", true)
+    r.window.open("frames")
+    rig.press("Reset")
+    fake.press("Style", 2)
+    rig.press("Reset", 2)
+    assert.are.same({ width, true }, { saved.appearance().playerWidth, saved.appearance().playerReversed })
+  end)
+end)

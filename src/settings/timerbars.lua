@@ -17,8 +17,14 @@ local timerbars = {}
 
 timerbars.SHOWS = { { id = "icons", label = "Icons" }, { id = "bars", label = "Bars" } }
 timerbars.STYLES = { { id = "thick", label = "Thick" }, { id = "thin", label = "Thin" } }
+-- Which of the buffs to keep up show: with a tile for each that is missing, only those running or only the tiles.
+timerbars.SHOWN = {
+  { id = "all", label = "All" },
+  { id = "active", label = "Active" },
+  { id = "missing", label = "Missing" },
+}
 -- The ways an aura row's icons grow from the first, Default gathering them in one line at the row's own end.
-timerbars.ICON_GROWS = { { id = "default", label = "Default" }, table.unpack(grows.ALL) }
+local ICON_GROWS = { { id = "default", label = "Default" }, table.unpack(grows.ALL) }
 -- The range of the icons, and of the bars, in a line where they grow in more than one.
 timerbars.PER = { min = 1, max = 10 }
 timerbars.WIDTH = { min = 80, max = 1000 }
@@ -28,13 +34,16 @@ timerbars.DEFAULT_RGB = { aura = 0x2a5fa8, cooldown = 0x8a96a3 }
 timerbars.COLOURS = { { id = "default", label = "Default" }, table.unpack(style.COLOURS) }
 timerbars.COLOUR_BY = {
   { id = "row", label = "One colour" },
-  { id = "buff", label = "Per buff" },
-  { id = "style", label = "By combat style" },
+  { id = "buff", label = "Buff" },
+  { id = "style", label = "Combat style" },
 }
 local SCHEMA = {
   show = fields.option(timerbars.SHOWS, "icons"),
-  iconGrow = fields.option(timerbars.ICON_GROWS, "default"),
+  shown = fields.option(timerbars.SHOWN, "all"),
+  iconGrow = fields.option(ICON_GROWS, "default"),
   iconsPer = fields.number(timerbars.PER, 5),
+  -- Whether each icon has a bar under it that drains.
+  iconBar = fields.bool(false),
   icon = fields.bool(true),
   name = fields.bool(true),
   style = fields.option(timerbars.STYLES, "thick"),
@@ -72,7 +81,7 @@ function timerbars.saving(record, defaults)
 end
 
 -- The background or border, by field, that an aura row's record, nil for none, gives its icons. Default reads as
--- src/settings/tileicon's, with a square border whatever the Style page picks, or as a debuff's border when debuff is
+-- src/settings/tileicon's, with a square border whatever Global settings picks, or as a debuff's border when debuff is
 -- true.
 function timerbars.tile(record, field, debuff)
   local held = record and record[field] or "default"

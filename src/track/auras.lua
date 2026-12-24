@@ -344,7 +344,7 @@ function auras.tracker()
   -- order, then bar order. categories is settings' row of each buff by tostring(sprite), and one it lacks goes where
   -- its first time left put it. timers and stacks give a target debuff's { left, full } in ticks and count by sprite.
   -- filters.tracked and filters.shows(kind, sprite) say whether a debuff row lists an icon and whether the weapon
-  -- worn shows it, and filters.buffs false leaves out the running buffs but not the missing ones.
+  -- worn shows it, and filters.upkeep, "all", "active" or "missing", which of the upkeep row's buffs show.
   function tracker.rows(categories, targetDebuffs, filters, timers, stacks)
     local rows = { targetDebuffs = {}, playerDebuffs = {}, upkeepBuffs = {}, combatBuffs = {} }
     for _, sprite in ipairs(targetDebuffs) do
@@ -360,18 +360,21 @@ function auras.tracker()
     -- While the army icon has a row, one model for the spirits joins it in place of theirs.
     local armyRow = rows[ROWS[categories[tostring(ARMY)]]]
     local army = armyRow and armyModel()
-    if army and filters.buffs ~= false and filters.shows("buffs", ARMY) then
+    if army and filters.shows("buffs", ARMY) then
       armyRow[1] = army
     end
-    for _, sprite in ipairs(filters.buffs ~= false and bars.buffs.order or NONE) do
+    for _, sprite in ipairs(bars.buffs.order) do
       local state = bars.buffs.states[sprite]
       local row = rows[ROWS[categories[tostring(sprite)] or state.category]]
       if row ~= nil and not (armyRow and spirits.IS_BUFF[sprite]) and filters.shows("buffs", sprite) then
         row[#row + 1] = model(state)
       end
     end
+    if filters.upkeep == "missing" then
+      rows.upkeepBuffs = {}
+    end
     local upkeep = rows.upkeepBuffs
-    for _, sprite in ipairs(missingBuffs(categories, filters)) do
+    for _, sprite in ipairs(filters.upkeep ~= "active" and missingBuffs(categories, filters) or NONE) do
       upkeep[#upkeep + 1] = auras.missing(sprite)
     end
     finish(rows.targetDebuffs, filters.rank("target"))

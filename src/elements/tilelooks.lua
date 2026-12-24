@@ -16,11 +16,11 @@ function tilelooks.create(artOf)
   -- What the bar draws by, as restyle takes it, and the looks of the changed icons by their records.
   local shown, changed = nil, {}
 
-  -- Starts again for new, the { display, look } cooldowntile.show takes, and colours, what every bar's icons take, or
-  -- nil for the defaults. Runs again after a change to any of them or to an icon.
-  function looks.restyle(new, colours)
+  -- Starts again for new, the { display, look } cooldowntile.show takes. Runs again after a change to either or to an
+  -- icon.
+  function looks.restyle(new)
     shown, changed = new, {}
-    local styles, edged = cooldowntile.styles(shown.display, colours, shown.look)
+    local styles, edged = cooldowntile.styles(shown.display, shown.look)
     looks.bar = { styles = styles, edged = edged }
   end
 

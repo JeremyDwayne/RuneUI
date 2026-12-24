@@ -33,6 +33,13 @@ local function shownBy(model)
   return model.name or model.key
 end
 
+-- Empties sprites, a table with buff sprites as keys, in place.
+local function empty(sprites)
+  for sprite in pairs(sprites) do
+    sprites[sprite] = nil
+  end
+end
+
 -- Starts a tile's flash when its effect kept up, in state upkeep, nears its end or goes, in the colour the bar has for
 -- that, or when its ability, the one it last showed, has just come off cooldown, where the bar asks for it. shown is
 -- what the tiles draw by, and upkeeps what flash.due keeps.
@@ -102,22 +109,14 @@ end
 function cooldowngroup.create(root, tooltip, describe, artOf)
   local layer = draw.new(ui.Layer, root)
   local tiles = {}
-  -- What every bar's icons take, or nil for the defaults, and what the tiles draw by; see cooldowntile.show.
-  local all = nil
+  -- What the tiles draw by; see cooldowntile.show.
   local shown = { display = savedgroups.bar(), look = DEFAULT_LOOK, since = 0, clock = 0 }
   local current = NO_MODELS
   -- The tiles in use, whether step has any to move, and the keybind pressed.
   local count, moving = 0, false
   local pressed = nil
-  local group = {
-    layer = layer,
-    bounds = { x = 0, y = 0, w = 0, h = 0 },
-    origin = { x = 0, y = 0 },
-    inUse = true,
-    shownBuffs = {},
-    least = 0,
-    roomy = false,
-  }
+  local group = { layer = layer, inUse = true, shownBuffs = {}, least = 0, roomy = false }
+  group.bounds, group.origin = { x = 0, y = 0, w = 0, h = 0 }, { x = 0, y = 0 }
   -- The number of tiles asked for when the client last refused one, so a full pool is tried again only for another.
   local refusedFor = nil
   local looks = tilelooks.create(artOf)
@@ -196,9 +195,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     hideTiles()
     current = NO_MODELS
     flash.forget(upkeeps, current, 0, "key")
-    for sprite in pairs(group.shownBuffs) do
-      group.shownBuffs[sprite] = nil
-    end
+    empty(group.shownBuffs)
     showPressed()
     if shown.display.timers.show == "bars" and room ~= nil then
       return updateList()
@@ -216,7 +213,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
       refusedFor = nil
     end
     while #tiles < n and refusedFor == nil do
-      local parts = cooldowntile.create(layer, edged, clipped, shown.look.globalSwipe)
+      local parts = cooldowntile.create(layer, edged, clipped, shown.display.swipe)
       if parts == nil then
         refusedFor = n
       else
@@ -247,19 +244,19 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   -- cannot take the edge the look needs, or hold copies they no longer need, and when the wipe was turned on or off.
   -- Returns whether bounds changed.
   local function restyle()
-    looks.restyle(shown, all)
+    looks.restyle(shown)
     edged = looks.needs(current)
-    if #tiles > 0 and (tiles[1].edged ~= edged or (tiles[1].swipe ~= nil) ~= (shown.look.globalSwipe ~= false)) then
+    if #tiles > 0 and (tiles[1].edged ~= edged or (tiles[1].swipe ~= nil) ~= shown.display.swipe) then
       dropTiles()
       return group.update(current, shown.since, shown.global)
     end
     return false
   end
 
-  -- Takes the src/settings/savedgroups record the bar shows, which it reads from then on, and its tileColours, or nil
-  -- for the defaults. Call it again after a change to either. Returns whether bounds changed.
-  function group.configure(record, colours)
-    shown.display, all = record, colours
+  -- Takes the src/settings/savedgroups record the bar shows, which it reads from then on. Call it again after a change
+  -- to it. Returns whether bounds changed.
+  function group.configure(record)
+    shown.display = record
     return restyle()
   end
 
@@ -271,11 +268,8 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     set(layer, "hidden", false)
     current = models
     shown.since, shown.global = since or 0, global
-    local display = shown.display
-    local shownBuffs = group.shownBuffs
-    for sprite in pairs(shownBuffs) do
-      shownBuffs[sprite] = nil
-    end
+    local display, shownBuffs = shown.display, group.shownBuffs
+    empty(shownBuffs)
     if display.timers.show == "bars" then
       return updateList()
     end
@@ -324,6 +318,16 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     end
     showPressed()
     return moved
+  end
+
+  -- The box in the layer of the icon or timer bar of model i, { x, y, w, h }, or nil for one the client had no room
+  -- for. Timer bars take the models' order only while each has as long left.
+  function group.box(i)
+    if shown.display.timers.show == "bars" then
+      return list.box(i)
+    elseif i <= count then
+      return { x = tiles[i].x, y = tiles[i].y, w = shown.display.size, h = shown.display.size }
+    end
   end
 
   -- Forgets which abilities were cooling and which effects were ending, so the next update flashes none, as after a

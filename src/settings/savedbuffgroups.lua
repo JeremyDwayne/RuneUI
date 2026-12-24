@@ -10,12 +10,15 @@ local util = require("src/lib/util")
 
 local savedbuffgroups = {}
 
+savedbuffgroups.TITLE_MAX = 20
+local TITLE_MAX = savedbuffgroups.TITLE_MAX
+
 -- A custom buff group's settings: its title, its icons' size and whether it shows on the HUD, and each label's default
 -- src/settings/labels setting by id, as the buff rows' are.
 local GROUP = {
   title = {
     check = function(value)
-      return util.title(value, 20)
+      return util.title(value, TITLE_MAX)
     end,
   },
   size = fields.number({ min = 18, max = 56 }, 30),
@@ -71,7 +74,7 @@ local function readGroup(saved)
   if not number or number < 1 then
     return nil
   end
-  local record = fields.read(GROUP, saved, { title = "Group " .. number })
+  local record = fields.read(GROUP, saved, { title = "Buff bar " .. number })
   record.name, record.sprites = "buffs" .. number, readEntries(saved.sprites)
   record.labels, record.timers = labels.read(saved.labels, GROUP_LABELS), timerbars.read(saved.timers)
   return record
@@ -145,6 +148,16 @@ function savedbuffgroups.load(store)
     return false
   end
 
+  -- Whether a custom group is on.
+  function s.anyBuffGroup()
+    for _, group in ipairs(groups) do
+      if group.on then
+        return true
+      end
+    end
+    return false
+  end
+
   -- Whether a custom group that is on holds a debuff you inflict, which needs the target read.
   function s.buffGroupsReadTarget()
     if targetVersion ~= groupEdit.version() then
@@ -160,16 +173,30 @@ function savedbuffgroups.load(store)
 
   s.buffGroupsVersion = groupEdit.version
 
-  -- Adds an empty custom group after the others, named Group and its number. Returns its name.
-  function s.addBuffGroup()
-    local number = 0
+  -- Adds a custom group after the others with what settings, another's record or an empty table, holds. Returns its
+  -- name.
+  local function addNew(settings)
+    local record = util.copy(settings)
+    record.id = 1
     for _, group in ipairs(groups) do
-      number = math.max(number, savedbuffgroups.groupNumber(group.name))
+      record.id = math.max(record.id, savedbuffgroups.groupNumber(group.name) + 1)
     end
-    local group = readGroup({ id = number + 1 })
+    local group = readGroup(record)
     groups[#groups + 1] = group
     groupEdit.changed()
     return group.name
+  end
+
+  -- Adds an empty custom group, named Group and its number. Returns its name.
+  function s.addBuffGroup()
+    return addNew({})
+  end
+
+  -- Adds a copy of custom group name, buffs and settings included, and returns its name.
+  function s.duplicateBuffGroup(name)
+    local copy = util.copy(groupOf(name))
+    copy.title = util.copyTitle(copy.title, TITLE_MAX)
+    return addNew(copy)
   end
 
   -- Saves one of custom group name's settings, a GROUP field, and returns whether it changed, as edits.put. An empty
@@ -230,15 +257,6 @@ function savedbuffgroups.load(store)
   function s.setBuffGroupLabel(name, id, field, value, preview)
     local group = groupOf(name)
     return groupEdit.put("labels", group and group.labels[id], field, labels.check(field, value), preview)
-  end
-
-  -- Puts custom group name's labels back to their defaults.
-  function s.resetBuffGroupLabels(name)
-    local group = groupOf(name)
-    if group ~= nil then
-      group.labels = labels.read(nil, GROUP_LABELS)
-      groupEdit.changed()
-    end
   end
 
   -- Saves one field of custom group name's src/settings/timerbars record, or with preview shows it, and returns whether

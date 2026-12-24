@@ -42,12 +42,16 @@ local RESOURCE_BARS = {
   cast = castbar.create,
 }
 
--- Every src/settings/bardefs resource bar on root, by name: a src/elements/barshell each, with show(model) to draw
--- it.
+-- The src/settings/bardefs resource bar called name on root: a src/elements/barshell, with show(model) to draw it.
+function view.resourceBar(root, name)
+  return RESOURCE_BARS[bardefs.BY_NAME[name].kind](root, name)
+end
+
+-- Every resource bar on root, by name.
 function view.resourceBars(root)
   local bars = {}
   for _, def in ipairs(bardefs.BARS) do
-    bars[def.name] = RESOURCE_BARS[def.kind](root, def.name)
+    bars[def.name] = view.resourceBar(root, def.name)
   end
   return bars
 end

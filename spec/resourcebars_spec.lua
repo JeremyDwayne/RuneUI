@@ -17,7 +17,8 @@ local FAMILIAR = { life = 50, lifeMax = 100, points = 30 }
 local function hud(store)
   local h = { saved = settings.load(store or fakeStore()), elements = view.resourceBars(fake.component()) }
   h.elements.stacks = view.stackGroup(fake.component(), h.saved.groupedStacks)
-  h.bars = resourcebars.create({ elements = h.elements, saved = h.saved })
+  h.on = { resourceBars = true }
+  h.bars = resourcebars.create({ elements = h.elements, saved = h.saved, on = h.on })
   local look, version
   function h.update(state, reads)
     reads = reads or {}
@@ -69,14 +70,14 @@ describe("resourcebars", function()
     assert.are.same({ "globalbar", "resource", "souls", "necrosis", "bloodlust", "castbar" }, (shown(h)))
   end)
 
-  it("hides every bar but the cast bar with no room while the Resource bars module is off", function()
+  it("hides every bar with no room while the Resource bars module is off", function()
     local h = hud()
     h.update({ style = "necromancy" })
-    h.saved.setAppearance("resourceBars", false)
+    h.on.resourceBars = false
     assert.is_true(h.update({ style = "necromancy" }))
-    assert.are.same({ "castbar" }, (shown(h)))
-    assert.are.same({ false, true }, { h.elements.resource.inUse, h.elements.castbar.inUse })
-    h.saved.setAppearance("resourceBars", true)
+    assert.are.same({}, (shown(h)))
+    assert.are.same({ false, false }, { h.elements.resource.inUse, h.elements.castbar.inUse })
+    h.on.resourceBars = true
     h.update({ style = "necromancy" })
     assert.are.same({ "globalbar", "resource", "souls", "necrosis", "castbar" }, (shown(h)))
   end)

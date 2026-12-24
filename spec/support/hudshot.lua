@@ -227,7 +227,7 @@ function hudshot.take(data, members)
   elements.necrosis.show({ key = "necrosis", count = 7, max = 12, gold = 6 })
   elements.castbar.update(ASPHYXIATE)
   for name in pairs(view.AURA_STYLES) do
-    elements[name].update(INCITE, false)
+    elements[name].update(INCITE, saved.auraTimers(name))
   end
   elements.party.update(partyModel(saved.partyTiers(), members or 3))
   local meterShown = setmetatable({ meter = true }, { __index = saved.appearance() })

@@ -1,6 +1,6 @@
 -- The guided setup: a src/options/setupwindow over the HUD that a character RuneUI has not been set up on gets once,
--- and Manage profiles opens again. What is picked loads as src/settings/settings' trial, so the HUD shows it at once,
--- with src/track/samplefight in place of the player's own fight, and only Save writes it.
+-- and the options window opens again. What is picked loads as src/settings/settings' trial, so the HUD shows it at
+-- once, with src/track/samplefight in place of the player's own fight, and only Save writes it.
 --
 -- A fight takes the window away and gives the HUD its real values back, and both return after it. Not now, and opening
 -- the options or edit mode, put the settings back as they were and count the character as set up. Leaving the game does
@@ -158,10 +158,11 @@ function setup.create(root, deps)
 
   local function build()
     controls.picks = picks
-    draw.refused()
-    window = setupwindow.open(root, step, at, controls)
-    deps.mark(step == 3)
-    if draw.refused() then
+    local whole = draw.whole(function()
+      window = setupwindow.open(root, step, at, controls)
+      deps.mark(step == 3)
+    end)
+    if not whole then
       log("cannot open the guided setup: the plugin layer has no ids left")
       refused = true
       s.reset()

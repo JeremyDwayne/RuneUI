@@ -13,13 +13,13 @@ local savedparty = {}
 
 -- The range of each tier number a player can set.
 savedparty.TIER_RANGES = {
-  w = { 40, 200 },
-  h = { 16, 80 },
-  columns = { 1, 10 },
-  rows = { 1, 10 },
-  tagLine = { 1, 10 },
-  tagMost = { 1, 10 },
-  tagSize = { 10, 20 },
+  w = { min = 40, max = 200 },
+  h = { min = 16, max = 80 },
+  columns = { min = 1, max = 10 },
+  rows = { min = 1, max = 10 },
+  tagLine = { min = 1, max = 10 },
+  tagMost = { min = 1, max = 10 },
+  tagSize = { min = 10, max = 20 },
 }
 -- Keys whose saved data may hold other players' names, which load empties.
 local NAME_KEYS = { "partyRoles" }
@@ -36,13 +36,13 @@ local SCHEMA = {
   border = fields.option(styling.OWN_BORDERS),
   font = fields.option(styling.OWN_FONTS),
   edge = fields.option(styling.OWN_EDGES),
-  textColour = fields.option(styling.OWN_TEXT_COLOURS),
+  textColour = fields.colour(styling.OWN_TEXT_COLOURS),
   lifepoints = fields.option(party.LIFEPOINTS),
   tagPlace = fields.option(tagplaces.PLACES),
   tagGrow = fields.option({ "row", "column" }),
 }
 for field, range in pairs(savedparty.TIER_RANGES) do
-  SCHEMA[field] = fields.strict({ min = range[1], max = range[2] })
+  SCHEMA[field] = fields.strict(range)
 end
 
 -- Tier id's saved settings over its defaults, dropping each malformed one.
@@ -93,35 +93,15 @@ function savedparty.load(store)
 
   s.partyVersion = edit.version
 
-  -- Saves one of a tier's settings, or with preview shows it, as edits.put. A value its check refuses changes
-  -- nothing.
+  -- Saves one of a tier's settings, or with preview shows it, and returns whether it changed, as edits.put. A value
+  -- its check refuses changes nothing.
   function s.setPartyTier(id, field, value, preview)
-    edit.put(id, tiers[id], field, SCHEMA[field].check(value), preview)
+    return edit.put(id, tiers[id], field, SCHEMA[field].check(value), preview)
   end
 
   -- Saves one field of tier's label id, or with preview shows it, and returns whether it changed, as edits.put.
   function s.setPartyLabel(tier, id, field, value, preview)
     return edit.put("labels", tiers[tier].labels[id], field, labels.check(field, value), preview)
-  end
-
-  -- Puts tier's labels back to their defaults.
-  function s.resetPartyLabels(tier)
-    tiers[tier].labels = party.defaultLabels(tier)
-    edit.changed()
-  end
-
-  -- Gives every tier the colour, border, text and labels of tier id, leaving their sizes, limits, way to grow and Show
-  -- my frame.
-  function s.copyPartyLook(id)
-    for each, tier in pairs(tiers) do
-      for field in pairs(party.LOOK_DEFAULTS) do
-        tier[field] = tiers[id][field]
-      end
-      if tier ~= tiers[id] then
-        tier.labels = labels.read(tiers[id].labels, party.defaultLabels(each))
-      end
-    end
-    edit.changed()
   end
 
   -- { on, collapsed }: whether the party grid and the sidebar stand in for the game's group window, and

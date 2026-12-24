@@ -11,10 +11,10 @@ describe("fields", function()
     assert.is_nil(number("40"))
   end)
 
-  it("takes an id or a colour, and refuses a rule that never shows", function()
+  it("takes an id or a colour, and refuses any other", function()
     local check = fields.colour({ { id = "red", label = "Red" }, "all" }).check
     assert.are.same({ "red", "all", 0x123456 }, { check("red"), check("all"), check(0x123456) })
-    assert.are.same({}, { check("blue"), check(-1), check(101 << 24), fields.rule().check({ show = "never" }) })
+    assert.are.same({}, { check("blue"), check(-1), check(101 << 24) })
   end)
 
   it("takes a see-through colour, and one that follows the combat style where a field offers that", function()

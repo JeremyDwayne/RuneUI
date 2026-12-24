@@ -67,12 +67,4 @@ function tileborder.field(follow)
   }
 end
 
--- A border's width and side in a few letters, such as "3 px out".
-function tileborder.summary(border)
-  if border.width == 0 then
-    return "None"
-  end
-  return border.width .. (border.outside and " px out" or " px in")
-end
-
 return tileborder

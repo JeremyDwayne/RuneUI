@@ -1,7 +1,7 @@
--- Names buff and debuff icons for tooltips and the Buffs page. An icon takes its src/data/catalog name, an item icon,
--- minus its item id, the item's name, and any other sprite a label made from its sprite config name. A blank name is
--- none. The description is the game's own, read from the catalog's struct on the first ask, or the catalog's line for
--- an icon with no struct. Pure: src/game/adapter supplies the client lookups.
+-- Names buff and debuff icons for tooltips and the Buffs and debuffs page. An icon takes its src/data/catalog name, an
+-- item icon, minus its item id, the item's name, and any other sprite a label made from its sprite config name. A blank
+-- name is none. The description is the game's own, read from the catalog's struct on the first ask, or the catalog's
+-- line for an icon with no struct. Pure: src/game/adapter supplies the client lookups.
 local util = require("src/lib/util")
 
 local icons = {}

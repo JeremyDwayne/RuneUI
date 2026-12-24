@@ -11,36 +11,20 @@ local set = draw.set
 plate.W = 480
 local H = 60
 
--- A hidden plate on parent. Returns { setLook(plates), show(name, rgb, scale), place(x, y), hide() }: setLook
--- takes a src/settings/style look's plates, show a name in rgb, or the look's name colour for nil, at scale times the
--- look's text size, 1 for nil, and place puts the name's bottom centre at x, y. Every write skips an unchanged value.
+-- A hidden plate on parent. Returns { show(name, look, rgb, scale), place(x, y), hide() }: show draws name as look, a
+-- kind of name in a src/settings/style look's plates, in rgb, or the look's own colour for nil, at scale times its text
+-- size, and place puts the name's bottom centre at x, y. Every write skips an unchanged value.
 function plate.create(parent)
   local p = {}
-  local look = nil
-  local rgb = nil
-  local scale = 1
   local label = draw.new(ui.Text, parent)
   label:AlignTo(ui.AlignMode.CENTRE, ui.AlignMode.BOTTOMRIGHT)
   draw.size(label, plate.W, H)
   set(label, "hidden", true)
 
-  local function restyle()
-    if look == nil then
-      return
-    end
-    hudparts.styleFont(label, style.plateFont(look, scale), look, false, rgb or look.name)
-  end
-
-  function p.setLook(plates)
-    look = plates
-    restyle()
-  end
-
-  function p.show(name, nameRgb, nameScale)
+  function p.show(name, look, rgb, scale)
     set(label, "hidden", false)
     set(label, "content", name)
-    rgb, scale = nameRgb, nameScale or 1
-    restyle()
+    hudparts.styleFont(label, style.plateFont(look, scale), look, false, rgb or look.rgb)
   end
 
   function p.place(x, y)

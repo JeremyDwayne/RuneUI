@@ -19,12 +19,13 @@ local cooldownbars = {}
 -- icons run in columns keeps that height for no more than its list.
 local LEAST = { rotation = 4 }
 
--- deps: { elements = the HUD's elements by name, saved = src/settings/settings, tracker = src/track/cooldowns
--- tracker, book = src/track/abilitybook, create() returning a new src/elements/cooldowngroup in the current look }.
--- Returns { update, step, press, usesCombat, holdsAmmo, hidden }: hidden holds as keys the sprites of the buffs the
--- buff rows leave out, because an icon on a bar whose setting says so shows its time.
+-- deps: { elements = the HUD's elements by name, saved = src/settings/settings, on = the src/data/modules table
+-- main.lua refills, tracker = src/track/cooldowns tracker, book = src/track/abilitybook, create() returning a new
+-- src/elements/cooldowngroup in the current look }. Returns { update, step, press, usesCombat, holdsAmmo, hidden }:
+-- hidden holds as keys the sprites of the buffs the buff rows leave out, because an icon on a bar whose setting says so
+-- shows its time.
 function cooldownbars.create(deps)
-  local elements, saved, tracker, book = deps.elements, deps.saved, deps.tracker, deps.book
+  local elements, saved, on, tracker, book = deps.elements, deps.saved, deps.on, deps.tracker, deps.book
   -- The bars shown, by name, and the saved bars' version they were matched to.
   local names = {}
   local matched = nil
@@ -53,8 +54,8 @@ function cooldownbars.create(deps)
     combat = false
     for _, name in ipairs(names) do
       local group, element = saved.group(name), elements[name]
-      combat = combat or group.rule.show == "combat"
-      moved = element.configure(group, saved.tileColours()) or moved
+      combat = combat or group.on and group.rule.show == "combat"
+      moved = element.configure(group) or moved
       element.press(pressed)
       element.retry()
     end
@@ -105,12 +106,10 @@ function cooldownbars.create(deps)
   -- the seconds since the server tick, slots, stacks, queued, buffs and debuffs as src/track/cooldowns tiles takes
   -- them, ammo, the src/track/ammo model the Ammo in use tile shows, and global as src/elements/cooldowngroup takes
   -- it. sample draws the src/track/samplefight in their place, and says what the player still needs for an ability. A
-  -- bar its rule hides keeps its room, unless the rule is never, and all hide with no room while the module is
-  -- off. While configuring, one with no icon to show has the room of one, for edit mode to move it by. Returns whether
-  -- bounds changed.
+  -- bar its rule hides keeps its room, and one that is off, as all are with their module, has none. While configuring,
+  -- one with no icon to show has the room of one, for edit mode to move it by. Returns whether bounds changed.
   function bars.update(state, reads)
     local moved = match()
-    local shown = saved.appearance().cooldownBars
     local swapped, ended = state.style ~= shownStyle, sampled and reads.sample == nil
     shownStyle, sampled = state.style, reads.sample ~= nil
     for key in pairs(models) do
@@ -134,7 +133,7 @@ function cooldownbars.create(deps)
       element.roomy = state.configuring == true
       local list = withSlots(keysOf(name, state.style, state.hands), reads.slots, reads.sample)
       local changed
-      if not shown then
+      if not (on.cooldownBars and group.on) then
         changed = element.conceal(nil)
       elseif showrules.passes(group.rule, state) then
         local debuffs = state.hasTarget and reads.debuffs or nil
@@ -149,7 +148,7 @@ function cooldownbars.create(deps)
           end
         end
       else
-        changed = element.conceal(group.rule.show ~= "never" and #list or nil)
+        changed = element.conceal(#list)
       end
       moved = moved or changed
     end
@@ -179,7 +178,8 @@ function cooldownbars.create(deps)
       ammoVersion, ammoStyle, ammoHands = saved.groupsVersion(), style, hands
       ammoHeld = false
       for _, name in ipairs(saved.groupNames()) do
-        ammoHeld = ammoHeld or util.indexOf(saved.shownKeys(name, style, hands) or {}, ammo.KEY) ~= nil
+        local shown = saved.group(name).on and saved.shownKeys(name, style, hands) or {}
+        ammoHeld = ammoHeld or util.indexOf(shown, ammo.KEY) ~= nil
       end
     end
     return ammoHeld
@@ -187,7 +187,7 @@ function cooldownbars.create(deps)
 
   -- Whether a bar shows only in combat, so the caller reads whether the player is.
   function bars.usesCombat()
-    return combat and saved.appearance().cooldownBars
+    return combat and on.cooldownBars
   end
 
   return bars

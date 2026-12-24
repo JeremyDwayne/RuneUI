@@ -37,7 +37,7 @@ describe("showrules", function()
     assert.is_true(showrules.passes(rule, { hasTarget = false, configuring = false }))
   end)
 
-  it("shows in combat and with a target as asked, and all but never while configuring", function()
+  it("shows in combat and with a target as asked, and always while configuring", function()
     local shown = {}
     for _, show in ipairs(showrules.SHOWS) do
       local rule = showrules.read({ show = show.id, styles = { melee = true } })
@@ -52,7 +52,6 @@ describe("showrules", function()
       always = { true, true, true, true },
       combat = { false, true, false, true },
       target = { false, false, true, true },
-      never = { false, false, false, false },
     }, shown)
   end)
 end)

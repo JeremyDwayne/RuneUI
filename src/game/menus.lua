@@ -4,7 +4,6 @@
 --   Hide nameplate and Show nameplate, over an NPC or player
 --   Hide, over a buff or debuff on the HUD while Shift shows its tooltip
 --   Edit mode and the ribbon's switches, over the minimap button
---   what the options window's page gives an icon on it
 --
 -- The client builds the menu again on every frame the mouse rests on something, so an entry seen before allocates
 -- nothing. Each part below returns entry, which takes each of the game's entries as it is added, ready, which adds to
@@ -92,8 +91,8 @@ function menus.plates(deps)
   }
 end
 
--- Hide, which hides a buff in its row as the Buffs page does, stops tracking a debuff, or takes a buff out of its
--- custom group. deps: { saved = src/settings/settings, elements = the HUD's elements by name, groups =
+-- Hide, which hides a buff in its row as the Buffs and debuffs page does, stops tracking a debuff, or takes a buff out
+-- of its custom group. deps: { saved = src/settings/settings, elements = the HUD's elements by name, groups =
 -- src/hud/buffgroups, info(sprite) = { name }, changed() redrawing the HUD, add }.
 function menus.hide(deps)
   local saved = deps.saved
@@ -129,7 +128,7 @@ function menus.hide(deps)
       for _, entry in ipairs(aurarows) do
         local row = deps.elements[entry.name]
         local model = row.inUse and row.hovered()
-        -- A missing Keep up buff's tile is set on the Buffs page.
+        -- A missing Keep up buff's tile is set on the Buffs and debuffs page.
         if model and not model.missing then
           add(e, model, actions[entry.name], model.sprite)
           return

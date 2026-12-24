@@ -1,0 +1,167 @@
+-- The preview of a cooldown bar: its src/options/iconstrip, under the src/options/cooldownicons lists that pick which
+-- of its lists of abilities shows, and a button that clears that one.
+local ammo = require("src/track/ammo")
+local buffmatch = require("src/track/buffmatch")
+local controls = require("src/ui/controls")
+local cooldowntile = require("src/elements/cooldowntile")
+local draw = require("src/ui/draw")
+local iconstrip = require("src/options/iconstrip")
+local samplefight = require("src/track/samplefight")
+local savedgroups = require("src/settings/savedgroups")
+local tooltip = require("src/ui/tooltip")
+local util = require("src/lib/util")
+
+local cooldownstrip = {}
+
+local X, Y, LIST_W, LIST_H, CLEAR_W, GAP = 6, 5, 132, 22, 52, 6
+local KEYBINDS = { "Q", "W", "E", "R", "T", "F5", "F6" }
+-- What the icon being set shows, or the first when none is: its effect running, a count and stacks.
+local MAIN = {
+  ready = true,
+  passive = true,
+  count = "2",
+  buff = { text = "22", left = 22, full = 30, fill = 22 / 30 },
+  stacks = { key = "necrosis", count = 8, max = 12, gold = 6, notch = 6 },
+}
+-- What the others show in turn: cooling, ready under the global cooldown's wipe, an effect running out and ready.
+local TURNS = {
+  { ready = false, passive = true, remaining = 24, cooldown = 44 },
+  { ready = true },
+  { ready = true, passive = true, buff = { text = "4", left = 4, full = 30, fill = 4 / 30 }, upkeep = "ending" },
+  { ready = true, passive = true },
+}
+-- How long each ability takes to cool, in turn, as timer bars, which all have as long left so that they stay in order.
+local COOLS, LEFT = { 30, 44, 90 }, 24
+local DEBUFF = { text = "18" }
+
+-- The place among models of the one that shows MAIN: the one under key, or the first that is not Ammo in use, whose
+-- tile is a sample already.
+local function mainOf(models, keys, key)
+  local first = nil
+  for i, model in ipairs(models) do
+    if model.key ~= ammo.KEY then
+      first = first or i
+      if keys[i] == key then
+        return i
+      end
+    end
+  end
+  return first
+end
+
+-- What the ith model of a strip shows as an icon, isMain being whether it is the one that shows MAIN, and locked
+-- whether the player cannot use its ability.
+local function asIcon(model, i, isMain, locked)
+  local state = locked and samplefight.LOCKED or isMain and MAIN or TURNS[(i - 2) % #TURNS + 1]
+  local tile = samplefight.tile(model, state)
+  if tile ~= model then
+    tile.keybind = KEYBINDS[(i - 1) % #KEYBINDS + 1]
+    tile.debuff = buffmatch.DEBUFFS[model.key] and DEBUFF or nil
+    -- A time takes the place of an item's name.
+    tile.buff = not model.item and state.buff or nil
+  end
+  return tile
+end
+
+-- What it shows as a timer bar. Ammo in use has one here alone, so that it can be picked and taken off.
+local function asBar(model, i, isMain)
+  local cooling = util.copy(model)
+  cooling.count = isMain and MAIN.count or nil
+  cooling.remaining, cooling.cooldown = LEFT, COOLS[i % #COOLS + 1]
+  return cooling
+end
+
+-- What shows on the bar of view, a src/options/previewstage one, with the ability kept under key the one being set.
+local function sample(view, keys, key, asBars)
+  local icons = view.part.icons
+  local models = icons.models(keys)
+  local main, tiles = mainOf(models, keys, key), {}
+  for i, model in ipairs(models) do
+    if asBars then
+      tiles[i] = asBar(model, i, i == main)
+    else
+      tiles[i] = asIcon(model, i, i == main, icons.locked(keys[i]) or icons.gone(keys[i]))
+    end
+  end
+  return tiles
+end
+
+-- The bar of view as src/options/iconstrip draws it, on layer.
+local function drawer(layer, view)
+  local ctx, name = view.ctx, view.part.id
+  local saved, icons = ctx.saved, view.part.icons
+  local bar = {
+    element = ctx.view.cooldownGroup(layer, tooltip.NONE, nil, function(key)
+      return saved.tileIcon(key)
+    end),
+  }
+
+  function bar.asBars()
+    return saved.group(name).timers.show == "bars"
+  end
+
+  function bar.sizes()
+    local group, look, texts = saved.group(name), ctx.hudLook(icons.style()), {}
+    for _, model in ipairs(icons.models(icons.list())) do
+      local art = saved.tileIcon(model.key)
+      for id, setting in pairs(group.labels) do
+        -- An item shows its item name, and an ability its own.
+        if id ~= (model.item and "name" or "itemName") then
+          setting = art and art.labels and art.labels[id] or setting
+          local points = setting.size == "hud" and cooldowntile.points(id, group.size, look) or setting.size
+          texts[#texts + 1] = { setting = setting, points = points }
+        end
+      end
+    end
+    return group.size, group.gap, texts
+  end
+
+  function bar.show(keys, key, size, per)
+    local record, asBars = savedgroups.bar(saved.group(name)), bar.asBars()
+    local timers = record.timers
+    timers.grow, timers.barsPer = "rightdown", per
+    timers.width, timers.height = math.min(timers.width, size), math.min(timers.height, iconstrip.BAR_H)
+    record.size, record.perRow, record.grow = asBars and record.size or size, per, "rightdown"
+    record.abilities, record.readyFlash = "all", false
+    bar.element.setLook(ctx.hudLook(icons.style()))
+    bar.element.configure(record)
+    bar.element.update(sample(view, keys, key, asBars), 0, samplefight.GLOBAL)
+  end
+
+  return bar
+end
+
+function cooldownstrip.create(layer, view)
+  local ctx, part = view.ctx, view.part
+  local under = draw.new(ui.Layer, layer)
+  draw.size(under, view.w, view.h)
+  local strip = iconstrip.create(under, view, drawer(under, view))
+  local lists = {}
+  for i, list in ipairs(part.icons.lists) do
+    lists[i] = controls.choices(layer, X + (i - 1) * (LIST_W + GAP), Y, LIST_W, LIST_H, list.choices, list.set)
+  end
+  local clear = controls.button(layer, "Clear", 0, Y, CLEAR_W, LIST_H, "dark", function()
+    ctx.confirm({
+      title = "Clear " .. part.label .. "?",
+      body = part.icons.clear.body,
+      confirmLabel = "Clear",
+      onConfirm = part.icons.clear.run,
+    })
+  end)
+  return {
+    show = function(icon)
+      strip.show(icon)
+      local x = X
+      for i, list in ipairs(part.icons.lists) do
+        lists[i].show(list.get())
+        draw.set(lists[i].list, "hidden", not list.shows())
+        x = list.shows() and x + LIST_W + GAP or x
+      end
+      clear.group.place(x, Y)
+    end,
+    follow = strip.follow,
+    cancel = strip.cancel,
+  }
+end
+
+return cooldownstrip

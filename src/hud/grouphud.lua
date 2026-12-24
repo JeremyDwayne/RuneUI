@@ -19,8 +19,8 @@ local HIDDEN = { hidden = true }
 -- the party grid's. deps: { saved = src/settings/settings, on and wants = the src/data/modules tables main.lua
 -- refills, tracker = a src/track/party tracker, configuring() = whether the options window or edit mode is open,
 -- placeAll() placing what is anchored to the sidebar, refresh() redrawing the HUD, openParty() opening the options on
--- the Party page }. Returns the functions below, party and sidebar, which edit mode places, and cells, the grid over
--- the group window's rows, which goes where those rows are.
+-- the Party frames page }. Returns the functions below, party and sidebar, which edit mode places, and cells, the grid
+-- over the group window's rows, which goes where those rows are.
 function grouphud.create(hud, top, tooltip, deps)
   local saved, on, wants, tracker = deps.saved, deps.on, deps.wants, deps.tracker
   local grid = view.partyGrid(hud, tooltip)

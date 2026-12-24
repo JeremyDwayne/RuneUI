@@ -20,10 +20,9 @@ local FREE = {
   earned = { text = "9", fill = 1 },
 }
 
--- The icon over a new install's settings with changes, on and shown. Returns the element and its settings.
+-- The icon over a new install's settings with changes. Returns the element and its settings.
 local function icon(changes)
   local settings = savedammo.load(fakeStore()).ammo().icon
-  settings.on = true
   for field, value in pairs(changes or {}) do
     settings[field] = value
   end
@@ -37,23 +36,23 @@ describe("ammoicon", function()
 
   it("puts its name on the icon shortened to fit, whole under or beside it, or nowhere", function()
     local element, settings = icon()
-    element.update(SPORE, settings, true)
+    element.update(SPORE, settings, true, true)
     assert.are.same({ 45, 45 }, { element.bounds.w, element.bounds.h })
     assert.is_not_nil(label("Spore"))
     settings.short = false
-    element.update(SPORE, settings, true)
+    element.update(SPORE, settings, true, true)
     assert.is_not_nil(label("Da"))
     settings.name = "under"
-    element.update(SPORE, settings, true)
+    element.update(SPORE, settings, true, true)
     local under = label("Deathspore arrows")
     assert.are.same({ 0, 47 }, { under.x, under.y })
     assert.is_true(element.bounds.w > 45 and element.bounds.h > 45)
     settings.name = "beside"
-    element.update(SPORE, settings, true)
+    element.update(SPORE, settings, true, true)
     assert.are.same({ 51, 0 }, { under.x, under.y })
     assert.are.equal(45, element.bounds.h)
     settings.name = "none"
-    element.update(SPORE, settings, true)
+    element.update(SPORE, settings, true, true)
     assert.is_nil(label("Deathspore arrows"))
   end)
 
@@ -61,7 +60,7 @@ describe("ammoicon", function()
     local element, settings = icon({ short = false, name = "on" })
     settings.labels.stacks.outside, settings.labels.stacks.place = true, 1
     settings.labels.name.outside = true
-    element.update(SPORE, settings, true)
+    element.update(SPORE, settings, true, true)
     local float, reach = draw.float(element.layer), draw.FLOAT
     local stacks, name = label("7"), label("Deathspore arrows")
     assert.are.same({ float, float }, { fake.parentOf(stacks), fake.parentOf(name) })
@@ -69,7 +68,7 @@ describe("ammoicon", function()
     assert.are.same({ 45, 45 }, { element.bounds.w, element.bounds.h })
     settings.labels.stacks.outside = false
     settings.name = "under"
-    element.update(SPORE, settings, true)
+    element.update(SPORE, settings, true, true)
     assert.are.same(
       { element.layer, element.layer },
       { fake.parentOf(label("7")), fake.parentOf(label("Deathspore arrows")) }
@@ -78,10 +77,10 @@ describe("ammoicon", function()
 
   it("counts its stacks as a number at the top right or as blocks under the icon", function()
     local element, settings = icon()
-    element.update(SPORE, settings, true)
+    element.update(SPORE, settings, true, true)
     assert.is_not_nil(label("7"))
     settings.stacks = "blocks"
-    element.update(SPORE, settings, true)
+    element.update(SPORE, settings, true, true)
     assert.is_nil(label("7"))
     local blocks = fake.find(function(_, d)
       return d.rects ~= nil and #d.rects == 24
@@ -92,7 +91,7 @@ describe("ammoicon", function()
 
   it("shows the earned buff's time inside the next hit highlight, its name on a plate, and no stacks", function()
     local element, settings = icon({ name = "under" })
-    element.update(FREE, settings, true)
+    element.update(FREE, settings, true, true)
     assert.is_not_nil(label("9"))
     assert.is_nil(label("12"))
     local name = label("Free")
@@ -101,13 +100,13 @@ describe("ammoicon", function()
     end)
     assert.is_not_nil(plate)
     fake.writes = 0
-    element.update(FREE, settings, true)
+    element.update(FREE, settings, true, true)
     assert.are.equal(0, fake.writes)
   end)
 
   it("has a black edge like every other icon, with its picture and the next hit highlight inside it", function()
     local element, settings = icon({ name = "none" })
-    element.update(FREE, settings, true)
+    element.update(FREE, settings, true, true)
     local function box(match)
       local c = fake.find(function(c, d)
         return match(d) and fake.shown(c)
@@ -136,19 +135,20 @@ describe("ammoicon", function()
     )
   end)
 
-  it("takes every bar's background and border until it has its own, with room for one outside it", function()
+  it("draws on the default background until it has its own, with room for a border outside it", function()
     local element, settings = icon({ name = "none" })
-    local function background()
-      return fake.find(function(c, d)
-        return d.parent == element.layer and d.fill and d.width == 43 and d.rgb ~= draw.COLOURS.border and fake.shown(c)
-      end).rgb
+    -- How wide the icon's background in rgb is, nil when none shows.
+    local function background(rgb)
+      local c = fake.find(function(_, d)
+        return d.parent == element.layer and d.fill and d.rgb == rgb
+      end)
+      return c and c.width
     end
-    element.update(SPORE, settings, true)
-    assert.are.equal(tileicon.BACKGROUND, background())
-    element.update(SPORE, settings, true, { background = 0x101010, border = "default" })
-    assert.are.equal(0x101010, background())
+    element.update(SPORE, settings, true, true)
+    assert.are.equal(43, background(tileicon.BACKGROUND))
     settings.background, settings.border = 0x202020, tileborder.new(0xffffff, 3, true, false)
-    element.update(SPORE, settings, true, { background = 0x101010, border = "default" })
+    element.update(SPORE, settings, true, true)
+    assert.are.equal(45, background(0x202020))
     -- The icon stays as big and where it was, and its layer holds the border round it.
     assert.are.same({ 0, 0, 45, 45 }, { element.bounds.x, element.bounds.y, element.bounds.w, element.bounds.h })
     assert.are.same({ 3, 3, 51 }, { element.origin.x, element.origin.y, element.layer.width })
@@ -157,7 +157,7 @@ describe("ammoicon", function()
     end)
     assert.are.same({ 0, 0 }, { edge.x, edge.y })
     fake.writes = 0
-    element.update(SPORE, settings, true, { background = 0x101010, border = "default" })
+    element.update(SPORE, settings, true, true)
     assert.are.equal(0, fake.writes)
   end)
 
@@ -166,7 +166,7 @@ describe("ammoicon", function()
     local function stacksAt(outside, border)
       settings.labels.stacks = labels.with(labels.with(settings.labels.stacks, "outside", outside), "place", 2)
       settings.border = border
-      element.update(SPORE, settings, true)
+      element.update(SPORE, settings, true, true)
       return label("7").y - element.origin.y
     end
     for _, outside in ipairs({ false, true }) do
@@ -184,15 +184,15 @@ describe("ammoicon", function()
       end)
       return { c.x, c.y, c.width }
     end
-    element.update(SPORE, settings, true)
+    element.update(SPORE, settings, true, true)
     assert.are.same({ -18, -22, 86 }, picture(52299))
-    element.update(FREE, settings, true)
+    element.update(FREE, settings, true, true)
     assert.are.same({ 0, 0, 43 }, picture(52303))
   end)
 
   it("darkens its picture in place of a square over it while it cools on a clear background", function()
     local element, settings = icon({ name = "none", cooling = 40, background = colour.with(0x000000, 0) })
-    element.update(setmetatable({ count = 0, cooldown = "28" }, { __index = SPORE }), settings, true)
+    element.update(setmetatable({ count = 0, cooldown = "28" }, { __index = SPORE }), settings, true, true)
     local picture = fake.find(function(_, d)
       return d.object == 52299
     end)
@@ -211,9 +211,9 @@ describe("ammoicon", function()
         return d.fill and d.alpha ~= nil and d.alpha < 1 and fake.shown(c)
       end) ~= nil
     end
-    element.update(SPORE, settings, true)
+    element.update(SPORE, settings, true, true)
     assert.is_false(dimmed())
-    element.update(waiting, settings, true)
+    element.update(waiting, settings, true, true)
     assert.is_true(dimmed())
     assert.is_not_nil(label("28"))
     assert.is_nil(label("0"))
@@ -221,22 +221,21 @@ describe("ammoicon", function()
       return d.rgb == 0xf2c66d
     end))
     fake.writes = 0
-    element.update(waiting, settings, true)
+    element.update(waiting, settings, true, true)
     assert.are.equal(0, fake.writes)
-    element.update(FREE, settings, true)
+    element.update(FREE, settings, true, true)
     assert.is_false(dimmed())
   end)
 
   it("takes no room while off and keeps its room while it has nothing to show", function()
     local element, settings = icon()
-    element.update(SPORE, settings, true)
-    element.update(nil, settings, true)
+    element.update(SPORE, settings, true, true)
+    element.update(nil, settings, true, true)
     assert.are.same({ true, 45, true }, { element.layer.hidden, element.bounds.w, element.inUse })
     settings.size = settings.size + 20
-    assert.is_true(element.update(nil, settings, true))
+    assert.is_true(element.update(nil, settings, true, true))
     assert.are.equal(settings.size, element.bounds.w)
-    settings.on = false
-    element.update(SPORE, settings, true)
+    element.update(SPORE, settings, false, true)
     assert.are.same({ true, 0, false }, { element.layer.hidden, element.bounds.w, element.inUse })
   end)
 end)

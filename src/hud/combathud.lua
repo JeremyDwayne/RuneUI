@@ -40,6 +40,7 @@ function combathud.create(hud, deps)
   local bars = cooldownbars.create({
     elements = elements,
     saved = saved,
+    on = on,
     tracker = tracker,
     book = deps.abilities.book,
     create = function()
@@ -51,7 +52,7 @@ function combathud.create(hud, deps)
       end))
     end,
   })
-  local resources = resourcebars.create({ elements = elements, saved = saved })
+  local resources = resourcebars.create({ elements = elements, saved = saved, on = on })
   local ammo = ammouse.create({
     elements = elements,
     saved = saved,
@@ -165,16 +166,15 @@ function combathud.create(hud, deps)
     local playerShown = state.sample and samplefight.PLAYER or playerReads
     local moved = elements.player.inUse ~= on.playerFrame
     elements.player.inUse = on.playerFrame
-    drawn.player = on.playerFrame
-        and frames.player(playerShown, appearance.lifepoints, appearance.prayerText, appearance.playerPercentFirst)
+    drawn.player = on.playerFrame and frames.player(playerShown, appearance.playerLifepoints, appearance.prayerText)
       or NO_FRAME
     elements.player.update(drawn.player)
     local targetReads = adapter.targetReads(wants.effects and debuffs or NO_DEBUFFS, not wants.target)
-    local target = frames.target(targetReads, appearance.lifepoints, fullHealth, appearance.targetPercentFirst)
+    local target = frames.target(targetReads, appearance.targetLifepoints, fullHealth)
     elements.target.inUse = on.targetFrame
     local targetShown = target
     if state.sample then
-      targetShown = frames.target(samplefight.TARGET, appearance.lifepoints, nil, appearance.targetPercentFirst)
+      targetShown = frames.target(samplefight.TARGET, appearance.targetLifepoints)
     end
     drawn.target = on.targetFrame and targetShown or NO_FRAME
     elements.target.update(drawn.target)

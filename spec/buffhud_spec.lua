@@ -12,6 +12,7 @@ local settings = require("src/settings/settings")
 local showrules = require("src/track/showrules")
 local spirits = require("src/data/spirits")
 local templates = require("src/settings/templates")
+local timerbars = require("src/settings/timerbars")
 local unlocks = require("src/track/unlocks")
 local view = require("src/elements/view")
 
@@ -63,7 +64,7 @@ describe("buffhud", function()
   before_each(fake.reset)
 
   -- Edit mode outlines every element but one whose inUse is false.
-  it("puts a row out of use with its module, and keeps the upkeep row for the missing buffs alone", function()
+  it("puts a row out of use while it is off", function()
     local saved = settings.load(fakeStore())
     local elements, on = {}, modules.state(saved, {})
     local rows = build(saved, on, auras.tracker(), elements, {})
@@ -76,10 +77,35 @@ describe("buffhud", function()
       return out
     end
     assert.are.same({ true, true, true, true }, inUse())
-    on.targetDebuffs, on.playerDebuffs, on.buffRows = false, false, false
-    assert.are.same({ false, false, true, false }, inUse())
-    on.missingBuffs = false
-    assert.are.same({ false, false, false, false }, inUse())
+    on.targetDebuffs, on.combatBuffs = false, false
+    assert.are.same({ false, true, true, false }, inUse())
+  end)
+
+  it("shows a row's running buffs, its missing ones or both, as its setting says", function()
+    local saved = settings.load(fakeStore())
+    local elements, tracker = {}, auras.tracker()
+    local rows = build(saved, modules.state(saved, {}), tracker, elements, {})
+    local overload, prayer = id.Sprite.COMBAT_ICON_BUFF_0, presets.INFO.DEFENCE_BARRICADE.icon
+    local group = saved.addBuffGroup()
+    for _, sprite in ipairs({ overload, prayer }) do
+      saved.setKeepUp(sprite, true)
+      saved.seeBuff(sprite)
+      saved.setAuraCategory(sprite, "upkeep")
+      saved.setInBuffGroup(group, sprite, true)
+    end
+    tracker.onTick({ buffs = { { sprite = overload, label = "30" } }, debuffs = {} })
+    rows.update()
+    counting(elements.upkeepBuffs)
+    counting(elements[group])
+    local counts = {}
+    for _, choice in ipairs(timerbars.SHOWN) do
+      saved.setAuraTimer("upkeepBuffs", "shown", choice.id)
+      saved.setAuraTimer(group, "shown", choice.id)
+      rows.update()
+      local row, own = elements.upkeepBuffs, elements[group]
+      counts[choice.id] = { row.count, row.missing, own.count, own.missing }
+    end
+    assert.are.same({ all = { 2, 1, 2, 1 }, active = { 1, 0, 1, 0 }, missing = { 1, 1, 1, 1 } }, counts)
   end)
 
   it("counts the spirits up against those the player can have out", function()
@@ -163,9 +189,9 @@ describe("buffhud", function()
 
   it("shows a custom group's icons by the weapons and Keep up set for each, as the rows show theirs", function()
     local saved = settings.load(fakeStore())
-    local elements, on, worn = {}, modules.state(saved, {}), { style = "magic", hands = "two" }
+    local elements, worn = {}, { style = "magic", hands = "two" }
     local tracker = auras.tracker()
-    local rows = build(saved, on, tracker, elements, worn)
+    local rows = build(saved, modules.state(saved, {}), tracker, elements, worn)
     local overload = id.Sprite.COMBAT_ICON_BUFF_0
     local name = saved.addBuffGroup()
     saved.setInBuffGroup(name, overload, true)
@@ -209,7 +235,5 @@ describe("buffhud", function()
     saved.setBuffGroup(name, "on", true)
     worn.style = "magic"
     assert.are.same({ 1, 1 }, { shown(group) })
-    on.missingBuffs = false
-    assert.are.same({ 0, 0 }, { shown(group) })
   end)
 end)

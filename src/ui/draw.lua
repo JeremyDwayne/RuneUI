@@ -7,12 +7,16 @@ local style = require("src/settings/style")
 local draw = {}
 
 -- Closest client fonts to 13px values, 10px labels and seconds sized to each tile.
+-- row is the letters of body a size smaller, which fit a setting's name beside its control.
 draw.FONTS = {
   body = id.Font.MUSEO_SANS_13PT_BOLD,
+  row = id.Font.NOTOSANS_SEMIBOLD_13,
   small = id.Font.NOTOSANS_BOLD_10,
   seconds = id.Font.MUSEO_SANS_17PT_BOLD,
   smallSeconds = id.Font.MUSEO_SANS_15PT_BOLD,
 }
+-- How tall the first three draw, for src/settings/labels to measure text by.
+draw.POINTS = { body = 15, row = 14, small = 11 }
 
 draw.COLOURS = {
   border = 0x000000,
@@ -228,8 +232,7 @@ function draw.set(obj, field, value)
   write(obj, field, value, raw)
 end
 
--- Stand-ins draw.new returned for creates the client refused, and whether one was refused since the last
--- draw.refused.
+-- Stand-ins draw.new returned for creates the client refused, and whether one was refused in the draw.whole under way.
 local standIns = setmetatable({}, { __mode = "k" })
 local refused = false
 
@@ -259,8 +262,7 @@ end
 -- Builds a component of kind, such as ui.Sprite, on parent. Every component RuneUI builds goes through this,
 -- so draw.fade reaches them, and one built while faded, such as a tile's lazily built queued border, starts at
 -- the fade's level. The client refuses a create once its root's 4096 dynamic ids are taken, by every plugin on
--- it together; a refused create logs the first refusal since the last draw.refused and returns a stand-in, as
--- does a create on a stand-in.
+-- it together; a refused create returns a stand-in, as does a create on a stand-in, and the first of a draw.whole logs.
 function draw.new(kind, parent)
   if standIns[parent] then
     return standIn()
@@ -318,11 +320,15 @@ function draw.float(layer)
   return float
 end
 
--- Whether draw.new returned a stand-in since the last call.
-function draw.refused()
-  local was = refused
+-- Runs build() and returns whether the client took every component it made. One build can run another, whose refusal
+-- counts for both.
+function draw.whole(build)
+  local outer = refused
   refused = false
-  return was
+  build()
+  local took = not refused
+  refused = refused or outer
+  return took
 end
 
 -- Whether the root layer still takes n more components, found by building and destroying them. A full pool refuses

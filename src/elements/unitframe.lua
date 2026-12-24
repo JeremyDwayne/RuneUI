@@ -74,10 +74,10 @@ local VALUE_GAP = 15
 local LABEL_PAD = 6
 local NO_MODEL = {}
 
--- A unit frame for kind, "player" or "target", at its size in look.frames: a src/elements/boxborder, the game's window
--- border or none as look.border picks, and a health bar with the name and value on it, the player's over a prayer bar
--- with a label of its own. That size's value is the value label's least width, VALUE_WIDTH when nil, and reversed
--- empties its bars from the left.
+-- A unit frame for kind, "player" or "target": a health bar with the name and value on it, the player's over a prayer
+-- bar with a label of its own. What a look's frames holds for kind says its size, its border, a src/elements/boxborder,
+-- the game's window border or none, and whether its bars empty from the left. Its value is the value label's least
+-- width, VALUE_WIDTH when nil.
 local function unitFrame(root, kind)
   local power = kind == "player"
   local layer = draw.new(ui.Layer, root)
@@ -288,7 +288,7 @@ local function unitFrame(root, kind)
     shown = look
     local size = look.frames[kind]
     local moved = hudparts.setBounds(frame, 0, 0, size.width, size.height)
-    resize(size.width, size.height, size.prayer, look.border)
+    resize(size.width, size.height, size.prayer, size.border)
     share(look, parts[2].text or "", size.value or VALUE_WIDTH)
     fittedID = NO_MODEL
     colourHealth()
@@ -300,8 +300,8 @@ local function unitFrame(root, kind)
       prayer.setTexture(look.texture)
       prayer.setReversed(size.reversed == true)
     end
-    border.show(look.border ~= "none")
-    draw.hideAll(game.parts, look.border ~= "game")
+    border.show(size.border ~= "none")
+    draw.hideAll(game.parts, size.border ~= "game")
     placeLabels()
     -- The text size may have changed with the look, and with it what fits.
     parts[1].cutTo = nil

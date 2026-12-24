@@ -5,6 +5,7 @@
 local nameplates = {}
 
 local bossnames = require("src/track/bossnames")
+local hudparts = require("src/elements/hudparts")
 local party = require("src/track/party")
 local platepool = require("src/hud/platepool")
 local plateroster = require("src/hud/plateroster")
@@ -61,6 +62,8 @@ end
 -- plates }.
 function nameplates.create(root, deps)
   local plates = platepool.create(root)
+  -- A src/settings/style look's plates.
+  local look = hudparts.DEFAULT_LOOK.plates
   -- Each entry holds entity, name, where its name goes this frame as x and y, nil for one that does not show, and what
   -- plates.draw reads. An NPC's also holds label, the name its plate shows.
   local players = plateroster.new(nameplates.MAX, deps.valid, plates.free)
@@ -81,7 +84,7 @@ function nameplates.create(root, deps)
 
   -- The name an NPC named name shows: its short name while the look asks for short boss names.
   local function npcLabel(name)
-    return plates.look.shortNames and bossnames.short(name) or name
+    return look.shortNames and bossnames.short(name) or name
   end
 
   -- Tracks a player entering view, src/game/adapter's { entity, name, uid }. Returns whether they are newly tracked.
@@ -250,8 +253,8 @@ function nameplates.create(root, deps)
   end
 
   -- Takes a src/settings/style look's plates.
-  function n.setLook(look)
-    plates.setLook(look)
+  function n.setLook(newLook)
+    look = newLook
     for _, entry in ipairs(npcs.list) do
       entry.label = npcLabel(entry.name)
     end
@@ -293,7 +296,7 @@ function nameplates.create(root, deps)
         local kind = kinds[entry.key]
         local wanted = entry.key ~= selfKey and not ignored[entry.key] and not hiddenPlayers[entry.key]
         locate(entry, wanted)
-        plates.draw(entry, kind and (colours[kind] or nameplates.COLOURS[kind]) or nil)
+        plates.draw(entry, look.player, kind and (colours[kind] or nameplates.COLOURS[kind]) or nil)
       end
     end
     if showNpcs then
@@ -305,7 +308,7 @@ function nameplates.create(root, deps)
         own.x = nil
       end
       for _, entry in ipairs(npcs.list) do
-        plates.draw(entry, plates.look[entry.tier])
+        plates.draw(entry, look[entry.tier])
       end
     end
   end

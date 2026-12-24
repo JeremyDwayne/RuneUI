@@ -20,9 +20,25 @@ samplefight.PLAYER = {
 }
 samplefight.TARGET = { target = 1, name = "Rasial", lifepointsLabel = "58,000", healthPercent = 58, bossMax = 100000 }
 
+-- What the stack bar of each ammo shows in turn, as src/track/ammo rows gives it: some stacks, all of them, the buff
+-- they earn and, for the one with a cooldown, that.
+samplefight.AMMO = {
+  ammoStacks = {
+    { key = "ammoStacks", count = 7, max = 12, gold = 0, name = "Spore" },
+    { key = "ammoStacks", count = 12, max = 12, gold = 12, name = "Spore" },
+    { key = "ammoStacks", count = 9, max = 12, gold = 0, timer = "buff", text = "Free cast 7s" },
+    { key = "ammoStacks", count = 5, max = 12, gold = 0, timer = "cooldown", text = "Spore wait 12s" },
+  },
+  wenStacks = {
+    { key = "wenStacks", count = 8, max = 10, gold = 0, name = "Wen" },
+    { key = "wenStacks", count = 10, max = 10, gold = 10, name = "Wen" },
+    { key = "wenStacks", count = 8, max = 10, gold = 0, timer = "buff", text = "Icy 7s" },
+  },
+}
+
 -- What frames.resources takes, with every bar holding something: adrenaline at 82%, 3 souls, 8 necrosis, 3 Death
--- Spark, 2 Soul Reave, 2 Bloodlust, 6 Primordial Ice, 5 bow stacks, 18 Essence Corruption, 7 Deathspore stacks, 7 s of
--- Icy Precision and a familiar short of full.
+-- Spark, 2 Soul Reave, 2 Bloodlust, 6 Primordial Ice, 5 bow stacks, 18 Essence Corruption, 7 Deathspore stacks, 8 Wen
+-- stacks and a familiar short of full.
 samplefight.RESOURCES = {
   adrenaline = 820,
   lantern = true,
@@ -38,10 +54,7 @@ samplefight.RESOURCES = {
   },
   familiar = { life = 73, lifeMax = 100, points = 24 },
   wearing = { bow = true, sparks = true, reave = true, ice = true, corruption = true },
-  ammo = {
-    ammoStacks = { key = "ammoStacks", count = 7, max = 12, gold = 0, name = "Spore" },
-    wenStacks = { key = "wenStacks", count = 8, max = 10, gold = 0, timer = "buff", text = "Icy 7s" },
-  },
+  ammo = { ammoStacks = samplefight.AMMO.ammoStacks[1], wenStacks = samplefight.AMMO.wenStacks[1] },
 }
 -- The same for the HUD, with only the stacks any weapon of a style builds, since a weapon's own bar counts as worn once
 -- it shows.
@@ -118,14 +131,16 @@ end
 local SECONDS = { 24, 8, 71 }
 local BACK = 20
 
--- A tile model of the ability of model, a src/track/cooldowns one, for the ith icon of a bar: cooling for a sample time
--- where cools is true, else ready, every third under the global cooldown's wipe. Ammo in use stays as it is.
-function samplefight.tile(model, i, cools)
+-- What the tile of an ability the player has yet to unlock shows, as the game dims it, with a padlock.
+samplefight.LOCKED = { ready = true, passive = true, locked = true, usable = false }
+
+-- A tile model of the ability of model, a src/track/cooldowns one, that shows state, the fields of such a model that
+-- change through a fight. Ammo in use stays as it is.
+function samplefight.tile(model, state)
   if model.key == ammo.KEY then
     return model
   end
-  local left = cools and SECONDS[i // 3 % #SECONDS + 1] or nil
-  return {
+  local tile = {
     key = model.key,
     name = model.name,
     initials = model.initials,
@@ -133,24 +148,26 @@ function samplefight.tile(model, i, cools)
     item = model.item,
     short = model.short,
     keybind = model.keybind,
-    ready = left == nil,
-    passive = i % 3 ~= 2,
-    remaining = left,
-    cooldown = left and left + BACK,
   }
+  for field, value in pairs(state) do
+    tile[field] = value
+  end
+  return tile
 end
 
--- The tile models of a bar's abilities, every third cooling. locked(key) gives what the player still needs for an
--- ability, or nil: one that is locked shows as the game dims it, with a padlock.
+-- The tile models of a bar's abilities, every third cooling and every third under the global cooldown's wipe.
+-- locked(key) gives what the player still needs for an ability, or nil.
 function samplefight.tiles(models, locked)
   local tiles = {}
   for i, model in ipairs(models) do
-    local away = locked(model.key) ~= nil
-    local tile = samplefight.tile(model, i, i % 3 == 1 and not away)
-    if away then
-      tile.locked, tile.usable, tile.passive = true, false, true
+    local state = { ready = true, passive = i % 3 ~= 2 }
+    if locked(model.key) ~= nil then
+      state = samplefight.LOCKED
+    elseif i % 3 == 1 then
+      local left = SECONDS[i // 3 % #SECONDS + 1]
+      state = { ready = false, passive = true, remaining = left, cooldown = left + BACK }
     end
-    tiles[i] = tile
+    tiles[i] = samplefight.tile(model, state)
   end
   return tiles
 end

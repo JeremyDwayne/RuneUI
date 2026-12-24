@@ -261,13 +261,7 @@ function stackpanel.create(root, deps)
     end
   end
 
-  panel.follow = drag.follow
-
-  function panel.cancel()
-    local held = drag.dragging()
-    drag.cancel()
-    return held
-  end
+  panel.follow, panel.cancel = drag.follow, drag.cancel
 
   function panel.destroy()
     layer:Destroy()

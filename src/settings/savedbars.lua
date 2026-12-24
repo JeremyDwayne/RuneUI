@@ -89,23 +89,17 @@ function savedbars.load(store)
 
   s.barsVersion = edit.version
 
-  -- Saves one of name's settings, or with preview shows it, as edits.put. A value its check refuses, or a setting the
-  -- bar does not have, changes nothing.
+  -- Saves one of name's settings, or with preview shows it, and returns whether it changed, as edits.put. A value its
+  -- check refuses, or a setting the bar does not have, changes nothing.
   function s.setBar(name, field, value, preview)
     local def = SCHEMAS[name][field]
-    edit.put(name, bars[name], field, def and def.check(value), preview)
+    return edit.put(name, bars[name], field, def and def.check(value), preview)
   end
 
   -- Saves one field of name's label id, or with preview shows it, and returns whether it changed, as edits.put.
   function s.setBarLabel(name, id, field, value, preview)
     local own = bars[name].labels
     return edit.put("labels", own and own[id], field, labels.check(field, value), preview)
-  end
-
-  -- Puts name's labels back to their defaults.
-  function s.resetBarLabels(name)
-    bars[name].labels = bardefs.defaults(name).labels
-    edit.changed()
   end
 
   -- { [name] = true } for each untilWorn bar whose item has been worn, shared by every profile. Read only.
@@ -119,11 +113,6 @@ function savedbars.load(store)
       seen[name] = true
       store.set("seenBars", seen)
     end
-  end
-
-  function s.resetBar(name)
-    bars[name] = bardefs.defaults(name)
-    edit.changed()
   end
 
   return s

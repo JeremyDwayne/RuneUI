@@ -142,7 +142,7 @@ describe("nameplates", function()
       label("Oakhelm").rgb,
       label("Oakhelm").isShadowed,
     })
-    n.setLook({ family = "noto", size = 13, name = 0xffffff, outline = true, shadow = false })
+    n.setLook(samples.look({ playerPlateTextSize = 13, playerPlateEdge = "outline" }).plates)
     n.frame()
     assert.are.same({ id.Font.NOTO_SANS_13PT_BOLD_OUTLINE, 0xffffff, false }, {
       label("Oakhelm").font,
@@ -283,11 +283,11 @@ describe("nameplates", function()
     n.addNpc(npc("Kree'arra", 11, 20, 600, 300))
     n.tick(0, 0)
     n.frame()
-    assert.are.equal(plates.enemy, label("Aviansie").rgb)
+    assert.are.equal(plates.enemy.rgb, label("Aviansie").rgb)
     assert.is_nil(label("Kree'arra"))
     n.setBoss("Kree'arra")
     n.frame()
-    assert.are.equal(plates.boss, label("Kree'arra").rgb)
+    assert.are.equal(plates.boss.rgb, label("Kree'arra").rgb)
     assert.are.same(
       { id.Font.NOTOSANS_BOLD_15, id.Font.NOTOSANS_BOLD_10 },
       { label("Kree'arra").font, label("Aviansie").font }
@@ -309,14 +309,14 @@ describe("nameplates", function()
     n.tick(0, 0)
     n.setBoss("Kerapac, the bound")
     n.frame()
-    assert.are.equal(plates.boss, label("Kerapac").rgb)
+    assert.are.equal(plates.boss.rgb, label("Kerapac").rgb)
     assert.is_truthy(label("Hermod"))
     assert.is_truthy(label("Raksha"))
     assert.is_truthy(label("Aviansie"))
 
     n.setLook(samples.look({ shortBossNames = false }).plates)
     n.frame()
-    assert.are.equal(plates.boss, label("Kerapac, the bound").rgb)
+    assert.are.equal(plates.boss.rgb, label("Kerapac, the bound").rgb)
     assert.is_nil(label("Kerapac"))
     fake.writes = 0
     n.frame()

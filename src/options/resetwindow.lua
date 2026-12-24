@@ -1,4 +1,4 @@
--- The dialog Reset defaults opens: a row for each src/settings/resetmodules module saying what it covers, with a tick
+-- The dialog Reset HUD opens: a row for each src/settings/resetmodules module saying what it covers, with a tick
 -- that starts on, buttons that tick or untick every one, and a button for each src/settings/templates template the
 -- ticked modules can go back to.
 local controls = require("src/ui/controls")

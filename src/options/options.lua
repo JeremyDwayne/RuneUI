@@ -9,11 +9,11 @@ local setup = require("src/options/setup")
 
 local options = {}
 
--- deps is what the options window's pages take and { elements = src/elements/view elements by name, stackAway for
--- src/editmode/editmode, configured(), run as the window or edit mode opens or closes, profileChanged(), run after
--- another profile is put in use, inCombat() and markMinimap(on) for src/options/setup, and optionally escape(), run
--- first on Esc and true when it took the key, typed(), how many characters wait in chat, and readItem for
--- src/options/itemindex }.
+-- deps is what src/options/context shares with the options window's pages and { elements = src/elements/view elements
+-- by name, refresh(), redrawing the HUD, configured(), run as the window or edit mode opens or closes,
+-- profileChanged(), run after another profile is put in use, inCombat() and markMinimap(on) for src/options/setup,
+-- readItem for src/options/itemindex, and optionally escape(), run first on Esc and true when it took the key, and
+-- typed(), how many characters wait in chat }.
 function options.create(root, deps)
   local saved = deps.saved
   local window, dialogs, guided
@@ -27,9 +27,9 @@ function options.create(root, deps)
     return editMode ~= nil and editMode.editing()
   end
 
-  -- Enters edit mode, in place of one already open. Its Done returns to the window when back is true, and only leaves
-  -- it otherwise.
-  local function openEditMode(back)
+  -- Enters edit mode, in place of one already open, with the element called name picked when given. Its Done returns to
+  -- the window when back is true, and only leaves it otherwise.
+  local function openEditMode(back, name)
     if editMode ~= nil then
       editMode.destroy()
     end
@@ -42,8 +42,8 @@ function options.create(root, deps)
         return (window.isOpen() and 1 or 0) + (deps.typed and deps.typed() or 0)
       end,
       view = deps.view,
-      label = function(name)
-        local group = saved.group(name) or saved.buffGroup(name)
+      label = function(element)
+        local group = saved.group(element) or saved.buffGroup(element)
         return group and group.title
       end,
       reset = dialogs.resetPositions,
@@ -61,10 +61,10 @@ function options.create(root, deps)
         deps.refresh()
       end,
       style = deps.tracker.style,
-      stackAway = deps.stackAway,
+      stackAway = deps.barAway,
       refresh = deps.refresh,
     })
-    editMode.open()
+    editMode.open(name)
   end
 
   -- Places the HUD from the saved positions and anchors, through edit mode while it is open so its overlays
@@ -116,12 +116,11 @@ function options.create(root, deps)
       end,
       profileSwitched = profileSwitched,
       confirm = dialogs.confirm,
-      resetPositions = dialogs.resetPositions,
       resetDefaults = dialogs.resetDefaults,
       -- The window covers the HUD, so it closes for edit mode, whose Done opens it again.
-      edit = function()
+      edit = function(name)
         window.close()
-        openEditMode(true)
+        openEditMode(true, name)
       end,
       guidedSetup = function()
         window.close()
@@ -238,9 +237,6 @@ function options.create(root, deps)
       switched()
       showRibbon()
     end,
-    -- Adds the right click menu's entries over the shown page's icon under the mouse to e, through
-    -- add(e, text, action, arg).
-    menuEntries = window.menuEntries,
     -- Runs each server tick.
     redrawPage = window.tick,
     -- Whether the window or edit mode is open.

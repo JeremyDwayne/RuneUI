@@ -590,15 +590,16 @@ describe("cooldowngroup", function()
     assert.are.equal(0, #wipes(g))
   end)
 
-  it("draws no wipe once the look turns it off, and one again at the look's opacity as it turns on", function()
+  it("draws no wipe while its bar turns it off, and one again at the bar's opacity as it turns on", function()
     local g = group()
     local global = { start = 1000, remaining = 1.8, length = 1.8 }
     g.update(readyTiles(2), 0, global)
-    g.setLook(samples.look({ globalSwipe = false }))
+    g.configure(savedgroups.bar({ swipe = false }))
     assert.are.equal(0, #wipes(g))
-    g.setLook(samples.look())
+    g.configure(savedgroups.bar({}))
     assert.are.same({ 2, 0.45 }, { #wipes(g), wipes(g)[1].alpha })
-    g.setLook(samples.look({ swipeOpacity = 70 }))
+    g.configure(savedgroups.bar({ swipeOpacity = 70 }))
+    g.update(readyTiles(2), 0, global)
     assert.are.same({ 0.7, 1 }, { wipes(g)[1].alpha, wipes(g)[1].runs })
   end)
 
@@ -729,33 +730,30 @@ describe("cooldowngroup", function()
       return n
     end
     assert.are.equal(2, filled(tileicon.BACKGROUND))
-    g.configure(savedgroups.bar({ size = 36, perRow = 7 }), { background = 0x445566, border = "default" })
+    g.configure(savedgroups.bar({ size = 36, perRow = 7, background = 0x445566 }))
     g.update(tiles)
     assert.are.equal(2, filled(0x445566))
   end)
 
-  it(
-    "fills and edges its tiles in the bar's own colours, or every bar's, and writes nothing on a steady tick",
-    function()
-      local g = group(36)
-      g.update(readyTiles(1))
-      local function shownRect(rgb)
-        return fake.find(function(_, d)
-          return d.rgb == rgb and d.width ~= nil and d.width >= 34 and d.height == d.width
-        end)
-      end
-      assert.is_not_nil(shownRect(tileicon.BACKGROUND))
-      local border = tileborder.new(0x112233, 1, false)
-      local settings = savedgroups.bar({ size = 36, perRow = 7, border = border })
-      g.configure(settings, { background = 0x445566, border = "default" })
-      g.update(readyTiles(1))
-      assert.are.same({ 34, 36 }, { shownRect(0x445566).width, shownRect(0x112233).width })
-      fake.writes = 0
-      g.configure(settings, { background = 0x445566, border = "default" })
-      g.update(readyTiles(1))
-      assert.are.equal(0, fake.writes)
+  it("fills and edges its tiles in the bar's own colours, and writes nothing on a steady tick", function()
+    local g = group(36)
+    g.update(readyTiles(1))
+    local function shownRect(rgb)
+      return fake.find(function(_, d)
+        return d.rgb == rgb and d.width ~= nil and d.width >= 34 and d.height == d.width
+      end)
     end
-  )
+    assert.is_not_nil(shownRect(tileicon.BACKGROUND))
+    local border = tileborder.new(0x112233, 1, false)
+    local settings = savedgroups.bar({ size = 36, perRow = 7, background = 0x445566, border = border })
+    g.configure(settings)
+    g.update(readyTiles(1))
+    assert.are.same({ 34, 36 }, { shownRect(0x445566).width, shownRect(0x112233).width })
+    fake.writes = 0
+    g.configure(settings)
+    g.update(readyTiles(1))
+    assert.are.equal(0, fake.writes)
+  end)
 
   it("gives an outside border room in the layer without moving the bar, and one icon a border of its own", function()
     local own = { border = tileborder.new(0x778899, 2, false), zoom = 100, x = 0, y = 0 }

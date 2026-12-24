@@ -3,12 +3,12 @@
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
-local form = require("src/ui/form")
 local popupwindow = require("src/ui/popupwindow")
 local profiles = require("src/settings/profiles")
 local savedappearance = require("src/settings/savedappearance")
 local setuplooks = require("src/settings/setuplooks")
 local style = require("src/settings/style")
+local swatch = require("src/ui/swatch")
 local templates = require("src/settings/templates")
 
 local setupwindow = {}
@@ -30,8 +30,8 @@ local CHOICE_H, CHOICE_STEP = 36, 42
 local NAME_X, NOTE_X = 42, 138
 local DOT = 16
 local ONE_DOT = { { id = true, label = "" } }
--- The side of a look's swatch, with its edges, and the gap between two.
-local SWATCH, SWATCH_GAP = 18, 2
+-- The side of a look's swatch, with its edges, the gap between two, and the side of the one that is picked.
+local SWATCH, SWATCH_GAP, OWN_SWATCH = 18, 2, 26
 local BUTTON_H, BUTTON_Y = 28, 332
 local TIP_H, TIP_STEP = 30, 32
 
@@ -111,7 +111,7 @@ local STEPS = {}
 -- What the HUD shows: a template, or a profile the player already has.
 STEPS[1] = function(content, ctx)
   local picks, list = ctx.picks, ctx.saved.profiles()
-  text(content, "What should your HUD show?", PAD, 10, WIDTH, 26, nil, FONTS.seconds)
+  text(content, "Choose a preset", PAD, 10, WIDTH, 26, nil, FONTS.seconds)
   local shows = {}
   local y = 46
   for _, template in ipairs(templates.LIST) do
@@ -127,7 +127,7 @@ STEPS[1] = function(content, ctx)
   -- The profile the dropdown names, which it keeps while a template is picked.
   local named = picks.profile or list.active()
   if own then
-    local show = choice(content, PAD, y, WIDTH, "A profile you have", nil, function()
+    local show = choice(content, PAD, y, WIDTH, "Existing profile", nil, function()
       ctx.pickProfile(named)
     end)
     shows[#shows + 1] = function()
@@ -156,47 +156,52 @@ STEPS[1] = function(content, ctx)
     end
     draw.set(about, "content", ctx.sampling() and SAMPLE or FIGHTING)
     draw.set(tooBig, "hidden", ctx.fits())
-    draw.set(forward, "label", picks.profile ~= nil and "Use it" or "Next")
+    draw.set(forward, "label", picks.profile ~= nil and "Use profile" or "Next")
   end
 end
 
 -- How it looks: its colours, font and text size.
 STEPS[2] = function(content, ctx)
   local picks, saved = ctx.picks, ctx.saved
-  text(content, "How should it look?", PAD, 10, WIDTH, 26, nil, FONTS.seconds)
+  text(content, "Choose a style", PAD, 10, WIDTH, 26, nil, FONTS.seconds)
   text(content, "Colours", PAD, 48, WIDTH, 20, COLOURS.accent)
   local redraw
   local popup = colourpicker.create(content, CONTENT_W, CONTENT_H, saved, function()
     redraw()
   end)
+  -- The colour the player picks for a HUD in one colour, as the popup takes it.
+  local own = {
+    label = "Colour",
+    choices = style.COLOURS,
+    get = function()
+      return picks.own
+    end,
+    rgbOf = function(value)
+      return style.barRgb("playerColour", value)
+    end,
+    set = function(value)
+      ctx.pickLook("own", value)
+    end,
+  }
   local w = (WIDTH - 10) // 2
-  local shows, swatch = {}, nil
+  local shows, showOwn = {}, nil
   for i, look in ipairs(setuplooks.LIST) do
     local x, y = PAD + (i - 1) % 2 * (w + 10), 74 + (i - 1) // 2 * CHOICE_STEP
-    local left, top = x + w - form.SWATCH - 9, y + (CHOICE_H - form.SWATCH) // 2
-    local own = {
-      choices = style.COLOURS,
-      get = function()
-        return picks.own
-      end,
-      rgbOf = function(value)
-        return style.barRgb("playerColour", value)
-      end,
-      set = function(value)
-        ctx.pickLook("own", value)
-      end,
-    }
+    local left, top = x + w - OWN_SWATCH - 9, y + (CHOICE_H - OWN_SWATCH) // 2
+    local function openOwn()
+      popup.open({ row = own }, { x = left, y = top, w = OWN_SWATCH, h = OWN_SWATCH })
+    end
     local show = choice(content, x, y, w, look.label, nil, function()
       ctx.pickLook(look.id, picks.own)
       if look.id == "own" then
-        popup.openBeside(left + form.SWATCH, top, top + form.SWATCH, own, left)
+        openOwn()
       end
     end)
     shows[i] = function()
       show(picks.look == look.id)
     end
     if look.id == "own" then
-      swatch = form.swatch(content, left, top, popup, own, true)
+      showOwn = swatch.create(content, left, top, OWN_SWATCH, OWN_SWATCH, true, openOwn)
     else
       swatches(content, x + w - 13, y, look.swatches)
     end
@@ -244,7 +249,7 @@ STEPS[2] = function(content, ctx)
     for _, show in ipairs(shows) do
       show()
     end
-    swatch.show()
+    showOwn(own, popup.isOpen())
     popup.redraw()
     fonts.show(saved.appearance().font)
     stepper.show(style.ROLES.body + saved.appearance().textStep)
@@ -255,7 +260,7 @@ end
 -- Saving it under a name, and where to find things later.
 STEPS[3] = function(content, ctx)
   local picks = ctx.picks
-  text(content, "Save it", PAD, 10, WIDTH, 26, nil, FONTS.seconds)
+  text(content, "Save the profile", PAD, 10, WIDTH, 26, nil, FONTS.seconds)
   text(content, "Name", PAD, 48, 60, 30, COLOURS.accent)
   local name = controls.inputField(content, PAD + 60, 48, 260, 30, profiles.NAME_MAX)
   draw.set(name, "content", picks.name or picks.template.name)
@@ -308,7 +313,7 @@ function setupwindow.open(parent, step, at, deps)
   -- Lets go of what a click outside it still reports to, before the window goes.
   local function release()
     if popup ~= nil then
-      popup.destroy()
+      popup.close()
       size.close()
     end
   end

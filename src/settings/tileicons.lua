@@ -54,11 +54,6 @@ function tileicons.load(saved, start, changed)
     return put(key, tileicon.withLabel(art, id, setting), same, preview)
   end
 
-  -- Puts key's icon back as it started, for most their own, whole and in place, drawn as those beside it are.
-  function icons.reset(key)
-    put(key, start[key], records[key] == start[key])
-  end
-
   -- Whether any icon is changed.
   function icons.any()
     return next(records) ~= nil

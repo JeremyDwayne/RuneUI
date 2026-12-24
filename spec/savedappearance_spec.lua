@@ -35,7 +35,6 @@ describe("savedappearance", function()
         hideTargetPanel = true,
         hideCastBar = false,
         hideBuffBars = true,
-        auraBars = true,
       },
     })
     local s = savedappearance.load(store)
@@ -45,17 +44,17 @@ describe("savedappearance", function()
       hideCastBar = false,
       hideBuffBars = true,
       hideDebuffBars = true,
-      auraBars = true,
-      globalSwipe = true,
-      swipeOpacity = 45,
+      unitFrames = true,
       playerFrame = true,
       targetFrame = true,
       cooldownBars = true,
       resourceBars = true,
       buffRows = true,
+      combatBuffs = true,
+      upkeepBuffs = true,
       playerDebuffs = true,
       targetDebuffs = true,
-      missingBuffs = true,
+      plates = true,
       nameplates = true,
       enemyNames = true,
       targetPlate = true,
@@ -86,9 +85,15 @@ describe("savedappearance", function()
       alertBorder = "default",
       alertFlash = "default",
       meterRows = 5,
-      plateFont = "noto",
-      plateTextSize = 12,
-      plateEdge = "shadow",
+      targetPlateFont = "museo",
+      targetPlateTextSize = 13,
+      targetPlateEdge = "shadow",
+      playerPlateFont = "noto",
+      playerPlateTextSize = 12,
+      playerPlateEdge = "shadow",
+      enemyPlateFont = "noto",
+      enemyPlateTextSize = 12,
+      enemyPlateEdge = "shadow",
       plateNameColour = "default",
       plateBossColour = "default",
       plateEnemyColour = "default",
@@ -101,15 +106,15 @@ describe("savedappearance", function()
       playerHealthColour = false,
       targetHealthColour = false,
       hudBorder = "rounded",
-      border = "hud",
-      lifepoints = "short",
+      playerBorder = "hud",
+      targetBorder = "hud",
+      playerLifepoints = "short",
+      targetLifepoints = "short",
       playerWidth = 250,
       playerHeight = 38,
       targetWidth = 250,
       targetHeight = 38,
       prayerHeight = 6,
-      playerPercentFirst = false,
-      targetPercentFirst = false,
       playerReversed = false,
       targetReversed = false,
       prayerColour = "default",
@@ -151,18 +156,18 @@ describe("savedappearance", function()
       font = "cinzel",
       textStep = -3,
       edge = "outlineShadow",
-      textColour = "yellow",
+      textColour = 0x00ff88,
       playerColour = 0x123456,
       targetColour = "style",
-      border = "game",
-      lifepoints = "percent",
+      playerBorder = "game",
+      targetBorder = "none",
+      playerLifepoints = "percent",
+      targetLifepoints = "percentFirst",
       playerWidth = 4000,
       playerHeight = 4,
       targetWidth = 10,
       targetHeight = 2000,
       prayerHeight = 14,
-      playerPercentFirst = true,
-      targetPercentFirst = true,
       playerReversed = true,
       targetReversed = true,
       prayerColour = 0x3a8dde,
@@ -174,9 +179,9 @@ describe("savedappearance", function()
       windowBackgroundColour = "game",
       windowOpacity = 35,
       enemyNames = false,
-      plateFont = "cinzel",
-      plateTextSize = 16,
-      plateEdge = "outline",
+      playerPlateFont = "cinzel",
+      enemyPlateTextSize = 16,
+      targetPlateEdge = "outline",
       plateNameColour = 0xabcdef,
       plateBossColour = "gold",
       plateEnemyColour = "blue",
@@ -199,20 +204,20 @@ describe("savedappearance", function()
         textColour = "plaid",
         playerColour = "teal",
         targetColour = 101 << 24,
-        border = "gold",
-        lifepoints = "all",
+        playerBorder = "gold",
+        targetLifepoints = "all",
         playerWidth = 9,
         targetHeight = 2001,
         windowFrameColour = "none",
         windowBackgroundColour = -1,
         windowOpacity = 42,
-        plateFont = "papyrus",
-        plateTextSize = 30,
+        playerPlateFont = "papyrus",
+        enemyPlateTextSize = 30,
         plateNameColour = "style",
       },
     }))
     local a = s.appearance()
-    assert.are.same({ "noto", 12, "default" }, { a.plateFont, a.plateTextSize, a.plateNameColour })
+    assert.are.same({ "noto", 12, "default" }, { a.playerPlateFont, a.enemyPlateTextSize, a.plateNameColour })
     assert.are.same({ "default", "default", 100 }, { a.windowFrameColour, a.windowBackgroundColour, a.windowOpacity })
     assert.are.same({ "museo", 0, "shadow", "auto", "default", "default", "hud", "short", 250, 38 }, {
       a.font,
@@ -221,8 +226,8 @@ describe("savedappearance", function()
       a.textColour,
       a.playerColour,
       a.targetColour,
-      a.border,
-      a.lifepoints,
+      a.playerBorder,
+      a.targetLifepoints,
       a.playerWidth,
       a.targetHeight,
     })
@@ -298,7 +303,7 @@ describe("savedappearance", function()
     )
   end)
 
-  it("saves a label's field, shows a previewed one unsaved, and puts a group's labels back", function()
+  it("saves a label's field, and shows a previewed one unsaved", function()
     local store = fakeStore()
     local s = savedappearance.load(store)
     local version = s.appearanceVersion()
@@ -310,8 +315,6 @@ describe("savedappearance", function()
     assert.are_not.equal(version, s.appearanceVersion())
     local reloaded = savedappearance.load(store).appearance().labels.playerName
     assert.are.same({ 0x123456, 9 }, { reloaded.colour, reloaded.place })
-    s.resetElementLabels(savedappearance.LABEL_GROUPS.frames)
-    assert.are.same({ "hud", 4 }, { s.appearance().labels.playerName.colour, s.appearance().labels.playerName.place })
   end)
 
   it("reads a saved hex colour and size back as whole numbers, and counts appearance changes", function()
@@ -354,17 +357,16 @@ describe("savedappearance", function()
     assert.is_false(savedappearance.load(store).appearance().hideCastBar)
   end)
 
-  it("hides the game's buff and debuff bars and draws plain aura icons until chosen otherwise", function()
+  it("hides the game's buff and debuff bars until chosen otherwise", function()
     local store = fakeStore()
     local function shown()
       local a = savedappearance.load(store).appearance()
-      return { a.hideBuffBars, a.hideDebuffBars, a.auraBars }
+      return { a.hideBuffBars, a.hideDebuffBars }
     end
-    assert.are.same({ true, true, false }, shown())
+    assert.are.same({ true, true }, shown())
     local s = savedappearance.load(store)
     s.setAppearance("hideDebuffBars", false)
-    s.setAppearance("auraBars", true)
-    assert.are.same({ true, false, true }, shown())
+    assert.are.same({ true, false }, shown())
   end)
 
   it("keeps the last five custom colours newest first, each once, across a reload", function()

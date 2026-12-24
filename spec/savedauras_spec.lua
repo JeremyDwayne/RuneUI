@@ -267,12 +267,29 @@ describe("savedauras", function()
     assert.are.same({ second, first }, savedauras.load(store).buffGroupNames())
   end)
 
+  it("copies a custom buff group with its buffs and settings, each free to change alone", function()
+    local store = fakeStore()
+    local s = savedauras.load(store)
+    local first = s.addBuffGroup()
+    s.setBuffGroup(first, "title", "Defensives and more")
+    s.setInBuffGroup(first, 14222, true)
+    s.setAuraTimer(first, "show", "bars")
+    local copy = s.duplicateBuffGroup(first)
+    s.setInBuffGroup(first, 26466, true)
+    s.setBuffGroupLabel(first, "Time", "size", 16)
+    local group = savedauras.load(store).buffGroup(copy)
+    assert.are.same(
+      { "buffs2", "Defensives and copy", { 14222 }, "bars", "hud" },
+      { copy, group.title, group.sprites, group.timers.show, group.labels.Time.size }
+    )
+  end)
+
   it("makes, renames, fills and deletes custom buff groups, keeping them across loads", function()
     local store = fakeStore()
     local s = savedauras.load(store)
     local first = s.addBuffGroup()
     local version = s.buffGroupsVersion()
-    assert.are.same({ "buffs1", "Group 1" }, { first, s.buffGroup(first).title })
+    assert.are.same({ "buffs1", "Buff bar 1" }, { first, s.buffGroup(first).title })
     assert.is_true(s.setBuffGroup(first, "title", "  Defensives up  "))
     assert.is_false(s.setBuffGroup(first, "title", "   "))
     assert.is_true(s.setInBuffGroup(first, 14222, true))
@@ -306,7 +323,7 @@ describe("savedauras", function()
       timers = { show = "bars" },
       labels = { Time = { size = 16 } },
     }, store.data.buffGroups[1])
-    assert.are.same({ id = 3, title = "Group 3", sprites = {} }, store.data.buffGroups[2])
+    assert.are.same({ id = 3, title = "Buff bar 3", sprites = {} }, store.data.buffGroups[2])
     assert.is_nil(savedbuffgroups.groupNumber("custom1"))
   end)
 

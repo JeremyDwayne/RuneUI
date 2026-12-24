@@ -111,8 +111,8 @@ function ammo.model(reads, buff, debuff)
   return model
 end
 
--- The model the ammo icon's and text's previews draw: Deathspore with 7 of its 12 stacks, under its building buff's
--- icon where the client lacks the arrows' item.
+-- The models previews draw: Deathspore with 7 of its 12 stacks, under its building buff's icon where the client lacks
+-- the arrows' item, the buff it earns at 12, and its cooldown after that.
 ammo.SAMPLE = {
   icon = ids.item(id.Obj.EGWD_BIK_CRITICAL_ARROW) or id.Sprite.BUFF_ICON_WEN_ICY_CHILL,
   name = "Deathspore arrows",
@@ -121,6 +121,13 @@ ammo.SAMPLE = {
   count = 7,
   max = 12,
 }
+ammo.SAMPLE_EARNED = setmetatable({
+  name = "Free ability",
+  short = "Free",
+  count = 12,
+  earned = { text = "7", fill = 0.8 },
+}, { __index = ammo.SAMPLE })
+ammo.SAMPLE_COOLING = setmetatable({ count = 0, cooldown = "21" }, { __index = ammo.SAMPLE })
 
 -- The model the Ammo in use tile's previews draw for a combat style: a spell for magic, else ammo.SAMPLE.
 function ammo.sample(style)

@@ -1,25 +1,27 @@
--- Pure rules for the options window's cooldown editor: where a dragged tile lands.
+-- Where an icon dragged along a bar in the options window lands. Pure.
 local util = require("src/lib/util")
 
 local editor = {}
 
--- Dropping within this fraction of a tile's width either side of its centre swaps instead of inserting.
+-- Dropping within this share of an icon's width either side of its centre swaps the two instead of inserting.
 local SWAP_ZONE = 0.1
 
--- grid: { count, step, size, perRow } in the grid's own pixels, filling rows of perRow from the top-left;
--- x, y: the cursor in the same space. In the row under y, returns { kind = "swap", index } over a tile's middle, else
--- { kind = "insert", index } before that slot.
-function editor.gridDropTarget(grid, x, y)
-  local rows = math.max(1, math.ceil(grid.count / grid.perRow))
-  local before = util.whole(clamp(y // grid.step, 0, rows - 1)) * grid.perRow
-  local index = before + 1
-  for i = index, math.min(grid.count, before + grid.perRow) do
-    local centre = (i - before - 1) * grid.step + grid.size / 2
-    if math.abs(x - centre) <= grid.size * SWAP_ZONE then
-      return { kind = "swap", index = i }
+-- boxes holds the box of each icon in order, { x, y, w, h }, in lines from the top that each start at the left, and x,
+-- y is the cursor. In the line under y, or the last one below them all, returns { kind = "swap", index } over an icon's
+-- middle, else { kind = "insert", index } before the icon at index.
+function editor.dropTarget(boxes, x, y)
+  local index, line = 1, nil
+  for i, box in ipairs(boxes) do
+    if line == nil and (y < box.y + box.h or box.y == boxes[#boxes].y) then
+      index, line = i, box.y
     end
-    if x > centre then
-      index = i + 1
+    if box.y == line then
+      local centre = box.x + box.w / 2
+      if math.abs(x - centre) <= box.w * SWAP_ZONE then
+        return { kind = "swap", index = i }
+      elseif x > centre then
+        index = i + 1
+      end
     end
   end
   return { kind = "insert", index = index }

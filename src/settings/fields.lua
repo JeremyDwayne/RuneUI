@@ -80,13 +80,12 @@ function fields.healthColour(choices)
   }
 end
 
--- A src/track/showrules rule. One that never shows is refused.
+-- A src/track/showrules rule.
 function fields.rule()
   return {
     default = showrules.read(nil),
     check = function(value)
-      local rule = type(value) == "table" and showrules.read(value)
-      return rule and rule.show ~= "never" and rule or nil
+      return type(value) == "table" and showrules.read(value) or nil
     end,
   }
 end

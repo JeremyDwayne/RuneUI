@@ -288,9 +288,9 @@ function windowskin.onFrame()
   return takeDrewOnBars()
 end
 
--- The frames the Windows page lists, every one whose alpha RuneUI does not hold elsewhere, in src/data/windowframes
--- order: { open, closed }, split by whether each window is open now. Reads each window's layer, so it runs only
--- as the page asks.
+-- The frames the Window skins page lists, every one whose alpha RuneUI does not hold elsewhere, in
+-- src/data/windowframes order: { open, closed }, split by whether each window is open now. Reads each window's layer,
+-- so it runs only as the page asks.
 function windowskin.windows()
   local split = { open = {}, closed = {} }
   for _, frame in ipairs(windowframes) do

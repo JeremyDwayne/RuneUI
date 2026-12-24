@@ -1,0 +1,99 @@
+-- The icons of a bar over its settings: src/options/iconstrip, on the Major bar with magic in hand.
+local fake = require("spec/support/fake_ui")
+local rig = require("spec/support/optionsrig")
+local samples = require("spec/support/samples")
+
+local ONE = "Changes show on every bar with this icon."
+local HINT = "Drag to reorder. Click an icon to change it."
+
+describe("icon strip", function()
+  local r, saved, before
+
+  before_each(function()
+    fake.reset()
+    r = rig.create()
+    saved = r.saved
+    before = { table.unpack(saved.keys("major", "magic")) }
+    r.window.open("cooldowns")
+    rig.frame()
+  end)
+
+  local function keys(from, to)
+    return { table.unpack(saved.keys("major", "magic"), from, to) }
+  end
+
+  it("moves an icon dropped between two others, and swaps it with one it is dropped on", function()
+    local step = rig.icons()[2].x - rig.icons()[1].x
+    rig.drag(rig.icons()[1], 2 * step + step // 2, 0)
+    assert.are.same({ before[2], before[3], before[1] }, keys(1, 3))
+    rig.drag(rig.icons()[1], 2 * step, 4)
+    assert.are.same({ before[1], before[3], before[2] }, keys(1, 3))
+    -- Let go off the strip, it stays where it was.
+    rig.drag(rig.icons()[1], 2 * step, 200)
+    assert.are.same({ before[1], before[3], before[2] }, keys(1, 3))
+  end)
+
+  it("shows the settings of the icon clicked, and the bar's on another click", function()
+    assert.is_true(rig.shows(HINT, "Icon size"))
+    rig.drag(rig.icons()[2], 0, 0)
+    assert.are.same({ true, false }, { rig.shows(ONE, "Custom name"), rig.shows("Icon size") })
+    rig.drag(rig.icons()[2], 0, 0)
+    assert.is_true(rig.shows(HINT, "Icon size"))
+  end)
+
+  it("names the icon under the mouse", function()
+    local icon = rig.icons()[2]
+    fake.hook(icon, "ONMOUSEOVER")
+    assert.is_true(rig.shows(r.deps.tracker.name(before[2])))
+    fake.hook(icon, "ONMOUSELEAVE")
+    assert.is_true(rig.shows(HINT))
+  end)
+
+  it("puts a dragged icon back on Esc, and writes nothing while one is held still", function()
+    local icon = rig.icons()[1]
+    local x, w = icon.x, icon.width
+    rig.hold(icon, 80, 0)
+    fake.writes = 0
+    rig.frame()
+    assert.are.equal(0, fake.writes)
+    rig.escape()
+    assert.are.same({ x, w, true }, { icon.x, icon.width, r.window.configuring() })
+    fake.hook(icon, "ONRELEASE")
+    assert.are.same(before, keys())
+  end)
+
+  it("shows what changed during a drag once the icon is let go", function()
+    local icon = rig.icons()[1]
+    rig.hold(icon, 80, 0)
+    saved.remove("major", "magic", before[3])
+    -- The page draws again as the worn weapon changes style.
+    r.deps.tracker.onVar("COMBATV2_MAINHAND_STYLE", nil, 8)
+    r.window.redrawPage()
+    rig.frame()
+    assert.are.equal(#before, #rig.icons())
+    rig.escape()
+    rig.frame()
+    assert.are.equal(#before - 1, #rig.icons())
+  end)
+
+  it("draws many icons smaller and in two lines, each inside the strip", function()
+    for i = 1, 60 do
+      saved.add("major", "magic", "MAGIC_K" .. i)
+    end
+    r.window.open("cooldowns")
+    rig.frame()
+    local icons, lines = rig.icons(), {}
+    assert.are.equal(60 + #before, #icons)
+    for _, icon in ipairs(icons) do
+      lines[icon.y] = true
+      assert.is_true(icon.width >= 20 and icon.x >= 10 and icon.x + icon.width <= 856)
+      assert.is_true(icon.y >= 30 and icon.y + icon.height <= 82)
+    end
+    local count = 0
+    for _ in pairs(lines) do
+      count = count + 1
+    end
+    assert.are.equal(2, count)
+    assert.is_true(samples.label("+").y == icons[#icons].y)
+  end)
+end)

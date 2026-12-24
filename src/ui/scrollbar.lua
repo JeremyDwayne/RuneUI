@@ -57,8 +57,8 @@ end
 -- by calling set. Returns { set(scroll, contentH), which shows scroll within content contentH tall and returns it
 -- kept in it, wheel(c), scrolling by the wheel over c, grip(layer, gx, gy), which builds the thumb's grab areas on
 -- layer, where the scrollbar sits at gx, gy, after everything they must sit above, follow(), run every frame,
--- cancel(), and destroy(), which frees what grip built on the screen layer, as destroying the owner's window does not
--- }.
+-- cancel(), which lets go of a held thumb and returns whether one was, and destroy(), which frees what grip built on
+-- the screen layer, as destroying the owner's window does not }.
 function scrollbar.create(parent, x, y, h, onScroll)
   local trackY = y + ARROW
   local trackH = h - 2 * ARROW
@@ -176,9 +176,10 @@ function scrollbar.create(parent, x, y, h, onScroll)
       far.follow()
     end,
     cancel = function()
-      near.cancel()
-      far.cancel()
+      local held = near.cancel()
+      held = far.cancel() or held
       far.drop()
+      return held
     end,
     destroy = function()
       far.destroy()

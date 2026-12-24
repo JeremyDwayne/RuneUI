@@ -17,24 +17,21 @@ savedammo.ELEMENTS = {
 }
 -- Where the icon's name goes.
 savedammo.NAMES = {
-  { id = "under", label = "Under the icon" },
-  { id = "beside", label = "Beside it" },
-  { id = "on", label = "On the icon" },
-  { id = "none", label = "None" },
+  { id = "on", label = "On icon" },
+  { id = "under", label = "Below icon" },
+  { id = "beside", label = "Beside icon" },
 }
 -- How the stacks show.
-savedammo.STACKS = {
-  { id = "number", label = "Number" },
-  { id = "blocks", label = "Blocks" },
-  { id = "off", label = "Off" },
-}
+savedammo.STACKS = { { id = "number", label = "Number" }, { id = "blocks", label = "Blocks" } }
 savedammo.ICON_SIZE = { min = 24, max = 80 }
+-- How much of the icon shows while its cooldown runs, a percent.
+savedammo.COOLING = { min = 0, max = 100, step = 2 }
 -- Each label of the icon and its default: on the icon, the name along the bottom, the stacks top right and the
 -- earned buff's time in the middle. The text draws in its name label's size and colour.
 savedammo.LABELS = {
-  labeldefs.new("name", "Name", 8),
-  labeldefs.new("stacks", "Stacks", 3),
-  labeldefs.new("earned", "Earned buff time", 5),
+  labeldefs.new("name", 8),
+  labeldefs.new("stacks", 3),
+  labeldefs.new("earned", 5),
 }
 local LABEL_DEFAULTS = labeldefs.defaults(savedammo.LABELS)
 
@@ -45,18 +42,18 @@ savedammo.ALIGNS = {
   { id = "right", label = "Right" },
 }
 
--- The icon's background and border read as a cooldown bar's, "all" following every bar's, its zoom, x and y as an
--- icon's on one, and cooling is how much of it shows while its cooldown runs, a percent.
+-- The icon's background and border read as a cooldown bar's, and its zoom, x and y as an icon's on one. The text's
+-- stacks can be "off", where the icon's have a label to turn off.
 local SCHEMAS = {
   icon = {
     on = fields.bool(false),
     size = fields.number(savedammo.ICON_SIZE, 45),
-    background = fields.colour({ "all" }, "all"),
-    border = tileborder.field("all"),
+    background = fields.colour({ "default" }, "default"),
+    border = tileborder.field("default"),
     zoom = fields.number(tileicon.ZOOM, 100),
     x = fields.number(tileicon.NUDGE, 0),
     y = fields.number(tileicon.NUDGE, 0),
-    cooling = fields.number({ min = 0, max = 100 }, 38),
+    cooling = fields.number(savedammo.COOLING, 38),
     name = fields.option(savedammo.NAMES, "on"),
     stacks = fields.option(savedammo.STACKS, "number"),
     short = fields.bool(true),
@@ -64,7 +61,7 @@ local SCHEMAS = {
   },
   text = {
     on = fields.bool(false),
-    stacks = fields.option(savedammo.STACKS, "number"),
+    stacks = fields.option({ "number", "blocks", "off" }, "number"),
     short = fields.bool(false),
     align = fields.option(savedammo.ALIGNS, "left"),
     rule = fields.rule(),
@@ -104,11 +101,6 @@ function savedammo.load(store)
   -- Saves one field of an element's label, or with preview shows it, and returns whether it changed, as edits.put.
   function s.setAmmoLabel(id, labelID, field, value, preview)
     return edit.put("labels", elements[id].labels[labelID], field, labels.check(field, value), preview)
-  end
-
-  function s.resetAmmoLabels(id)
-    elements[id].labels = labels.read(nil, LABEL_DEFAULTS)
-    edit.changed(id)
   end
 
   return s

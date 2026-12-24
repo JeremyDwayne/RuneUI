@@ -205,6 +205,17 @@ function editmode.create(root, deps)
     edit.panel.open(name)
   end
 
+  -- The overlay to pick the element called name by: its own, or for a stack bar that is not out on its own its group's.
+  -- Nil while that is not in use.
+  local function pickedBy(name)
+    local byName = edit.overlays.byName
+    local own, group = byName[name], byName[bardefs.GROUP]
+    if own ~= nil and own.element.inUse ~= false then
+      return own
+    end
+    return isStack(name) and group.element.inUse ~= false and group or nil
+  end
+
   -- Shows the overlay of each element in use that the overlap panel does not hide, and lets go of one gone out of
   -- use, such as a stack bar after a weapon swap, whose lock passes to its group.
   local function showOverlays()
@@ -215,8 +226,7 @@ function editmode.create(root, deps)
         edit.drag.cancel(o)
       end
       if gone and edit.locked == o then
-        local group = edit.overlays.byName[bardefs.GROUP]
-        edit.lock(isStack(name) and o ~= group and group.element.inUse ~= false and group or nil)
+        edit.lock(pickedBy(name))
       end
     end
   end
@@ -280,14 +290,19 @@ function editmode.create(root, deps)
     close = edit.pick.cancel,
   })
 
-  -- Shows edit mode, once built.
-  function mode.open()
+  local editing = true
+
+  -- Shows edit mode, once built, with the element called name picked when it is given and in use.
+  function mode.open(name)
     mode.placeAll()
     edit.toolbar.show()
     deps.changed()
+    local o = editing and pickedBy(name)
+    if o then
+      edit.lock(o)
+    end
   end
 
-  local editing = true
   function mode.editing()
     return editing
   end

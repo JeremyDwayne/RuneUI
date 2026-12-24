@@ -324,9 +324,10 @@ describe("unitframe", function()
       end) ~= nil
     end
     assert.are.same({ 0, true }, { shownSprites(elements.player), edgeShown(elements.player) })
-    view.setLook(elements, look({ border = "game" }))
+    view.setLook(elements, look({ playerBorder = "game", targetBorder = "game" }))
     assert.are.same({ 8, 8 }, { shownSprites(elements.player), shownSprites(elements.target) })
-    view.setLook(elements, look({ border = "none" }))
+    view.setLook(elements, look({ playerBorder = "game", targetBorder = "none" }))
+    assert.are.equal(8, shownSprites(elements.player))
     assert.are.same({ 0, false }, { shownSprites(elements.target), edgeShown(elements.target) })
   end)
 end)

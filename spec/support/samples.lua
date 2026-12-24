@@ -209,31 +209,6 @@ function samples.marks(bar, height)
   return { dark, light }
 end
 
--- Opens the src/options/labeltable row reading row, then presses the nth shown button labelled content, "+" or "-",
--- in its settings: the first for X, the second for Y and the third for Size.
-function samples.stepLabel(row, content, nth)
-  fake.press(row)
-  local name = samples.label(row)
-  local list = fake.parentOf(fake.parentOf(name))
-  local seen = 0
-  for _, c in ipairs(fake.created) do
-    local parent = fake.parentOf(c)
-    if fake.shown(c) and parent ~= nil and fake.parentOf(parent) == list and fake.hasHook(c, "ONBUTTONPRESSED") then
-      local found = fake.find(function(other, d)
-        return other == c and d.label == content
-      end)
-      if found ~= nil then
-        seen = seen + 1
-        if seen == (nth or 1) then
-          fake.hook(c, "ONBUTTONPRESSED", 0, 1)
-          return
-        end
-      end
-    end
-  end
-  error("no " .. content .. " in the settings of " .. row)
-end
-
 -- c's place on the page, { x, y }.
 function samples.place(c)
   local x, y = 0, 0
@@ -261,16 +236,6 @@ function samples.onRow(label, matches)
     return place(a).x < place(b).x
   end)
   return out
-end
-
--- Presses the "+" of the stepper on label's row, times times or once.
-function samples.stepUp(label, times)
-  local buttons = samples.onRow(label, function(c)
-    return fake.hasHook(c, "ONBUTTONPRESSED")
-  end)
-  for _ = 1, times or 1 do
-    fake.hook(buttons[2], "ONBUTTONPRESSED", 0, 1)
-  end
 end
 
 -- The shown label reading content, or nil.
@@ -327,22 +292,6 @@ function samples.contrast(a, b)
     return sum
   end
   return math.max(light(a), light(b)) / math.min(light(a), light(b))
-end
-
--- Whether the shown label reading content was built after a dropdown above it on its layer, and so draws over the
--- dropdown's open list.
-function samples.overList(content)
-  local under = false
-  for _, c in ipairs(fake.created) do
-    if fake.shown(c) and c.content == content then
-      return under
-    end
-    local at = samples.label(content)
-    if c.entries ~= nil and fake.shown(c) and fake.parentOf(c) == fake.parentOf(at) then
-      under = under or c.y < at.y and c.x < at.x + at.width and at.x < c.x + c.width
-    end
-  end
-  error("no label reads " .. content)
 end
 
 -- A src/lib/healthcolour value turned on, from each part's marks as { percent, colour } pairs. missing is the empty

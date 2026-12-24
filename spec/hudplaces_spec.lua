@@ -3,8 +3,10 @@
 -- they show, 10 px lower than version 1.0 moved it. The default save holds nothing, as a new install does, so it
 -- draws at the current default sizes and places.
 local fake = require("spec/support/fake_ui")
+local bardefs = require("src/settings/bardefs")
 local fakeStore = require("spec/support/fake_store")
 local frames = require("src/track/frames")
+local modules = require("src/data/modules")
 local presets = require("src/data/presets")
 local resourcebars = require("src/hud/resourcebars")
 local samples = require("spec/support/samples")
@@ -164,7 +166,7 @@ local function build(s)
   end
   view.setLook(elements, style.look(s.appearance(), "necromancy", s.bars()))
   resourcebars
-    .create({ elements = elements, saved = s })
+    .create({ elements = elements, saved = s, on = { resourceBars = true } })
     .update(frames.resources(READS, s.markers()), { style = "necromancy" })
   view.arrange(elements, s.positions(), s.anchors(), s.homes())
   return elements
@@ -217,13 +219,17 @@ describe("the HUD's places", function()
       end
       local middle = castbar()
       local out = {}
-      s.setAppearance("cooldownBars", false)
+      modules.set(s, "cooldownBars", false)
       for _, name in ipairs(s.groupNames()) do
         elements[name].conceal(nil)
       end
       out[1] = castbar()
-      s.setAppearance("resourceBars", false)
-      resourcebars.create({ elements = elements, saved = s }).update({}, { style = "necromancy" })
+      -- The other resource bars hide, as each does with its own switch.
+      for _, def in ipairs(bardefs.BARS) do
+        s.setBar(def.name, "on", def.name == "castbar")
+      end
+      local on = { resourceBars = true }
+      resourcebars.create({ elements = elements, saved = s, on = on }).update({}, { style = "necromancy" })
       out[2] = castbar()
       assert.are.same({ middle, middle }, out, dragged)
       assert.are.equal(dragged == "none", middle == 0)

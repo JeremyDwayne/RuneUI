@@ -11,7 +11,8 @@ local DEFAULTS = {
   textColour = "auto",
   playerColour = "default",
   targetColour = "default",
-  border = "hud",
+  playerBorder = "hud",
+  targetBorder = "hud",
   texture = "flat",
   playerWidth = 250,
   playerHeight = 55,
@@ -25,9 +26,15 @@ local DEFAULTS = {
   playerDebuffsText = "hud",
   targetDebuffsIcon = 26,
   targetDebuffsText = "hud",
-  plateFont = "noto",
-  plateTextSize = 12,
-  plateEdge = "shadow",
+  playerPlateFont = "noto",
+  playerPlateTextSize = 12,
+  playerPlateEdge = "shadow",
+  enemyPlateFont = "noto",
+  enemyPlateTextSize = 12,
+  enemyPlateEdge = "shadow",
+  targetPlateFont = "museo",
+  targetPlateTextSize = 13,
+  targetPlateEdge = "shadow",
   plateNameColour = "default",
   plateBossColour = "default",
   plateEnemyColour = "default",
@@ -231,42 +238,42 @@ describe("style.look", function()
     end
   )
 
-  it("dresses nameplates in the game's overhead look until each plate setting changes it", function()
-    assert.are.same(
-      {
-        family = "noto",
-        size = 12,
-        name = 0xffffff,
-        boss = 0xffff00,
-        enemy = 0xffffff,
-        outline = false,
-        shadow = true,
-        debuffs = { side = "bottom", align = "left", per = 4, size = 24 },
-      },
-      style.look(
-        appearance({
-          targetPlateSide = "bottom",
-          targetPlateAlign = "left",
-          targetPlatePer = 4,
-          targetPlateIcon = 24,
-        }),
-        nil
-      ).plates
-    )
-    local plates = style.look(
+  it("draws names over heads as the game does until a kind of name changes, each kind on its own", function()
+    local function game(rgb)
+      return { family = "noto", size = 12, outline = false, shadow = true, rgb = rgb }
+    end
+    local plates = style.look(appearance(), nil).plates
+    assert.are.same({ game(0xffffff), game(0xffffff), game(0xffff00) }, { plates.player, plates.enemy, plates.boss })
+    plates = style.look(
       appearance({
-        plateFont = "museo",
-        plateTextSize = 15,
-        plateEdge = "outline",
+        enemyPlateFont = "museo",
+        enemyPlateTextSize = 15,
+        enemyPlateEdge = "outline",
         plateNameColour = 0x123456,
         plateEnemyColour = "blue",
       }),
       "magic"
     ).plates
-    assert.are.same(
-      { "museo", 15, 0x123456, 0x3a8dde, true, false },
-      { plates.family, plates.size, plates.name, plates.enemy, plates.outline, plates.shadow }
-    )
+    local own = { family = "museo", size = 15, outline = true, shadow = false, rgb = 0x3a8dde }
+    assert.are.same({ game(0x123456), own }, { plates.player, plates.enemy })
+    own.rgb = 0xffff00
+    assert.are.same(own, plates.boss)
+  end)
+
+  it("gives the target's nameplate fonts of its own, and places its debuffs", function()
+    local target = style.look(
+      appearance({
+        targetPlateFont = "noto",
+        targetPlateTextSize = 16,
+        targetPlateSide = "bottom",
+        targetPlateAlign = "left",
+        targetPlatePer = 4,
+        targetPlateIcon = 24,
+      }),
+      nil
+    ).plates.target
+    assert.are.same({ "noto", 16, "NOTOSANS_BOLD_16" }, { target.family, target.size, target.fonts.body })
+    assert.are.same({ side = "bottom", align = "left", per = 4, size = 24 }, target.debuffs)
   end)
 
   it("picks a nameplate's font nearest its text size times its scale", function()

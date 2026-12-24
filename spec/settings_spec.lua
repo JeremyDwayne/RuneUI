@@ -28,10 +28,10 @@ describe("settings", function()
     s.resetDefaults(templates.named("Skilling"))
     local alone = s.anchors().upkeepBuffs
     assert.are.same({ "familiarPoints", "bottom", "center" }, { alone.target, alone.side, alone.align })
-    for _, part in ipairs({ "playerFrame", "cooldownBars" }) do
-      s.setAppearance(part, true)
+    for _, module in ipairs({ "unitFrames", "cooldownBars" }) do
+      s.setAppearance(module, true)
       assert.are.same(default, s.anchors().upkeepBuffs)
-      s.setAppearance(part, false)
+      s.setAppearance(module, false)
     end
     -- With the familiar's bars over the cast bar, as a profile from before they hung lowest has them, that one is last.
     s.setAnchor("familiarLife", { target = "stacks", side = "bottom", align = "center", gap = 2, offset = 0 })
@@ -225,30 +225,30 @@ describe("settings", function()
     end
   end)
 
-  it("puts each appearance field, label group and profile key under one reset module", function()
+  it("puts each appearance field, label and profile key under one reset module", function()
     local owned = {}
-    local function own(kind, names)
-      for _, name in ipairs(names or {}) do
-        name = kind .. name
-        assert.is_nil(owned[name], name)
-        owned[name] = true
-      end
+    local function own(kind, name)
+      name = kind .. " " .. name
+      assert.is_nil(owned[name], name)
+      owned[name] = true
     end
     for _, module in ipairs(resetmodules.LIST) do
-      for _, group in ipairs(module.look or {}) do
-        for field in pairs(savedappearance.FIELDS[group]) do
-          own("look ", { field })
-        end
+      for field in pairs(savedappearance.FIELDS[module.id] or {}) do
+        own("look", field)
       end
-      own("labels ", module.labels)
-      own("key ", module.keys)
+      for _, def in ipairs(savedappearance.LABELS[module.id] or {}) do
+        own("label", def.id)
+      end
+      for _, key in ipairs(module.keys or {}) do
+        own("key", key)
+      end
     end
-    local all = {}
-    for field in pairs(savedappearance.defaults()) do
+    local all, defaults = {}, savedappearance.defaults()
+    for field in pairs(defaults) do
       all["look " .. field] = field ~= "labels" or nil
     end
-    for group in pairs(savedappearance.LABEL_GROUPS) do
-      all["labels " .. group] = true
+    for id in pairs(defaults.labels) do
+      all["label " .. id] = true
     end
     for _, key in ipairs(profiles.KEYS) do
       -- The appearance goes back field by field, and how far the profile was upgraded stays.
@@ -397,7 +397,7 @@ describe("settings", function()
     s.setGroup("major", "size", 50)
     assert.are.equal(writes, store.writes)
     s.useProfile(id)
-    assert.are.same({ true, false }, { s.group("major").size ~= 50, s.appearance().targetFrame })
+    assert.are.same({ true, false }, { s.group("major").size ~= 50, s.appearance().unitFrames })
   end)
 
   it("saves what was tried over a new install's profile, and as another once a character has one", function()

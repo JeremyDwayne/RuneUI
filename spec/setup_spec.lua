@@ -1,13 +1,13 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
-local cooldowns = require("src/track/cooldowns")
+local modules = require("src/data/modules")
 local options = require("src/options/options")
+local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
 local setuplooks = require("src/settings/setuplooks")
 local setupwindow = require("src/options/setupwindow")
 local templates = require("src/settings/templates")
-local unlocks = require("src/track/unlocks")
 local view = require("src/elements/view")
 
 local SCREEN = { w = 1710, h = 1041 }
@@ -61,27 +61,20 @@ local function start(data, size)
     h.drawn = { colour = appearance.playerColour, font = appearance.font, step = appearance.textStep }
     h.drawn.meter, h.drawn.sample = appearance.meter, window.sampling()
   end
-  window = options.create(root, {
-    saved = saved,
-    tracker = cooldowns.tracker(),
-    elements = elements,
-    view = view,
-    unlocks = unlocks.create({}),
-    book = samples.book(),
-    windows = function()
-      return { open = {}, closed = {} }
-    end,
-    targetDocked = function() end,
-    inCombat = function()
-      return h.combat
-    end,
-    markMinimap = function(on)
-      h.marked = on
-    end,
-    refresh = draw,
-    configured = function() end,
-    profileChanged = draw,
-  })
+  window = options.create(
+    root,
+    rig.deps(root, saved, {
+      elements = elements,
+      inCombat = function()
+        return h.combat
+      end,
+      markMinimap = function(on)
+        h.marked = on
+      end,
+      refresh = draw,
+      profileChanged = draw,
+    })
+  )
   h.root, h.saved, h.window, h.elements = root, saved, window, elements
   h.idle = fake.live(root)
   function h.login(name)
@@ -166,7 +159,7 @@ describe("setup", function()
       local wanted = look.id == "own" and setuplooks.OWN or look.player or "default"
       assert.are.equal(wanted, after(press(look.label)).colour)
     end
-    -- Your own opened the colour popup beside it.
+    -- Custom opened the colour popup beside it.
     fake.hook(samples.chip("Gold"), "ONCLICK")
     assert.are.equal("gold", h.drawn.colour)
     esc()
@@ -194,7 +187,7 @@ describe("setup", function()
     end
     fake.press("Blue and orange")
     assert.are.same({ "blue", 0xc56a1a, 0xc8ccd2, "blue" }, colours())
-    fake.press("Your own")
+    fake.press("Custom")
     assert.are.same({ setuplooks.OWN, "default", "default", "default" }, colours())
     esc()
     fake.press("Game")
@@ -308,15 +301,15 @@ describe("setup", function()
 
   it("offers the profiles there are once a character has one, and puts the one picked in use", function()
     local h = opened()
-    assert.is_false(shows("A profile you have"))
+    assert.is_false(shows("Existing profile"))
     fake.press("Not now")
     h.saved.newProfile(templates.named("Skilling"))
     h.login("Alt")
     h.tick()
-    fake.press("A profile you have")
+    fake.press("Existing profile")
     samples.pick("Skilling")
-    assert.is_false(h.saved.appearance().targetFrame)
-    fake.press("Use it")
+    assert.is_false(modules.shows(h.saved, "targetFrame"))
+    fake.press("Use profile")
     local list = h.saved.profiles()
     assert.are.same({ "Skilling", false, false }, { list.name(list.active()), list.isNew(), shows(title(1)) })
   end)
@@ -331,8 +324,8 @@ describe("setup", function()
     h.tick()
     samples.pick("Skilling")
     fake.press("Endgame")
-    fake.press("A profile you have")
-    assert.is_false(h.saved.appearance().targetFrame)
+    fake.press("Existing profile")
+    assert.is_false(modules.shows(h.saved, "targetFrame"))
     fake.press("Not now")
     h.saved.deleteProfile(skilling)
     h.window.open()

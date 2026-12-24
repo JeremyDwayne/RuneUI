@@ -28,21 +28,27 @@ function tileicon.default(field, shape)
   return field == "border" and tileborder.HUD[shape] or tileicon.BACKGROUND
 end
 
--- The labels a cooldown bar's tiles draw, in the order its Labels tab lists them.
+-- The background or border, by field, that record, a cooldown bar's or the ammo icon's settings, gives its icons.
+function tileicon.held(record, field, shape)
+  local held = record[field]
+  return held == "default" and tileicon.default(field, shape) or held
+end
+
+-- The labels a cooldown bar's tiles draw, in the order its page lists them.
 tileicon.LABELS = {
-  labeldefs.new("buff", "Buff time", 5),
-  labeldefs.new("seconds", "Cooldown", 5),
-  labeldefs.new("keybind", "Keybind", 7),
-  labeldefs.new("count", "Charges and stacks", 3),
-  labeldefs.new("name", "Ability name", 2, false),
-  labeldefs.new("itemName", "Item name", 2),
+  labeldefs.new("buff", 5),
+  labeldefs.new("seconds", 5),
+  labeldefs.new("keybind", 7),
+  labeldefs.new("count", 3),
+  labeldefs.new("name", 2, false),
+  labeldefs.new("itemName", 2),
 }
 
--- The labels the icon of a buff or debuff draws, in the order the Buffs page lists them.
+-- The labels the icon of a buff or debuff draws, in the order the Buffs and debuffs page lists them.
 tileicon.AURA_LABELS = {
-  labeldefs.new("Time", "Time left", 5),
-  labeldefs.new("Stacks", "Stacks", 3),
-  labeldefs.new("Name", "Name on icon", 8, false),
+  labeldefs.new("Time", 5),
+  labeldefs.new("Stacks", 3),
+  labeldefs.new("Name", 8, false),
 }
 -- Every label an icon can have settings of its own for.
 local ALL_LABELS = { table.unpack(tileicon.LABELS) }
@@ -58,7 +64,9 @@ local function ownLabels(saved)
   return next(own) ~= nil and own or nil
 end
 
-local DEFAULT = { zoom = 100, x = 0, y = 0 }
+-- The record of an icon the player has not changed.
+tileicon.DEFAULT = { zoom = 100, x = 0, y = 0 }
+local DEFAULT = tileicon.DEFAULT
 local FIELDS = {
   icon = {
     check = function(value)

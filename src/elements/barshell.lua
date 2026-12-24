@@ -17,7 +17,7 @@ function barshell.create(layer, name, restyle)
   local bar = { layer = layer, bounds = { x = 0, y = 0, w = 0, h = 0 }, hidden = true, inset = 0 }
   local look, width = hudparts.DEFAULT_LOOK, nil
   -- A stack bar that waits for an item or starts off begins with no room.
-  local room = def.kind ~= "stacks" or def.needs == nil and not def.off
+  local room = def.kind ~= "stacks" or def.absent == nil and not def.off
   draw.set(layer, "hidden", true)
 
   -- With no room it is a point in its middle, so what hangs from it moves up and not sideways.

@@ -139,10 +139,11 @@ local function showSeconds(s, since)
   end
 end
 
--- name with stacks after it, as a bar with no icon shows them, cut to w pixels at points; kept until one changes.
+-- name with stacks after it, as a bar with no icon shows them, cut to w pixels at points, and left out with no room for
+-- a letter; kept until one changes.
 local function nameText(s, name, stacks, w, points)
   if draw.stale(s, name, stacks, w, points) then
-    local line = name ~= nil and labels.fit(name, w, points) or ""
+    local line = name ~= nil and w >= points and labels.fit(name, w, points) or ""
     if stacks ~= nil then
       line = line == "" and ("(" .. stacks .. ")") or (line .. " (" .. stacks .. ")")
     end
@@ -233,6 +234,7 @@ function timerlist.create(element, hover, debuffs)
         s.x, s.y, s.size = sx, sy, h
         draw.hideAll(s.all, true)
       end
+      s.w = w
       highlight.show(s, "outline", e.mark, t.icon and e.border or "none", e.width)
       if t.icon and e.flash ~= nil then
         flash.start(s, e.flash)
@@ -312,10 +314,10 @@ function timerlist.create(element, hover, debuffs)
     end
   end
 
-  -- Bar i's icon's x, y and size in the layer.
-  function list.place(i)
+  -- Bar i's box in the layer.
+  function list.box(i)
     local s = slots[i]
-    return s.x, s.y, s.size
+    return { x = s.x, y = s.y, w = s.w, h = s.size }
   end
 
   -- The rank of the entry bar i shows, or nil.

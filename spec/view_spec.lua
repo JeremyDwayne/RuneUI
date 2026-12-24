@@ -53,7 +53,7 @@ local function shownHud()
     elements.souls.show({ key = "souls", count = 2, max = 3, gold = 0 })
     elements.castbar.update(samples.asphyxiate())
     elements.major.update(tiles, 0)
-    elements.combatBuffs.update(samples.incite(10), false)
+    elements.combatBuffs.update(samples.incite(10))
   end
   tick()
   return elements, tick

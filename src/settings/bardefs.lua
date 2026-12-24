@@ -8,8 +8,9 @@ local bardefs = {}
 -- kind is "global" for the global cooldown strip, "fill" for a percent, "stacks" for blocks or "cast". rgb is its
 -- Default colour, role its text's HUD role, max the most it holds and shape its first of SHAPES, blocks when nil.
 -- style is whose weapons a stack bar starts out showing with, keep whether it starts out staying through a swap of
--- weapon or ammo, needs what it waits for, untilWorn that it is offered once its item is worn, and off that it starts
--- turned off. An ammo's bar also times the buff its stacks earn and, with cooldown, the wait to build again.
+-- weapon or ammo, absent why one that waits for something does not show without it, untilWorn that it is offered once
+-- its item is worn, and off that it starts turned off. An ammo's bar also times the buff its stacks earn and, with
+-- cooldown, the wait to build again.
 bardefs.BARS = {
   { name = "globalbar", label = "Global cooldown", kind = "global", rgb = 0xf2c66d },
   { name = "resource", label = "Adrenaline", kind = "fill", rgb = 0xffb000, role = "body" },
@@ -40,7 +41,7 @@ bardefs.BARS = {
     style = "necromancy",
     keep = false,
     max = 5,
-    needs = "Omni guard worn",
+    absent = "no Omni guard worn",
     untilWorn = true,
   },
   {
@@ -52,7 +53,7 @@ bardefs.BARS = {
     style = "necromancy",
     keep = false,
     max = 4,
-    needs = "Devourer's Guard worn",
+    absent = "no Devourer's Guard worn",
     untilWorn = true,
   },
   {
@@ -73,7 +74,7 @@ bardefs.BARS = {
     style = "melee",
     keep = true,
     max = 10,
-    needs = "Dark ice or Leng worn",
+    absent = "no Dark Ice or Leng weapon worn",
     untilWorn = true,
   },
   {
@@ -85,7 +86,7 @@ bardefs.BARS = {
     style = "ranged",
     keep = false,
     max = 7,
-    needs = "Bow worn",
+    absent = "no Bow of the Last Guardian worn",
     untilWorn = true,
   },
   {
@@ -98,7 +99,7 @@ bardefs.BARS = {
     keep = true,
     max = 100,
     shape = "bar",
-    needs = "Roar or Ode worn",
+    absent = "no Roar of Awakening or Ode to Deceit worn",
     untilWorn = true,
   },
   {
@@ -109,6 +110,7 @@ bardefs.BARS = {
     role = "small",
     style = "ranged",
     max = 12,
+    absent = "no Deathspore arrows in use",
     ammo = true,
     keep = true,
     cooldown = true,
@@ -122,6 +124,7 @@ bardefs.BARS = {
     role = "small",
     style = "ranged",
     max = 10,
+    absent = "no Wen arrows in use",
     ammo = true,
     keep = true,
     off = true,
@@ -132,7 +135,7 @@ bardefs.BARS = {
     kind = "fill",
     rgb = 0xc8281c,
     role = "small",
-    needs = "Familiar out",
+    absent = "no familiar out",
   },
   {
     name = "familiarPoints",
@@ -140,9 +143,9 @@ bardefs.BARS = {
     kind = "fill",
     rgb = 0x2f6fb0,
     role = "small",
-    needs = "Familiar out",
+    absent = "no familiar out",
   },
-  { name = "castbar", label = "Cast bar", kind = "cast", rgb = 0x2f6fb0, role = "body", needs = "While casting" },
+  { name = "castbar", label = "Cast bar", kind = "cast", rgb = 0x2f6fb0, role = "body", absent = "not casting" },
 }
 bardefs.BY_NAME = {}
 -- The stack bars' names, in the order their group first holds them, and the group's own name as an element.
@@ -155,12 +158,12 @@ for _, def in ipairs(bardefs.BARS) do
   end
 end
 
--- The labels each kind of bar draws, in the order its Labels tab lists them.
+-- The labels each kind of bar draws, in the order its page lists them.
 bardefs.LABELS = {
   global = {},
-  fill = { labeldefs.new("value", "Percent", 5) },
-  stacks = { labeldefs.new("value", "Count", 5, false) },
-  cast = { labeldefs.new("name", "Ability", 4), labeldefs.new("time", "Time left", 6) },
+  fill = { labeldefs.new("value", 5) },
+  stacks = { labeldefs.new("value", 5, false) },
+  cast = { labeldefs.new("name", 4), labeldefs.new("time", 6) },
 }
 
 -- What a whole cast's stacks and an ammo's earned buff, the changed colour and an ammo's cooldown are by default.
@@ -170,7 +173,7 @@ bardefs.CHANGED = 0xffffff
 
 bardefs.SHAPES = { { id = "blocks", label = "Blocks" }, { id = "bar", label = "Bar" } }
 bardefs.CHANGES = {
-  { id = "off", label = "Never" },
+  { id = "off", label = "Off" },
   { id = "below", label = "Below" },
   { id = "above", label = "At or above" },
 }
@@ -189,13 +192,13 @@ local HEIGHT = { globalbar = 4, resource = 14, castbar = 20, familiarLife = 10, 
 HEIGHT.ammoStacks, HEIGHT.wenStacks = 14, 14
 local STACK_HEIGHT = 10
 
--- The bars that start with the Style page's border. The rest are thin, and start with a square one.
+-- The bars that start with Global settings' border. The rest are thin, and start with a square one.
 local HUD_BORDER = { resource = true, castbar = true }
 
 -- The settings name's bar starts with: on, its showrules rule, size and colour, and what its kind adds. match is true
 -- for the adrenaline bar's width, "parent" for that of what the bar is anchored above or below, as
 -- src/elements/barfit works it out, and false for its own. border is a src/settings/style OWN_BORDERS id, texture is
--- "hud" to follow the Style page, and labels holds each of the kind's LABELS settings by id. changeWhen, changeAt and
+-- "hud" to follow Global settings, and labels holds each of the kind's LABELS settings by id. changeWhen, changeAt and
 -- changeColour turn the bar another colour below, or at or above, a percent or number of stacks. timerColour and
 -- cooldownColour are an ammo's earned buff's and its cooldown's.
 function bardefs.defaults(name)

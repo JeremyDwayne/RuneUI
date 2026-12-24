@@ -4,9 +4,9 @@
 -- one elsewhere on a strip adds a mark there. src/options/colourpicker picks the chosen mark's colour.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
-local form = require("src/ui/form")
 local healthcolour = require("src/lib/healthcolour")
 local style = require("src/settings/style")
+local swatch = require("src/ui/swatch")
 
 local healthstrip = {}
 
@@ -179,7 +179,7 @@ function healthstrip.create(parent, x, y, setting, open, hold, rechoose)
 
   function strip.show()
     local value = health.get()
-    local look, key = form.blend(setting)
+    local look, key = swatch.blend(setting)
     check.show(true)
     local marks = value[chosenPart]
     stepper.limit(healthcolour.range(value, chosenPart, chosen))
@@ -224,7 +224,7 @@ function healthstrip.create(parent, x, y, setting, open, hold, rechoose)
     elseif #marks < healthcolour.MOST then
       held.at = px
       local at = percentAt(px)
-      value, i = healthcolour.add(value, part, at, style.stopRgb(form.blend(setting)[part], at))
+      value, i = healthcolour.add(value, part, at, style.stopRgb(swatch.blend(setting)[part], at))
       chosenPart, chosen = part, i
       health.set(value, true)
       rechoose()

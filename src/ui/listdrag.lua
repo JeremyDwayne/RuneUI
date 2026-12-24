@@ -13,12 +13,12 @@ listdrag.PAD = 4
 listdrag.TEXT_X = listdrag.PAD + listdrag.GRIP + 6
 
 -- Grips for rows entries rowH tall from top on layer, x their left and w their width. deps: { count(), how many
--- movable entries open the list; first(), how many are scrolled above the first row; title(index), an entry's name
--- for the ghost; dim(row, dimmed); move(from, to), list indexes; and, optional, over(from, to) as the place it would
--- drop at changes, finish() after a drop or a cancel, and palette, { accent, border, mutedText } in place of the
--- window's }.
+-- entries come before the first after them that cannot move; fixed, optional, how many of those that open the list
+-- cannot; first(), how many are scrolled above the first row; title(index), an entry's name for the ghost; dim(row,
+-- dimmed); move(from, to), list indexes; and, optional, over(from, to) as the place it would drop at changes, finish()
+-- after a drop or a cancel, and palette, { accent, border, mutedText } in place of the window's }.
 function listdrag.create(layer, x, top, w, rowH, rows, deps)
-  local W = deps.palette or draw.WINDOW
+  local W, fixed = deps.palette or draw.WINDOW, deps.fixed or 0
   local line = draw.rect(layer, W.accent, x, 0, w, 3)
   draw.set(line, "hidden", true)
   local items = {}
@@ -27,7 +27,7 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
   -- The list index an entry dropped at layer y goes in front of, from 1 to one past the last.
   local function slotAt(y)
     local last = math.min(rows, deps.count() - deps.first())
-    local slot = math.floor(clamp((y - top) / rowH + 0.5, 0, last))
+    local slot = math.floor(clamp((y - top) / rowH + 0.5, math.max(0, fixed - deps.first()), last))
     return deps.first() + slot + 1, slot
   end
 
@@ -38,7 +38,7 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
   -- Shows item's grip while its row holds a movable entry. A held one stays, as hiding it would end the press.
   local function showGrip(item)
     local index = deps.first() + item.row
-    item.index = index <= deps.count() and index or nil
+    item.index = index > fixed and index <= deps.count() and index or nil
     if item.row ~= heldRow then
       draw.hideAll({ item.edge, item.dots }, item.index == nil)
     end
@@ -47,7 +47,6 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
   local drag = dragdrop.create(layer, 24, {
     press = function(item)
       held, heldRow = item.index, item.row
-      return held ~= nil
     end,
     ghost = function()
       return { initials = deps.title(held):sub(1, 3) }
@@ -84,11 +83,11 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
   local grips = {}
   for row = 1, rows do
     local y = top + (row - 1) * rowH + (rowH - listdrag.GRIP) // 2
-    local item = { x = x + listdrag.PAD, y = y, size = listdrag.GRIP, row = row, alpha = 0 }
-    item.edge = draw.hitArea(draw.rect(layer, W.border, item.x, y, listdrag.GRIP, listdrag.GRIP))
+    local item = { row = row, box = { x = x + listdrag.PAD, y = y, w = listdrag.GRIP, h = listdrag.GRIP } }
+    item.edge = draw.hitArea(draw.rect(layer, W.border, item.box.x, y, listdrag.GRIP, listdrag.GRIP))
     draw.set(item.edge, "alpha", 0)
     item.dots = draw.new(ui.Canvas, layer)
-    draw.pos(item.dots, item.x, y)
+    draw.pos(item.dots, item.box.x, y)
     draw.size(item.dots, listdrag.GRIP, listdrag.GRIP)
     for i = 0, 5 do
       local dx, dy = 6 + (i % 2) * 6, 3 + (i // 2) * 6
@@ -102,7 +101,7 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
   return {
     -- Each row's hit area, for a page's wheel.
     grips = grips,
-    -- Shows each grip whose row holds a movable entry.
+    -- Shows each grip whose row holds a movable entry. Run it after each change to what the rows hold.
     show = function()
       for _, item in ipairs(items) do
         showGrip(item)
@@ -110,7 +109,6 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
     end,
     follow = drag.follow,
     cancel = drag.cancel,
-    dragging = drag.dragging,
   }
 end
 

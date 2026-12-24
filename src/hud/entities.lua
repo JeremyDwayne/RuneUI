@@ -93,8 +93,7 @@ function entities.create(root, deps)
   local s = { names = names }
 
   function s.tick()
-    local appearance = saved.appearance()
-    local named = appearance.nameplates
+    local named = on.nameplates
     -- Turning the names on reads the lists on the next tick.
     relationTicks = named and relationTicks + 1 or RELATION_TICKS
     if relationTicks > RELATION_TICKS then
@@ -110,8 +109,8 @@ function entities.create(root, deps)
         names.setIgnored(ignored)
       end
     end
-    inPvp = (named or appearance.enemyNames) and adapter.playerVar("WILDY_PVP_OPTED_IN") == 1
-    if appearance.enemyNames then
+    inPvp = (named or on.enemyNames) and adapter.playerVar("WILDY_PVP_OPTED_IN") == 1
+    if on.enemyNames then
       names.setBoss(adapter.bossName())
       names.tick(adapter.selfPlace())
     else
@@ -120,9 +119,8 @@ function entities.create(root, deps)
   end
 
   function s.show(mapOpen)
-    local appearance = saved.appearance()
     local plates = not mapOpen and not inPvp
-    names.setShown(appearance.nameplates and plates, appearance.enemyNames and plates)
+    names.setShown(on.nameplates and plates, on.enemyNames and plates)
   end
 
   return s

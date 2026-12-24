@@ -12,10 +12,10 @@ local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
-local savedgroups = require("src/settings/savedgroups")
 local style = require("src/settings/style")
 local swipe = require("src/elements/swipe")
 local tilebars = require("src/elements/tilebars")
+local tileicon = require("src/settings/tileicon")
 local util = require("src/lib/util")
 local zoomicon = require("src/elements/zoomicon")
 local set = draw.set
@@ -56,7 +56,7 @@ cooldowntile.LAP = 2.4
 local LIGHT_SHARE = 0.16
 local LIGHT_PALE = 0.75
 
--- Each label's text role while it follows the Style page's size, by src/settings/tileicon LABELS id, but a buff's
+-- Each label's text role while it follows Global settings' size, by src/settings/tileicon LABELS id, but a buff's
 -- time, which follows the tile's. The seconds take the larger seconds role on a tile at least LARGE_TILE big.
 local ROLES = { seconds = "smallSeconds", keybind = "small", count = "body", name = "small", itemName = "small" }
 -- Each label's box at that size on a size pixel tile, and how far in from the tile's sides it sits; see labels.place.
@@ -106,12 +106,12 @@ local function labelStyle(id, setting, size, look)
 end
 
 -- What the tiles of a group showing display, a src/settings/savedgroups record, draw by in look: each label's
--- labelStyle by id, and the background and border from display or all, those of every bar. Also
--- returns whether a label, or the initials, needs a copy of its text on each side for its outline.
-function cooldowntile.styles(display, all, look)
+-- labelStyle by id, and its background and border. Also returns whether a label, or the initials, needs a copy of its
+-- text on each side for its outline.
+function cooldowntile.styles(display, look)
   local out = {
-    background = savedgroups.tile(display, all, "background", look.hudBorder),
-    border = savedgroups.tile(display, all, "border", look.hudBorder),
+    background = tileicon.held(display, "background", look.hudBorder),
+    border = tileicon.held(display, "border", look.hudBorder),
   }
   local edged = look.outline and style.outlineFont(look.fonts.small) == nil
   for id, setting in pairs(display.labels) do
@@ -140,14 +140,16 @@ end
 -- show, such as initials, a count and a bar, is built when first needed. edged builds labels that can take an outline,
 -- clipped an icon that can zoom, and swiped the global cooldown's wipe.
 function cooldowntile.create(layer, edged, clipped, swiped)
-  draw.refused()
-  local parts = icontile.create(layer, false, clipped)
-  parts.edged = edged
-  parts.dim = addPart(parts, rect(layer, COLOURS.border, 0, 0, 0, 0))
-  parts.swipe = swiped and addPart(parts, swipe.create(layer)) or nil
-  icontile.label(parts, "keybind", false)
-  icontile.label(parts, "seconds", false)
-  if draw.refused() then
+  local parts
+  local whole = draw.whole(function()
+    parts = icontile.create(layer, false, clipped)
+    parts.edged = edged
+    parts.dim = addPart(parts, rect(layer, COLOURS.border, 0, 0, 0, 0))
+    parts.swipe = swiped and addPart(parts, swipe.create(layer)) or nil
+    icontile.label(parts, "keybind", false)
+    icontile.label(parts, "seconds", false)
+  end)
+  if not whole then
     for _, part in ipairs(parts.all) do
       draw.drop(part)
     end
@@ -289,7 +291,7 @@ local function showSwipe(parts, model, shown)
     end
     return
   end
-  set(parts.swipe, "alpha", shown.look.globalSwipe)
+  set(parts.swipe, "alpha", shown.display.swipeOpacity / 100)
   if parts.swipeStart ~= global.start or parts.swipeLength ~= global.length then
     parts.swipeStart, parts.swipeLength = global.start, global.length
     swipe.run(parts.swipe, global.length - global.remaining + shown.since, global.length, global.still)

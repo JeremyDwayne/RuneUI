@@ -4,6 +4,7 @@
 -- set(key, table) and delete(key), so specs use a fake.
 local bardefs = require("src/settings/bardefs")
 local grows = require("src/lib/grows")
+local modules = require("src/data/modules")
 local profiles = require("src/settings/profiles")
 local resetmodules = require("src/settings/resetmodules")
 local savedammo = require("src/settings/savedammo")
@@ -107,8 +108,7 @@ function settings.load(store, windowHeight, windowWidth)
   -- Every element's anchor, with the upkeep buffs in the middle while neither the player frame they sit on nor the
   -- cooldown bars beside it are on.
   function joined.anchors()
-    local look = s.appearance()
-    return layout.anchors(not look.playerFrame and not look.cooldownBars)
+    return layout.anchors(not modules.shows(s, "playerFrame") and not modules.shows(s, "cooldownBars"))
   end
 
   -- Restores the positions and anchors a new profile starts with, around the bars in use, and the stack bars group.
@@ -170,6 +170,9 @@ function settings.load(store, windowHeight, windowWidth)
   function joined.addBuffGroup()
     return placed(auras.addBuffGroup())
   end
+  function joined.duplicateBuffGroup(name)
+    return placed(auras.duplicateBuffGroup(name))
+  end
 
   -- Deletes an added bar and its place.
   function joined.deleteGroup(name)
@@ -197,9 +200,7 @@ function settings.load(store, windowHeight, windowWidth)
     local look = savedappearance.load(made).appearance()
     for _, module in ipairs(resetmodules.LIST) do
       if chosen == nil or chosen[module.id] then
-        if module.look ~= nil then
-          s.takeAppearance(look, module.look, module.labels)
-        end
+        s.takeAppearance(look, module.id)
         resetmodules.copyKeys(module, made, own)
       end
     end

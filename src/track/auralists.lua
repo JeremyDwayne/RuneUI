@@ -1,4 +1,4 @@
--- The debuffs each debuff row tracks by default, and the Buffs page's groups. Pure: settings supplies the
+-- The debuffs each debuff row tracks by default, and the Buffs and debuffs page's groups. Pure: settings supplies the
 -- saved choices.
 local debuffs = require("src/data/debuffs")
 local editor = require("src/lib/editor")
@@ -113,7 +113,7 @@ local function filter(order, set)
   return list
 end
 
--- The Buffs page's groups, each a list of sprites in display order. categories: settings' buff rows by
+-- The Buffs and debuffs page's groups, each a list of sprites in display order. categories: settings' buff rows by
 -- tostring(sprite). choices: { target, player }, each settings' tracked choices. orders: { buffs, target,
 -- player }, each a kind's saved order, any of them nil. Returns { combat, upkeep, hidden, target = { tracked,
 -- untracked }, player = { tracked, untracked }, order = { buffs, target, player } }: a debuff kind lists every

@@ -1,15 +1,14 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
-local cooldowns = require("src/track/cooldowns")
 local draw = require("src/ui/draw")
 local layout = require("src/lib/layout")
 local options = require("src/options/options")
 local overlappanel = require("src/editmode/overlappanel")
+local rig = require("spec/support/optionsrig")
 local savedgroups = require("src/settings/savedgroups")
 local savedlayout = require("src/settings/savedlayout")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
-local unlocks = require("src/track/unlocks")
 local view = require("src/elements/view")
 
 -- An earlier profile, whose unit frames are tall enough for their own header, and the bars it holds.
@@ -64,16 +63,7 @@ local function openOptions(extra, data, typed)
   local saved = settings.load(data and fakeStore(data) or earlier())
   elements.stacks = view.stackGroup(root, saved.groupedStacks)
   view.setLook(elements, style.look(saved.appearance(), nil, saved.bars()))
-  local window = options.create(root, {
-    saved = saved,
-    tracker = cooldowns.tracker(),
-    elements = elements,
-    view = view,
-    unlocks = unlocks.create({}),
-    refresh = function() end,
-    configured = function() end,
-    typed = typed,
-  })
+  local window = options.create(root, rig.deps(root, saved, { elements = elements, typed = typed }))
   fake.fire("ContentLayerReady", { component = fake.component() })
   fake.press("Options")
   return elements, saved, window, root
@@ -168,7 +158,7 @@ local function field(label)
     return d.content == label
   end)
   return fake.find(function(c, d)
-    return d.maxLength ~= nil and fake.parentOf(c) == fake.parentOf(row) and d.y == row.y + 2
+    return d.maxLength ~= nil and fake.parentOf(c) == fake.parentOf(row) and math.abs(d.y - row.y) <= 2
   end)
 end
 
@@ -494,7 +484,7 @@ describe("edit mode", function()
       return d.content == "Defensives"
     end)))
     local custom = fake.find(function(_, d)
-      return d.content == "Group 1"
+      return d.content == "Buff bar 1"
     end)
     assert.is_false(custom ~= nil and fake.shown(custom))
   end)
@@ -990,7 +980,7 @@ describe("edit mode", function()
     saved.setAuraTimer("playerDebuffs", "width", 120)
     -- As the HUD redraws its rows.
     local function redraw()
-      debuffs.update({ { sprite = 1, text = "9", left = 9, full = 9 } }, false, saved.auraTimers("playerDebuffs"))
+      debuffs.update({ { sprite = 1, text = "9", left = 9, full = 9 } }, saved.auraTimers("playerDebuffs"))
       window.placeAll()
     end
     redraw()

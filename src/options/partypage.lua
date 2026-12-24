@@ -1,319 +1,141 @@
--- The options window's Party page: the switch for the party frames and the sidebar, and the list of group
--- sizes beside the chosen one's preview and three tabs: Settings, with its cell size, way to grow, colour and text,
--- Labels, with the table of its cells' labels, and Tags, with where a member's tags sit. Labels and Tags are built on
--- their first visit.
-local colourpicker = require("src/options/colourpicker")
-local controls = require("src/ui/controls")
-local draw = require("src/ui/draw")
-local form = require("src/ui/form")
+-- The Party frames page: a tab for each size of group, whose frames are set apart from the others'.
 local grows = require("src/lib/grows")
-local growrows = require("src/options/growrows")
-local labeltable = require("src/options/labeltable")
 local party = require("src/track/party")
+local partypreview = require("src/options/partypreview")
+local rows = require("src/options/rows")
 local savedparty = require("src/settings/savedparty")
-local sidelist = require("src/ui/sidelist")
 local style = require("src/settings/style")
-local tabs = require("src/ui/tabs")
-local tagmap = require("src/options/tagmap")
 local tagplaces = require("src/lib/tagplaces")
-local tooltip = require("src/ui/tooltip")
+local textrows = require("src/options/textrows")
 
 local partypage = {}
 
-local set = draw.set
-local rect = draw.rect
-local text = draw.windowText
-local FONTS = draw.FONTS
-local COLOURS = draw.WINDOW
-
-local LIST_W = 190
-local LIST_Y = 48
-local PAD = 14
-local DETAIL_X = LIST_W + PAD
-local PREVIEW_Y = 10
-local PREVIEW_H = 158
--- The least space kept left of and over the preview's cells.
-local PREVIEW_EDGE = 6
-local BUTTON_H = 28
-local TABS_Y = PREVIEW_Y + PREVIEW_H + 8
-local TAB_W = 140
-local TABS = {
-  { id = "settings", label = "Settings" },
-  { id = "labels", label = "Labels" },
-  { id = "tags", label = "Tags" },
-}
-local HEAD_Y = TABS_Y + BUTTON_H + 8
-local ROW_H = 34
--- The group sizes each tier covers, as the list says them, and how many members its preview has.
+local LIMITS = savedparty.TIER_RANGES
+-- The group sizes each src/track/party tier covers.
 local SIZES = { duo = "2 players", party = "3 to 5 players", large = "6 to 7 players", raid = "8 or more players" }
-local SAMPLE_SIZES = { duo = 2, party = 5, large = 7, raid = 8 }
--- The player, and the preview's group in the window's order: a leader tagged as the base tank and more, the player, a
--- member low on lifepoints with three tags, and one out of view with none among them.
-local OWN = { name = "Mirelle", lifepoints = 9372, max = 13200 }
-local MEMBERS = {
-  {
-    name = "Oakhelm",
-    lifepoints = "12042/12042",
-    rank = id.Sprite.RS3_ICON_GROUPING_SYSTEM_RANK_0,
-    tags = { party.BASE_TANK, "Bomb" },
-  },
-  { name = OWN.name, lifepoints = "9372/13200", tags = { "TL5" } },
-  { name = "Brunt", lifepoints = "2890/12000", tags = { "NT", "CPR", "PT" } },
-  { name = "Tamsin", lifepoints = "10560/12000", far = true },
-  { name = "Corvale", lifepoints = "7410/13200", tags = { "DPS" } },
-  { name = "Ysolde", lifepoints = "11200/12500" },
-  { name = "Hask", lifepoints = "6100/12000" },
-  { name = "Corwin", lifepoints = "9900/9900" },
-}
 
--- A src/track/party tracker holding the first count MEMBERS.
-local function sampleGroup(count)
-  local tracker = party.tracker()
-  tracker.read({ open = true, title = MEMBERS[1].name .. "'s group", rows = { table.unpack(MEMBERS, 1, count) } })
-  for i = 1, count do
-    local member = MEMBERS[i]
-    tracker.near(member.name, not member.far)
-    for _, tag in ipairs(member.tags or {}) do
-      tracker.toggleTag(member.name, tag)
-    end
+-- The part for one size of group, a src/track/party tier.
+local function frames(ctx, size)
+  local saved = ctx.saved
+
+  local function tier()
+    return saved.partyTiers()[size.id]
   end
-  return tracker
-end
+  local set = ctx.saves("setPartyTier", size.id)
+  local own = rows.over(function(field)
+    return tier()[field]
+  end, set)
 
--- A src/options/pageset page. deps: { saved = src/settings/settings, tracker = src/track/cooldowns tracker, view =
--- src/elements/view, refresh() redrawing the HUD }.
-function partypage.create(page, width, height, deps, state)
-  local saved = deps.saved
-  local detailW = width - DETAIL_X - PAD
-  -- The group size chosen, a src/track/party tier.
-  state.tier = state.tier or "party"
-  local redraw
-
-  local function chosen()
-    return saved.partyTiers()[state.tier]
+  local function rgbOf(value)
+    return style.barRgb("partyColour", value, ctx.style())
   end
 
-  local function changed()
-    redraw()
-    deps.refresh()
+  local function texts()
+    local appearance = saved.appearance()
+    local source = textrows.source(
+      appearance,
+      function(id)
+        return tier().labels[id]
+      end,
+      ctx.saves("setPartyLabel", size.id),
+      function(id, step)
+        return style.ROLES[style.partyRole(size.id, id)] + step
+      end
+    )
+    source.family = style.ownOr(tier().font, appearance.font)
+    source.rgb = style.textRgb(style.ownOr(tier().textColour, appearance.textColour))
+    return textrows.over(source)
   end
 
-  local popup = colourpicker.create(page, width, height, saved, function()
-    redraw()
-  end)
-
-  -- Group sizes ------------------------------------------------------------------------------------------
-
-  rect(page, COLOURS.line, LIST_W, 0, 1, height)
-  local sidebarCheck = controls.check(page, PAD, 14, 20, function(ticked)
-    saved.setSidebar("on", ticked)
-    changed()
-  end)
-  set(text(page, FONTS.body, ui.AlignMode.TOPLEFT, PAD + 30, 12, LIST_W - PAD - 34, 24), "content", "Party frames")
-
-  local entries = {}
-  for i, tier in ipairs(party.TIERS) do
-    entries[i] = sidelist.entry(page, LIST_W, 12, 12, function()
-      popup.close()
-      state.tier = tier.id
-      redraw()
-    end)
-    entries[i].group.place(0, LIST_Y + (i - 1) * sidelist.ROW_H)
+  local function tagRows()
+    return {
+      {
+        kind = "places",
+        label = "Position",
+        picker = "tags",
+        get = function()
+          return tier().tagPlace
+        end,
+        set = function(place)
+          set("tagPlace", place)
+        end,
+      },
+      own.pick("Grow direction", "tagGrow", tagplaces.grows(tier().tagPlace)),
+      own.number("Tags per line", "tagLine", LIMITS.tagLine),
+      own.number("Most tags", "tagMost", LIMITS.tagMost),
+      own.number("Text size", "tagSize", LIMITS.tagSize),
+    }
   end
 
-  -- Preview -----------------------------------------------------------------------------------------------
-
-  local stage = controls.stage(page, DETAIL_X, PREVIEW_Y, detailW, PREVIEW_H)
-  local stageW, stageH = detailW - 2, PREVIEW_H - 2
-  local preview = deps.view.partyGrid(stage, tooltip.NONE)
-  local groups = {}
-  for id, count in pairs(SAMPLE_SIZES) do
-    groups[id] = sampleGroup(count)
-  end
-
-  -- Draws the chosen tier's grid in the middle of the preview with its tags, leaving out the cells there is no room
-  -- for but the first.
-  local function showPreview()
-    local tiers = saved.partyTiers()
-    local tier = tiers[state.tier]
-    preview.setLook(style.look(saved.appearance(), deps.tracker.style(), nil, tiers))
-    local model = groups[state.tier].model(OWN, tiers)
-    local box = party.fitCells(model, tier, stageW - 2 * PREVIEW_EDGE, stageH - 2 * PREVIEW_EDGE)
-    preview.update(model)
-    draw.pos(preview.layer, (stageW - box.w) // 2 - box.x, (stageH - box.h) // 2 - box.y)
-  end
-
-  -- Tabs ------------------------------------------------------------------------------------------------
-
-  -- Makes form rows for the chosen tier's settings.
-  local tier = form.fields(function(name)
-    return chosen()[name]
-  end, function(name, value, unsaved)
-    saved.setPartyTier(state.tier, name, value, unsaved)
-    changed()
-  end)
-
-  -- The least and most a stepped setting takes.
-  local function limits(field)
-    local range = savedparty.TIER_RANGES[field]
-    return { min = range[1], max = range[2] }
-  end
-
-  -- The setting that caps a line of cells, the most columns in a row or the most rows in a column.
-  local function lineLimit()
-    return grows.BY_ID[chosen().grow].column and "rows" or "columns"
-  end
-
-  local box = { x = DETAIL_X, y = HEAD_Y, w = detailW, rowH = ROW_H }
-  -- What fills each tab's layer.
-  local BUILD = {}
-
-  function BUILD.settings(parent)
-    local raidNote
-    local columns = form.columns(parent, box, popup, {
-      { kind = "heading", label = "Cells" },
-      tier("stepper", "Width", "w", { limits = limits("w") }),
-      tier("stepper", "Height", "h", { limits = limits("h") }),
-      growrows.create(tier, "Max", { name = "grow", row = { choices = grows.WAYS } }, {
-        row = {
-          limits = limits("columns"),
+  local function sections()
+    local text = texts()
+    return {
+      layout = {
+        own.number("Width", "w", LIMITS.w),
+        own.number("Height", "h", LIMITS.h),
+        rows.grow({
+          noun = "Frames",
+          lines = grows.LINES,
           get = function()
-            return chosen()[lineLimit()]
+            return tier().grow
           end,
-          set = function(n)
-            saved.setPartyTier(state.tier, lineLimit(), n)
-            changed()
+          set = function(way)
+            set("grow", way)
           end,
-        },
-      }),
-      tier("check", "Show my frame", "showSelf"),
-      tier("colour", "Colour", "colour", {
-        choices = style.BAR_COLOURS,
-        rgbOf = function(value)
-          return style.barRgb("partyColour", value, deps.tracker.style())
-        end,
-        health = tier(nil, nil, "healthColour"),
-      }),
-      tier("dropdown", "Border", "border", { choices = style.OWN_BORDERS }),
-      {
-        kind = "foot",
-        build = function(y)
-          local copy = "Copy look and labels to every size"
-          controls.askButton(parent, copy, "Click to copy", DETAIL_X, y + 10, 310, BUTTON_H, function()
-            popup.close()
-            saved.copyPartyLook(state.tier)
-            changed()
-          end)
-        end,
+          per = function(column)
+            local field = column and "rows" or "columns"
+            return own.number(nil, field, LIMITS[field])
+          end,
+        }),
       },
-    }, {
-      { kind = "heading", label = "Text" },
-      tier("dropdown", "Font", "font", { choices = style.OWN_FONTS }),
-      tier("dropdown", "Text edge", "edge", { choices = style.OWN_EDGES }),
-      tier("dropdown", "Text colour", "textColour", { choices = style.OWN_TEXT_COLOURS }),
-      tier("dropdown", "Lifepoints", "lifepoints", { choices = party.LIFEPOINTS }),
-      {
-        kind = "foot",
-        build = function(y)
-          local columnW = form.columnW(detailW)
-          local x = DETAIL_X + detailW - columnW
-          raidNote = text(parent, FONTS.small, ui.AlignMode.TOPLEFT, x, y + 6, columnW, 32)
-          set(
-            raidNote,
-            "content",
-            "Raid cells show no health. Its label and Lifepoints apply to the cells over the game's group window."
-          )
-        end,
+      style = {
+        own.healthColour("Lifepoints colour", "colour", "healthColour", style.BAR_COLOURS, rgbOf),
+        own.pick("Border style", "border", style.OWN_BORDERS),
       },
-    })
-    return function()
-      columns.show()
-      set(raidNote, "hidden", state.tier ~= "raid")
-    end
-  end
-
-  function BUILD.labels(parent)
-    return labeltable.create(parent, DETAIL_X, HEAD_Y, detailW, party.LABELS, {
-      popup = popup,
-      saved = saved,
-      changed = changed,
-      get = function(labelID)
-        return chosen().labels[labelID]
-      end,
-      set = function(...)
-        return saved.setPartyLabel(state.tier, ...)
-      end,
-      points = function(labelID, step)
-        return style.ROLES[style.partyRole(state.tier, labelID)] + step
-      end,
-      family = function()
-        return chosen().font
-      end,
-      hudRgb = function()
-        local own = chosen().textColour
-        return own == "hud" and labeltable.hudRgb(saved) or style.find(style.TEXT_COLOURS, own).rgb
-      end,
-      reset = function()
-        saved.resetPartyLabels(state.tier)
-      end,
-    }).show
-  end
-
-  -- Where a member's tags sit, beside which way they grow, how many share a line and show, and their text size.
-  function BUILD.tags(parent)
-    local place = tier(nil, "Place", "tagPlace")
-    local showMap = tagmap.create(parent, DETAIL_X, HEAD_Y, form.columnW(detailW), place.get, place.set)
-    local columns = form.columns(parent, box, popup, {}, {
-      tier("options", "Grows", "tagGrow", {
-        optionW = 116,
-        gap = 6,
-        choices = { { id = "row" }, { id = "column" } },
-        labels = function()
-          return tagplaces.growLabels(chosen().tagPlace)
-        end,
-      }),
-      tier("stepper", "Tags before a new line", "tagLine", { limits = limits("tagLine") }),
-      tier("stepper", "Most shown, then +1", "tagMost", { limits = limits("tagMost") }),
-      tier("stepper", "Tag text size", "tagSize", { limits = limits("tagSize") }),
-    })
-    return function()
-      showMap()
-      columns.show()
-    end
-  end
-
-  local showTab = tabs.create(
-    page,
-    { x = DETAIL_X, y = TABS_Y, w = TAB_W },
-    width,
-    height,
-    TABS,
-    state,
-    BUILD,
-    function()
-      popup.close()
-      redraw()
-    end
-  )
-
-  function redraw()
-    sidebarCheck.show(saved.sidebar().on)
-    for i, t in ipairs(party.TIERS) do
-      entries[i].show(t.label, SIZES[t.id], t.id == state.tier)
-    end
-    showTab()
-    showPreview()
-    popup.redraw()
+      text = {
+        own.pick("Font", "font", style.OWN_FONTS),
+        own.pick("Font outline", "edge", style.OWN_EDGES),
+        own.colour("Text colour", "textColour", style.OWN_TEXT_COLOURS, function(value)
+          return (style.textRgb(style.ownOr(value, saved.appearance().textColour)))
+        end),
+        text.tick("Name text", "name"),
+        text.pick("Lifepoints text", "number", party.LIFEPOINTS, function()
+          return tier().lifepoints
+        end, function(format)
+          set("lifepoints", format)
+        end),
+        size.id == "raid"
+          and { kind = "help", label = "Over the game's group window. Raid frames show no lifepoints." },
+        { kind = "more", label = "Role tags", gear = tagRows },
+      },
+      visibility = { own.tick("Show self", "showSelf") },
+    }
   end
 
   return {
-    open = redraw,
-    restyle = redraw,
-    closePopups = popup.close,
-    popupOpen = popup.isOpen,
-    follow = popup.follow,
-    destroy = popup.destroy,
+    id = size.id,
+    label = size.label,
+    group = "group sizes",
+    element = "party",
+    enable = ctx.switch("Enable frames", "party"),
+    waits = function()
+      local players = ctx.groupSize()
+      if players == nil then
+        return "not in a group"
+      end
+      return party.tier(players) ~= size.id and "group of " .. players or nil
+    end,
+    preview = partypreview.create,
+    sections = sections,
   }
+end
+
+function partypage.create(ctx)
+  local tabs = {}
+  for i, size in ipairs(party.TIERS) do
+    tabs[i] = { id = size.id, label = size.label, note = SIZES[size.id], parts = { frames(ctx, size) } }
+  end
+  return { id = "party", label = "Party frames", switch = ctx.switch("Party frames", "party"), tabs = tabs }
 end
 
 return partypage

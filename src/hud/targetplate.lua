@@ -52,15 +52,16 @@ function targetplate.create(root, deps)
   local live, name = false, nil
   local model = { hidden = true }
   local shape = { show = "icons" }
+  -- look is a src/settings/style look's plates.
   local look, points, height
-  -- Where the icons go, as a look's plates.debuffs says, and how far from the bar, clear of a border outside them.
+  -- Where the icons go, as the look's target.debuffs says, and how far from the bar, clear of a border outside them.
   local spot
   local gap = ICON_GAP
 
   -- name as the bar shows it: a boss by its short name while the look asks, as src/hud/nameplates does, or where its
   -- own does not fit nameW, and cut where that does not either.
   local function fitted(nameW)
-    if not look.plates.shortNames and labels.cut(name, nameW, points) == name then
+    if not look.shortNames and labels.cut(name, nameW, points) == name then
       return name
     end
     return labels.cut(bossnames.short(name), nameW, points)
@@ -73,7 +74,8 @@ function targetplate.create(root, deps)
     model.hidden = not live
     if live then
       model.id, model.fill = target.id, target.fill
-      model.valueText = frames.lifepointsText(look.plates.health, target.lifepoints, target.percent, target.max)
+      local format = look.target.health
+      model.valueText = frames.lifepointsText(format, target.lifepoints, target.percent, target.max)
       model.name = fitted(bar.fit(target.id, model.valueText))
     else
       set(layer, "hidden", true)
@@ -85,33 +87,35 @@ function targetplate.create(root, deps)
   end
 
   -- Shows src/track/auras models of the target's debuffs as the Target debuffs row draws them, but always as icons, of
-  -- the look's own size and place. timers is that row's src/settings/timerbars record, and bars draws each one's time
-  -- under it.
-  function p.debuffs(models, bars, timers)
-    shape.background, shape.border = timers.background, timers.border
+  -- the look's own size and place. timers is that row's src/settings/timerbars record.
+  function p.debuffs(models, timers)
+    shape.background, shape.border, shape.iconBar = timers.background, timers.border, timers.iconBar
     shape.alertBorder, shape.alertFlash = timers.alertBorder, timers.alertFlash
     gap = ICON_GAP + icontile.reach(timerbars.tile(timers, "border", true), spot.size, true)
-    icons.update(live and models or NONE, bars, shape)
+    icons.update(live and models or NONE, shape)
   end
 
-  -- Takes a src/settings/style look: the target frame's colours, with the labels at their own places on this bar.
+  -- Takes a src/settings/style look: the target frame's colours in the nameplate's own font, with the labels at their
+  -- own places on this bar.
   function p.setLook(newLook)
-    if newLook == look then
+    if newLook.plates == look then
       return
     end
-    look = newLook
-    spot = look.plates.debuffs
+    look = newLook.plates
+    local text = look.target
+    spot = text.debuffs
     shape.iconGrow, shape.iconsPer = BESIDE[spot.side] or RUNS[spot.align] .. STACKS[spot.side], spot.per
     local own, iconLook = {}, {}
-    for field, value in pairs(look) do
+    for field, value in pairs(newLook) do
       own[field], iconLook[field] = value, value
     end
     iconLook.auras = { targetDebuffs = { size = spot.size } }
-    own.border, own.labels = "rounded", hudparts.DEFAULT_LOOK.labels
+    own.fonts, own.family, own.step = text.fonts, text.family, text.step
+    own.outline, own.shadow, own.labels = text.outline, text.shadow, hudparts.DEFAULT_LOOK.labels
     points = labels.points(own.labels.targetName, own, "body")
     height = points + TEXT_ROOM
     local percentW = math.ceil(points * PERCENT_SHARE)
-    own.frames = { target = { width = targetplate.W, height = height, value = percentW } }
+    own.frames = { target = { width = targetplate.W, height = height, value = percentW, border = "rounded" } }
     bar.setLook(own)
     icons.setLook(iconLook)
   end

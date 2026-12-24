@@ -34,7 +34,7 @@ setuplooks.LIST = {
     prayer = PALE,
     party = "style",
   },
-  { id = "own", label = "Your own", swatches = {} },
+  { id = "own", label = "Custom", swatches = {} },
 }
 
 -- Gives saved, src/settings/settings, the look id, with own as the player frame's colour under "own".

@@ -1,0 +1,85 @@
+-- What a single page of the options window does and the others do not.
+local fake = require("spec/support/fake_ui")
+local rig = require("spec/support/optionsrig")
+
+describe("one page of the options", function()
+  local docked
+
+  before_each(function()
+    fake.reset()
+    docked = false
+  end)
+
+  -- Options with the window open on the page called id.
+  local function open(id, changes)
+    changes = changes or {}
+    changes.targetDocked = function()
+      return docked
+    end
+    local r = rig.create(changes)
+    r.window.open(id)
+    rig.frame()
+    return r, r.saved
+  end
+
+  it("gives a window an opacity of its own from + Add window, and takes it away with its mark", function()
+    local _, saved = open("windows")
+    saved.setAppearance("windowOpacity", 70)
+    rig.press("All windows")
+    rig.press("+ Add window")
+    rig.press("Add")
+    assert.are.equal(70, saved.windowOpacities().CHAT_WINDOW)
+    rig.escape()
+    assert.are.same({ true, false }, { rig.shows("Public chat", "Background opacity"), rig.shows("Frame colour") })
+    -- The sample window over it has the name in its title too.
+    rig.press("Public chat", 2)
+    rig.mark("Public chat", 1)
+    assert.is_nil(saved.windowOpacities().CHAT_WINDOW)
+    assert.is_true(rig.shows("All windows", "Frame colour"))
+  end)
+
+  it("says how to dock the game's target panel, or to move it off the target once it is", function()
+    local r = open("plates")
+    local function says(words)
+      return fake.find(function(_, d)
+        return d.content and d.content:find(words, 1, true) == 1
+      end) ~= nil
+    end
+    assert.are.same({ true, true }, { rig.shows("Undocked"), says("To put it over your target") })
+    docked = true
+    r.window.redrawPage()
+    rig.frame()
+    assert.are.same({ true, true }, { rig.shows("Docked"), says("To move it off your target") })
+  end)
+
+  it("counts the enemies hidden by a right click, and shows them all again", function()
+    local r, saved = open("plates")
+    saved.setNpcHidden("Goblin", true)
+    saved.setNpcHidden("Cow", true)
+    r.window.redrawPage()
+    rig.press("Enemies")
+    rig.press("Show 2 hidden")
+    assert.are.equal(0, saved.hiddenNpcCount())
+    assert.is_false(rig.shows("Hidden enemies"))
+  end)
+
+  it("lists the stack bars by combat style, and one for an item only once the player has worn it", function()
+    local _, saved = open("bars")
+    rig.press("Stack bars")
+    rig.press("Residual souls")
+    assert.are.same({ true, false }, { rig.shows("Necromancy", "Ranged", "Melee"), rig.shows("Magic") })
+    rig.escape()
+    saved.seeBar("corruption")
+    rig.press("Residual souls")
+    assert.is_true(rig.shows("Magic", "Essence Corruption"))
+  end)
+
+  it("shows a bar as wide as it draws, and keeps a width set there as its own", function()
+    local r, saved = open("bars")
+    saved.setBar("castbar", "match", true)
+    rig.press("Cast bar")
+    local drawn = r.deps.elements.castbar.width()
+    fake.press("+")
+    assert.are.same({ false, drawn + 1 }, { saved.bars().castbar.match, saved.bars().castbar.width })
+  end)
+end)

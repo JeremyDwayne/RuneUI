@@ -2,6 +2,7 @@
 -- with src/settings/savedbuffgroups' functions among its own. Pure: reads and writes go through a store with get(key)
 -- and set(key, table), so specs use a fake.
 local aurarows = require("src/data/aurarows")
+local buffstyle = require("src/track/buffstyle")
 local edits = require("src/settings/edits")
 local families = require("src/data/families")
 local fields = require("src/settings/fields")
@@ -221,7 +222,8 @@ function savedauras.load(store)
   local s = savedbuffgroups.load(store)
 
   -- { [tostring(sprite)] = "combat" | "upkeep" | "hidden" | "removed" }: the aura row each buff icon seen so far
-  -- joins, or removed for one taken off Hidden, which stays off the HUD and the Buffs page until tracked again.
+  -- joins, or removed for one taken off Hidden, which stays off the HUD and the Buffs and debuffs page until tracked
+  -- again.
   function s.auras()
     return auras
   end
@@ -265,7 +267,7 @@ function savedauras.load(store)
     store.set(TRACKED_KEYS[kind], tracked[kind])
   end
 
-  -- { buffs, target, player }: each kind's icons in the order sorted on the Buffs page.
+  -- { buffs, target, player }: each kind's icons in the order sorted on the Buffs and debuffs page.
   function s.orders()
     return orders
   end
@@ -375,6 +377,17 @@ function savedauras.load(store)
   -- The bar colour picked for the buff under sprite, 0xRRGGBB, or nil for none. Read only.
   function s.auraColour(sprite)
     return colourOf(colourKey(sprite))
+  end
+
+  -- The colour of a buff's timer bar on a bar whose src/settings/timerbars colourBy is by: the buff's own, or by combat
+  -- style its style's, else nil for the bar's. entry is the key a custom group holds it by, when not its sprite.
+  function s.auraBarColour(sprite, by, entry)
+    local own = s.auraColour(entry or sprite)
+    if own ~= nil or by ~= "style" then
+      return own
+    end
+    local styleID = buffstyle.of(sprite, s.auraRule(savedauras.kindOf(entry or sprite)))
+    return styleID and s.styleColour(styleID)
   end
 
   -- Saves the bar colour of the buff under sprite, nil for the row's, or with preview shows it until the next save

@@ -7,9 +7,9 @@ local showrules = require("src/track/showrules")
 
 local ammouse = {}
 
--- deps: { saved = src/settings/settings, on = whether each src/data/modules module is on, elements = the HUD's elements
--- by name, tracker = a src/track/cooldowns tracker, buffs = a src/track/auras tracker, holdsAmmo(style, hands) =
--- whether a cooldown bar shows the Ammo in use tile, state = main.lua's { sample } }.
+-- deps: { saved = src/settings/settings, on = the src/data/modules table main.lua refills, elements = the HUD's
+-- elements by name, tracker = a src/track/cooldowns tracker, buffs = a src/track/auras tracker, holdsAmmo(style, hands)
+-- = whether a cooldown bar shows the Ammo in use tile, state = main.lua's { sample } }.
 function ammouse.create(deps)
   local saved, on, tracker, buffs = deps.saved, deps.on, deps.tracker, deps.buffs
   -- The vars that change the ammo or spell in use with no change of worn items: the quiver's active slot, the last
@@ -28,11 +28,16 @@ function ammouse.create(deps)
     return on.resourceBars and (saved.bars().ammoStacks.on or saved.bars().wenStacks.on)
   end
 
+  -- Whether the ammo icon or the ammo text, whose settings those are, is on.
+  local function elementOn(settings)
+    return on.cooldownBars and settings.on
+  end
+
   -- Whether anything on the HUD shows the ammo in use or its stacks.
   function a.shown()
-    local shown = saved.ammo()
-    return shown.icon.on
-      or shown.text.on
+    local ammos = saved.ammo()
+    return elementOn(ammos.icon)
+      or elementOn(ammos.text)
       or on.cooldownBars and deps.holdsAmmo(tracker.style(), adapter.hands())
       or barOn()
   end
@@ -63,8 +68,8 @@ function ammouse.create(deps)
     local moved = false
     for _, def in ipairs(savedammo.ELEMENTS) do
       local settings = saved.ammo()[def.id]
-      local shows = rules.configuring or showrules.passes(settings.rule, rules)
-      moved = deps.elements[def.element].update(a.model, settings, shows, saved.tileColours()) or moved
+      local shows = showrules.passes(settings.rule, rules)
+      moved = deps.elements[def.element].update(a.model, settings, elementOn(settings), shows) or moved
     end
     return moved
   end

@@ -1,352 +1,383 @@
--- Settings as a list of rows: each a shaded row with its label and, at its right end, a control that shows the row's
--- value and saves a change. The options window's pages describe their settings as rows and draw them here.
-local colour = require("src/lib/colour")
+-- Settings as rows down a column: each a shaded line with its name at the left and, at the right, a control that shows
+-- its value and saves a change. src/options/rows says what a row holds. A row with more behind it has a gear, which
+-- opens a popup of further rows.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
-local styling = require("src/settings/style")
+local labels = require("src/settings/labels")
+local marks = require("src/ui/marks")
+local placepicker = require("src/ui/placepicker")
+local showrules = require("src/track/showrules")
+local swatch = require("src/ui/swatch")
+local util = require("src/lib/util")
 
 local form = {}
 
-local CONTROL_H = 28
-local CHECK = 20
--- The space between a row's edge and its label or control.
-form.PAD = 14
-local PAD = form.PAD
--- The width of a dropdown and of a colour's box.
-local BOX_W = 150
--- The side of the square of colour in a colour's box, and its gap from the colour's name.
-local SQUARE, NAME_GAP = 16, 8
+local W = draw.WINDOW
+local LEFT = ui.AlignMode.TOPLEFT
+-- The space at a row's ends, beside its name, and between its gear and its control.
+local PAD, GAP, GEAR_GAP = 8, 6, 2
+local CONTROL_H, CHECK, GEAR = 26, 18, 24
 form.HEAD_H = 24
-local HEAD_H = form.HEAD_H
--- The gap over a heading under rows.
-local HEAD_GAP = 4
-local COLUMN_GAP = 14
-
-local function nothing() end
--- The view of a page that does not scroll. One that does passes its own: wheel(c) scrolls it by the wheel over c,
--- lands(y, h) says whether the h pixels from y on parent show, edge(part) takes a { y, h, clip(clipped) } to clip
--- while it reaches past the view, and moved() runs after such parts moved.
-form.STILL = {
-  wheel = nothing,
-  lands = function()
-    return true
-  end,
-  edge = nothing,
-  moved = nothing,
+-- The space over a heading that comes under rows.
+form.HEAD_GAP = 6
+-- The least width of a select list or a colour's box, and what a list takes besides its text.
+local BOX_W, LIST_PAD = 110, 30
+local BUTTON_PAD, FIELD_W = 20, 150
+-- A combat style's toggle and swatch, and the gaps between them.
+local TOGGLE_GAP, SWATCH_W, SWATCH_H, SWATCH_GAP = 3, 20, 22, 2
+local BODY, ROW = draw.POINTS.body, draw.POINTS.row
+local STYLE_ICONS = {
+  necromancy = id.Sprite.SKILL_ICON_NECROMANCY_24PX,
+  magic = id.Sprite.SKILL_ICON_MAGIC_24PX,
+  ranged = id.Sprite.SKILL_ICON_RANGED_24PX,
+  melee = id.Sprite.SKILL_ICON_ATTACK_24PX,
+  defensive = id.Sprite.HITMARK_ICON_SKILL_DEFENCE,
 }
 
--- A colour setting's src/settings/style healthLook while its colour changes with health, and a key that changes with
--- it, or nil and "". setting.health is { get(), set(value, unsaved) } for a src/lib/healthcolour value, or nil for a
--- colour that never changes with health.
-function form.blend(setting)
-  local look = setting.health and styling.healthLook(setting.health.get(), setting.rgbOf)
-  if not look then
-    return nil, ""
-  end
-  local key = {}
-  for _, stops in ipairs({ look.left, look.missing }) do
-    for _, stop in ipairs(stops) do
-      key[#key + 1] = stop.at .. ":" .. stop.rgb
-    end
-    key[#key + 1] = "/"
-  end
-  return look, table.concat(key, " ")
-end
-
--- What a colour setting's box calls value: its summary() when it gives one, a named colour's label, or its hex, with a
--- see-through colour as its opacity.
-function form.colourName(setting, value)
-  local summary = setting.summary and setting.summary()
-  if summary then
-    return summary
-  end
-  local id = colour.split(value)
-  local choice = type(id) == "string" and styling.find(setting.choices, id)
-  local opacity = colour.opacity(setting.rgbOf(value))
-  if opacity < 100 and (not choice or id ~= value) then
-    return (choice and "Style " or "") .. opacity .. "%"
-  end
-  return choice and choice.label or styling.formatHex(value)
-end
-
--- A colour setting's box at left, top on parent, setting.boxW or BOX_W wide: a square of the colour, then its name in
--- the rest, or with plain the square alone, form.SWATCH across. A click opens popup, the page's
--- src/options/colourpicker, on setting. Returns { show(), edge }: show draws the setting's value, a colour that
--- changes with health as "By health" with the health left's colours over the missing health's, with a white edge while
--- the popup is open on it, and edge is the box that takes the click.
-form.SWATCH = 26
-function form.swatch(parent, left, top, popup, setting, plain)
-  local W = draw.WINDOW
-  local w, h = plain and form.SWATCH or setting.boxW or BOX_W, plain and form.SWATCH or CONTROL_H
-  local side = plain and form.SWATCH - 4 or SQUARE
-  local inset = (h - side) // 2
-  local edge = draw.hitArea(draw.rect(parent, W.bronze, left, top, w, h))
-  local name
-  if not plain then
-    draw.rect(parent, W.border, left + 1, top + 1, w - 2, h - 2)
-    draw.rect(parent, W.text, left + inset - 1, top + inset - 1, side + 2, side + 2)
-    local nameX = inset + side + NAME_GAP
-    name = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, left + nameX, top, w - nameX - inset, h)
-  end
-  local fill = draw.new(ui.Canvas, parent)
-  draw.pos(fill, left + inset, top + inset)
-  draw.size(fill, side, side)
-  local drawn = nil
-  local function show()
-    local value = setting.get()
-    draw.set(edge, "rgb", popup.shows(setting) and W.ring or W.bronze)
-    local look, key = form.blend(setting)
-    key = setting.rgbOf(value) .. key
-    if key ~= drawn then
-      drawn = key
-      fill:Clear()
-      if look ~= nil then
-        local half = side // 2
-        draw.addBlend(fill, 0, 0, side, half, look.left)
-        draw.addBlend(fill, 0, half, side, half, look.missing)
-      else
-        draw.addSwatch(fill, 0, 0, side, side, setting.rgbOf(value))
-      end
-    end
-    if name ~= nil then
-      draw.set(name, "content", look and "By health" or form.colourName(setting, value))
+-- The rows of list, as src/lib/util flat takes it, that would change something.
+function form.live(list)
+  local rows = {}
+  for _, row in ipairs(util.flat(list)) do
+    if not row.idle then
+      rows[#rows + 1] = row
     end
   end
-  draw.on(edge, "ONCLICK", function()
-    popup.openBeside(left + w, top, top + h, setting, left)
-    show()
-  end)
-  return { show = show, edge = edge }
+  return rows
 end
 
--- The width of each of two columns across w.
-function form.columnW(w)
-  return (w - COLUMN_GAP) // 2
+-- What a form is built by: all that shows in row but its value.
+local function shape(row)
+  local parts = { row.kind, row.label, row.text or "", row.empty or "", row.picker or "", row.gear and "gear" or "" }
+  for _, choice in ipairs(row.kind == "pick" and row.choices or {}) do
+    parts[#parts + 1] = choice.label
+  end
+  return table.concat(parts, "\n")
 end
 
--- What builds each kind of row's control on parent. at is { y, h, right, top }: the row's top and height, its
--- control's right end and the top of one CONTROL_H tall. Each returns show(value), and fade(faded) where the kind
--- fades.
+-- The icon of a combat style, or of Defensive, side pixels square at x, y on parent.
+local function styleIcon(parent, style, x, y, side)
+  local icon = draw.new(ui.Sprite, parent)
+  draw.pos(icon, x, y)
+  draw.size(icon, side, side)
+  if STYLE_ICONS[style] ~= nil then
+    draw.icon(icon, STYLE_ICONS[style])
+  end
+  return icon
+end
+
+-- How each kind of row draws its control: h its height, w(row) its width, and build(parent, x, y, w, cell, popups),
+-- which builds it and returns show(value) and, for one with a field, close(), run before it is destroyed. cell.row is
+-- the row it shows at the time. opens marks a list that opens over the rows under it.
 local KINDS = {}
 
-function KINDS.check(parent, at, row, view)
-  local check = controls.check(parent, at.right - CHECK, at.y + (at.h - CHECK) // 2, CHECK, row.set)
-  view.wheel(check.check)
-  return check.show, check.fade
-end
-
--- limits: { min, max }, step, 1 when nil, and drawn(n), as controls.stepper takes it.
-function KINDS.stepper(parent, at, row, view)
-  local limits, left = row.limits, at.right - controls.STEPPER_W
-  local stepper = controls.stepper(parent, left, at.top, limits.min, limits.max, row.step or 1, row.set, nil, row.drawn)
-  for _, c in ipairs({ stepper.field, stepper.buttons[1], stepper.buttons[2] }) do
-    view.wheel(c)
+-- What the longest label of choices takes at points beside pad, and no less than BOX_W.
+local function boxWidth(choices, points, pad)
+  local w = BOX_W
+  for _, choice in ipairs(choices) do
+    w = math.max(w, labels.windowWidth(choice.label, points) + pad)
   end
-  view.edge({ y = stepper.fieldY, h = stepper.fieldH, clip = stepper.clip })
-  return stepper.show, stepper.fade
+  return w
 end
 
--- choices: { id, label } each, and boxW, BOX_W when nil. A list cannot tell where on it a click landed, so it hides
--- unless its whole row is in view.
-function KINDS.dropdown(parent, at, row, view)
-  local boxW = row.boxW or BOX_W
-  local dropdown = controls.choices(parent, at.right - boxW, at.top, boxW, CONTROL_H, row.choices, row.set)
-  view.edge({
-    y = at.y,
-    h = at.h,
-    clip = function(clipped)
-      draw.set(dropdown.list, "hidden", clipped)
+KINDS.tick = {
+  h = CHECK,
+  w = function()
+    return CHECK
+  end,
+  build = function(parent, x, y, _, cell)
+    return controls.check(parent, x, y, CHECK, function(ticked)
+      cell.row.set(ticked)
+    end).show
+  end,
+}
+
+KINDS.number = {
+  h = CONTROL_H,
+  w = function()
+    return controls.STEPPER_W
+  end,
+  build = function(parent, x, y, w, cell)
+    local limits = cell.row.limits
+    local stepper = controls.stepper(parent, x, y, limits.min, limits.max, limits.step or 1, function(n)
+      cell.row.set(n)
+    end, w, cell.row.drawn and function(n)
+      return cell.row.drawn(n)
+    end)
+    return function(n)
+      stepper.limit(cell.row.limits.min, cell.row.limits.max)
+      stepper.show(n)
     end,
-  })
-  return dropdown.show, dropdown.fade
-end
+      stepper.close
+  end,
+}
 
--- A button boxW wide, BOX_W when nil, that reads get() and runs set() on a click.
-function KINDS.button(parent, at, row, view)
-  local boxW = row.boxW or BOX_W
-  local button = controls.button(parent, "", at.right - boxW, at.top, boxW, CONTROL_H, "dark", function(_, cy)
-    if view.lands(at.top + cy, 1) then
-      row.set()
+KINDS.pick = {
+  h = CONTROL_H,
+  opens = true,
+  w = function(row)
+    return boxWidth(row.choices, BODY, LIST_PAD)
+  end,
+  build = function(parent, x, y, w, cell)
+    return controls.choices(parent, x, y, w, CONTROL_H, cell.row.choices, function(id)
+      cell.row.set(id)
+    end).show
+  end,
+}
+
+KINDS.colour = {
+  h = CONTROL_H,
+  w = function(row)
+    return boxWidth(row.summaries or row.choices, ROW, swatch.PAD)
+  end,
+  build = function(parent, x, y, w, cell, popups)
+    local show = swatch.create(parent, x, y, w, CONTROL_H, false, function()
+      popups.colour(cell, x, y, w, CONTROL_H)
+    end)
+    return function()
+      show(cell.row, popups.shows(cell))
     end
-  end)
-  view.wheel(button.bg)
-  return function(label)
-    draw.set(button.label, "content", label)
-  end
-end
+  end,
+}
 
--- Text the player cannot change, which get() gives.
-function KINDS.status(parent, at)
-  local t = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.BOTTOMRIGHT, at.right - BOX_W, at.y, BOX_W, at.h)
-  return function(content)
-    draw.set(t, "content", content)
-  end
-end
-
--- choices: { id, label } each, a button side by side, optionW and gap, a button's width and the space between two,
--- and labels() giving every button's label in place of the choices' own, for labels that change.
-function KINDS.options(parent, at, row, view)
-  local group, options = controls.optionGroup(parent), {}
-  for i, choice in ipairs(row.choices) do
-    local left = at.right - (#row.choices - i + 1) * (row.optionW + row.gap) + row.gap
-    options[i] = controls.option(parent, choice.label or "", left, at.top, row.optionW, CONTROL_H, function(_, cy)
-      if view.lands(at.top + cy, 1) then
-        row.set(choice.id)
+-- A small box for each of the row's gear() colours, with the icon of the combat style it is for.
+KINDS.swatches = {
+  h = SWATCH_H,
+  w = function(row)
+    return #row.gear() * (SWATCH_W + SWATCH_GAP) - SWATCH_GAP
+  end,
+  build = function(parent, x, y, _, cell, popups)
+    local cells, shows = {}, {}
+    for i, row in ipairs(cell.row.gear()) do
+      local left = x + (i - 1) * (SWATCH_W + SWATCH_GAP)
+      cells[i] = { row = row }
+      shows[i] = swatch.create(parent, left, y, SWATCH_W, SWATCH_H, true, function()
+        popups.colour(cells[i], left, y, SWATCH_W, SWATCH_H)
+      end)
+      styleIcon(parent, row.style, left + 2, y + 3, 16)
+    end
+    return function()
+      for i, row in ipairs(cell.row.gear()) do
+        cells[i].row = row
+        shows[i](row, popups.shows(cells[i]))
       end
-    end, group)
-    view.wheel(options[i].bg)
-  end
-  return function(id)
-    local labels = row.labels ~= nil and { row.labels() } or {}
-    for i, choice in ipairs(row.choices) do
-      draw.set(options[i].label, "content", labels[i] or choice.label)
-      controls.showOption(options[i], choice.id == id)
     end
-  end
-end
+  end,
+}
 
--- The row is the popup's setting: choices, get, rgbOf and set, health for one that can change with health, border for a
--- border's, and summary() for what its box says in place of the colour's name. boxW is its box's width, BOX_W when nil.
-function KINDS.colour(parent, at, row, view, popup)
-  local swatch = form.swatch(parent, at.right - (row.boxW or BOX_W), at.top, popup, row)
-  view.wheel(swatch.edge)
-  return swatch.show
-end
+-- A toggle for each combat style of the src/track/showrules rule that is the row's value.
+KINDS.styles = {
+  h = CONTROL_H,
+  w = function()
+    return #showrules.STYLES * (CONTROL_H + TOGGLE_GAP) - TOGGLE_GAP
+  end,
+  build = function(parent, x, y, _, cell)
+    local toggles = {}
+    for i, style in ipairs(showrules.STYLES) do
+      local left = x + (i - 1) * (CONTROL_H + TOGGLE_GAP)
+      local edge = draw.hitArea(draw.rect(parent, W.bronze, left, y, CONTROL_H, CONTROL_H))
+      local face = draw.rect(parent, W.border, left + 1, y + 1, CONTROL_H - 2, CONTROL_H - 2)
+      local icon = styleIcon(parent, style, left + 1, y + 1, CONTROL_H - 2)
+      draw.on(edge, "ONCLICK", function()
+        local rule = cell.row.get()
+        cell.row.set(showrules.withStyle(rule, style, not showrules.hasStyle(rule, style)))
+      end)
+      toggles[style] = { edge = edge, face = face, icon = icon }
+    end
+    return function(rule)
+      for style, toggle in pairs(toggles) do
+        local on = showrules.hasStyle(rule, style)
+        controls.paintChosen(toggle.edge, toggle.face, on, W.border, W.bronze)
+        draw.set(toggle.icon, "alpha", on and 1 or 0.35)
+      end
+    end
+  end,
+}
 
--- rows without the false ones, and with each list among them opened out.
-local function flat(rows, out)
-  out = out or {}
+KINDS.button = {
+  h = CONTROL_H,
+  w = function(row)
+    return labels.windowWidth(row.text, ROW) + BUTTON_PAD
+  end,
+  build = function(parent, x, y, w, cell)
+    local button = controls.button(parent, cell.row.text, x, y, w, CONTROL_H, "dark", function()
+      cell.row.press()
+    end)
+    draw.set(button.label, "font", draw.FONTS.row)
+  end,
+}
+
+-- Where a text or tags sit. The row's picker is a src/ui/placepicker one.
+KINDS.places = {
+  h = placepicker.size("tags"),
+  w = function(row)
+    return placepicker.size(row.picker)
+  end,
+  build = function(parent, x, y, _, cell)
+    return placepicker.create(parent, x, y, cell.row.picker, function(place)
+      cell.row.set(place)
+    end)
+  end,
+}
+
+-- A field for typed text of up to max characters, reading empty while there is none. What is typed is saved as it is
+-- typed, and stays in the field as typed.
+KINDS.field = {
+  h = CONTROL_H,
+  w = function()
+    return FIELD_W
+  end,
+  build = function(parent, x, y, w, cell)
+    local field = controls.inputField(parent, x, y, w, CONTROL_H, cell.row.max)
+    draw.set(field, "emptyText", cell.row.empty)
+    local known, closed = nil, false
+    controls.onEdit(field, function(_, reason, typed)
+      if reason == ui.InputFieldActionResult.CONTENT_CHANGE and not closed then
+        cell.row.set(typed)
+        known = cell.row.get()
+      end
+    end)
+    return function(value)
+      if value ~= known then
+        known = value
+        draw.set(field, "content", value)
+      end
+    end, function()
+      closed = true
+    end
+  end,
+}
+
+-- Words the player cannot change.
+KINDS.note = {
+  h = CONTROL_H,
+  w = function(row)
+    return labels.windowWidth(row.text, ROW)
+  end,
+  build = function(parent, x, y, w, cell)
+    draw.set(draw.windowText(parent, draw.FONTS.row, LEFT, x, y, w, CONTROL_H), "content", cell.row.text)
+  end,
+}
+
+-- The heights of the rows taller than the rest: a place picker's, and a help row's, which is two lines of small text.
+local TALL = { places = placepicker.size("tags") + 6, help = 36 }
+
+-- How tall rows, with no headings among them, draw with most of them rowH tall.
+function form.height(rows, rowH)
+  local h = 0
   for _, row in ipairs(rows) do
-    if row and #row > 0 then
-      flat(row, out)
-    elseif row then
-      out[#out + 1] = row
-    end
+    h = h + (TALL[row.kind] or rowH)
   end
-  return out
+  return h
 end
 
--- Draws rows down a column on parent. box: { x, y, w, rowH }, popup: the page's src/options/colourpicker, view:
--- form.STILL when nil. Returns { h, show() }. A false row is left out and a list of rows is opened out.
---
--- A row is { kind, label, get, set, faded } and what its kind takes. label is its text or a function giving it, get()
--- its value, set(value, unsaved) saves one or only shows it, and faded() says whether its setting has no effect. Its
--- control sits inset px in from the row's right end, 0 when nil, and beside is another row's control on its line. kind
--- is a KINDS name, nil for a label alone, "heading", "skip" for the room of count rows another form fills, or "foot",
--- whose build(y) builds what sits under the rows, which end at y, before their dropdowns, so an open list covers it.
-function form.create(parent, box, popup, rows, view)
-  view = view or form.STILL
-  local x, w, rowH = box.x, box.w, box.rowH
-  local shows, dropdowns = {}, {}
-  local y, count = box.y, 0
+-- Whether the gear of row shows: it has rows behind it, and its text or its look is not off.
+local function hasGear(row, value)
+  return value ~= false and value ~= "off" and #form.live(row.gear()) > 0
+end
 
-  local function text(content, tx, ty, tw, th)
-    local t = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, tx, ty, tw, th)
+-- Draws rows, a form.live list, down parent from x, y, w wide, each rowH tall. A row of kind "heading" is a heading,
+-- "help" its label alone in small text, and "more" a gear alone. popups, as src/options/rowpopups at gives it, opens
+-- what is behind a gear or a colour, and found, optional, is the id or label of a row to mark. Returns { fits(rows),
+-- show(rows), close() }: fits says whether rows look as those built do but for their values, show draws such rows, and
+-- close is run before the form is destroyed.
+function form.create(parent, x, y, w, rowH, rows, popups, found)
+  local cells, opening, closes = {}, {}, {}
+  local top, shaded = y, false
+
+  local function text(content, font, ty, h)
+    local t = draw.windowText(parent, font, LEFT, x + PAD, ty, w - 2 * PAD, h)
     draw.set(t, "content", content)
     return t
   end
 
-  local function build(row, at)
-    local show, fade = KINDS[row.kind](parent, at, row, view, popup)
-    shows[#shows + 1] = function()
-      show(row.get())
-      if row.faded ~= nil then
-        fade(row.faded())
+  -- Builds the control of cell, whose row is h tall from ty, and its gear.
+  local function addControl(cell, ty, h)
+    local row, kind = cell.row, KINDS[cell.row.kind]
+    local right, room = x + w - PAD, w - 2 * PAD - labels.windowWidth(row.label, ROW) - GAP
+    local geared = row.gear ~= nil and row.kind ~= "colour" and row.kind ~= "swatches"
+    if kind ~= nil then
+      local controlW = math.min(kind.w(row), room - (geared and GEAR + GEAR_GAP or 0))
+      right = right - controlW
+      local function build()
+        cell.show, closes[#closes + 1] = kind.build(parent, right, ty + (h - kind.h) // 2, controlW, cell, popups)
       end
-    end
-  end
-
-  local function addRow(row)
-    count = count + 1
-    draw.rect(parent, count % 2 == 1 and draw.WINDOW.row or draw.WINDOW.rowAlt, x, y, w, rowH)
-    local changes = type(row.label) == "function"
-    local label = text(changes and "" or row.label, x + PAD, y, w - 2 * PAD, rowH)
-    if changes then
-      shows[#shows + 1] = function()
-        draw.set(label, "content", row.label())
-      end
-    end
-    local control = row.kind ~= nil and row
-    while control do
-      local at = { y = y, h = rowH, right = x + w - PAD - (control.inset or 0), top = y + (rowH - CONTROL_H) // 2 }
-      if control.kind == "dropdown" then
-        dropdowns[#dropdowns + 1] = { control, at }
+      if kind.opens then
+        opening[#opening + 1] = build
       else
-        build(control, at)
+        build()
       end
-      control = control.beside
+      right = right - GEAR_GAP
     end
-    y = y + rowH
+    if geared then
+      local left, gearY = right - GEAR, ty + (h - GEAR) // 2
+      cell.gear = marks.button(parent, "gear", left, gearY, GEAR, W.accent, function()
+        popups.gear(cell, left, gearY, GEAR, GEAR)
+      end)
+    end
   end
 
-  for _, row in ipairs(flat(rows)) do
+  for i, row in ipairs(rows) do
+    local cell = { row = row, shape = shape(row) }
+    cells[i] = cell
     if row.kind == "heading" then
-      y = y > box.y and y + HEAD_GAP or y
-      draw.set(text(row.label, x, y, w, HEAD_H), "rgb", draw.WINDOW.accent)
-      y, count = y + HEAD_H, 0
-    elseif row.kind == "skip" then
-      y, count = y + row.count * rowH, count + row.count
-    elseif row.kind == "foot" then
-      row.build(y)
+      top, shaded = top > y and top + form.HEAD_GAP or top, false
+      draw.set(text(row.label, draw.FONTS.body, top, form.HEAD_H), "rgb", W.accent)
+      top = top + form.HEAD_H
     else
-      addRow(row)
+      local h, marked = TALL[row.kind] or rowH, found ~= nil and (row.id or row.label) == found
+      if marked then
+        draw.rect(parent, W.accent, x, top, w, h)
+        draw.rect(parent, W.pick, x + 1, top + 1, w - 2, h - 2)
+      else
+        draw.rect(parent, shaded and W.rowAlt or W.row, x, top, w, h)
+      end
+      text(row.label, row.kind == "help" and draw.FONTS.small or draw.FONTS.row, top, h)
+      if row.kind ~= "help" then
+        addControl(cell, top, h)
+      end
+      top, shaded = top + h, not shaded
     end
   end
   -- The lowest first, so each list opens over the rows under it.
-  for i = #dropdowns, 1, -1 do
-    build(table.unpack(dropdowns[i]))
+  for i = #opening, 1, -1 do
+    opening[i]()
   end
-  return {
-    h = y - box.y,
-    show = function()
-      for _, show in ipairs(shows) do
-        show()
+
+  local built = {}
+
+  function built.fits(others)
+    if #others ~= #cells then
+      return false
+    end
+    for i, cell in ipairs(cells) do
+      if shape(others[i]) ~= cell.shape then
+        return false
       end
-    end,
-  }
-end
-
--- Two forms side by side across box, with view and popup as form.create takes them. Returns { left, right, show() }:
--- the two forms and the redraw of both.
-function form.columns(parent, box, popup, left, right, view)
-  local columnW = form.columnW(box.w)
-  local function column(x, rows)
-    return form.create(parent, { x = x, y = box.y, w = columnW, rowH = box.rowH }, popup, rows, view)
-  end
-  local both = { left = column(box.x, left), right = column(box.x + columnW + COLUMN_GAP, right) }
-  function both.show()
-    both.left.show()
-    both.right.show()
-  end
-  return both
-end
-
--- Returns field(kind, label, name, row), which makes a row for one field of a record, out of row, what its kind
--- takes: get(name) gives a field's value and set(name, value, unsaved) saves it. row's own get or set stands in for
--- either.
-function form.fields(get, set)
-  return function(kind, label, name, row)
-    row = row or {}
-    row.kind, row.label = kind, label
-    row.get = row.get or function()
-      return get(name)
     end
-    row.set = row.set or function(value, unsaved)
-      set(name, value, unsaved)
-    end
-    return row
+    return true
   end
-end
 
--- form.fields over the appearance of saved, src/settings/settings, which runs changed() after each change.
-function form.appearance(saved, changed)
-  return form.fields(function(name)
-    return saved.appearance()[name]
-  end, function(name, value, unsaved)
-    if saved.setAppearance(name, value, unsaved) then
-      changed()
+  function built.show(others)
+    for i, cell in ipairs(cells) do
+      cell.row = others[i]
+      local value = cell.row.get and cell.row.get()
+      if cell.show ~= nil then
+        cell.show(value)
+      end
+      if cell.gear ~= nil then
+        cell.gear.hide(not hasGear(cell.row, value))
+      end
     end
-  end)
+  end
+
+  function built.close()
+    for _, close in ipairs(closes) do
+      close()
+    end
+  end
+
+  built.show(rows)
+  return built
 end
 
 return form

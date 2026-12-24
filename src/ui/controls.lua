@@ -17,8 +17,6 @@ local FILLS = {
   dark = { draw.WINDOW.button, draw.WINDOW.buttonHover, edge = draw.WINDOW.bronze, text = draw.WINDOW.text },
 }
 
-local STAGE_FILL = 0x3c4a40
-
 -- A flat button with a centred label that lightens on hover. fill names a FILLS entry, plain when nil. An edged
 -- fill draws a 1px edge inside the button's box. onClick takes the click's x and y inside the button. Returns
 -- { bg, label, group }: bg is the hit area, and group, a draw.group of every part, moves and hides the button.
@@ -43,51 +41,6 @@ function controls.button(parent, label, x, y, w, h, fill, onClick)
     onClick(cx, cy)
   end)
   return { bg = bg, label = t, group = group }
-end
-
--- Puts back the label of the button waiting for its second click, or nil while none is.
-local putBack = nil
-
--- Forgets the first click on an askButton. Run as the player leaves the page, tab or entry it acts on.
-function controls.forgetAsk()
-  if putBack ~= nil then
-    putBack()
-    putBack = nil
-  end
-end
-
--- A dark button that acts on a second click: the first changes its label to asking, until controls.forgetAsk or a
--- click on another. lands(cy), when given, says whether a click cy down it counts. Returns the controls.button.
-function controls.askButton(parent, label, asking, x, y, w, h, onClick, lands)
-  local button
-  local function reset()
-    draw.set(button.label, "content", label)
-  end
-  button = controls.button(parent, label, x, y, w, h, "dark", function(_, cy)
-    if lands ~= nil and not lands(cy) then
-      return
-    end
-    local asked = putBack == reset
-    controls.forgetAsk()
-    if asked then
-      onClick()
-    else
-      putBack = reset
-      draw.set(button.label, "content", asking)
-    end
-  end)
-  return button
-end
-
--- The framed strip a page previews on, w by h at x, y on parent. Returns the layer inside its frame, whose size is 2
--- less each way.
-function controls.stage(parent, x, y, w, h)
-  draw.rect(parent, draw.WINDOW.line, x, y, w, h)
-  local stage = draw.new(ui.Layer, parent)
-  draw.pos(stage, x + 1, y + 1)
-  draw.size(stage, w - 2, h - 2)
-  draw.rect(stage, STAGE_FILL, 0, 0, w - 2, h - 2)
-  return stage
 end
 
 -- A w by h text field at x, y taking up to maxLength characters, drawn with the plain input style, or the search
@@ -133,15 +86,18 @@ local function solidEntries(list)
 end
 
 -- A controls.dropdown of choices, { id, label } each, that never change. onPick(id) runs when the player picks another.
--- Returns { list, show(id), fade(faded) }: show picks id, writing only when it is another, and fade dims it while its
--- setting has no effect.
+-- Returns { list, show(id) }: show picks id, writing only when the list shows another.
 function controls.choices(parent, x, y, w, h, choices, onPick)
-  local dropdown = controls.dropdown(parent, x, y, w, h, onPick)
   local entries = {}
   for i, choice in ipairs(choices) do
     entries[i] = { id = choice.id, name = choice.label }
   end
-  local shown = nil
+  -- The id the list shows. Until its first show that is none, not even nil, which a choice can have.
+  local shown = entries
+  local dropdown = controls.dropdown(parent, x, y, w, h, function(id)
+    shown = id
+    onPick(id)
+  end)
   return {
     list = dropdown.list,
     show = function(id)
@@ -149,9 +105,6 @@ function controls.choices(parent, x, y, w, h, choices, onPick)
         shown = id
         dropdown.show(entries, id)
       end
-    end,
-    fade = function(faded)
-      draw.set(dropdown.list, "alpha", faded and controls.FADED or 1)
     end,
   }
 end
@@ -198,37 +151,23 @@ end
 -- A typed whole number from low to high in steps of step in a w by h field at x, y. A keystroke leaving a number in
 -- range on a step calls onChoose(n); Enter, Esc or focus loss calls it with a typed number other than the one shown,
 -- rounded to a step and clamped, then shows the chosen value again, so the field never keeps text it did not take.
--- Half typed text goes as another control redraws the page.
--- Returns { field, show(n, text), clip(clipped), limit(low, high), close() }: show reads text in place of n, clip
--- blanks the field while clipped, limit gives another range, and close, for a field about to go, drops late reports.
+-- Half typed text goes as another control redraws the page. Returns { field, show(n), limit(low, high), close() }:
+-- limit gives another range, and close, for a field about to go, drops late reports.
 function controls.numberField(parent, x, y, w, h, low, high, onChoose, step)
   local field = controls.inputField(parent, x, y, w, h, math.max(#tostring(low), #tostring(high)))
   local number = { field = field }
   local shown
-  local clipped, closed = false, false
   -- Whether the field holds typing not yet entered, a number it reported is being saved, and its next report is of
   -- typing it has dropped, as the client reports the focus loss after the click that caused it.
   local typing, choosing, dropped = false, false, false
+  local closed = false
 
-  local function showText()
-    draw.set(field, "content", clipped and "" or shown)
-  end
-
-  function number.show(n, text)
-    shown = text or tostring(n)
+  function number.show(n)
+    shown = tostring(n)
     if typing and not choosing then
       typing, dropped = false, true
     end
-    showText()
-  end
-
-  function number.clip(c)
-    if c ~= clipped then
-      clipped = c
-      if shown ~= nil then
-        showText()
-      end
-    end
+    draw.set(field, "content", shown)
   end
 
   function number.limit(from, to)
@@ -259,7 +198,7 @@ function controls.numberField(parent, x, y, w, h, low, high, onChoose, step)
     end
     dropped = false
     if shown ~= nil then
-      showText()
+      draw.set(field, "content", shown)
     end
   end)
   return number
@@ -322,8 +261,7 @@ end
 
 -- The game's check box, size by size at x, y on parent. onToggle(ticked) runs when the player ticks or unticks
 -- it, with the state the press reports: the box's value can still read its old state inside the hook. Returns
--- { check, show(ticked), fade(faded) }: show ticks it or not, writing only when that changes, and fade dims it
--- while its setting has no effect.
+-- { check, show(ticked) }: show ticks it or not, writing only when that changes.
 function controls.check(parent, x, y, size, onToggle)
   local check = styled(draw.new(ui.Check, parent), "CHECKBOX_DEFAULT")
   draw.pos(check, x, y)
@@ -346,9 +284,6 @@ function controls.check(parent, x, y, size, onToggle)
         check.value = ticked
       end
     end,
-    fade = function(faded)
-      draw.set(check, "alpha", faded and controls.FADED or 1)
-    end,
   }
 end
 
@@ -368,22 +303,21 @@ function controls.tickRow(parent, label, y, w, onToggle)
   return controls.check(parent, w - TICK_PAD - TICK_SIDE, y + (rowH - TICK_SIDE) // 2, TICK_SIDE, onToggle)
 end
 
--- The width of a controls.stepper, and the height of its buttons.
-controls.STEPPER_W = 124
-local STEPPER_H = 28
-local STEPPER_FIELD_H = 24
+-- The width of a controls.stepper, a button's width, their height and the gap beside its field.
+controls.STEPPER_W = 98
+local STEP_W, STEPPER_H, STEP_GAP = 24, 26, 3
 -- Alpha of a control whose setting has no effect at the moment.
 controls.FADED = 0.45
 
 -- A "- number +" stepper at x, y on parent, w wide, controls.STEPPER_W when nil: a numberField between two game
--- buttons that move the number by step from low to high. save(n) takes each new one. Returns { show(n, text),
--- fade(faded), clip(clipped), limit(low, high), close(), field, fieldY, fieldH, buttons }: show puts n, or text when
--- given, in the field, fade dims it all while its setting has no effect, clip, limit and close are the numberField's,
--- and fieldY is the field's top on parent. drawn(n), optional, says what n draws as: the buttons pass over the numbers
--- that draw as the one shown does, and one with no other left its way is dimmed and does nothing.
+-- buttons that move the number by step from low to high. save(n) takes each new one. Returns { show(n), fade(faded),
+-- limit(low, high), close() }: show puts n in the field, fade dims it all while its setting has no effect, and limit
+-- and close are the numberField's. drawn(n), optional, says what n draws as: the buttons pass over the numbers that
+-- draw as the one shown does, and one with no other left its way is dimmed and does nothing.
 function controls.stepper(parent, x, y, low, high, step, save, w, drawn)
   w = w or controls.STEPPER_W
-  local field = controls.numberField(parent, x + 32, y + 2, w - 68, STEPPER_FIELD_H, low, high, save, step)
+  local fieldX, fieldW = x + STEP_W + STEP_GAP, w - 2 * (STEP_W + STEP_GAP)
+  local field = controls.numberField(parent, fieldX, y + 1, fieldW, STEPPER_H - 2, low, high, save, step)
   local shown, dimmed = low, false
   -- The number a button that steps by delta moves to, the one shown when it has none.
   local function toward(delta)
@@ -404,8 +338,8 @@ function controls.stepper(parent, x, y, low, high, step, save, w, drawn)
       end
     end
   end
-  local minus = controls.gameButton(parent, "-", x, y, STEPPER_H, STEPPER_H, move(-step))
-  local plus = controls.gameButton(parent, "+", x + w - STEPPER_H, y, STEPPER_H, STEPPER_H, move(step))
+  local minus = controls.gameButton(parent, "-", x, y, STEP_W, STEPPER_H, move(-step))
+  local plus = controls.gameButton(parent, "+", x + w - STEP_W, y, STEP_W, STEPPER_H, move(step))
   local function paint()
     for button, delta in pairs({ [minus] = -step, [plus] = step }) do
       local stuck = drawn ~= nil and toward(delta) == shown
@@ -414,84 +348,19 @@ function controls.stepper(parent, x, y, low, high, step, save, w, drawn)
     draw.set(field.field, "alpha", dimmed and controls.FADED or 1)
   end
   return {
-    field = field.field,
-    clip = field.clip,
     close = field.close,
     limit = function(from, to)
       low, high = from, to
       field.limit(from, to)
     end,
-    fieldY = y + 2,
-    fieldH = STEPPER_FIELD_H,
-    buttons = { minus, plus },
-    show = function(n, text)
+    show = function(n)
       shown = n
-      field.show(n, text)
+      field.show(n)
       paint()
     end,
     fade = function(faded)
       dimmed = faded
       paint()
-    end,
-  }
-end
-
--- The side of a controls.places picker's cell, the gap between two, and the side of the whole picker.
-local PLACE_CELL = 10
-local PLACE_GAP = 2
-controls.PLACES_W = 3 * PLACE_CELL + 2 * PLACE_GAP
--- The cell that stands for the icon while the places round it are picked.
-local ICON_FACE = 0x8f8674
-
--- A picker of nine places on an element at x, y on parent, controls.PLACES_W square, or smaller with cells cell
--- pixels wide: three rows of three cells on one canvas, hollow but for the chosen one, dark gold with a gold edge and
--- dot. onPick(place) takes the place clicked, 1 to 9 across then down from the top left. Returns { show(place, still,
--- outside), hit }: show hides the picker for nil, and with still shows a place that cannot be picked, filled plain.
--- With outside the middle stands for the icon, stone and never picked, and the rest for the places round it. hit is the
--- area that takes the click.
-function controls.places(parent, x, y, onPick, cell)
-  cell = cell or PLACE_CELL
-  local W, step = draw.WINDOW, cell + PLACE_GAP
-  local side = 3 * step - PLACE_GAP
-  local canvas = draw.new(ui.Canvas, parent)
-  draw.pos(canvas, x, y)
-  draw.size(canvas, side, side)
-  local hit = draw.hitArea(draw.rect(parent, W.bronze, x, y, side, side))
-  draw.set(hit, "alpha", 0)
-  local shown, stillShown, outsideShown = nil, nil, nil
-  draw.on(hit, "ONCLICK", function(_, cx, cy)
-    local column = math.floor(clamp(cx // step, 0, 2))
-    local row = math.floor(clamp(cy // step, 0, 2))
-    local place = row * 3 + column + 1
-    if place ~= 5 or not outsideShown then
-      onPick(place)
-    end
-  end)
-  return {
-    hit = hit,
-    show = function(place, still, outside)
-      draw.set(canvas, "hidden", place == nil)
-      draw.set(hit, "hidden", place == nil or still == true)
-      if place == nil or place == shown and still == stillShown and outside == outsideShown then
-        return
-      end
-      shown, stillShown, outsideShown = place, still, outside
-      local edge = still and W.mutedText or W.accent
-      canvas:Clear()
-      for i = 1, 9 do
-        local cx, cy = (i - 1) % 3 * step, (i - 1) // 3 * step
-        local icon = outside and i == 5
-        local function square(inset, rgb)
-          canvas:AddRectangle(cx + inset, cy + inset, cell - 2 * inset, cell - 2 * inset, draw.opaque(rgb))
-        end
-        square(0, i == place and edge or icon and ICON_FACE or W.bronze)
-        if i ~= place and not icon then
-          square(1, W.border)
-        elseif i == place and not still then
-          square(1, W.pick)
-          square(3, W.accent)
-        end
-      end
     end,
   }
 end

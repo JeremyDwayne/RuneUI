@@ -196,12 +196,30 @@ local function auraStatus(model)
   return stacks and (time .. ", " .. stacks) or time
 end
 
--- A row of up to 10 icons on root for aura, an aurarow.STYLES entry, or for a custom buff group one whose own is its
--- src/settings/savedauras record. info(sprite) is a src/data/icons index for the tooltips. While the row's timer
--- record colours bars per buff or by style, colour(sprite, colourBy, entry) gives a bar's rgb, or nil for the row's,
--- entry being what the group holds the buff by, and art(sprite, entry) the src/settings/tileicon record of how the
--- player changed its icon, or nil. bounds spans the shown icons, at least one, so edit mode can drag an empty row, and
--- lineH is how tall one line of them is.
+-- What the tooltip of model reads. found is its src/data/icons entry, kind what its row calls what it holds, and debuff
+-- whether it is one.
+local function tooltipOf(model, found, kind, debuff)
+  local title = found.name or (debuff and "Unknown debuff" or "Unknown buff")
+  return { title = title, left = KINDS[model.kind] or kind, right = auraStatus(model), info = found.info }
+end
+
+-- Where timer bars w wide start, to line up with where the icons gather, size pixels square at align.
+local function barsAt(align, size, w)
+  local rowW = 2 * AURA_MARGIN + MAX_TILES * (size + AURA_GAP) - AURA_GAP
+  if align == "left" then
+    return AURA_MARGIN
+  elseif align == "right" then
+    return rowW - AURA_MARGIN - w
+  end
+  return (rowW - w) // 2
+end
+
+-- A row of up to 10 icons, or aura.most, on root for aura, an aurarow.STYLES entry, or for a custom buff group one
+-- whose own is its src/settings/savedauras record. info(sprite) is a src/data/icons index for the tooltips. While the
+-- row's timer record colours bars per buff or by style, colour(sprite, colourBy, entry) gives a bar's rgb, or nil for
+-- the row's, entry being what the group holds the buff by, and art(sprite, entry) the src/settings/tileicon record of
+-- how the player changed its icon, or nil. bounds spans the shown icons, at least one, so edit mode can drag an empty
+-- row, and lineH is how tall one line of them is.
 function aurarow.create(root, aura, tooltip, info, colour, art)
   -- What the row draws by, from the last update and look: { look, size, settings, text, bars, timers, held, edges,
   -- background, border }, settings holding its labels' settings by src/settings/tileicon AURA_LABELS id and text what
@@ -211,8 +229,8 @@ function aurarow.create(root, aura, tooltip, info, colour, art)
   local ownText = nil
   local layer = draw.new(ui.Layer, root)
   local row = { layer = layer, bounds = { x = 0, y = AURA_MARGIN, w = 0, h = 0 }, origin = { x = 0, y = 0 } }
-  -- The tiles built so far, as auras appear, up to MAX_TILES. Building every spare tile at load cost seconds.
-  local tiles = {}
+  -- The most tiles, and those built so far, as auras appear. Building every spare tile at load cost seconds.
+  local most, tiles = aura.most or MAX_TILES, {}
 
   local current = {}
 
@@ -245,11 +263,8 @@ function aurarow.create(root, aura, tooltip, info, colour, art)
       tooltip.hide()
       return
     end
-    local found = info(model.sprite)
     local sx, sy = screenPos(layer, x, y)
-    local title = found.name or (isDebuff(model) and "Unknown debuff" or "Unknown buff")
-    local kind = KINDS[model.kind] or aura.kind
-    tooltip.show({ title = title, left = kind, right = auraStatus(model), info = found.info }, sx, sy, h)
+    tooltip.show(tooltipOf(model, info(model.sprite), aura.kind, isDebuff(model)), sx, sy, h)
   end
 
   local function showTooltip(i)
@@ -260,8 +275,8 @@ function aurarow.create(root, aura, tooltip, info, colour, art)
   -- The bars' hover, whose index is a bar's place in the list.
   local barHover = nil
   local function showBarTooltip(i)
-    local x, y, h = list.place(i)
-    showModel(current[list.rank(i)], x, y, h)
+    local box = list.box(i)
+    showModel(current[list.rank(i)], box.x, box.y, box.h)
   end
 
   -- Tile i, built, fitted and styled on its first use.
@@ -329,7 +344,7 @@ function aurarow.create(root, aura, tooltip, info, colour, art)
       barHover = tooltip.hover({}, showBarTooltip)
       list = timerlist.create(row, barHover, debuffs)
     end
-    local n = math.min(#models, MAX_TILES)
+    local n = math.min(#models, most)
     for i = 1, n do
       local m = models[i]
       local e = list.entry(i)
@@ -346,14 +361,8 @@ function aurarow.create(root, aura, tooltip, info, colour, art)
     local s = barSettings
     s.t, s.look, s.rgb = t, look, timerbars.rgb(t.colour, "aura")
     s.background, s.border, s.text = shown.background, shown.border, shown.text.bars
-    local rowW, w = 2 * AURA_MARGIN + MAX_TILES * (shown.size + AURA_GAP) - AURA_GAP, row.width()
-    local x = (rowW - w) // 2
-    if aura.align == "left" then
-      x = AURA_MARGIN
-    elseif aura.align == "right" then
-      x = rowW - AURA_MARGIN - w
-    end
-    s.x, s.y, s.width, s.capacity, s.since = x, AURA_MARGIN, w, MAX_TILES, 0
+    local w = row.width()
+    s.x, s.y, s.width, s.capacity, s.since = barsAt(aura.align, shown.size, w), AURA_MARGIN, w, most, 0
     -- What matches is fitted as the HUD is placed again, so starting or stopping counts as a move.
     local moved = list.show(n, s) or matched ~= t.match
     matched = t.match
@@ -363,12 +372,13 @@ function aurarow.create(root, aura, tooltip, info, colour, art)
     return moved
   end
 
-  -- Shows src/track/auras models, with a bar under each icon while bars is true, or as a src/elements/timerlist while
-  -- timers, the row's src/settings/timerbars record, shows bars. timers also says which way the icons grow, and their
+  -- Shows src/track/auras models by timers, the row's src/settings/timerbars record: as icons, with a bar under each
+  -- while it says so, or as a src/elements/timerlist. timers also says which way the icons grow, and their
   -- background and border. held lists the entries a custom buff group holds them by, a sprite or an ability key each,
   -- and edges the borders of its debuffs by kind. Returns whether bounds changed.
-  function row.update(models, bars, timers, held, edges)
+  function row.update(models, timers, held, edges)
     current = models
+    local bars = timers ~= nil and timers.iconBar
     shown.bars, shown.timers, shown.held, shown.edges = bars, timers, held, edges
     shown.background = timerbars.tile(timers, "background")
     shown.border = timerbars.tile(timers, "border", aura.debuff)
@@ -380,7 +390,7 @@ function aurarow.create(root, aura, tooltip, info, colour, art)
       list.hide()
       barHover.clear()
     end
-    local count = math.min(#models, MAX_TILES)
+    local count = math.min(#models, most)
     -- Borders outside the icons move those apart, and the bars under them down.
     local out = icontile.reach(shown.border, shown.size, aura.debuff)
     local reach = out
@@ -389,8 +399,8 @@ function aurarow.create(root, aura, tooltip, info, colour, art)
     end
     local foot, grow = bars and AURA_BAR_SPACE + out or 0, timers ~= nil and timers.iconGrow or "default"
     local spread = math.max(0, 2 * out - AURA_GAP)
-    local per = timers ~= nil and timers.iconsPer or MAX_TILES
-    local line = layout.line(count, MAX_TILES, shown.size, foot, AURA_GAP, AURA_MARGIN, aura.align, grow, spread, per)
+    local per = timers ~= nil and timers.iconsPer or most
+    local line = layout.line(count, most, shown.size, foot, AURA_GAP, AURA_MARGIN, aura.align, grow, spread, per)
     layout.widen(line, math.max(0, reach - AURA_MARGIN))
     row.lineH = shown.size + foot
     local b = line.bounds
@@ -441,7 +451,7 @@ function aurarow.create(root, aura, tooltip, info, colour, art)
     end
     shown.size, shown.settings = newSize, settings
     shown.text, ownText = resolveText(settings, look, newSize, aura.timeRole), setmetatable({}, { __mode = "k" })
-    return row.update(current, shown.bars, shown.timers, shown.held, shown.edges)
+    return row.update(current, shown.timers, shown.held, shown.edges)
   end
 
   -- Refits the icons when a src/settings/style look changes their size or a text height. Returns whether bounds
@@ -481,6 +491,16 @@ function aurarow.create(root, aura, tooltip, info, colour, art)
     if i ~= nil and current[i] ~= nil then
       return current[i], i
     end
+  end
+  -- The box in the layer of the icon or timer bar of model i, { x, y, w, h }, or nil past the most there can be. Timer
+  -- bars take the models' order only while each has as long left.
+  function row.box(i)
+    if i > most then
+      return nil
+    elseif shown.timers.show == "bars" then
+      return list.box(i)
+    end
+    return { x = tiles[i].x, y = tiles[i].y, w = shown.size, h = shown.size }
   end
   -- Frees the row's components, as a custom buff group's goes.
   function row.destroy()

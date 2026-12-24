@@ -1,39 +1,25 @@
--- The modules the Reset defaults window puts back one by one: a module for each options page that changes the HUD, and
--- Positions. Each names all it covers in a profile, and every saved setting belongs to one module. Pure.
-local aurarows = require("src/data/aurarows")
+-- The modules the Reset HUD window puts back one by one: one for each entry of the options' sidebar that changes the
+-- HUD, and Positions. Each names all it covers in a profile, and every saved setting belongs to one module. Pure.
 local savedgroups = require("src/settings/savedgroups")
 
 local resetmodules = {}
 
--- Each aura row's label group.
-local BUFF_LABELS = {}
-for i, row in ipairs(aurarows) do
-  BUFF_LABELS[i] = row.name
-end
-
--- Each module in the order the window lists it: { id, label, covers, look, labels, keys, bars }. covers says what goes
--- back, look lists its src/settings/savedappearance FIELDS groups, labels its LABEL_GROUPS, keys what else it is saved
--- under, and bars is true for the one that holds the cooldown bars, which have a key each.
+-- Each module in the order the window lists it: { id, label, covers, keys, bars }. covers says what goes back, which is
+-- what src/settings/savedappearance has under its id, what it is saved under itself, keys, and with bars the cooldown
+-- bars, which have a key each.
 resetmodules.LIST = {
   {
     id = "style",
-    label = "Style",
-    covers = "Text, shading, borders, fading, highlights",
-    look = { "style", "highlights" },
+    label = "Global settings",
+    covers = "Text, textures, borders, fading, glows, combat style colours",
+    keys = { "styleColours" },
   },
-  {
-    id = "frames",
-    label = "Player and target",
-    covers = "Sizes, colours, labels, prayer bar",
-    look = { "frames" },
-    labels = { "frames" },
-  },
-  { id = "party", label = "Party", covers = "Frames and tag places for each group size", keys = { "party" } },
+  { id = "frames", label = "Unit frames", covers = "Sizes, colours, text, prayer bar" },
+  { id = "party", label = "Party frames", covers = "Frames and role tags for each group size", keys = { "party" } },
   {
     id = "cooldowns",
     label = "Cooldown manager",
     covers = "Bars, their abilities and icons, ammo",
-    look = { "cooldowns" },
     keys = { "cooldownGroups", savedgroups.INDEX, "ammo" },
     bars = true,
   },
@@ -41,15 +27,12 @@ resetmodules.LIST = {
     id = "bars",
     label = "Resource bars",
     covers = "Adrenaline, cast bar, stacks, familiar",
-    look = { "bars" },
     keys = { "resourceBars", "markers" },
   },
   {
     id = "buffs",
-    label = "Buffs",
-    covers = "Rows, your own bars, Keep up, colours",
-    look = { "buffs" },
-    labels = BUFF_LABELS,
+    label = "Buffs and debuffs",
+    covers = "Bars, your own among them, icons, hidden buffs",
     keys = {
       "auras",
       "trackedTarget",
@@ -60,7 +43,6 @@ resetmodules.LIST = {
       "auraTimers",
       "auraColours",
       "auraIcons",
-      "styleColours",
       "buffGroups",
       "orderBuffs",
       "orderTarget",
@@ -71,29 +53,15 @@ resetmodules.LIST = {
     id = "nameplates",
     label = "Nameplates",
     covers = "Names, the target's nameplate",
-    look = { "nameplates" },
     keys = { "hiddenNpcs" },
   },
-  {
-    id = "meter",
-    label = "Damage meter",
-    covers = "Size, rate and labels",
-    look = { "meter" },
-    labels = { "meter" },
-  },
-  {
-    id = "windows",
-    label = "Windows",
-    covers = "Colours and opacity",
-    look = { "windows" },
-    keys = { "windows" },
-  },
-  { id = "actionbars", label = "Action bars", covers = "Fading and hover", look = { "actionbars" } },
+  { id = "meter", label = "Damage meter", covers = "Size, rate and text" },
+  { id = "windows", label = "Window skins", covers = "Colours and opacity", keys = { "windows" } },
+  { id = "actionbars", label = "Action bars", covers = "Fading and mouseover" },
   {
     id = "positions",
     label = "Positions",
-    covers = "Places, anchors, the minimap button",
-    look = { "positions" },
+    covers = "Places, anchors, where the minimap button sits",
     keys = { "layout", "anchors", "stackPlaces", "stackGroup", "editMode" },
   },
 }

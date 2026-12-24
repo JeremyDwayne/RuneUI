@@ -26,7 +26,7 @@ local savedupgrade = {}
 local tableOr = util.tableOr
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 24
+local VERSION = 25
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -304,18 +304,16 @@ local function keepAdrenalineText(store)
   end
 end
 
--- Keeps the buffs of each cooldown bar in the buff rows too, unless the bar saved whether they show there.
+-- Keeps the buffs of each cooldown bar in the buff rows too, unless the bar saved whether they show there. Every
+-- profile has saved its bars by now, as keepStart does.
 local function keepBuffRow(store)
-  local bars = savedgroups.load(store)
-  local unset = {}
-  for _, name in ipairs(bars.groupNames()) do
-    local saved = store.get(savedgroups.PREFIX .. name)
-    if type(saved) ~= "table" or type(saved.buffRow) ~= "boolean" then
-      unset[#unset + 1] = name
+  for _, name in ipairs(savedgroups.saved(store)) do
+    local key = savedgroups.PREFIX .. name
+    local bar = tableOr(store.get(key))
+    if type(bar.buffRow) ~= "boolean" then
+      bar.buffRow = true
+      store.set(key, bar)
     end
-  end
-  for _, name in ipairs(unset) do
-    bars.setGroup(name, "buffRow", true)
   end
 end
 
@@ -716,7 +714,7 @@ local function ownAmmoBorder(store)
   end
 end
 
--- Keeps how a profile's icons said a buff or debuff was missing or running out. The Style page turned a border in the
+-- Keeps how a profile's icons said a buff or debuff was missing or running out. Global settings turned a border in the
 -- running buff highlight's colour on for every icon, timer bars' only for what was kept up, and a flash on for the
 -- icons of what was kept up, not timer bars, and each cooldown bar could leave out both.
 local function ownAlerts(store)
@@ -762,6 +760,134 @@ local function ownAlerts(store)
   end
 end
 
+-- Each cooldown bar gets what all of them shared: its icons' background and border, which the ammo icon followed too,
+-- and the global cooldown's wipe. A bar that never showed is off, and shows always once it is on.
+local function ownCooldowns(store)
+  local look, index, old = lookOf(store), tableOr(store.get(savedgroups.INDEX)), {}
+  for _, name in ipairs(savedgroups.saved(store)) do
+    old[name] = tableOr(store.get(savedgroups.PREFIX .. name))
+  end
+  -- What every icon shared for field, unless held is one of its own.
+  local function shared(field, held)
+    return (held == nil or held == "all") and index[field] or held
+  end
+  local bars = savedgroups.load(store)
+  for _, name in ipairs(bars.groupNames()) do
+    local bar = tableOr(old[name])
+    bars.setGroup(name, "on", tableOr(bar.rule).show ~= "never")
+    bars.setGroup(name, "swipe", look.globalSwipe)
+    bars.setGroup(name, "swipeOpacity", look.swipeOpacity)
+    bars.setGroup(name, "background", shared("background", bar.background))
+    bars.setGroup(name, "border", shared("border", bar.border))
+  end
+  local ammo = tableOr(store.get(savedammo.KEY))
+  local icon = tableOr(ammo.icon)
+  icon.background, icon.border = shared("background", icon.background), shared("border", icon.border)
+  -- Its name and its stacks each had two ways to be off, of which the label's own stays. Blocks took no notice of it.
+  icon.labels = tableOr(icon.labels)
+  for id, off in pairs({ name = "none", stacks = "off" }) do
+    if icon[id] == off or icon[id] == "blocks" then
+      icon.labels[id] = tableOr(icon.labels[id])
+      icon.labels[id].on = icon[id] == "blocks"
+      icon[id] = icon[id] == "blocks" and "blocks" or nil
+    end
+  end
+  ammo.icon = icon
+  store.set(savedammo.KEY, ammo)
+  look.globalSwipe, look.swipeOpacity = nil, nil
+  store.set("appearance", look)
+end
+
+-- Each unit frame gets the border and lifepoints text both shared, the percent first being a format of its own, and
+-- each kind of name over a head the font, size and outline all shared. The target's nameplate keeps the HUD's.
+local function ownFrames(store)
+  local look = lookOf(store)
+  for _, frame in ipairs({ "player", "target" }) do
+    look[frame .. "Border"], look[frame .. "Lifepoints"] = look.border, look.lifepoints
+    if look[frame .. "PercentFirst"] == true and (look.lifepoints or "short") == "short" then
+      look[frame .. "Lifepoints"] = "percentFirst"
+    end
+    look[frame .. "PercentFirst"] = nil
+  end
+  for _, kind in ipairs({ "player", "enemy" }) do
+    look[kind .. "PlateFont"], look[kind .. "PlateEdge"] = look.plateFont, look.plateEdge
+    look[kind .. "PlateTextSize"] = look.plateTextSize
+  end
+  look.targetPlateFont, look.targetPlateEdge = look.font, look.edge
+  look.targetPlateTextSize = styling.ROLES.body + (math.tointeger(look.textStep) or 0)
+  look.border, look.lifepoints, look.plateFont, look.plateEdge, look.plateTextSize = nil, nil, nil, nil, nil
+  store.set("appearance", look)
+end
+
+-- Each bar of buffs and debuffs gets the bar under its icons that all of them shared, and Upkeep and the player's own
+-- whether they show what is missing.
+local function ownBuffBars(store)
+  local look, timers, groups = lookOf(store), tableOr(store.get("auraTimers")), tableOr(store.get("buffGroups"))
+  local function own(record)
+    record = tableOr(record)
+    record.iconBar = look.auraBars
+    record.shown = look.missingBuffs == false and "active" or nil
+    return record
+  end
+  for _, row in ipairs(aurarows) do
+    timers[row.name] = own(timers[row.name])
+  end
+  for _, group in ipairs(groups) do
+    group = tableOr(group)
+    group.timers = own(group.timers)
+  end
+  store.set("auraTimers", timers)
+  store.set("buffGroups", groups)
+  look.auraBars = nil
+  store.set("appearance", look)
+end
+
+-- Whether a buff that was kept up would show its tile while missing.
+local function keepsBuffs(store)
+  return next(tableOr(store.get("keepUp"))) ~= nil or #tableOr(tableOr(store.get("missingBuffs")).families) > 0
+end
+
+-- Turning a module off hides all its parts, some of which showed on their own before: the ammo with no cooldown bars,
+-- the cast bar with no other resource bars, and the debuffs or what is missing with no buffs. A profile that had one of
+-- those keeps it, with the module on and its other parts off.
+local function gateParts(store)
+  local look = lookOf(store)
+  local ammo, bars = tableOr(store.get(savedammo.KEY)), tableOr(store.get(savedbars.KEY))
+  if look.cooldownBars == false and (tableOr(ammo.icon).on == true or tableOr(ammo.text).on == true) then
+    look.cooldownBars = true
+    local groups = savedgroups.load(store)
+    for _, name in ipairs(groups.groupNames()) do
+      groups.setGroup(name, "on", false)
+    end
+  end
+  if look.resourceBars == false and tableOr(bars.castbar).on ~= false then
+    look.resourceBars = true
+    for _, def in ipairs(bardefs.BARS) do
+      if def.kind ~= "cast" then
+        bars[def.name] = tableOr(bars[def.name])
+        bars[def.name].on = false
+      end
+    end
+    store.set(savedbars.KEY, bars)
+  end
+  local missing = look.missingBuffs ~= false and keepsBuffs(store)
+  if look.buffRows == false and (look.playerDebuffs ~= false or look.targetDebuffs ~= false or missing) then
+    look.buffRows, look.combatBuffs, look.upkeepBuffs = true, false, missing
+    if missing then
+      local timers = tableOr(store.get("auraTimers"))
+      timers.upkeepBuffs.shown = "missing"
+      store.set("auraTimers", timers)
+    end
+    local groups = tableOr(store.get("buffGroups"))
+    for _, group in ipairs(groups) do
+      tableOr(group).on = false
+    end
+    store.set("buffGroups", groups)
+  end
+  look.missingBuffs = nil
+  store.set("appearance", look)
+end
+
 -- Every upgrade in the order they run, each on a profile whose saved version is below its to. The sizes and lists a
 -- profile drew with are saved before src/settings/barupgrade, which places bars by them.
 local STEPS = {
@@ -791,6 +917,10 @@ local STEPS = {
   { to = 22, run = keepDebuffs },
   { to = 23, run = ownAmmoBorder },
   { to = 24, run = ownAlerts },
+  { to = 25, run = ownCooldowns },
+  { to = 25, run = ownFrames },
+  { to = 25, run = ownBuffBars },
+  { to = 25, run = gateParts },
 }
 
 -- Marks the profile store writes to as having had every upgrade, as a profile written in the current layout of keys.

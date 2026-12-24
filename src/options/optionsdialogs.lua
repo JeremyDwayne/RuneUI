@@ -1,5 +1,5 @@
--- The options window's dialogs, one open at a time: Reset positions, Reset defaults and the Manage profiles page's
--- confirms. They sit over the screen, so edit mode's toolbar can open Reset positions with the window closed.
+-- The options window's dialogs, one open at a time: Reset positions, Reset HUD and the ones that ask before something
+-- is deleted. They sit over the screen, so edit mode's toolbar can open Reset positions with the window closed.
 local popupwindow = require("src/ui/popupwindow")
 local resetwindow = require("src/options/resetwindow")
 
@@ -13,8 +13,7 @@ function optionsdialogs.create(root, saved, opening, positionsReset, defaultsRes
   local open = nil
 
   -- Opens a dialog make(root, opts) builds, src/ui/popupwindow's confirm or src/options/resetwindow's, in place of one
-  -- already open.
-  -- picked, the name of the opts function its buttons run, closes it first, and so does Cancel.
+  -- already open. picked, the name of the opts function its buttons run, closes it first, and so does Cancel.
   local function show(make, picked, opts)
     dialogs.close()
     local run = opts[picked]
@@ -38,8 +37,8 @@ function optionsdialogs.create(root, saved, opening, positionsReset, defaultsRes
     opening()
     dialogs.confirm({
       title = "Reset positions?",
-      body = "Every frame, bar, ability group and buff and debuff row goes back to its default spot, "
-        .. "and every stack bar into the stack bars group. Your ability groups and settings stay.",
+      body = "Every part of the HUD goes back to its default place, and every stack bar into the stack bars group. "
+        .. "Your bars and settings stay.",
       confirmLabel = "Reset positions",
       onConfirm = function()
         saved.resetPositions()

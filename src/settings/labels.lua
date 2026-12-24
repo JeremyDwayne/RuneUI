@@ -1,7 +1,7 @@
 -- One label's settings, their checks, and where, in what font and colour the label draws. A setting is { on, place,
 -- outside, align, x, y, size, colour }: place 1 to 9 across then down from the top left of its element, outside to sit
 -- off that side of an icon and not on it, align which edge of the icon one above or below it lines up with, x and y a
--- nudge in pixels, size "hud" to follow the Style page's text size or points, and colour "hud" to follow the element's
+-- nudge in pixels, size "hud" to follow Global settings' text size or points, and colour "hud" to follow the element's
 -- own text colour, a COLOURS id or 0xRRGGBB. Only what draws icons takes outside and align. Pure.
 local fields = require("src/settings/fields")
 local style = require("src/settings/style")
@@ -195,29 +195,50 @@ function labels.numberWidth(text, points, family)
   return math.ceil(w * points * (family == "verdana" and 1 or OTHER_FAMILY))
 end
 
--- A character's width as a share of its text size in the bold HUD fonts, by the kind it is.
-local NARROW, WIDE, CAPITAL, OTHER = 0.42, 1.05, 0.78, 0.66
+-- How wide the byte c of a name draws, as a share of its text size in the widest HUD font, by the kind it is. The bytes
+-- after a letter's first draw nothing.
+local function byteWidth(c)
+  if c:find("[fijlrtI%s%-,.:']") then
+    return 0.42
+  elseif c:find("[mwMW]") then
+    return 1.05
+  elseif c:find("%u") then
+    return 0.78
+  end
+  return c:find("[^\x80-\xBF]") and 0.66 or 0
+end
+
+-- The options window's font beside the widest HUD font, by which its text is never measured short.
+local WINDOW_FAMILY = 0.9
+
+-- The width text takes in the options window's font at points, one of src/ui/draw's POINTS.
+function labels.windowWidth(text, points)
+  local w = 0
+  for c in text:gmatch(".") do
+    w = w + byteWidth(c)
+  end
+  return math.ceil(w * points * WINDOW_FAMILY)
+end
 
 -- As much of name as fits w pixels at points, no shorter than one character, by each character's own width, so a name
 -- with room is never cut.
 function labels.cut(name, w, points)
   local room = w / points
   for i = 1, #name do
-    local c = name:sub(i, i)
-    if c:find("[fijlrtI%s%-,.:']") then
-      room = room - NARROW
-    elseif c:find("[mwMW]") then
-      room = room - WIDE
-    elseif c:find("%u") then
-      room = room - CAPITAL
-    elseif c:find("[^\x80-\xBF]") then
-      room = room - OTHER
-    end
+    room = room - byteWidth(name:sub(i, i))
     if room < 0 and i > 1 then
       return (name:sub(1, i - 1):gsub("[\xC2-\xF4]$", ""))
     end
   end
   return name
+end
+
+-- As much of text as fits w pixels of the options window's font at points, with dots for the rest.
+function labels.windowCut(text, w, points)
+  if labels.windowWidth(text, points) <= w then
+    return text
+  end
+  return labels.cut(text, w - labels.windowWidth("..", points), points * WINDOW_FAMILY) .. ".."
 end
 
 -- "Ek-ZekKil" -> "EZK", "Fractured Staff of Armadyl" -> "FSoA": the first letter of each part of a name split at
@@ -259,7 +280,7 @@ function labels.inward(place, edge, lift)
 end
 
 -- Where a label draws in the box bx, by, bw, bh, as x, y, w, h and the column it aligns to, 0 left, 1 centre and 2
--- right. spot, the label's { w, h, padX, padY }, is its box at the Style page's text size and how far it sits in from
+-- right. spot, the label's { w, h, padX, padY }, is its box at Global settings' text size and how far it sits in from
 -- the sides, though one in the middle column spans the width and one in the middle row the height. lift moves one
 -- along edge further in, as labels.inward does. grow, the points the label is above that text size, widens it to the
 -- element and makes it as much taller.

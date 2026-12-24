@@ -162,7 +162,7 @@ describe("barfit", function()
     local function widths(frameW)
       h.saved.setAppearance("targetWidth", frameW)
       e.target.setLook(style.look(h.saved.appearance(), nil, h.saved.bars()))
-      e.targetDebuffs.update(debuffs, false, timers)
+      e.targetDebuffs.update(debuffs, timers)
       h.place()
       return { h.width("target"), h.width("targetDebuffs") }
     end

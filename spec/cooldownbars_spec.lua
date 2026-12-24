@@ -27,9 +27,11 @@ local function setup()
   local tracker = cooldowns.tracker(nil, unlocked)
   h.tracker = tracker
   local tooltip = view.tooltip(h.root)
+  h.on = { cooldownBars = true }
   h.bars = cooldownbars.create({
     elements = h.elements,
     saved = h.saved,
+    on = h.on,
     tracker = {
       tiles = function(keys, slots, stacks, queued, models, buffs, debuffs)
         if h.tiles ~= nil then
@@ -335,7 +337,7 @@ describe("cooldownbars", function()
     assert.are.same({ empty, nil }, { fake.live(h.root), h.elements[name] })
   end)
 
-  it("hides a bar its rule does not pass but keeps its room, and gives it up for never", function()
+  it("hides a bar its rule does not pass but keeps its room, and gives it up while the bar is off", function()
     local h = setup()
     h.saved.add("major", "magic", "MAGIC_A")
     h.update()
@@ -347,7 +349,7 @@ describe("cooldownbars", function()
     h.state.inCombat = true
     h.update()
     assert.is_false(major.layer.hidden)
-    h.saved.setGroup("major", "rule", showrules.with(h.saved.group("major").rule, "show", "never"))
+    h.saved.setGroup("major", "on", false)
     assert.is_true(h.update())
     assert.are.same({ true, 0, false }, { major.layer.hidden, major.bounds.w, h.bars.usesCombat() })
   end)
@@ -365,7 +367,7 @@ describe("cooldownbars", function()
     assert.are.equal(0, major.bounds.w)
   end)
 
-  it("hides every bar with no room and no combat read while the Cooldown bars module is off", function()
+  it("hides every bar with no room and no combat read while the Cooldown manager is off", function()
     local h = setup()
     h.saved.add("major", "magic", "MAGIC_A")
     h.saved.setGroup("major", "rule", showrules.with(h.saved.group("major").rule, "show", "combat"))
@@ -373,10 +375,10 @@ describe("cooldownbars", function()
     h.update()
     local major = h.elements.major
     local width = major.bounds.w
-    h.saved.setAppearance("cooldownBars", false)
+    h.on.cooldownBars = false
     assert.is_true(h.update())
     assert.are.same({ true, 0, false, false }, { major.layer.hidden, major.bounds.w, major.inUse, h.bars.usesCombat() })
-    h.saved.setAppearance("cooldownBars", true)
+    h.on.cooldownBars = true
     h.update()
     assert.are.same({ false, width, true }, { major.layer.hidden, major.bounds.w, h.bars.usesCombat() })
   end)

@@ -1,33 +1,97 @@
--- What the colour popup needs to set the background and border of icons, for each page that does: those of every
--- cooldown bar, of one bar, of the ammo icon, of a buff row, and of a single icon. The border and flash that mark a
--- buff or debuff missing or running out are set the same way.
+-- The options rows for how icons look: their background and border, and the border and flash that mark a buff or debuff
+-- missing or running out. Those of a cooldown bar, a buff row, the ammo icon and a single icon are all made here.
 local alerts = require("src/settings/alerts")
 local colour = require("src/lib/colour")
-local savedgroups = require("src/settings/savedgroups")
+local rows = require("src/options/rows")
 local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
+local util = require("src/lib/util")
 
 local tilelook = {}
 
+local CLEAR = colour.with(0, 0)
+local NONE = { id = "none", label = "None", rgb = CLEAR }
 local WHITE = { id = "white", label = "White", rgb = 0xffffff }
-local NONE = { id = "none", label = "None", rgb = colour.with(0, 0) }
+local PLACEMENTS = { { id = false, label = "Inside" }, { id = true, label = "Outside" } }
+local CORNERS = { { id = true, label = "Rounded" }, { id = false, label = "Square" } }
 
-local function same(value)
-  return value
+-- A border's size and, unless plain, which side of its icon's edge it is on and its corners, over the
+-- src/settings/tileborder that held() gives and save(border) keeps.
+local function borderRows(held, save, plain)
+  local over = rows.over(function(field)
+    return held()[field]
+  end, function(field, value)
+    local border = held()
+    if field == "width" then
+      save(tileborder.new(border.colour, value, border.outside, border.rounded))
+    elseif field == "outside" then
+      save(tileborder.new(border.colour, border.width, value, border.rounded))
+    else
+      save(tileborder.shaped(border, value))
+    end
+  end)
+  return {
+    over.number("Border size", "width", tileborder.WIDTH),
+    not plain and { over.pick("Placement", "outside", PLACEMENTS), over.pick("Corners", "rounded", CORNERS) },
+  }
 end
 
--- What source's icons have of their own for field, or nil.
-local function ownOf(source, field)
-  local held = source.get(field)
-  return held ~= source.follow.id and held or nil
+local function same(rgb)
+  return rgb
 end
 
--- The src/ui/form colour row for field of source, as tilelook.rows takes it. choices follow its source.follow, and the
--- row's colour is colourOf(held) of what is held in field, and saved as holding(rgb), or off for None.
-local function colourRow(source, label, field, choices, colourOf, holding, off)
+local function borderRgb(border)
+  return border.width > 0 and border.colour or CLEAR
+end
+
+-- border in rgb, in a line that shows even if it had none.
+local function borderIn(rgb, border)
+  return tileborder.new(rgb, math.max(1, border.width), border.outside, border.rounded)
+end
+
+-- What each field holds: rgbOf(held) is its colour, with(rgb, held) what holds that colour in place of held, none what
+-- draws nothing, and gear(held, save) the rows for the rest of it.
+local HOLDS = {
+  background = { rgbOf = same, with = same },
+  border = { rgbOf = borderRgb, with = borderIn, none = tileborder.new(0, 0, false), gear = borderRows },
+  alertBorder = {
+    rgbOf = borderRgb,
+    with = borderIn,
+    none = alerts.OFF.alertBorder,
+    gear = function(held, save)
+      return borderRows(held, save, true)
+    end,
+  },
+  alertFlash = {
+    rgbOf = function(held)
+      return alerts.rgb("alertFlash", held)
+    end,
+    with = same,
+    none = alerts.OFF.alertFlash,
+  },
+}
+
+-- A colour row for field of source, as tilelook.rows takes it.
+local function colourRow(source, label, field)
+  local holds, follow = HOLDS[field], source.follow[field]
+  local choices = util.flat({ follow or false, holds.none and NONE or false, WHITE, style.COLOURS })
+  -- What the icons have of their own, or nil while they follow what is above them.
+  local function own()
+    local value = source.get(field)
+    return value ~= "default" and value or nil
+  end
+  local function held()
+    return own() or source.above(field)
+  end
+  local function save(value, unsaved)
+    source.set(field, value, unsaved)
+  end
   local function rgbOf(value)
+    if follow and value == follow.id then
+      return holds.rgbOf(source.above(field))
+    end
     local choice = style.find(choices, value)
-    return choice == nil and value or choice.rgb or colourOf(source.above(field))
+    return choice and choice.rgb or value
   end
   return {
     kind = "colour",
@@ -35,11 +99,10 @@ local function colourRow(source, label, field, choices, colourOf, holding, off)
     choices = choices,
     rgbOf = rgbOf,
     get = function()
-      local held = ownOf(source, field)
-      if held == nil then
-        return source.follow.id
+      if follow and own() == nil then
+        return follow.id
       end
-      local rgb = colourOf(held)
+      local rgb = holds.rgbOf(held())
       for _, choice in ipairs(choices) do
         if choice.rgb == rgb then
           return choice.id
@@ -48,92 +111,32 @@ local function colourRow(source, label, field, choices, colourOf, holding, off)
       return rgb
     end,
     set = function(value, unsaved)
-      local held = nil
-      if value == NONE.id then
-        held = off
-      elseif value ~= source.follow.id then
-        held = holding(rgbOf(value))
+      if follow and value == follow.id then
+        save(nil, unsaved)
+      elseif value == NONE.id then
+        save(holds.none, unsaved)
+      else
+        save(holds.with(rgbOf(value), held()), unsaved)
       end
-      source.set(field, held, unsaved)
+    end,
+    raw = { get = own, set = save },
+    gear = holds.gear and function()
+      return holds.gear(held, save)
     end,
   }
 end
 
--- The src/ui/form colour rows { background, border } for the icons source describes: follow, the { id, label } of
--- having none of their own, get(field), their own background or border, or follow's id or nil for none, above(field),
--- what they show then, and set(field, value, unsaved), which saves one, nil for none, or with unsaved only shows it.
+-- The rows { background, border } for the icons source describes. get(field) gives their own background, border,
+-- alertBorder or alertFlash, "default" or nil while they follow what is above them, which above(field) gives.
+-- set(field, value, unsaved) saves their own, nil to follow again. follow has the choice of following for each field,
+-- { id, label }, or nil for a field that starts with None.
 function tilelook.rows(source)
-  local choices = { source.follow, WHITE, table.unpack(style.COLOURS) }
-  local function border()
-    return ownOf(source, "border") or source.above("border")
-  end
-  local background = colourRow(source, "Background", "background", choices, same, same)
-  local edge = colourRow(source, "Border", "border", choices, function(held)
-    return held.colour
-  end, function(rgb)
-    local held = border()
-    return tileborder.new(rgb, held.width, held.outside, held.rounded)
-  end)
-  edge.border = {
-    get = border,
-    set = function(value)
-      source.set("border", value)
-    end,
-  }
-  edge.summary = function()
-    return ownOf(source, "border") and tileborder.summary(border()) or nil
-  end
-  return { background, edge }
+  return { colourRow(source, "Background", "background"), colourRow(source, "Border", "border") }
 end
 
--- The heading over tilelook.alerts' rows.
-tilelook.ALERTS = { kind = "heading", label = "Missing or running out" }
-
--- The src/ui/form rows { border, flash } of the src/settings/alerts marks source holds, as tilelook.rows takes it, by
--- its alertBorder and alertFlash.
+-- The rows { border, flash } for what marks source's icons missing or running out.
 function tilelook.alerts(source)
-  local choices = { source.follow, NONE, WHITE, table.unpack(style.COLOURS) }
-  local function edge()
-    return ownOf(source, "alertBorder") or source.above("alertBorder")
-  end
-  local rows = {}
-  for i, label in ipairs({ "Border", "Flash" }) do
-    local field = "alert" .. label
-    rows[i] = colourRow(source, label, field, choices, function(held)
-      return alerts.rgb(field, held)
-    end, function(rgb)
-      -- A colour picked while there is no border shows in one again.
-      return i == 2 and rgb or tileborder.new(rgb, math.max(1, edge().width), false)
-    end, alerts.OFF[field])
-  end
-  rows[1].border = {
-    plain = true,
-    get = edge,
-    set = function(value)
-      source.set("alertBorder", value)
-    end,
-  }
-  return rows
-end
-
--- tilelook.rows for icons of the Cooldown manager's that follow every bar's until set: get(field) and set(field, value,
--- unsaved) read and save theirs, "all" while they do.
-function tilelook.barRows(saved, get, set)
-  return tilelook.rows({
-    follow = { id = "all", label = "All bars" },
-    get = get,
-    above = function(field)
-      return savedgroups.tile({ [field] = "all" }, saved.tileColours(), field, saved.appearance().hudBorder)
-    end,
-    set = function(field, value, unsaved)
-      set(field, value or "all", unsaved)
-    end,
-  })
-end
-
--- The colour of a border as one pixel round a small picture shows it, dark for a border with no width.
-function tilelook.edge(border)
-  return border.width > 0 and colour.plain(border.colour) or 0x000000
+  return { colourRow(source, "Expiring border", "alertBorder"), colourRow(source, "Expiring flash", "alertFlash") }
 end
 
 return tilelook

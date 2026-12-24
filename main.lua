@@ -351,13 +351,18 @@ optionsWindow = options.create(top, {
   tracker = skills.tracker,
   elements = elements,
   view = view,
-  stackAway = combat.stackAway,
+  barAway = combat.stackAway,
   auraInfo = iconNames.info,
   readItem = adapter.readItem,
   describe = adapter.structInfo,
   book = skills.book,
   cooldown = adapter.abilityCooldown,
   unlocks = { missing = combat.missing, version = skills.unlocks.version },
+  state = function()
+    local now = rules()
+    return { style = now.style, hands = now.hands, inCombat = inCombat(), hasTarget = now.hasTarget }
+  end,
+  groupSize = roster.size,
   room = function(tiles)
     return view.roomFor(hud, tiles)
   end,
@@ -381,8 +386,7 @@ menus.subscribe({
   menus.plates({
     -- Reads nothing while both kinds of names are off.
     read = function(e)
-      local appearance = saved.appearance()
-      if appearance.nameplates or appearance.enemyNames then
+      if on.nameplates or on.enemyNames then
         return adapter.entityEntry(e)
       end
     end,
@@ -403,11 +407,6 @@ menus.subscribe({
     changed = refresh,
     add = add,
   }),
-  {
-    ready = function(e)
-      optionsWindow.menuEntries(e, add)
-    end,
-  },
 })
 
 -- Events ----------------------------------------------------------------------------------------------------

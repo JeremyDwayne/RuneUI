@@ -219,7 +219,7 @@ describe("savedgroups", function()
     )
   end)
 
-  it("saves a label's setting, shows a previewed one unsaved, and copies and resets a bar's labels", function()
+  it("saves a label's setting, shows a previewed one unsaved, and gives a new bar Major's", function()
     local store = barsStore({ major = {}, rotation = {}, utility = {} })
     local s = savedgroups.load(store)
     s.setLabel("major", "name", "on", true)
@@ -231,34 +231,13 @@ describe("savedgroups", function()
     assert.are.equal(writes + 1, store.writes)
     assert.are.equal(0x9fd3ee, savedgroups.load(store).group("major").labels.keybind.colour)
     assert.is_false(s.setLabel("major", "keybind", "colour", 0x9fd3ee))
-    assert.is_true(s.setLabel("major", "keybind", "x", -3))
-    s.setLabel("rotation", "name", "on", true)
-    s.setLabel("rotation", "keybind", "colour", 0x9fd3ee)
-    s.setLabel("rotation", "keybind", "x", -3)
-    writes = store.writes
-    s.copyLabels("major")
-    assert.are.equal(writes + 1, store.writes)
-    assert.are.same(s.group("major").labels, s.group("utility").labels)
-    s.setLabel("utility", "keybind", "x", 4)
-    assert.are.equal(-3, s.group("major").labels.keybind.x)
     s.setGroup("major", "buffStyle", "bar")
-    s.setGroup("major", "buffRow", true)
-    s.copyLabels("major")
-    -- Whether the buff rows also show a buff is When to show's, which the labels leave alone.
-    assert.are.same({ "bar", false }, { s.group("utility").buffStyle, s.group("utility").buffRow })
     s.setGroup("major", "indicators", "left")
-    s.copyLabels("major")
-    local added = s.group(s.addGroup())
-    assert.are.same({ "left", "left", -3 }, { s.group("utility").indicators, added.indicators, added.labels.keybind.x })
-    s.resetLabels("major")
-    assert.are.same({ false, 0, "hud", "large", true, "top" }, {
-      s.group("major").labels.name.on,
-      s.group("major").labels.keybind.x,
-      s.group("major").labels.keybind.colour,
-      s.group("major").buffStyle,
-      s.group("major").buffRow,
-      s.group("major").indicators,
-    })
+    local name = s.addGroup()
+    assert.are.same(s.group("major").labels, s.group(name).labels)
+    assert.are.same({ "bar", "left" }, { s.group(name).buffStyle, s.group(name).indicators })
+    s.setLabel(name, "keybind", "x", 4)
+    assert.are.equal(0, s.group("major").labels.keybind.x)
   end)
 
   it("reads the target while a bar shows the time of a debuff one of its abilities leaves", function()
@@ -275,43 +254,28 @@ describe("savedgroups", function()
     assert.is_true(s.groupsReadTarget())
     s.setGroup("major", "targetTime", false)
     assert.is_false(s.groupsReadTarget())
+    s.setGroup("major", "targetTime", true)
+    s.setGroup("major", "on", false)
+    assert.is_false(s.groupsReadTarget())
   end)
 
-  it("colours a bar's tiles as every bar until it has its own, the light icon background on an earlier save", function()
+  it("draws a bar's icons on the HUD's background and border until it has its own", function()
     local store = barsStore({ major = {}, rotation = {} })
     local s = savedgroups.load(store)
-    local function tile(name, field)
-      return savedgroups.tile(s.group(name), s.tileColours(), field, "square")
+    local function tile(name)
+      local bar = s.group(name)
+      return { tileicon.held(bar, "background", "square"), tileicon.held(bar, "border", "square") }
     end
-    assert.are.same(
-      { tileicon.BACKGROUND, tileborder.HUD.square },
-      { tile("major", "background"), tile("major", "border") }
-    )
-    assert.is_true(s.setTileColour("background", 0x445566))
+    assert.are.same({ tileicon.BACKGROUND, tileborder.HUD.square }, tile("major"))
     local border = tileborder.new(0x112233, 3, true)
+    assert.is_true(s.setGroup("major", "background", 0x445566))
     assert.is_true(s.setGroup("major", "border", border))
     assert.is_false(s.setGroup("major", "border", "pink"))
     s = savedgroups.load(store)
-    assert.are.same({ 0x445566, border, 0x445566, tileborder.HUD.square }, {
-      tile("major", "background"),
-      tile("major", "border"),
-      tile("rotation", "background"),
-      tile("rotation", "border"),
-    })
-    local writes = store.writes
-    assert.is_true(s.setTileColour("background", 0x777777, true))
-    assert.are.equal(writes, store.writes)
-    assert.is_true(s.setTileColour("background", 0x777777))
-    assert.are.equal(0x777777, savedgroups.load(store).tileColours().background)
-    s.setGroup("major", "border", "all")
-    assert.are.equal(tileborder.HUD.square, tile("major", "border"))
-  end)
-
-  it("keeps the preset bars when every bar's tile colour is the first thing saved", function()
-    local store = fakeStore()
-    savedgroups.load(store).setTileColour("background", 0x222222)
-    local s = savedgroups.load(store)
-    assert.are.same({ 0x222222, presets.STYLES.magic.major }, { s.tileColours().background, s.keys("major", "magic") })
+    assert.are.same({ 0x445566, border }, tile("major"))
+    assert.are.same({ tileicon.BACKGROUND, tileborder.HUD.square }, tile("rotation"))
+    s.setGroup("major", "border", "default")
+    assert.are.same({ 0x445566, tileborder.HUD.square }, tile("major"))
   end)
 
   it("keeps which weapon specials are used from an Essence of Finality", function()
@@ -335,7 +299,7 @@ describe("savedgroups", function()
     assert.is_nil(s.tileIcon("MAGIC_IMPACT"))
     s.setTileIcon("WEAPON_INSTABILITY", "icon", nil)
     assert.are.same({ zoom = 140, x = 0, y = 0 }, s.tileIcon("WEAPON_INSTABILITY"))
-    s.resetTileIcon("WEAPON_INSTABILITY")
+    s.setTileIcon("WEAPON_INSTABILITY", "zoom", 100)
     assert.is_nil(savedgroups.load(store).tileIcon("WEAPON_INSTABILITY"))
   end)
 
@@ -385,25 +349,18 @@ describe("savedgroups", function()
     end
   )
 
-  it(
-    "starts the ammo icon's name along the top, clear of its count, until the player changes it or puts it back",
-    function()
-      local store = fakeStore()
-      local function name()
-        local art = savedgroups.load(store).tileIcon(ids.AMMO_KEY)
-        return art and art.labels and art.labels.itemName and art.labels.itemName.place
-      end
-      assert.are.equal(2, name())
-      -- A profile whose bars were saved without it starts with it too.
-      local s = savedgroups.load(store)
-      s.setGroup("major", "size", 40)
-      assert.are.equal(2, name())
-      s.setTileLabel(ids.AMMO_KEY, "itemName", nil)
-      assert.is_nil(name())
-      s.resetTileIcon(ids.AMMO_KEY)
-      assert.are.equal(2, name())
-      s.setTileIcon(ids.AMMO_KEY, "zoom", 150)
-      assert.are.same({ 2, 150 }, { name(), savedgroups.load(store).tileIcon(ids.AMMO_KEY).zoom })
+  it("starts the ammo icon's name along the top, clear of its count, until the player changes it", function()
+    local store = fakeStore()
+    local function name()
+      local art = savedgroups.load(store).tileIcon(ids.AMMO_KEY)
+      return art and art.labels and art.labels.itemName and art.labels.itemName.place
     end
-  )
+    assert.are.equal(2, name())
+    -- A profile whose bars were saved without it starts with it too.
+    local s = savedgroups.load(store)
+    s.setGroup("major", "size", 40)
+    assert.are.equal(2, name())
+    s.setTileLabel(ids.AMMO_KEY, "itemName", nil)
+    assert.is_nil(name())
+  end)
 end)

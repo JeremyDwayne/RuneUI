@@ -6,7 +6,6 @@ local auralists = require("src/track/auralists")
 local auras = require("src/track/auras")
 local aurarows = require("src/data/aurarows")
 local buffgroups = require("src/hud/buffgroups")
-local buffstyle = require("src/track/buffstyle")
 local samplefight = require("src/track/samplefight")
 local savedauras = require("src/settings/savedauras")
 local showrules = require("src/track/showrules")
@@ -17,17 +16,6 @@ local buffhud = {}
 local NONE = {}
 -- The buff bars' reads while no module wants them.
 local NO_READS = { buffs = {}, debuffs = {} }
-
--- The colour of a buff's bar while its row colours bars per buff or by combat style: the buff's own, saved under
--- entry where a custom group holds it by an ability key, else by style its style's, else nil for the row's colour.
-local function barColour(saved, sprite, colourBy, entry)
-  local own = saved.auraColour(entry or sprite)
-  if own ~= nil or colourBy ~= "style" then
-    return own
-  end
-  local style = buffstyle.of(sprite, saved.auraRule(savedauras.kindOf(entry or sprite)))
-  return style and saved.styleColour(style)
-end
 
 -- Adds a row to elements for each of src/data/aurarows, on hud. deps: { saved = src/settings/settings, on and wants =
 -- the src/data/modules tables main.lua refills, elements = the HUD's elements by name, tooltip = src/ui/tooltip,
@@ -46,7 +34,7 @@ function buffhud.create(hud, deps)
 
   local function row(style)
     return view.auraRow(hud, style, deps.tooltip, deps.info, function(...)
-      return barColour(saved, ...)
+      return saved.auraBarColour(...)
     end, function(sprite, entry)
       return saved.auraIcon(entry or sprite)
     end)
@@ -75,8 +63,8 @@ function buffhud.create(hud, deps)
     return ranks[kind]
   end
 
-  -- What the rows show: tracked debuffs in their sorted order, the buffs while the Buff rows module is on, and Keep
-  -- up and missing family tiles. update refills the rest.
+  -- What the rows show: tracked debuffs in their sorted order, the buffs, and Keep up and missing family tiles. update
+  -- refills the rest.
   local filters = {
     tracked = function(kind, sprite)
       return auralists.tracked(kind, saved.tracked(kind), sprite)
@@ -85,7 +73,7 @@ function buffhud.create(hud, deps)
     -- rows keeps its missing tile only on the custom group that holds it.
     shows = function(kind, sprite)
       if kind == "buffs" then
-        local grouped = on.buffRows and saved.auras()[tostring(sprite)] == "hidden" and saved.inBuffGroup(sprite)
+        local grouped = saved.auras()[tostring(sprite)] == "hidden" and saved.inBuffGroup(sprite)
         if combat.hidden[sprite] or grouped then
           return false
         end
@@ -101,9 +89,6 @@ function buffhud.create(hud, deps)
       return showrules.weaponPasses(saved.auraRule(savedauras.kindOf(entry)), rules)
     end,
     missing = function(entry)
-      if not on.missingBuffs then
-        return nil
-      end
       if type(entry) == "string" then
         local sprite = deps.abilities.tracker.buffSprites(entry)[1]
         return sprite and auras.missing(sprite)
@@ -143,16 +128,14 @@ function buffhud.create(hud, deps)
     end
   end
 
-  -- Redraws each row and each custom group, and empties each row whose module is off. Returns whether a row's bounds
-  -- changed.
+  -- Redraws each row and each custom group, and empties each row that is off. Returns whether a row's bounds changed.
   function s.update()
-    local asBars = saved.appearance().auraBars
     local onTarget = combat.onTarget()
     drawn = deps.state.sample and sampled or buffs
     drawn.setConjures(unlocked.spirits())
-    filters.buffs = on.buffRows
-    filters.keepUp = on.missingBuffs and saved.keepUp() or NONE
-    filters.missing = on.missingBuffs and saved.missingBuffs() or nil
+    filters.upkeep = on.upkeepBuffs and saved.auraTimers("upkeepBuffs").shown or "active"
+    filters.keepUp = saved.keepUp()
+    filters.missing = saved.missingBuffs()
     filters.seen = saved.seenFamilies()
     rules = deps.rules()
     for _, sprite in ipairs(onTarget) do
@@ -167,14 +150,12 @@ function buffhud.create(hud, deps)
     local rows = drawn.rows(saved.auras(), onTarget, filters, timers, counts)
     for _, entry in ipairs(aurarows) do
       local name = entry.name
-      -- The upkeep row also shows for the missing buffs alone.
-      local shown = on[entry.module] or entry.kept == true and on.missingBuffs
-      elements[name].inUse = shown
-      moved = elements[name].update(shown and rows[name] or NONE, asBars, saved.auraTimers(name)) or moved
+      elements[name].inUse = on[name]
+      moved = elements[name].update(on[name] and rows[name] or NONE, saved.auraTimers(name)) or moved
     end
     -- The nameplate is over a real target.
-    deps.plate.debuffs(deps.state.sample and NONE or rows.targetDebuffs, asBars, saved.auraTimers("targetDebuffs"))
-    return groups.update(sources, asBars, on.buffRows) or moved
+    deps.plate.debuffs(deps.state.sample and NONE or rows.targetDebuffs, saved.auraTimers("targetDebuffs"))
+    return groups.update(sources, on.buffRows) or moved
   end
 
   -- Drains the timer bars, each logic tick, since seconds after the server tick and seconds after the last.
