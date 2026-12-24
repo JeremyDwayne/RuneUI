@@ -3,6 +3,7 @@
 local bossnames = require("src/track/bossnames")
 local frames = require("src/track/frames")
 local plate = require("src/elements/plate")
+local samplefight = require("src/track/samplefight")
 local targetplate = require("src/hud/targetplate")
 
 local platespreview = {}
@@ -14,12 +15,11 @@ local NAMES = {
   players = { { name = "Oakhelm", kind = "player" }, { name = "Mirelle", kind = "player" } },
   enemies = { { name = "General Graardor", kind = "boss" }, { name = "Skeleton", kind = "enemy" } },
 }
-local TARGET = { target = 1, name = "Rasial", lifepointsLabel = "58,000", healthPercent = 58, bossMax = 100000 }
-local DEBUFFS = {
+local DEBUFFS = samplefight.known({
   { sprite = id.Sprite.AIF_MAGIC_STANDARD_ICONS_63, text = "27", left = 27, full = 60, fill = 0.45 },
   { sprite = id.Sprite.DEBUFF_ICON_NECROMANCY_HAUNTED, text = "12", left = 12, full = 20, fill = 0.6 },
   { sprite = id.Sprite.BUFF_ICON_NECROMANCY_BLOATED, text = "6", left = 6, full = 20, fill = 0.3 },
-}
+})
 
 local function names(layer, stage, shown)
   local plates = {}
@@ -55,7 +55,7 @@ local function target(layer, stage)
   return function()
     side = ctx.saved.appearance().targetPlateSide
     shown.setLook(ctx.hudLook())
-    shown.update(frames.target(TARGET))
+    shown.update(frames.target(samplefight.TARGET))
     shown.debuffs(DEBUFFS, ctx.saved.buffTimers("targetDebuffs"))
     shown.follow()
   end

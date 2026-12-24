@@ -42,7 +42,7 @@ local EDGE = 0x5c6570
 local TRACK = 0x2a3238
 -- The edge of the fights button.
 local TILE_EDGE = 0x8a94a0
--- The rate of a fight in progress, against white for the last fight's.
+-- The words and dashed edge of a warning.
 local WARN = 0xffb347
 -- The grip's squares, each { x, y } of a 2 px square, as steps up to its corner.
 local GRIP_DOTS = { { 8, 0 }, { 4, 4 }, { 8, 4 }, { 0, 8 }, { 4, 8 }, { 8, 8 } }

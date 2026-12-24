@@ -33,7 +33,7 @@ local function borderRows(read, save, onBar, plain)
   return {
     over.number("Border size", "width", tileborder.WIDTH),
     not plain and {
-      rows.when(not onBar, { over.pick("Placement", "outside", PLACEMENTS) }),
+      rows.when(nil, not onBar, { over.pick("Placement", "outside", PLACEMENTS) }),
       over.pick("Corners", "rounded", CORNERS),
     },
   }

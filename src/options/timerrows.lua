@@ -3,6 +3,7 @@
 -- being "cooldown", or "buff" for buffs and debuffs, and width() how wide the bars of those draw, which can be as wide
 -- as what they are anchored to.
 local grows = require("src/lib/grows")
+local labels = require("src/settings/labels")
 local rows = require("src/options/rows")
 local timerbars = require("src/settings/timerbars")
 
@@ -55,7 +56,8 @@ function timerrows.style(ctx, source)
     timer.colour("Fill colour", "colour", timerbars.COLOURS, function(value)
       return timerbars.rgb(value, source.kind)
     end),
-    buffs and rows.when(source.get("colourBy") == "style", { rows.onGlobal(ctx, "Combat style colours") }) or false,
+    buffs and rows.when("Colour by", source.get("colourBy") == "style", { rows.onGlobal(ctx, "Combat style colours") })
+      or false,
     timer.tick("Show icon", "icon"),
   }
 end
@@ -66,6 +68,19 @@ end
 function timerrows.textOptions(timers)
   local asIcons = timers.show ~= "bars"
   return { placed = asIcons }, { placed = asIcons, styled = asIcons or timers.icon }
+end
+
+-- Returns texts, the src/options/textrows source that one icon's texts follow, once it gives the icon's name, text id,
+-- as the icon's bar draws it. Timer bars draw every name as text drawn, and show them all or none by a setting of
+-- timers, the bar's src/settings/timerbars record.
+function timerrows.named(texts, timers, id, drawn)
+  local get = texts.get
+  if timers.show == "bars" then
+    function texts.get(each)
+      return each == id and labels.with(get(drawn), "on", timers.name) or get(each)
+    end
+  end
+  return texts
 end
 
 return timerrows

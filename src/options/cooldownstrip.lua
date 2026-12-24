@@ -8,6 +8,7 @@ local draw = require("src/ui/draw")
 local iconstrip = require("src/options/iconstrip")
 local samplefight = require("src/track/samplefight")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
+local tileicon = require("src/settings/tileicon")
 local tooltip = require("src/ui/tooltip")
 local util = require("src/lib/util")
 
@@ -120,7 +121,7 @@ local function drawer(layer, stage)
       for id, setting in pairs(record.labels) do
         -- An item shows its item name, and an ability its own.
         if id ~= (model.item and "name" or "itemName") then
-          setting = art and art.labels and art.labels[id] or setting
+          setting = tileicon.label(art, id, setting)
           local points = setting.size == "hud" and cooldowntile.points(id, record.size, look) or setting.size
           texts[#texts + 1] = { setting = setting, points = points }
         end

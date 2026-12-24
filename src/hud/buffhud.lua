@@ -69,11 +69,12 @@ function buffhud.create(hud, deps)
     tracked = function(kind, sprite)
       return bufflists.tracked(kind, saved.tracked(kind), sprite)
     end,
-    -- A buff whose time a cooldown icon shows leaves the rows when that icon's bar says so, and one hidden from the
-    -- built-in rows keeps its missing tile only in the added row that holds it.
+    -- A buff whose time a cooldown icon shows leaves the rows when that icon's bar says so, and one on the Hidden tab,
+    -- or taken off it, keeps its missing tile only in the added row that holds it.
     shows = function(kind, sprite)
       if kind == "buffs" then
-        local elsewhere = saved.buffCategories()[tostring(sprite)] == "hidden" and saved.inAddedBuffRow(sprite)
+        local category = saved.buffCategories()[tostring(sprite)]
+        local elsewhere = (category == "hidden" or category == "removed") and saved.inAddedBuffRow(sprite)
         if combat.hidden[sprite] or elsewhere then
           return false
         end

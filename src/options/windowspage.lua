@@ -34,7 +34,7 @@ function windowspage.create(ctx)
       hudRows.colour(label .. " colour", field, style.WINDOW_COLOURS, function(value)
         return style.windowRgb(field, value, ctx.style()) or GAME[field]
       end),
-      rows.when(saved.appearance()[field] ~= "game", {
+      rows.when(label .. " colour", saved.appearance()[field] ~= "game", {
         hudRows.number(label .. " brightness", piece .. "Brightness", savedappearance.OPACITY),
       }),
     }

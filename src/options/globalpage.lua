@@ -63,10 +63,10 @@ function globalpage.create(ctx)
     return {
       visibility = {
         hudRows.pick("Out of combat", "outOfCombat", autohide.MODES),
-        rows.when(mode == "fade", {
+        rows.when("Out of combat", mode == "fade", {
           hudRows.number("Out of combat opacity", "outOfCombatOpacity", savedappearance.HUD_OPACITY),
         }),
-        rows.when(mode ~= "show", { hudRows.tick("Show with a target", "showWithTarget") }),
+        rows.when("Out of combat", mode ~= "show", { hudRows.tick("Show with a target", "showWithTarget") }),
         hudRows.tick("Minimap button", "minimapButton"),
       },
       style = {

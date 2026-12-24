@@ -20,18 +20,8 @@ end
 local COLUMNS = { { "layout", "visibility" }, { "style", "glows" }, { "text" } }
 local COLUMN_GAP, ROW_H = 12, 28
 
--- The sections that have rows, in sections.LIST order. bySection is what a part's sections gives, rows by section id.
-function sections.with(bySection)
-  local list = {}
-  for _, section in ipairs(sections.LIST) do
-    if #form.live(bySection[section.id] or {}) > 0 then
-      list[#list + 1] = section
-    end
-  end
-  return list
-end
-
--- The rows of each column, a heading over those of each section.
+-- The rows of each column, a heading over those of each section with any. bySection is what a part's sections gives,
+-- rows by section id.
 local function columns(bySection)
   local out = {}
   for i, ids in ipairs(COLUMNS) do

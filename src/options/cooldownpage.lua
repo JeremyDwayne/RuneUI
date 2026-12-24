@@ -62,8 +62,8 @@ local function sections(ctx, name)
   return {
     layout = {
       timerrows.mode(timer),
-      rows.when(not asIcons, timerrows.layout(timer)),
-      rows.when(asIcons, {
+      rows.when("Display mode", not asIcons, timerrows.layout(timer)),
+      rows.when("Display mode", asIcons, {
         own.number("Icon size", "size", savedcooldownbars.SIZE),
         own.number("Icon spacing", "gap", savedcooldownbars.GAP),
         rows.grow({
@@ -82,10 +82,10 @@ local function sections(ctx, name)
       }),
     },
     style = {
-      rows.when(not asIcons, timerrows.style(ctx, timer)),
-      rows.when(asIcons or record.timers.icon, { background }),
+      rows.when("Display mode", not asIcons, timerrows.style(ctx, timer)),
+      rows.when("Show icon", asIcons or record.timers.icon, { background }),
       border,
-      rows.when(asIcons, {
+      rows.when("Display mode", asIcons, {
         own.number("Opacity on cooldown", "cooling", savedcooldownbars.COOLING),
         own.pick("Charge bars", "indicators", savedcooldownbars.INDICATORS),
         own.tick("Global cooldown swipe", "swipe", {
@@ -96,18 +96,18 @@ local function sections(ctx, name)
       }),
     },
     text = {
-      rows.when(asIcons, { text.tick("Duration text", "buff") }),
+      rows.when("Display mode", asIcons, { text.tick("Duration text", "buff") }),
       text.tick("Cooldown text", "seconds", textOptions),
-      rows.when(asIcons, { text.tick("Keybind text", "keybind") }),
+      rows.when("Display mode", asIcons, { text.tick("Keybind text", "keybind") }),
       text.tick("Stacks text", "count", stacksOptions),
-      rows.when(asIcons, {
+      rows.when("Display mode", asIcons, {
         nameText,
         text.tick("Item name", "itemName"),
         own.tick("Target debuff duration", "targetTime"),
       }),
-      rows.when(not asIcons, { barName }),
+      rows.when("Display mode", not asIcons, { barName }),
     },
-    glows = rows.when(asIcons, {
+    glows = rows.when("Display mode", asIcons, {
       own.pick("Active buff", "buffStyle", savedcooldownbars.BUFF_STYLES),
       own.tick("Ready border", "readyBorder"),
       own.tick("Ready flash", "readyFlash"),
@@ -119,7 +119,7 @@ local function sections(ctx, name)
       end, function(rule)
         set("rule", rule)
       end),
-      rows.when(asIcons, {
+      rows.when("Display mode", asIcons, {
         own.pick("Abilities", "abilities", savedcooldownbars.ABILITIES),
         own.tick("Also show on buff bar", "buffRow"),
       }),

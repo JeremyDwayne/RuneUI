@@ -43,10 +43,12 @@ local function actionBar(ctx, n)
               set(hover, picked.hover ~= false)
             end,
           },
-          rows.when(mode() ~= "always", {
+          rows.when("Visibility", mode() ~= "always", {
             hudRows.number("Faded opacity", "barOpacity" .. n, savedappearance.OPACITY),
           }),
-          rows.when(mode() == "mouseover", { hudRows.tick("Show all bars on mouseover", "hoverAllBars") }),
+          rows.when("Visibility", mode() == "mouseover", {
+            hudRows.tick("Show all bars on mouseover", "hoverAllBars"),
+          }),
         },
       }
     end,

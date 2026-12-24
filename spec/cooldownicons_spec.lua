@@ -1,6 +1,8 @@
 -- The icons of the cooldown bars in the options window: src/options/cooldownicons, with magic in hand.
 local fake = require("spec/support/fake_ui")
+local form = require("src/ui/form")
 local ids = require("src/data/ids")
+local labels = require("src/settings/labels")
 local presets = require("src/data/presets")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
@@ -138,23 +140,36 @@ describe("cooldown icons", function()
     assert.are.same({ "Spin", "Cut" }, { saved.tileIcon(two.two).text, saved.tileIcon(two.dual).text })
   end)
 
-  it("shows an icon's name or not as its timer bars do, whatever else of the text is its own", function()
+  it("leaves whether an icon's text shows to its bar until it is turned on or off for the icon", function()
     saved.setCooldownBarTimer("major", "show", "bars")
     local key, major = saved.barAbilities("major", "magic")[2], nil
     for _, at in ipairs(rig.open(r)) do
       major = at.part.id == "major" and at.part or major
     end
-    for _, shown in ipairs({ true, false }) do
-      saved.setCooldownBarTimer("major", "name", shown)
-      saved.setTileLabel(key, "name", nil)
-      for _, row in ipairs(util.flat(major.sections(key).text)) do
-        if row.label == "Ability name" then
-          row.gear()[2][1].set(20)
-        end
+    -- The rows about the name of that ability's icon that the page lists, by label.
+    local function rows()
+      local listed = {}
+      for _, row in ipairs(form.live(major.sections(key).text)) do
+        listed[row.label] = row
       end
-      local own = saved.tileIcon(key).labels.name
-      assert.are.same({ 20, shown }, { own.size, own.on })
+      return listed["Ability name"], listed["Custom name"]
     end
+    rows().gear()[2][1].set(20)
+    local own = saved.tileIcon(key).labels.name
+    assert.are.same({ 20, "bar", "bar" }, { own.size, own.on, rows().get() })
+    -- One that does not show has nothing behind its gear.
+    for choice, geared in pairs({ off = false, on = true }) do
+      rows().set(choice)
+      assert.are.same({ choice, geared }, { rows().get(), #form.live(rows().gear()) > 0 })
+    end
+    rows().set("bar")
+    assert.is_nil(saved.tileIcon(key))
+    saved.setCooldownBarTimer("major", "show", "icons")
+    assert.are.same({ "bar", 0 }, { rows().get(), #form.live(rows().gear()) })
+    saved.setCooldownBarTimer("major", "show", "bars")
+    -- Timer bars with no names have nothing to set for one icon's.
+    saved.setCooldownBarTimer("major", "name", false)
+    assert.are.same({}, { rows() })
   end)
 
   it("shows the icon being set in a state that has the text the player set last", function()
@@ -178,5 +193,11 @@ describe("cooldown icons", function()
     assert.are.same({ "Sun", true }, { saved.tileIcon(key).text, saved.tileIcon(key).labels.name.on })
     rig.type("Sun", "")
     assert.is_nil(saved.tileIcon(key))
+    -- What else the name has of its own stays.
+    saved.setTileLabel(key, "name", labels.with(saved.cooldownBar("major").labels.name, "size", 20))
+    rig.type(presets.INFO[key].name, "Sun")
+    rig.type("Sun", "")
+    local own = saved.tileIcon(key).labels.name
+    assert.are.same({ 20, "bar" }, { own.size, own.on })
   end)
 end)

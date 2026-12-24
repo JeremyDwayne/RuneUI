@@ -77,8 +77,8 @@ end
 
 -- Fills on, a table the caller keeps, with whether each switch's part shows by id, and returns it. The rest it holds:
 --
--- runningBuffs                  whether a row shows every buff running, as the game's own buff bar does: Combat, or
---                               Upkeep but for missing buffs alone. A row the player added shows only what they chose
+-- runningBuffs                  whether a built-in row shows the buffs of its kind as they run, in place of the game's
+--                               own buff bar: Combat, or Upkeep unless it shows only missing buffs
 -- anyCooldownBar, anyAddedRow   whether one of the bars or rows the player can add is on, with its module
 -- anyResourceBar                whether a resource bar other than the cast bar is
 function modules.state(saved, on)

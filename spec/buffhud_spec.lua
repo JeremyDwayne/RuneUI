@@ -227,9 +227,11 @@ describe("buffhud", function()
     saved.seeBuff(overload)
     assert.are.same({ 2, 2 }, { shown(group) })
     assert.are.same({ 1, 1 }, { shown(upkeep) })
-    -- Hidden from the rows, the group alone keeps its tile.
-    saved.setBuffCategory(overload, "hidden")
-    assert.are.same({ 0, 0 }, { shown(upkeep) })
+    -- On the Hidden tab, or taken off it, the added row alone keeps its tile.
+    for _, category in ipairs({ "removed", "hidden" }) do
+      saved.setBuffCategory(overload, category)
+      assert.are.same({ 0, 0 }, { shown(upkeep) })
+    end
     saved.setBuffRow(name, "on", false)
     assert.are.same({ 1, 1 }, { shown(upkeep) })
     saved.setBuffRow(name, "on", true)

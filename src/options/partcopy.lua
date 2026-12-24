@@ -68,7 +68,8 @@ local function fresh(page, tab, part, shared)
   local _, byID = pages.create(context.create(saved, shared, function() end))
   local on = pages.find(byID[page.id].tabs, tab.id)
   local same = pages.find(pages.parts(on), part.id)
-  -- The player's own bar can have the id of one that a new profile comes with, but not its name.
+  -- The player's own bar can have the id of one that a new profile comes with, but not its name. One of those the
+  -- player renamed counts as their own.
   if same ~= nil and (part.remove == nil or same.label == part.label) then
     return same
   end

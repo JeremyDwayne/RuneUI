@@ -122,7 +122,9 @@ local function bar(ctx, name)
         },
         (fill or cast) and own.pick("Bar texture", "texture", style.OWN_TEXTURES),
         -- Every border is square round a bar too thin for a rounded one.
-        rows.when(record().height >= boxborder.MIN, { own.pick("Border style", "border", style.OWN_BORDERS) }),
+        rows.when("Height", record().height >= boxborder.MIN, {
+          own.pick("Border style", "border", style.OWN_BORDERS),
+        }),
       },
       text = texts(),
       visibility = {

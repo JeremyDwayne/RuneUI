@@ -122,15 +122,17 @@ function cooldowntile.styles(display, look)
   return out, edged
 end
 
--- styles, a bar's cooldowntile.styles, with the background, border and labels art, a src/settings/tileicon record,
--- has of its own, and whether one of those labels needs copies for its outline, for a size pixel tile in look.
-function cooldowntile.ownStyles(styles, art, size, look)
+-- styles, the cooldowntile.styles of a bar showing display in look, with the background, border and labels art, a
+-- src/settings/tileicon record, has of its own, and whether one of those labels needs copies for its outline.
+function cooldowntile.ownStyles(styles, art, display, look)
   local out, edged = util.copy(styles), false
   out.background = art.background or out.background
   out.border = art.border or out.border
-  for id, setting in pairs(art.labels or NONE) do
-    local copied
-    out[id], copied = labelStyle(id, setting, size, look)
+  for id, setting in pairs(display.labels) do
+    local own, copied = tileicon.label(art, id, setting), false
+    if own ~= setting then
+      out[id], copied = labelStyle(id, own, display.size, look)
+    end
     edged = edged or copied
   end
   return out, edged

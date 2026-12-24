@@ -61,7 +61,7 @@ function pictures.row(ctx, own, set)
         over.number("Zoom", "zoom", tileicon.ZOOM),
         over.number("X offset", "x", tileicon.NUDGE),
         over.number("Y offset", "y", tileicon.NUDGE),
-        rows.when(own("icon") ~= nil, {
+        rows.when(nil, own("icon") ~= nil, {
           {
             kind = "button",
             label = "Original icon",

@@ -174,7 +174,7 @@ describe("cooldownbar", function()
     assert.are.same({ [12] = true }, g.shownBuffs)
   end)
 
-  it("draws a timer bar by its icon's own labels, with its name on or off whatever its bar's are", function()
+  it("draws a timer bar by its icon's own labels, with its name unless that or its bar's is off", function()
     local g, tiles, art = owned({ timers = { show = "bars" } })
     art[tiles[1].key] = tileicon.read({
       text = "Mine",
@@ -191,10 +191,25 @@ describe("cooldownbar", function()
     fake.writes = 0
     g.update(tiles)
     assert.are.equal(0, fake.writes)
-    art[tiles[2].key] = nil
     g.configure(savedcooldownbars.bar({ size = 36, timers = { show = "bars", name = false } }))
     g.update(tiles)
-    assert.are.same({ true, false }, { label("Mine") ~= nil, label("Ability") ~= nil })
+    assert.is_nil(label("Mine"))
+  end)
+
+  it("shows an icon's own label as its bar's shows until it is turned on or off for the icon alone", function()
+    local g, tiles, art = owned({})
+    art[tiles[1].key] = tileicon.read({ text = "Mine", labels = { name = setting({ on = "bar", colour = 0x112233 }) } })
+    local function named(changes)
+      changes.size = 36
+      g.configure(savedcooldownbars.bar(changes))
+      tiles[1].ready, tiles[1].remaining, tiles[1].cooldown = false, 10, 60
+      g.update(tiles)
+      return label("Mine") ~= nil and label("Mine").rgb
+    end
+    assert.is_false(named({}))
+    assert.are.equal(0x112233, named({ labels = { name = { on = true } } }))
+    assert.are.equal(0x112233, named({ timers = { show = "bars" } }))
+    assert.is_false(named({ timers = { show = "bars", name = false }, labels = { name = { on = true } } }))
   end)
 
   it("follows a change to its bar in the labels an icon has not set, and outlines a size only it uses", function()

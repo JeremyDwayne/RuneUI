@@ -86,10 +86,7 @@ local function showList(list, settings, models, shown, looks, x)
     if model.remaining ~= nil then
       n = n + 1
       local e, by = list.entry(n), looks.of(model)
-      local named = by.named
-      if named == nil then
-        named = shown.display.timers.name
-      end
+      local named = shown.display.timers.name and not by.unnamed
       e.art, e.labels = by.art, by.text
       e.icon = by.art and by.art.icon or model.icon
       e.name = named and (by.art and by.art.text or model.name) or nil

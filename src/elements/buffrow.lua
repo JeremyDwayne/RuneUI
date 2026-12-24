@@ -323,7 +323,7 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     if ownText[own] == nil then
       local settings = {}
       for id, setting in pairs(shown.settings) do
-        settings[id] = own.labels[id] or setting
+        settings[id] = tileicon.label(own, id, setting)
       end
       ownText[own] = resolveText(settings, shown.look, shown.size, def.timeRole)
     end

@@ -36,6 +36,17 @@ describe("buff icons", function()
     assert.is_true(rig.shows("All icons", "Icon size"))
   end)
 
+  it("turns a buff's name on as one is typed, unless its bar shows as timer bars that name every buff", function()
+    for _, mode in ipairs({ "bars", "icons" }) do
+      saved.setBuffTimer("combatBuffs", "show", mode)
+      r.window.open("buffs")
+      rig.drag(rig.icons()[2], 0, 0)
+      rig.type(mode == "bars" and "Buff 102" or "Boo", mode == "bars" and "Boo" or "Bah")
+      local art = saved.buffIcon(102)
+      assert.are.same({ mode == "bars" and "Boo" or "Bah", mode == "icons" }, { art.text, art.labels ~= nil })
+    end
+  end)
+
   it("hides a buff or debuff taken off its bar, which the Hidden tab lists and puts back", function()
     saved.setTracked("player", 201, true)
     rig.drag(rig.icons()[1], 0, 0)

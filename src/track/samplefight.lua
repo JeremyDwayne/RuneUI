@@ -85,8 +85,8 @@ for i, style in ipairs(showrules.STYLES) do
   samplefight.CASTS[style] = cast
 end
 
--- The entries of rows, each { sprite, label } as the game's buff bars give them, whose sprite the client has.
-local function known(rows)
+-- The buffs or debuffs of rows, each with its sprite, whose sprite the client has.
+function samplefight.known(rows)
   local out = {}
   for _, row in ipairs(rows) do
     if row.sprite ~= nil then
@@ -98,14 +98,14 @@ end
 -- What a src/track/bufftimes tracker reads: Devotion, Anticipation, critical adrenaline, Prayer renewal and an antifire
 -- on the player, who is bound and poisoned.
 samplefight.BUFF_READS = {
-  buffs = known({
+  buffs = samplefight.known({
     { sprite = id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_14, label = "8" },
     { sprite = id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_0, label = "5" },
     { sprite = id.Sprite.BUFF_ICON_COMBAT_ADRENALINE_CRIT, label = "21" },
     { sprite = id.Sprite.COMBATV2_PRAYER_RESTORE_ICON, label = "4m" },
     { sprite = id.Sprite.BUFF_ICON_ANTI_DRAGONFIRE, label = "9m" },
   }),
-  debuffs = known({
+  debuffs = samplefight.known({
     { sprite = id.Sprite.AIF_MAGIC_STANDARD_ICONS_60, label = "6" },
     { sprite = id.Sprite.DEBUFF_ICON_POISONED, label = "" },
   }),
@@ -113,7 +113,7 @@ samplefight.BUFF_READS = {
 -- The target's debuffs, Vulnerability and Smoke Cloud, with the ticks left and in full of each.
 samplefight.DEBUFFS, samplefight.DEBUFF_TIMERS = {}, {}
 for _, debuff in
-  ipairs(known({
+  ipairs(samplefight.known({
     { sprite = id.Sprite.AIF_MAGIC_STANDARD_ICONS_63, left = 60, full = 100 },
     { sprite = id.Sprite.SPELL_ANCIENT_MAGICKS_ICON_SMOKE_CLOUD, left = 30, full = 200 },
   }))

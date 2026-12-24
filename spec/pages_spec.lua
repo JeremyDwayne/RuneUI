@@ -253,6 +253,67 @@ describe("options pages", function()
     assert.are.same({ ["Hidden enemies"] = true, ["Original icon"] = true }, lost)
   end)
 
+  it("says which setting to change first for each one not listed", function()
+    -- The rows of a part, by their ids, or their labels with none.
+    local function byID(of)
+      local out = {}
+      for _, list in pairs(of.sections()) do
+        for _, row in ipairs(util.flat(list)) do
+          out[row.id or row.label] = row
+        end
+      end
+      return out
+    end
+    for _, mode in ipairs({ "icons", "bars" }) do
+      for _, at in ipairs(parts) do
+        if at.part.icons ~= nil then
+          at.part.sections().layout[1].set(mode)
+        end
+        for key, row in pairs(byID(at.part)) do
+          -- No row brings an enemy hidden from the right click menu.
+          if row.idle and row.label ~= "Hidden enemies" then
+            local on, brings = nil, false
+            for _, each in pairs(byID(at.part)) do
+              on = each.label == row.idle and not each.idle and each or on
+            end
+            local was = on.get()
+            for _, value in ipairs(rig.others(on)) do
+              on.set(value)
+              brings = brings or byID(at.part)[key].idle ~= row.idle
+            end
+            on.set(was)
+            assert.is_true(brings, at.part.id .. " " .. row.label)
+          end
+        end
+      end
+    end
+  end)
+
+  it("finds a setting that waits on another as that one, those of an icon too", function()
+    for _, field in ipairs({ "icon", "name" }) do
+      saved.setCooldownBarTimer("major", field, false)
+    end
+    -- What query lists of the part called id.
+    local function names(query, id)
+      local out, rows = {}, settingsearch.finder(pages.create(ctx), function() end).rows
+      for _, row in ipairs(search.find(rows, query)) do
+        if row.key:find("/" .. id .. "/", 1, true) then
+          out[#out + 1] = row.name
+        end
+      end
+      return table.concat(out, ", ")
+    end
+    -- One that is there already is not found as another, though timer bars have one of the same name.
+    assert.are.equal("Grow direction", names("grow direction", "major"))
+    assert.is_nil(names("position", "major"):find("Display mode"))
+    saved.setCooldownBarTimer("major", "show", "bars")
+    assert.are.equal("Display mode", names("icon size", "major"))
+    assert.are.equal("Display mode", names("position", "major"))
+    assert.are.equal("Height", names("border style", "globalbar"))
+    assert.are.equal("Ability name", names("custom name", "major"))
+    assert.are.equal("Show icon", names("background", "major"))
+  end)
+
   it("follows what it inherits until it has its own, and again once Inherit is picked", function()
     local function border(icon)
       return (listed(part("combatBuffs").sections(icon).style)).Border
@@ -325,10 +386,12 @@ describe("options pages", function()
     for _, at in ipairs(parts) do
       ctx.open(at.page.id, at.tab.id, at.part.id)
       rig.frame()
-      for _, section in ipairs(sections.with(at.part.sections())) do
-        local x = samples.label(section.label).x
-        across[section.id] = across[section.id] or x
-        assert.are.equal(across[section.id], x, at.part.id .. " " .. section.id)
+      for _, section in ipairs(sections.LIST) do
+        if #form.live(at.part.sections()[section.id] or {}) > 0 then
+          local x = samples.label(section.label).x
+          across[section.id] = across[section.id] or x
+          assert.are.equal(across[section.id], x, at.part.id .. " " .. section.id)
+        end
       end
     end
   end)

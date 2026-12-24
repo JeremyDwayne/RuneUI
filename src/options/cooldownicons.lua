@@ -6,7 +6,6 @@ local cooldowns = require("src/track/cooldowns")
 local cooldowntile = require("src/elements/cooldowntile")
 local editor = require("src/lib/editor")
 local ids = require("src/data/ids")
-local labels = require("src/settings/labels")
 local pictures = require("src/options/pictures")
 local presets = require("src/data/presets")
 local rows = require("src/options/rows")
@@ -280,17 +279,10 @@ function cooldownicons.create(ctx, name, listShown)
     end
     -- The text the icon's name draws in.
     local named = item and "itemName" or "name"
-    local texts = cooldownicons.texts(ctx, name)
-    if not asIcons then
-      -- Timer bars draw every name in the one text, shown or not by a setting of theirs.
-      local get = texts.get
-      function texts.get(id)
-        return id == named and labels.with(get("name"), "on", timers.name) or get(id)
-      end
-    end
+    local texts = timerrows.named(cooldownicons.texts(ctx, name), timers, named, "name")
     local saveLabel = ctx.saves("setTileLabel", ability)
-    local text = textrows.icon(texts, function(id)
-      return (own("labels") or {})[id]
+    local text = textrows.icon(texts, function()
+      return saved.tileIcon(ability)
     end, function(id, ...)
       lastKey, lastText = key, id
       saveLabel(id, ...)
@@ -305,18 +297,20 @@ function cooldownicons.create(ctx, name, listShown)
       set = set,
     }))
     return {
-      style = { rows.when(pictured, { pictures.row(ctx, own, set), background }), border },
+      style = { rows.when("Show icon", pictured, { pictures.row(ctx, own, set), background }), border },
       text = {
-        rows.when(asIcons, { text.pick("Duration text", "buff") }),
+        rows.when("Display mode", asIcons, { text.pick("Duration text", "buff") }),
         text.pick("Cooldown text", "seconds", textOptions),
-        rows.when(asIcons, { key ~= ammo.KEY and text.pick("Keybind text", "keybind") }),
+        rows.when("Display mode", asIcons, { key ~= ammo.KEY and text.pick("Keybind text", "keybind") }),
         text.pick("Stacks text", "count", stacksOptions),
-        text.pick(item and "Item name" or "Ability name", named, textOptions),
-        text.name(named, icons.name(ability), function()
-          return own("text")
-        end, function(typed)
-          set("text", typed)
-        end),
+        rows.when("Ability name", asIcons or timers.name, {
+          text.pick(item and "Item name" or "Ability name", named, textOptions),
+          text.name(named, icons.name(ability), function()
+            return own("text")
+          end, function(typed)
+            set("text", typed)
+          end),
+        }),
       },
       visibility = {
         -- It picks which of the two abilities these rows set, and saves nothing.

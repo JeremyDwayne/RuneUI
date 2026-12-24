@@ -76,8 +76,8 @@ local function sections(ctx, name, def)
   return {
     layout = {
       timerrows.mode(timer),
-      rows.when(not asIcons, timerrows.layout(timer)),
-      rows.when(asIcons, {
+      rows.when("Display mode", not asIcons, timerrows.layout(timer)),
+      rows.when("Display mode", asIcons, {
         def and hudRows.number("Icon size", name .. "Icon", savedappearance.BUFF_ICON)
           or addedRows(ctx, name).number("Icon size", "size", savedappearance.BUFF_ICON),
         rows.grow({
@@ -96,22 +96,22 @@ local function sections(ctx, name, def)
       }),
     },
     style = {
-      rows.when(not asIcons, timerrows.style(ctx, timer)),
-      rows.when(asIcons or get("icon"), { background }),
+      rows.when("Display mode", not asIcons, timerrows.style(ctx, timer)),
+      rows.when("Show icon", asIcons or get("icon"), { background }),
       border,
-      rows.when(asIcons, { own.tick("Duration bar", "iconBar") }),
+      rows.when("Display mode", asIcons, { own.tick("Duration bar", "iconBar") }),
     },
     text = {
       text.tick("Duration text", "Time", textOptions),
       text.tick("Stacks text", "Stacks", stacksOptions),
-      rows.when(asIcons, { text.tick("Name text", "Name") }),
-      rows.when(not asIcons, { own.tick("Name text", "name", { id = "bar name" }) }),
+      rows.when("Display mode", asIcons, { text.tick("Name text", "Name") }),
+      rows.when("Display mode", not asIcons, { own.tick("Name text", "name", { id = "bar name" }) }),
     },
-    glows = { expiring, rows.when(asIcons or get("icon"), { flash }) },
+    glows = { expiring, rows.when("Show icon", asIcons or get("icon"), { flash }) },
     visibility = {
       keeps and own.pick("Buffs", "shown", timerbars.SHOWN),
       -- Neither a bar the player added nor one for missing buffs alone stands in for the game's.
-      def ~= nil and not debuffs and rows.when(get("shown") ~= "missing", {
+      def ~= nil and not debuffs and rows.when("Buffs", get("shown") ~= "missing", {
         hudRows.tick("Hide game buff bars", "hideBuffBars"),
       }),
       name == "playerDebuffs" and hudRows.tick("Hide game debuff bars", "hideDebuffBars"),

@@ -32,7 +32,7 @@ function meterpage.create(ctx)
       },
       visibility = {
         hudRows.pick("Out of combat", "meterOutOfCombat", autohide.MODES),
-        rows.when(saved.appearance().meterOutOfCombat == "fade", {
+        rows.when("Out of combat", saved.appearance().meterOutOfCombat == "fade", {
           hudRows.number("Out of combat opacity", "meterOpacity", savedappearance.HUD_OPACITY),
         }),
       },

@@ -4,6 +4,8 @@
 -- and labels = { [id] = setting }, a src/settings/labels setting for each label that no longer follows its bar's. All
 -- but zoom, x and y are nil until set. A buff's or debuff's icon has one for its background, border, text and labels,
 -- and for its alertBorder and alertFlash, which src/settings/alerts describes. Pure.
+--
+-- The on of such a label is true, false, or "bar" to show or not as its bar's does.
 local alerts = require("src/settings/alerts")
 local fields = require("src/settings/fields")
 local ids = require("src/data/ids")
@@ -58,8 +60,11 @@ table.move(tileicon.BUFF_LABELS, 1, #tileicon.BUFF_LABELS, #ALL_LABELS + 1, ALL_
 local function ownLabels(saved)
   local own = {}
   for _, def in ipairs(ALL_LABELS) do
-    local setting = util.tableOr(saved)[def.id]
-    own[def.id] = type(setting) == "table" and labels.setting(setting, def.default) or nil
+    local from = util.tableOr(saved)[def.id]
+    if type(from) == "table" then
+      local setting = labels.setting(from, def.default)
+      own[def.id] = from.on == "bar" and labels.with(setting, "on", "bar") or setting
+    end
   end
   return next(own) ~= nil and own or nil
 end
@@ -113,8 +118,8 @@ tileicon.START = {
 -- An icon that starts with changes and has none left, as it is saved, so it does not start with them again.
 tileicon.UNCHANGED = { zoom = DEFAULT.zoom }
 
--- art as it is saved, only what it changes. A label's setting always says whether it shows, so one that matches the
--- label's default is still the icon's own.
+-- art as it is saved, only what it changes. A label's setting always holds its on, so one that matches the label's
+-- default is still the icon's own.
 function tileicon.saving(art)
   local out = fields.saving(FIELDS, art)
   if art.labels ~= nil then
@@ -147,6 +152,16 @@ end
 -- changed.
 function tileicon.withLabel(art, id, setting)
   return tileicon.with(art, "labels", set(art and art.labels, id, setting))
+end
+
+-- What label id of an icon drawn by art, a record or nil, draws by: setting, its bar's, or its own, with the bar's on
+-- where that is "bar".
+function tileicon.label(art, id, setting)
+  local own = art and art.labels and art.labels[id]
+  if own == nil then
+    return setting
+  end
+  return own.on == "bar" and labels.with(own, "on", setting.on) or own
 end
 
 -- Whether art, a record or nil, draws its icon at another size or place than the whole tile, which needs a clip.

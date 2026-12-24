@@ -342,8 +342,8 @@ function bufficons.create(ctx, name, def)
     local function own(field)
       return (saved.buffIcon(entry) or tileicon.DEFAULT)[field]
     end
-    local text = textrows.icon(bufficons.texts(ctx, name), function(id)
-      return (own("labels") or {})[id]
+    local text = textrows.icon(timerrows.named(bufficons.texts(ctx, name), timers, "Name", "Name"), function()
+      return saved.buffIcon(entry)
     end, ctx.saves("setBuffIconLabel", entry))
     local background, border = table.unpack(tilelook.rows({
       follow = { background = INHERIT, border = INHERIT },
@@ -372,25 +372,27 @@ function bufficons.create(ctx, name, def)
     return {
       layout = { barRow(entry) },
       style = {
-        rows.when(not asIcons and timers.colourBy ~= "row", {
+        rows.when("Colour by", not asIcons and timers.colourBy ~= "row", {
           fill.colour("Fill colour", nil, { INHERIT, table.unpack(style.COLOURS) }, function(value)
             return timerbars.rgb(value ~= INHERIT.id and value or timers.colour, "buff")
           end),
         }),
-        rows.when(pictured, { background }),
+        rows.when("Show icon", pictured, { background }),
         border,
       },
       text = {
         text.pick("Duration text", "Time", textOptions),
         text.pick("Stacks text", "Stacks", stacksOptions),
-        rows.when(asIcons, { text.pick("Name text", "Name") }),
-        text.name("Name", icons.name(entry), function()
-          return own("text")
-        end, function(typed)
-          set("text", typed)
-        end),
+        rows.when("Display mode", asIcons, { text.pick("Name text", "Name") }),
+        rows.when("Name text", asIcons or timers.name, {
+          text.name("Name", icons.name(entry), function()
+            return own("text")
+          end, function(typed)
+            set("text", typed)
+          end),
+        }),
       },
-      glows = { expiring, rows.when(pictured, { flash }) },
+      glows = { expiring, rows.when("Show icon", pictured, { flash }) },
       visibility = {
         rows.weapon(function()
           return saved.buffRule(effectKind, key)

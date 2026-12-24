@@ -35,6 +35,18 @@ describe("tileicon", function()
     assert.is_nil(tileicon.read({ text = " ", labels = {} }))
   end)
 
+  it('shows a label whose on is "bar" when its bar\'s shows', function()
+    local art = tileicon.read({ labels = { name = { on = "bar", size = 20 }, seconds = { on = false } } })
+    assert.are.same({ labels = { name = { on = "bar", size = 20 }, seconds = { on = false } } }, tileicon.saving(art))
+    local bar = labels.with(tileicon.LABELS[5].default, "size", 11)
+    for _, on in ipairs({ true, false }) do
+      local shown = tileicon.label(art, "name", labels.with(bar, "on", on))
+      assert.are.same({ on, 20 }, { shown.on, shown.size })
+    end
+    assert.is_false(tileicon.label(art, "seconds", labels.with(bar, "on", true)).on)
+    assert.are.same({ bar, bar }, { tileicon.label(art, "count", bar), tileicon.label(nil, "name", bar) })
+  end)
+
   it("gives an icon a label's own settings and takes them back, leaving the record it had", function()
     local own = { on = false, place = 5, outside = false, align = "center", x = 0, y = 0, size = "hud", colour = "hud" }
     local first = tileicon.withLabel(nil, "seconds", own)

@@ -148,7 +148,7 @@ local function enemies(ctx)
       },
       text = { textRows(ctx, "enemy"), ctx.hudRows.tick("Abbreviate boss names", "shortBossNames") },
       -- Those hidden from the right click menu.
-      visibility = rows.when(count > 0, {
+      visibility = rows.when(nil, count > 0, {
         {
           kind = "button",
           label = "Hidden enemies",

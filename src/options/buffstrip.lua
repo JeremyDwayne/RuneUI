@@ -50,7 +50,7 @@ local function drawer(layer, stage)
     for _, entry in ipairs(stage.part.icons.list()) do
       local art = saved.buffIcon(entry)
       for _, label in ipairs(tileicon.BUFF_LABELS) do
-        local setting = art and art.labels and art.labels[label.id] or bufficons.textSetting(saved, name, label.id)
+        local setting = tileicon.label(art, label.id, bufficons.textSetting(saved, name, label.id))
         local points = label.id == "Time" and labels.timePoints(setting, look, size)
           or labels.points(setting, look, "small")
         texts[#texts + 1] = { setting = setting, points = points }

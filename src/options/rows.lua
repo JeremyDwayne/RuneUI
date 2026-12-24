@@ -22,7 +22,7 @@
 -- Any row may also have:
 --
 -- gear()     the rows behind its gear, or for a colour at the foot of its popup
--- idle       true while it would change nothing, as rows.when says
+-- idle       set while it would change nothing, as rows.when says: the label of the row it waits on, or true
 -- id         what Apply to and Reset match it by, when another row of its part has its label
 -- raw        { get(), set(value) }, all that it and its gear save, when get and set do not hold it, or false for a row
 --            Apply to and Reset leave alone
@@ -33,12 +33,14 @@ local util = require("src/lib/util")
 
 local rows = {}
 
--- Marks the rows of list idle unless they apply, such as those for icons while a bar shows as timer bars: the page and
--- Apply to leave them out, and Reset puts them back with the rest. For a row its part never has, write `has and row` in
--- the list instead. list may hold false and further lists, as util.flat takes, and is returned.
-function rows.when(shown, list)
+-- Marks the rows of list idle unless shown, such as those for icons while a bar shows as timer bars: the page and Apply
+-- to leave them out, and Reset puts them back with the rest. on is the label of the row that brings them once changed,
+-- which the search offers for them, or nil. For a row its part never has, write `has and row` in the list instead. list
+-- may hold false and further lists, as util.flat takes, and is returned.
+function rows.when(on, shown, list)
   for _, row in ipairs(util.flat(list)) do
-    row.idle = row.idle or not shown
+    -- Where one call is inside another, its rows wait on the outer's row first.
+    row.idle = not shown and (on or true) or row.idle
   end
   return list
 end
@@ -137,7 +139,7 @@ function rows.grow(source)
         source.set(grows.with(line, saved().wrap))
       end,
     },
-    rows.when(#choices > 1, {
+    rows.when("Grow direction", #choices > 1, {
       {
         kind = "pick",
         id = prefix .. "wrap",
@@ -150,7 +152,7 @@ function rows.grow(source)
           source.set(grows.with(saved().line, wrap))
         end,
       },
-      rows.when(way.wrap ~= "off", { per }),
+      rows.when("Wrap", way.wrap ~= "off", { per }),
     }),
   }
 end
