@@ -1,0 +1,41 @@
+-- The box at the right of the tabs that searches the settings of every page as the player types in it. What is found
+-- lists under it, and picking a setting opens its page with the setting marked. The box is empty while nothing lists.
+local controls = require("src/ui/controls")
+local draw = require("src/ui/draw")
+local finder = require("src/options/finder")
+local grid = require("src/options/grid")
+local settingsearch = require("src/options/settingsearch")
+local tabstrip = require("src/options/tabstrip")
+
+local searchbox = {}
+
+local MOST_TYPED = 30
+-- What is found lists as wide as three controls, the last of them the box.
+local LIST_W = 3 * grid.STEP - grid.GAP
+
+-- The box on parent, its right edge at right, over under, a layer that spans the window for the list. groups and show
+-- are as settingsearch.finder takes them. Returns the src/options/finder that lists what is found.
+function searchbox.create(under, parent, right, groups, show)
+  local field = nil
+  local results = finder.create(under, function()
+    draw.set(field, "content", "")
+  end)
+  field = controls.inputField(parent, right - controls.W, tabstrip.Y, controls.W, controls.H, MOST_TYPED, true)
+  draw.set(field, "emptyText", "Search settings")
+  local box = { x = right - LIST_W, y = tabstrip.Y, w = LIST_W, h = controls.H }
+  controls.onEdit(field, function(_, reason, typed)
+    if reason ~= ui.InputFieldActionResult.CONTENT_CHANGE then
+      -- Leaving the box reports what was typed in it, which can be from before the list closed.
+      draw.set(field, "content", results.isOpen() and typed or "")
+    elseif typed == "" then
+      results.close()
+    elseif results.isOpen() then
+      results.type(typed)
+    else
+      results.open(settingsearch.finder(groups, show), box, typed)
+    end
+  end)
+  return results
+end
+
+return searchbox

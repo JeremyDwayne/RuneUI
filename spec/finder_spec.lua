@@ -75,10 +75,30 @@ describe("finder", function()
     assert.is_true(shows("Nothing by that name"))
   end)
 
-  it("closes on a pick when there is one to make", function()
+  it("picks a row clicked anywhere, and closes on it when there is one to pick", function()
     local f, picked = open({ once = true, action = "Use" })
     fake.press("Use")
     assert.are.same({ true, false }, { picked.SUNSHINE, f.isOpen() })
+    f, picked = open({ once = true })
+    fake.press("Wild Magic")
+    assert.are.same({ true, false }, { picked.WILD, f.isOpen() })
+  end)
+
+  it("lists under a box of its owner's, who gives it what is typed and hears it close", function()
+    local root, closed = fake.component(), 0
+    root:SetSize(1000, 600)
+    local f = finder.create(root, function()
+      closed = closed + 1
+    end)
+    local function none() end
+    f.open({ rows = ROWS, picked = none, pick = none }, { x = 300, y = 40, w = 400, h = 26 }, "Wild")
+    assert.are.same({ true, false, nil }, { shows("Wild Magic"), shows("Sunshine"), field() })
+    local at = samples.place(samples.label("Wild Magic"))
+    assert.is_true(at.x > 300 and at.x < 700 and at.y > 66)
+    f.type("sun")
+    assert.are.same({ true, 0 }, { shows("Sunshine"), closed })
+    f.close()
+    assert.are.equal(1, closed)
   end)
 
   it("says on its row why something cannot be picked, and what the player has yet to unlock", function()

@@ -112,8 +112,6 @@ function settingsearch.finder(groups, show)
   end
 
   return {
-    title = "Search settings",
-    empty = "Type a setting, such as keybind",
     action = "Open",
     once = true,
     rows = listed,

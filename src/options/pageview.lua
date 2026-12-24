@@ -8,7 +8,6 @@ local partheader = require("src/options/partheader")
 local partlists = require("src/options/partlists")
 local previewstage = require("src/options/previewstage")
 local sections = require("src/options/sections")
-local settingsearch = require("src/options/settingsearch")
 local status = require("src/options/status")
 local tabstrip = require("src/options/tabstrip")
 local util = require("src/lib/util")
@@ -111,7 +110,7 @@ end
 --
 -- showing          what is shown, { page, tabs, parts, lit }: the page's id, the id of the tab shown by page, that of
 --                  the part shown by tab, and whether previews are lit
--- groups, byID     the pages, as src/options/pages gives them
+-- byID             the pages by id, as src/options/pages gives them
 -- ctx, shared      the src/options/context, and what it was made with
 -- popups           the src/options/rowpopups over the window
 -- dropList         the src/ui/picklist over it
@@ -278,8 +277,6 @@ function pageview.create(content, x, w, h, shell)
     part = pages.find(parts, tab.chosen and tab.chosen() or showing.parts[page.id .. "/" .. tab.id]) or parts[1]
     tabstrip.create(tabsBox(), w, page.tabs, tab.id, function(id)
       v.show(page.id, id)
-    end, function()
-      shell.finder.open(settingsearch.finder(shell.groups, v.show))
     end)
     stage.cancel()
     stage.close()

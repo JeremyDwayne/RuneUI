@@ -1,6 +1,6 @@
 -- The one popup everything is looked up in: abilities, buffs and debuffs, pictures, windows and settings. It has a
--- search field over two lists, the groups that hold what was found, and the rows of the group chosen, each with a
--- button that picks it.
+-- search field, or lists under one of its owner's, over two lists: the groups that hold what was found, and the rows of
+-- the group chosen, each of which a click picks.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local labels = require("src/settings/labels")
@@ -15,12 +15,14 @@ local W = draw.WINDOW
 local LEFT, RIGHT = ui.AlignMode.TOPLEFT, ui.AlignMode.BOTTOMRIGHT
 local WIDTH, PAD, ROW_PAD, LIST_H = 540, panel.PAD, controls.ROW_PAD, 304
 local LIST_Y = controls.H + 2 * PAD
-local HEIGHT = LIST_Y + LIST_H + PAD
 local GROUPS_W, GROUP_H, COUNT_W = 170, 28, 34
 local ROW_H, ICON, BUTTON_W = 38, 26, 58
 local MOST_TYPED = 30
 
--- The popup, on parent, which spans the window. Returns { open(what), isOpen(), close(), follow(), cancel() }. what is
+-- The popup, on parent, which spans the window. closed, optional, runs as it closes. Returns { open(what, under,
+-- typed), type(typed), isOpen(), close(), follow(), cancel() }. open opens it in the middle of the window. With under,
+-- a box { x, y, w, h }, it opens under that and as wide, without a title or a field, and lists what typed finds, then
+-- what each type gives it does. what is
 --
 -- { title, empty, rows,       empty is what its field reads while empty, and rows are src/options/search rows
 --   picked(row),              whether a row is picked already
@@ -34,7 +36,7 @@ local MOST_TYPED = 30
 --   more(query), reading(),   further rows for a query of search.FIND_ONLY characters or more, and whether those are
 --                             still being read
 --   about(row), needs(row) }  a second line, and one for a row the player has yet to unlock
-function finder.create(parent)
+function finder.create(parent, closed)
   -- What open was given.
   local what = nil
   -- What is typed, the name of the group chosen, and whether the game's items were still being read at the last look.
@@ -49,6 +51,9 @@ function finder.create(parent)
     end
     results.destroy()
     groups, results = nil, nil
+    if closed ~= nil then
+      closed()
+    end
   end)
   local f = { isOpen = box.isOpen }
 
@@ -88,6 +93,11 @@ function finder.create(parent)
     results.show(search.inGroup(found, group or search.ALL))
   end
 
+  function f.type(typed)
+    query, refused, results.first = typed:lower(), nil, 0
+    find()
+  end
+
   local function press(row)
     local item = row.item
     local why = what.pick(item, not what.picked(item))
@@ -118,6 +128,9 @@ function finder.create(parent)
 
   local function buildResult(row, w)
     row.bg = draw.hitArea(draw.rect(row.layer, W.row, 0, 0, w, ROW_H))
+    draw.on(row.bg, "ONCLICK", function()
+      press(row)
+    end)
     row.icon = draw.new(ui.Sprite, row.layer)
     draw.pos(row.icon, ROW_PAD, (ROW_H - ICON) // 2)
     draw.size(row.icon, ICON, ICON)
@@ -155,29 +168,32 @@ function finder.create(parent)
     draw.set(row.button.label, "rgb", picked and W.accent or W.text)
   end
 
-  function f.open(opened)
+  function f.open(opened, under, typedFirst)
     f.close()
-    what, query, group, refused = opened, "", opened.groups and (opened.start or search.ALL), nil
-    local layer = box.open(what.title, WIDTH, HEIGHT)
-    local field = controls.inputField(layer, PAD, PAD, WIDTH - 2 * PAD, controls.H, MOST_TYPED, true)
-    draw.set(field, "emptyText", what.empty)
-    -- The field can report once more after the popup has closed.
-    controls.onEdit(field, function(_, reason, typed)
-      if opened == what and f.isOpen() and reason == ui.InputFieldActionResult.CONTENT_CHANGE then
-        query, refused, results.first = typed:lower(), nil, 0
-        find()
-      end
-    end)
-    local x, right = PAD, WIDTH - PAD
+    what, query, group = opened, (typedFirst or ""):lower(), opened.groups and (opened.start or search.ALL)
+    refused = nil
+    local width, y = under and under.w or WIDTH, under and PAD or LIST_Y
+    local layer = box.open(under == nil and what.title or nil, width, y + LIST_H + PAD, under)
+    if under == nil then
+      local field = controls.inputField(layer, PAD, PAD, width - 2 * PAD, controls.H, MOST_TYPED, true)
+      draw.set(field, "emptyText", what.empty)
+      -- The field can report once more after the popup has closed.
+      controls.onEdit(field, function(_, reason, typed)
+        if opened == what and f.isOpen() and reason == ui.InputFieldActionResult.CONTENT_CHANGE then
+          f.type(typed)
+        end
+      end)
+    end
+    local x, right = PAD, width - PAD
     if what.groups ~= nil then
-      draw.rect(layer, W.sidebar, x, LIST_Y, GROUPS_W, LIST_H)
-      local area = { x = x, y = LIST_Y, w = GROUPS_W, rows = LIST_H // GROUP_H }
+      draw.rect(layer, W.sidebar, x, y, GROUPS_W, LIST_H)
+      local area = { x = x, y = y, w = GROUPS_W, rows = LIST_H // GROUP_H }
       groups = rowlist.create(layer, area, GROUP_H, true, buildGroup, fillGroup)
       x = x + GROUPS_W
     end
-    local area = { x = x, y = LIST_Y, w = right - x, rows = LIST_H // ROW_H }
+    local area = { x = x, y = y, w = right - x, rows = LIST_H // ROW_H }
     results = rowlist.create(layer, area, ROW_H, true, buildResult, fillResult)
-    nothing = draw.windowText(layer, draw.FONTS.body, ui.AlignMode.CENTRE, x, LIST_Y, right - x, LIST_H)
+    nothing = draw.windowText(layer, draw.FONTS.body, ui.AlignMode.CENTRE, x, y, right - x, LIST_H)
     find()
   end
 

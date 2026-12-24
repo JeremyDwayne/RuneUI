@@ -38,8 +38,7 @@ describe("options page", function()
       ["of combat op"] = "Out of combat",
       ["custom name"] = "Custom name",
     }) do
-      rig.press("Search settings")
-      rig.type("Type a setting, such as keybind", typed)
+      rig.type("Search settings", typed)
       rig.press("Open")
       assert.is_true(samples.chosen(samples.label(found)), found)
     end

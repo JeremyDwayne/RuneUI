@@ -76,12 +76,11 @@ describe("options", function()
     r.window.open("frames")
     rig.escape()
     assert.is_true(r.window.configuring())
+    rig.type("Search settings", "bar")
+    rig.escape()
+    assert.are.same({ false, true }, { rig.shows("Open"), r.window.configuring() })
     -- What each button opens, by something only that shows.
-    for button, words in pairs({
-      ["Reset HUD"] = "Reset Default?",
-      ["Search settings"] = "Open",
-      Reset = "Reset Player",
-    }) do
+    for button, words in pairs({ ["Reset HUD"] = "Reset Default?", Reset = "Reset Player" }) do
       rig.press(button)
       assert.is_true(rig.shows(words), button)
       rig.escape()
@@ -216,7 +215,7 @@ describe("options", function()
     for _, page in ipairs({ "Profiles", "Cooldown manager", "Buffs and debuffs", "Nameplates" }) do
       rig.press(page)
     end
-    fake.press("Search settings")
+    rig.type("Search settings", "bar")
     fake.press("Done")
     assert.are.equal(hud, fake.live(r.root))
   end)

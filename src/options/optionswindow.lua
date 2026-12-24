@@ -15,6 +15,7 @@ local pageview = require("src/options/pageview")
 local picklist = require("src/ui/picklist")
 local popupwindow = require("src/ui/popupwindow")
 local rowpopups = require("src/options/rowpopups")
+local searchbox = require("src/options/searchbox")
 
 local optionswindow = {}
 
@@ -51,7 +52,7 @@ function optionswindow.create(root, deps)
   local page = nil -- the src/options/pageview
   local popups = nil -- the src/options/rowpopups
   local dropList = nil -- the src/ui/picklist
-  local dialogs = nil -- the src/options/finder, copydialog and namedialog, as finder, copying and naming
+  local dialogs = nil -- finder, copying, naming and search: a src/options/finder, copydialog, namedialog and searchbox
   -- Whether a setting changed since the last frame.
   local changed = false
   -- Whether what is drawn is out of date, and what the game said as it was drawn.
@@ -162,11 +163,18 @@ function optionswindow.create(root, deps)
     local pageLayer, sidebar = draw.new(ui.Layer, content), draw.new(ui.Layer, content)
     draw.size(pageLayer, W, BODY_H)
     draw.size(sidebar, LIST_W, BODY_H)
+    -- What the search finds lists over the page and under every other popup.
+    dialogs = {
+      search = searchbox.create(over(content), content, W - grid.PAD, groups, function(...)
+        page.show(...)
+      end),
+    }
     popups = rowpopups.create(over(content), W, H, saved, function()
       changed = true
     end)
     dropList = picklist.create(over(content))
-    dialogs = { finder = finder.create(over(content)), copying = copydialog.create(over(content)) }
+    dialogs.finder = finder.create(over(content))
+    dialogs.copying = copydialog.create(over(content))
     dialogs.naming = namedialog.create(over(content))
     markSidebar = modulelist.create(sidebar, BODY_H, groups, function(box)
       page.listProfiles(box)
@@ -175,7 +183,6 @@ function optionswindow.create(root, deps)
     end)
     page = pageview.create(pageLayer, LIST_W, W - LIST_W, BODY_H, {
       showing = showing,
-      groups = groups,
       byID = byID,
       ctx = ctx,
       shared = shared,
@@ -280,7 +287,7 @@ function optionswindow.create(root, deps)
     if window == nil then
       return
     end
-    for _, open in ipairs({ dialogs.naming, dialogs.copying, dialogs.finder, dropList }) do
+    for _, open in ipairs({ dialogs.naming, dialogs.copying, dialogs.finder, dropList, dialogs.search }) do
       if open.isOpen() then
         open.close()
         return
