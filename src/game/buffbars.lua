@@ -10,6 +10,8 @@ local write = interfaces.write
 local component = interfaces.component
 -- Seconds after a server tick, a var change, a key press or a click in which the client can fill a slot.
 local FILL_SECONDS = 0.3
+-- The most of that one frame uses up, so that a low frame rate still gets 8 frames.
+local FRAME_SECONDS = FILL_SECONDS / 8
 
 -- Hides c, a component of the bar held keeps, or with its category and dynamic ids a dynamic child of a slot's
 -- static when slot is true: a slot's icon :0:0 and :0:2 take hidden, which the client undoes only when it fills the
@@ -89,7 +91,7 @@ function buffbars.hold(bar)
     if held == nil or watching <= 0 then
       return
     end
-    watching = watching - seconds
+    watching = watching - math.min(seconds, FRAME_SECONDS)
     for staticID = bar.first, bar.watchLast or bar.last do
       if read(component(bar.id, staticID, 0, 0), "hidden") == false then
         found = true

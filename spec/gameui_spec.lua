@@ -255,13 +255,13 @@ describe("gameui.apply holding the buff bars", function()
     assert.are.same({ true, true, false }, { slot[0].hidden, slot[2].hidden, bar.slots[19][0].hidden })
   end)
 
-  it("hides a slot again once the client fills it up to 0.2 s after a tick, at any frame rate", function()
-    for _, fps in ipairs({ 30, 60, 144 }) do
+  it("hides a slot again once the client fills it up to 0.2 s or 4 frames after a tick, at any frame rate", function()
+    for _, fps in ipairs({ 10, 30, 60, 144 }) do
       local bar = loadBuffBar()
       gameui.apply(LOOK, nil, { buffs = true, debuffs = true })
       frames(fps, fps)
       gameui.watch()
-      frames(fps // 5, fps)
+      frames(math.max(4, fps // 5), fps)
       local slot = bar.fill(19)
       frames(1, fps)
       assert.are.same({ true, 0, true, 0 }, { slot[0].hidden, slot[1].alpha, slot[2].hidden, slot[3].alpha })
