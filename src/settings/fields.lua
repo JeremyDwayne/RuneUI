@@ -75,7 +75,7 @@ function fields.healthColour(choices)
   return {
     default = false,
     check = function(value)
-      return healthcolour.read(value, check)
+      return value ~= false and healthcolour.read(value, check)
     end,
   }
 end

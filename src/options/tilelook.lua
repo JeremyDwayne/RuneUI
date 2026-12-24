@@ -123,7 +123,15 @@ local function colourRow(source, label, field)
         save(def.with(rgbOf(value), read()), unsaved)
       end
     end,
-    raw = { get = own, set = save },
+    -- One that follows makes the other follow too, or draw the same with nothing to follow.
+    raw = {
+      get = function()
+        return { follows = follow ~= nil and own() == nil, value = read() }
+      end,
+      set = function(from)
+        save(not (follow and from.follows) and from.value or nil)
+      end,
+    },
     gear = def.gear and function()
       return def.gear(read, save)
     end,

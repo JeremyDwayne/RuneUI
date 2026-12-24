@@ -169,7 +169,7 @@ function pageview.create(content, x, w, h, shell)
 
   local function apply()
     local targets = partcopy.siblings(page, part)
-    shell.copying.apply(part.label, sections.with(part.sections()), targets, function(sectionIDs, partIDs)
+    shell.copying.apply(part.label, partcopy.sections(part), targets, function(sectionIDs, partIDs)
       local ticked = {}
       for _, target in ipairs(targets) do
         if partIDs[target.id] then
@@ -182,7 +182,7 @@ function pageview.create(content, x, w, h, shell)
 
   local function reset()
     local name = icon ~= nil and part.icons.name(icon) or part.label
-    shell.copying.reset(name, sections.with(part.sections(icon)), function(sectionIDs)
+    shell.copying.reset(name, partcopy.sections(part, icon), function(sectionIDs)
       partcopy.reset(page, tab, part, icon, shell.shared, sectionIDs)
     end)
   end

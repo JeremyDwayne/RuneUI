@@ -55,12 +55,9 @@ local function sections(ctx, name)
     set = setTimer,
     unset = "default",
   })
+  -- Timer bars have a setting of their own for whether names show, and draw them in the same text.
   local nameText = text.tick("Ability name", "name", textOptions)
-  if not asIcons then
-    -- The tick is then the timer bars' own setting for names, and the gear is still the text's.
-    local shown = rows.over(timer.get, setTimer).tick("Ability name", "name")
-    nameText.get, nameText.set = shown.get, shown.set
-  end
+  local barName = rows.over(timer.get, setTimer).tick("Ability name", "name", { id = "bar name", gear = nameText.gear })
   return {
     layout = {
       timerrows.mode(timer),
@@ -102,11 +99,12 @@ local function sections(ctx, name)
       text.tick("Cooldown text", "seconds", textOptions),
       rows.when(asIcons, { text.tick("Keybind text", "keybind") }),
       text.tick("Stacks text", "count", stacksOptions),
-      nameText,
       rows.when(asIcons, {
+        nameText,
         text.tick("Item name", "itemName"),
         own.tick("Target debuff duration", "targetTime"),
       }),
+      rows.when(not asIcons, { barName }),
     },
     glows = rows.when(asIcons, {
       own.pick("Active buff", "buffStyle", savedcooldownbars.BUFF_STYLES),

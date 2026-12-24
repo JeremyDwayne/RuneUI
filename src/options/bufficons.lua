@@ -327,6 +327,7 @@ function bufficons.create(ctx, name, def)
           bufficons.setHome(ctx, effectKind, key, to)
         end
       end,
+      raw = false,
     }
   end
 

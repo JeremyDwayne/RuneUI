@@ -103,7 +103,8 @@ local function sections(ctx, name, def)
     text = {
       text.tick("Duration text", "Time", textOptions),
       text.tick("Stacks text", "Stacks", stacksOptions),
-      asIcons and text.tick("Name text", "Name") or own.tick("Name text", "name"),
+      rows.when(asIcons, { text.tick("Name text", "Name") }),
+      rows.when(not asIcons, { own.tick("Name text", "name", { id = "bar name" }) }),
     },
     glows = { expiring, rows.when(asIcons or get("icon"), { flash }) },
     visibility = {

@@ -303,7 +303,7 @@ function cooldownicons.create(ctx, name, listShown)
             listShown.variantHands = hands
             ctx.changed()
           end,
-          raw = { get = function() end, set = function() end },
+          raw = false,
         },
         ids.isWeapon(key) and {
           kind = "pick",

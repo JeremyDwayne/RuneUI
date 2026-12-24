@@ -24,7 +24,8 @@
 -- gear()     the rows behind its gear, or for a colour at the foot of its popup
 -- idle       true while it would change nothing, as rows.when says
 -- id         what Apply to and Reset match it by, when another row of its part has its label
--- raw        { get(), set(value) }, all that it and its gear save, when get and set do not hold it
+-- raw        { get(), set(value) }, all that it and its gear save, when get and set do not hold it, or false for a row
+--            Apply to and Reset leave alone
 -- link       true when it only opens another page
 local grows = require("src/lib/grows")
 local showrules = require("src/track/showrules")
@@ -32,9 +33,9 @@ local util = require("src/lib/util")
 
 local rows = {}
 
--- Marks the rows of list idle unless they apply, such as those for icons while a bar shows as timer bars: the page
--- leaves them out, but Apply to and Reset still copy them. For a row its part never has, write `has and row` in the
--- list instead. list may hold false and further lists, as util.flat takes, and is returned.
+-- Marks the rows of list idle unless they apply, such as those for icons while a bar shows as timer bars: the page and
+-- Apply to leave them out, and Reset puts them back with the rest. For a row its part never has, write `has and row` in
+-- the list instead. list may hold false and further lists, as util.flat takes, and is returned.
 function rows.when(shown, list)
   for _, row in ipairs(util.flat(list)) do
     row.idle = row.idle or not shown
@@ -219,23 +220,34 @@ function rows.onGlobal(ctx, label)
   }
 end
 
--- Copies the values of from to the matching rows of another part or profile, with what is behind their gears. Rows
--- match by id, or by label with no id. to() lists the other's rows and is asked again for each, since setting one, such
--- as Display mode, changes which others there are.
-function rows.copy(from, to)
-  for _, row in ipairs(util.flat(from)) do
-    local key, other = row.id or row.label, nil
-    for _, each in ipairs(util.flat(to())) do
-      other = (each.id or each.label) == key and each or other
+-- Whether row has a value to copy, as a button that only opens or does something has not.
+function rows.copied(row)
+  return row.raw ~= false and (row.set ~= nil or row.gear ~= nil)
+end
+
+-- The row of list that sets what row does in another part or profile, by id, or by label with no id.
+local function matching(row, list)
+  for _, other in ipairs(util.flat(list)) do
+    if (other.id or other.label) == (row.id or row.label) then
+      return other
     end
-    if other ~= nil and row.raw ~= nil then
+  end
+end
+
+-- Copies the values of from to the matching rows of another part or profile, with what is behind their gears, and with
+-- shown only those the page has. to() lists the other's rows and is asked again for each, since setting one, such as
+-- Display mode, changes which others there are.
+function rows.copy(from, to, shown)
+  for _, row in ipairs(util.flat(from)) do
+    local other = rows.copied(row) and not (shown and row.idle) and matching(row, to())
+    if other and row.raw then
       other.raw.set(row.raw.get())
-    elseif other ~= nil then
+    elseif other then
       if row.set ~= nil then
         other.set(row.get())
       end
       if row.gear ~= nil then
-        rows.copy(row.gear(), other.gear)
+        rows.copy(row.gear(), other.gear, shown)
       end
     end
   end

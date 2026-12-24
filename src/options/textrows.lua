@@ -70,6 +70,14 @@ function textrows.over(source)
           fontOf = function(size)
             return labels.fontAt(family, size)
           end,
+          raw = {
+            get = function()
+              return source.get(id).size
+            end,
+            set = function(size)
+              source.set(id, "size", size)
+            end,
+          },
         }),
         over.colour("Text colour", "colour", labels.COLOURS, function(value)
           return labels.rgb(value) or rgb
@@ -81,6 +89,7 @@ function textrows.over(source)
           set = function(follows)
             source.set(id, "size", follows and "hud" or points(id))
           end,
+          raw = false,
         }),
       }),
     }
@@ -211,6 +220,7 @@ function textrows.icon(bar, own, put)
           put(id, nil)
         end
       end,
+      raw = { get = read, set = save },
     }
   end
 

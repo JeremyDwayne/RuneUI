@@ -6,6 +6,8 @@ local profiles = require("src/settings/profiles")
 local rows = require("src/options/rows")
 local sections = require("src/options/sections")
 local settings = require("src/settings/settings")
+local templates = require("src/settings/templates")
+local util = require("src/lib/util")
 
 local partcopy = {}
 
@@ -22,35 +24,56 @@ function partcopy.siblings(page, part)
   return others
 end
 
+-- The sections that can be copied, those the page shows with a setting in them: of part, or of its icon with that key.
+function partcopy.sections(part, icon)
+  local list, bySection = {}, part.sections(icon)
+  for _, section in ipairs(sections.LIST) do
+    for _, row in ipairs(util.flat(bySection[section.id] or {})) do
+      if rows.copied(row) and not row.idle then
+        list[#list + 1] = section
+        break
+      end
+    end
+  end
+  return list
+end
+
 -- Copies the sections in sectionIDs, a set. from() gives the rows of the part to copy by section, as its sections does,
--- and to() those of the part to set.
-local function copy(from, to, sectionIDs)
+-- and to() those of the part to set. shown is as rows.copy takes it.
+local function copy(from, to, sectionIDs, shown)
   for _, section in ipairs(sections.LIST) do
     if sectionIDs[section.id] then
       rows.copy(from()[section.id] or {}, function()
         return to()[section.id] or {}
-      end)
+      end, shown)
     end
   end
 end
 
--- Copies the sections of part in sectionIDs, a set, to each of targets.
+-- Copies what the page shows of the sections of part in sectionIDs, a set, to each of targets.
 function partcopy.apply(part, targets, sectionIDs)
   for _, target in ipairs(targets) do
-    copy(part.sections, target.sections, sectionIDs)
+    copy(part.sections, target.sections, sectionIDs, true)
   end
 end
 
--- What a new profile has for part, on tab of page. shared is as src/options/context takes it. A bar or window the
--- player added is added to it first.
+-- What a new profile has for part, on tab of page. shared is as src/options/context takes it. A bar or window that the
+-- player added is one just added there, unless a new profile comes with it, as it does with the Defensives bar.
 local function fresh(page, tab, part, shared)
-  local empty = profiles.memory()
-  local _, byID = pages.create(context.create(settings.load(empty), shared, function() end))
-  local new, id = pages.find(byID[page.id].tabs, tab.id), part.id
-  if pages.find(pages.parts(new), id) == nil then
-    id = new.add.run(id)
+  local store = profiles.memory()
+  templates.write(store, templates.START)
+  local saved = settings.load(store)
+  -- A stack bar is listed once its weapon has been worn.
+  saved.seeBar(part.id)
+  local _, byID = pages.create(context.create(saved, shared, function() end))
+  local on = pages.find(byID[page.id].tabs, tab.id)
+  local same = pages.find(pages.parts(on), part.id)
+  -- The player's own bar can have the id of one that a new profile comes with, but not its name.
+  if same ~= nil and (part.remove == nil or same.label == part.label) then
+    return same
   end
-  return pages.find(pages.parts(new), id)
+  local added = on.add.run(part.id)
+  return pages.find(pages.parts(on), added)
 end
 
 -- Puts the sections in sectionIDs, a set, back as a new profile has them: those of part, or of its icon with that key.
