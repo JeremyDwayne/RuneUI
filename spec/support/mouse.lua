@@ -12,15 +12,16 @@ local function on(c, x, y)
   if not fake.shown(c) then
     return false
   end
-  while c ~= nil do
-    local at = samples.place(c)
-    local w, h = c.width or 0, c.height or 0
+  local part = c
+  while part ~= nil do
+    local at = samples.place(part)
+    local w, h = part.width or 0, part.height or 0
     local inside = x >= at.x and x < at.x + w and y >= at.y and y < at.y + h
-    -- A layer with no size of its own spans the one it is on.
-    if not inside and (w > 0 or h > 0) then
+    -- A layer it is in with no size of its own spans the one that is on.
+    if not inside and (part == c or w > 0 or h > 0) then
       return false
     end
-    c = fake.parentOf(c)
+    part = fake.parentOf(part)
   end
   return true
 end

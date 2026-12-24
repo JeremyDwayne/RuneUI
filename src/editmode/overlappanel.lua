@@ -90,7 +90,12 @@ function overlappanel.create(edit)
 
   -- Hides name's display, for the stack bars group its bars, or lets it show.
   local function conceal(name, hidden)
-    draw.conceal(edit.overlays.byName[name].element.layer, hidden)
+    local element = edit.overlays.byName[name].element
+    draw.conceal(element.layer, hidden)
+    -- The damage meter's hit areas are beside its layer.
+    for _, area in ipairs(element.areas or {}) do
+      draw.conceal(area, hidden)
+    end
     if name == bardefs.GROUP then
       hiddenBars = hidden and { table.unpack(edit.saved.groupedStacks()) } or hiddenBars
       for _, bar in ipairs(hiddenBars) do

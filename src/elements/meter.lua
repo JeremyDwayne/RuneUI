@@ -319,7 +319,7 @@ function meter.create(root, deps)
     turn = rows.turn,
     setLocked = deps.setLocked,
   })
-  element.placed = handles.place
+  element.placed, element.areas = handles.place, handles.areas
 
   -- Runs every frame to move a held panel or scrollbar thumb, and returns before reading the mouse unless one is held.
   function element.follow()

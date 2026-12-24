@@ -11,7 +11,9 @@ local function open(store)
   local h = { saved = settings.load(store or fakeStore()), changes = 0, style = "necromancy" }
   h.saved.seeBar("sparks")
   h.saved.seeBar("reave")
-  h.panel = stackpanel.create(fake.component(), {
+  local root = fake.component()
+  root:SetSize(1710, 1041)
+  h.panel = stackpanel.create(root, {
     saved = h.saved,
     style = function()
       return h.style

@@ -1206,6 +1206,34 @@ describe("edit mode", function()
     assert.is_false(concealed())
   end)
 
+  it("takes no press on the damage meter while the overlap panel hides it", function()
+    local presses = 0
+    local function count()
+      presses = presses + 1
+    end
+    local elements, saved = openOptions(function(root)
+      local drags = { start = count, by = count, finish = count, cancel = count }
+      return { meter = meterOn(root, { move = drags, moved = count, resized = count }, { meterLocked = false }) }
+    end)
+    saved.setPosition("meter", { x = 500, y = 300, anchorX = 0, anchorY = 0 })
+    fake.press("Edit mode")
+    fake.fire("KeyDown", { gameKey = GameKey.CONTROL })
+    shift(true)
+    mouse.drag(620, 380, 620, 380, frame)
+    shift(false)
+    fake.fire("KeyUp", { gameKey = GameKey.CONTROL })
+    fake.tick(panelTicks()[1])
+    -- The middle of the meter, then the corner that sizes it.
+    mouse.drag(620, 380, 720, 430, elements.meter.follow, 40)
+    mouse.drag(768, 467, 860, 520, elements.meter.follow, 40)
+    assert.are.equal(0, presses)
+    -- The options open again, and close.
+    fake.press("Done")
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    mouse.drag(620, 380, 720, 430, elements.meter.follow, 40)
+    assert.is_true(presses > 0)
+  end)
+
   it("outlines a hidden display under every overlay and tag", function()
     local elements = enterEditMode()
     ctrlShiftClick(elements.major)

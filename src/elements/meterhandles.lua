@@ -36,7 +36,7 @@ end
 -- turn(delta)           scrolls by a turn of the wheel
 -- setLocked(locked)     locks or unlocks the panel
 --
--- Returns the functions below.
+-- Returns the functions below, and areas, the hit areas on root.
 function meterhandles.create(root, layer, panelArea, deps)
   local cornerArea = meterhandles.area(root)
   -- What is placed from the panel's bottom right corner: the grip, and the padlock shut and open with its hit area.
@@ -58,7 +58,7 @@ function meterhandles.create(root, layer, panelArea, deps)
   local at, w, h, locked = nil, 0, 0, true
   -- Which of the hit areas the mouse is on.
   local hovered = {}
-  local handles = {}
+  local handles = { areas = { panelArea, cornerArea } }
 
   local function showMarks()
     local shown = next(hovered) ~= nil
