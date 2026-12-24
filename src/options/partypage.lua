@@ -116,7 +116,7 @@ local function frames(ctx, tier)
     group = "group sizes",
     element = "party",
     -- The one switch for groups of every size.
-    enable = ctx.switch("Enable frames", "party"),
+    enable = ctx.switch("Enable party frames", "party"),
     waits = function()
       local players = ctx.groupSize()
       if players == nil then

@@ -701,17 +701,23 @@ local function allNpcs()
   return NPCList.All()
 end
 
--- { entity, name, uid, attackable, overlay } for an NPCEntity, attackable when its NPCType has an attack option,
--- and overlay its type's overlayHeight, the height over its feet the game draws its health bar at, or -1 for the
--- top of its model. name, uid or overlay is nil when it does not read.
+-- Whether an NPC of npcType can be attacked: its type has an attack option, and is active. The game leaves an inactive
+-- one off the minimap and out of the right click menu, so the player cannot know its name.
+local function canAttack(npcType)
+  local option = read(npcType, "attackOpIndex")
+  return option ~= nil and option ~= -1 and read(npcType, "isActive") ~= false
+end
+
+-- { entity, name, uid, attackable, overlay } for an NPCEntity, overlay being its type's overlayHeight, the height over
+-- its feet the game draws its health bar at, or -1 for the top of its model. name, uid or overlay is nil when it does
+-- not read.
 local function npcOf(entity)
   local npcType = read(entity, "config")
-  local attackOp = npcType and read(npcType, "attackOpIndex")
   return {
     entity = entity,
     name = read(entity, "displayName"),
     uid = read(entity, "uid"),
-    attackable = attackOp ~= nil and attackOp ~= -1,
+    attackable = npcType ~= nil and canAttack(npcType),
     overlay = npcType and read(npcType, "overlayHeight"),
   }
 end

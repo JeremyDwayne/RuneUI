@@ -129,7 +129,7 @@ The client API is thinly documented. These facts came from testing in the game. 
 - A chat's colour setting is a place in that chat's enum of rgb numbers: `OPTION_CLANCHATCOLOUR` in `CLAN_COLOURS`, `OPTION_FRIENDCHATCOLOUR` in `FRIEND_COLOURS`, `OPTION_GUESTCHATCOLOUR` in `GUEST_COLOURS` and `OPTION_PM` in `PM_COLOURS`.
 - A roster kept from the player entity events alone can lose everyone in view after a teleport out of a boss instance, so it is checked against `PlayerList.All()` every few ticks. Which event goes wrong is unconfirmed.
 - A `PlayerEntity` exposes only its documented fields. It holds no lifepoints, prayer or effects, and `pairs` on it raises.
-- An NPC can be attacked when its `NPCType`'s `attackOpIndex` is not -1. Its `coordGrid` is the tile it stands on.
+- An NPC can be attacked when its `NPCType`'s `attackOpIndex` is not -1. The API says one whose `isActive` is false is left off the minimap and out of the right click menu, so RuneUI names none of those. No such NPC has been met in the game. Its `coordGrid` is the tile it stands on.
 - An `NPCEntity` does not say who it fights.
 - The boss bar's name is in `ACTIVITY_PROGRESS_BAR_ACTIVE_NAME`, a VarClient by the client's var names, and empty while no bar shows. The VarPlayers `ACTIVITY_PROGRESS_BAR_ACTIVE_INFO` and `_INFO_2` hold the boss's lifepoints left and the most it can have, 38059 and 75000 for Kree'arra. The varbit `ACTIVITY_PROGRESS_BAR_ACTIVE_MAX_PROGRESS` covers the low 25 bits of `_INFO_2`.
 - The game gives the most lifepoints of no other enemy. The target panel shows what is left and a percent.

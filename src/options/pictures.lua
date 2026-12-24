@@ -64,7 +64,7 @@ function pictures.row(ctx, own, set)
         rows.when(own("icon") ~= nil, {
           {
             kind = "button",
-            label = "Own picture",
+            label = "Original icon",
             text = "Restore",
             press = function()
               set("icon", nil)

@@ -166,7 +166,7 @@ local function bar(ctx, name, listShown)
       return copy
     end,
     remove = savedgroups.customNumber(name) and {
-      body = "The bar goes, with its abilities and its settings.",
+      body = "This bar, its abilities and its settings are deleted.",
       run = function()
         saved.deleteGroup(name)
         ctx.changed()

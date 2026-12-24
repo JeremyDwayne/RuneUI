@@ -157,7 +157,7 @@ local function bar(ctx, name)
     return copy
   end
   part.remove = {
-    body = "The bar goes, with its settings. Its buffs stay on their own bars.",
+    body = "This bar and its settings are deleted. Its buffs stay on their own bars.",
     run = function()
       saved.deleteBuffGroup(name)
       ctx.changed()

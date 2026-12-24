@@ -798,6 +798,13 @@ describe("adapter.nearbyPlayers", function()
 end)
 
 describe("adapter.nearbyNpcs", function()
+  it("does not count an NPC as attackable while the game leaves it out of the right click menu", function()
+    local hidden = { displayName = "Skeleton", uid = 6, config = { attackOpIndex = 2, isActive = false } }
+    assert.is_false(adapter.entityNpc({ npcEntity = hidden }).attackable)
+    hidden.config.isActive = true
+    assert.is_true(adapter.entityNpc({ npcEntity = hidden }).attackable)
+  end)
+
   it("lists every NPC in view, attackable when its type has an attack option, and places an entity", function()
     local spider = { displayName = "Mirrorback spider", uid = 3, config = { attackOpIndex = 2, overlayHeight = 640 } }
     local banker = { displayName = "Banker", uid = 4, config = { attackOpIndex = -1, overlayHeight = -1 } }

@@ -294,7 +294,7 @@ function cooldownicons.create(ctx, name, listShown)
         -- It picks which of the two abilities these rows set, and saves nothing.
         presets.BY_HANDS[key] ~= nil and anyHands() and {
           kind = "pick",
-          label = "Weapon type",
+          label = "Settings for",
           choices = { table.unpack(showrules.HANDS, 2) },
           get = function()
             return listShown.variantHands

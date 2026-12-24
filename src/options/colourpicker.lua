@@ -96,7 +96,7 @@ local function placedLayout(setting, byHealth, foot, opener, pageW, pageH)
   local box = layout(count, healthH, #foot * FOOT_ROW)
   local below = opener.y + opener.h + OPEN_GAP
   if health == nil and below + panel.TITLE_H + box.h <= pageH then
-    box.x = math.max(0, math.min(opener.x + opener.w, pageW) - colourpicker.W)
+    box.x = clamp(opener.x + opener.w, colourpicker.W, pageW) - colourpicker.W
     box.y = below
     return box
   end
@@ -104,7 +104,7 @@ local function placedLayout(setting, byHealth, foot, opener, pageW, pageH)
   local left = math.max(0, opener.x - OPEN_GAP - colourpicker.W)
   box.x = right >= opener.x + SEEN and right or left
   local tallest = panel.TITLE_H + (health and layout(count, healthstrip.ON_H, 0).h or box.h)
-  box.y = math.max(0, math.min(opener.y, pageH - tallest))
+  box.y = clamp(opener.y, 0, math.max(0, pageH - tallest))
   return box
 end
 

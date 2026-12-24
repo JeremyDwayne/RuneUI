@@ -80,7 +80,7 @@ end
 -- value with mark i of part at a percent, kept within its range.
 function healthcolour.move(value, part, i, at)
   local low, high = healthcolour.range(value, part, i)
-  at = math.max(low, math.min(at, high))
+  at = util.whole(clamp(at, low, high))
   if at == value[part][i].at then
     return value
   end
