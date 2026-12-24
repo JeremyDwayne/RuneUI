@@ -56,38 +56,62 @@ describe("modules", function()
     assert.are.same({ true, true, false }, { on.unitFrames, on.playerFrame, on.targetFrame })
   end)
 
-  it("counts Combat, Upkeep and a bar of the player's as showing buffs, but not missing buffs alone", function()
-    local saved = settings.load(fakeStore())
-    local function shows(...)
-      local switches = { ... }
-      for i, id in ipairs({ "buffRows", "combatBuffs", "upkeepBuffs" }) do
-        modules.set(saved, id, switches[i])
+  it(
+    "counts Combat and Upkeep as showing the buffs running, not missing buffs alone or a bar of the player's",
+    function()
+      local saved = settings.load(fakeStore())
+      local function shows(...)
+        local switches = { ... }
+        for i, id in ipairs({ "buffRows", "combatBuffs", "upkeepBuffs" }) do
+          modules.set(saved, id, switches[i])
+        end
+        return modules.state(saved, {}).runningBuffs
       end
-      return modules.state(saved, {}).runningBuffs
+      assert.are.same({ true, true, false }, {
+        shows(true, true, false),
+        shows(true, false, true),
+        shows(true, false, false),
+      })
+      saved.setBuffTimer("upkeepBuffs", "shown", "missing")
+      saved.addBuffRow()
+      assert.are.same({ false, false }, { shows(true, false, true), shows(false, true, true) })
     end
-    assert.are.same({ true, true, false }, {
-      shows(true, true, false),
-      shows(true, false, true),
-      shows(true, false, false),
-    })
-    saved.setBuffTimer("upkeepBuffs", "shown", "missing")
-    assert.is_false(shows(true, false, true))
+  )
+
+  it("reads for bars only while one of them is on, as the ammo, cast bar and target debuffs need none of it", function()
+    local saved = settings.load(fakeStore())
+    for _, module in ipairs(modules.LIST) do
+      modules.set(saved, module.id, false)
+    end
+    for _, name in ipairs(saved.cooldownBarNames()) do
+      saved.setCooldownBar(name, "on", false)
+    end
+    for name in pairs(saved.resourceBars()) do
+      saved.setResourceBar(name, "on", name == "castbar")
+    end
+    local function reads(id)
+      modules.set(saved, id, true)
+      local names = wanted(modules.reads(modules.state(saved, {}), {}))
+      modules.set(saved, id, false)
+      return names
+    end
+    assert.are.same({ {}, { "channel" }, {} }, { reads("cooldownBars"), reads("resourceBars"), reads("buffRows") })
+    saved.setCooldownBar("major", "on", true)
+    saved.setResourceBar("resource", "on", true)
     saved.addBuffRow()
-    assert.are.same({ true, false }, { shows(true, false, false), shows(false, true, true) })
+    assert.are.same(
+      { { "buffs", "resources", "slots" }, { "channel", "resources" }, { "buffs" } },
+      { reads("cooldownBars"), reads("resourceBars"), reads("buffRows") }
+    )
   end)
 
   it("reads nothing from the client for a module that is off", function()
     assert.are.same({}, wanted(modules.reads(only(), {})))
     assert.are.same({ "group", "player", "players" }, wanted(modules.reads(only("party"), {})))
     assert.are.same({ "channel" }, wanted(modules.reads(only("castBar"), {})))
-    assert.are.same({ "resources" }, wanted(modules.reads(only("resourceBars"), {})))
-    assert.are.same({ "buffs", "resources", "slots" }, wanted(modules.reads(only("cooldownBars"), {})))
     assert.are.same({ "effects", "target" }, wanted(modules.reads(only("targetDebuffs"), {})))
-    assert.are.same({ "buffs", "effects", "target" }, wanted(modules.reads(only("buffRows"), {}, true)))
-    assert.are.same(
-      { "buffs", "effects", "resources", "slots", "target" },
-      wanted(modules.reads(only("cooldownBars"), {}, false, true))
-    )
+    assert.are.same({ "effects", "target" }, wanted(modules.reads(only("buffRows"), {}, true)))
+    assert.are.same({ "effects", "target" }, wanted(modules.reads(only("cooldownBars"), {}, false, true)))
     assert.are.same({}, wanted(modules.reads(only(), {}, true, true)))
     assert.are.same({ "effects", "target" }, wanted(modules.reads(only("targetFrame", "targetPlate"), {})))
     assert.are.same({}, wanted(modules.reads(only("targetPlate"), {})))

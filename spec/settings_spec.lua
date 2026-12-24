@@ -33,6 +33,12 @@ describe("settings", function()
       assert.are.same(default, s.anchors().upkeepBuffs)
       s.setAppearance(module, false)
     end
+    -- Their module can be on for the ammo alone, with every cooldown bar off.
+    for _, name in ipairs(s.cooldownBarNames()) do
+      s.setCooldownBar(name, "on", false)
+    end
+    s.setAppearance("cooldownBars", true)
+    assert.are.same(alone, s.anchors().upkeepBuffs)
     -- With the familiar's bars over the cast bar, as a profile from before they hung lowest has them, that one is last.
     s.setAnchor("familiarLife", { target = "stacks", side = "bottom", align = "center", gap = 2, offset = 0 })
     assert.are.equal("castbar", s.anchors().upkeepBuffs.target)

@@ -75,15 +75,20 @@ function modules.shows(saved, id)
   return module.get(saved) == true and (module.under == nil or modules.BY_ID[module.under].get(saved) == true)
 end
 
--- Fills on, a table the caller keeps, with whether each switch's part shows by id, and returns it. runningBuffs is
--- whether a row shows those running, as the game's own buff bar does: Combat, Upkeep but for one of missing buffs
--- alone, or one the player added.
+-- Fills on, a table the caller keeps, with whether each switch's part shows by id, and returns it. The rest it holds:
+--
+-- runningBuffs                  whether a row shows every buff running, as the game's own buff bar does: Combat, or
+--                               Upkeep but for missing buffs alone. A row the player added shows only what they chose
+-- anyCooldownBar, anyAddedRow   whether one of the bars or rows the player can add is on, with its module
+-- anyResourceBar                whether a resource bar other than the cast bar is
 function modules.state(saved, on)
   for _, module in ipairs(modules.LIST) do
     on[module.id] = modules.shows(saved, module.id)
   end
-  local upkeep = on.upkeepBuffs and saved.buffTimers("upkeepBuffs").shown ~= "missing"
-  on.runningBuffs = on.combatBuffs or upkeep or on.buffRows and saved.anyAddedBuffRow()
+  on.runningBuffs = on.combatBuffs or on.upkeepBuffs and saved.buffTimers("upkeepBuffs").shown ~= "missing"
+  on.anyCooldownBar = on.cooldownBars and saved.anyCooldownBar()
+  on.anyAddedRow = on.buffRows and saved.anyAddedBuffRow()
+  on.anyResourceBar = on.resourceBars and saved.anyResourceBar()
   return on
 end
 
@@ -101,13 +106,13 @@ function modules.reads(on, into, rowTarget, barTarget)
   -- The target's debuffs and their timers.
   into.effects = on.targetDebuffs or plate or iconShowsIt
   -- Adrenaline, stacks and the familiar. Cooldown icons count stacks too.
-  into.resources = on.resourceBars or on.cooldownBars
+  into.resources = on.anyResourceBar or on.anyCooldownBar
   -- The action bars' slots, and the ability being channelled.
-  into.slots = on.cooldownBars
+  into.slots = on.anyCooldownBar
   into.channel = on.castBar
   into.group = on.party
   -- The game's buff bars, which a cooldown icon shows a buff's time from.
-  into.buffs = on.buffRows or on.cooldownBars
+  into.buffs = on.combatBuffs or on.upkeepBuffs or on.playerDebuffs or on.anyAddedRow or on.anyCooldownBar
   -- The players in view, whom the party grid dims members out of.
   into.players = on.party or on.nameplates
   return into

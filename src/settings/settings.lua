@@ -105,10 +105,11 @@ function settings.load(store, windowHeight, windowWidth)
     return layout.positions(rows and major.perRow * (major.size + major.gap) - major.gap or nil)
   end
 
-  -- Every element's anchor, with the upkeep buffs in the middle while neither the player frame they sit on nor the
-  -- cooldown bars beside it are on.
+  -- Every element's anchor, with the upkeep buffs in the middle while neither the player frame they sit on nor a
+  -- cooldown bar beside it is on.
   function joined.anchors()
-    return layout.anchors(not modules.shows(s, "playerFrame") and not modules.shows(s, "cooldownBars"))
+    local beside = modules.shows(s, "cooldownBars") and s.anyCooldownBar()
+    return layout.anchors(not beside and not modules.shows(s, "playerFrame"))
   end
 
   -- Restores the positions and anchors a new profile starts with, around the bars in use, and the stack bars group.

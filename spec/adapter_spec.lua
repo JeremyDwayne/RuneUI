@@ -108,6 +108,11 @@ describe("adapter.targetReads", function()
     assert.are.same({ 30097, 30098 }, adapter.targetReads(INCOMPLETE).debuffs)
   end)
 
+  it("takes a target it cannot read, as before login, for no target", function()
+    _G.var = { VarPlayer = {} }
+    assert.are.same({ target = -1 }, adapter.targetReads(INCOMPLETE))
+  end)
+
   it("reads a slot that shows an item, as Abyssal Parasite's does, as minus the item id", function()
     targetPanel(25126, {
       [38] = { spriteID = -1, associatedObjectID = 52931, visibleGlobal = true },
@@ -1001,9 +1006,8 @@ describe("adapter.playerVar", function()
 end)
 
 describe("adapter.typedLength", function()
-  it("counts the characters in the game's chat lines and dialogs, and those it cannot read as none", function()
-    _G.var =
-      { VarClient = { CHATINPUT = { value = "gz" }, CHATINPUT2 = { value = "" }, MESLAYERINPUT = { value = "100" } } }
+  it("counts the characters in the game's chat lines, and those it cannot read as none", function()
+    _G.var = { VarClient = { CHATINPUT = { value = "gz" }, CHATINPUT2 = { value = "wow" }, CHATINPUT3 = {} } }
     assert.are.equal(5, adapter.typedLength())
   end)
 end)

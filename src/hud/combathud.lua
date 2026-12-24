@@ -118,7 +118,7 @@ function combathud.create(hud, deps)
   end
 
   -- What the player still needs for the ability with key, as src/track/unlocks says it, or nil once it is unlocked or
-  -- while an action bar holds it. The action bars are read only while the cooldown bars are on.
+  -- while an action bar holds it. The action bars are read only while a cooldown bar is on.
   function s.needsFor(key)
     return not tracker.onBar(key, slots) and deps.abilities.unlocks.needsFor(key) or nil
   end

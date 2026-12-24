@@ -110,7 +110,10 @@ local function sections(ctx, name, def)
     glows = { expiring, rows.when(asIcons or get("icon"), { flash }) },
     visibility = {
       keeps and own.pick("Buffs", "shown", timerbars.SHOWN),
-      not debuffs and hudRows.tick("Hide game buff bars", "hideBuffBars"),
+      -- Neither a bar the player added nor one for missing buffs alone stands in for the game's.
+      def ~= nil and not debuffs and rows.when(get("shown") ~= "missing", {
+        hudRows.tick("Hide game buff bars", "hideBuffBars"),
+      }),
       name == "playerDebuffs" and hudRows.tick("Hide game debuff bars", "hideDebuffBars"),
       rows.onGlobal(ctx, "Out of combat"),
     },

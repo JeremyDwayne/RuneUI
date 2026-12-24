@@ -50,7 +50,7 @@ function adapter.playerVar(name)
   return value
 end
 
--- The text the player is typing in each chat window, and in a dialog such as an amount to withdraw.
+-- The text the player is typing in each chat window.
 local TYPED = {
   "CHATINPUT",
   "CHATINPUT2",
@@ -61,7 +61,6 @@ local TYPED = {
   "CHATINPUT8",
   "CHATINPUT_GROUP_IRONMAN",
   "CHATINPUT_TWITCH",
-  "MESLAYERINPUT",
 }
 
 -- How many characters the player has typed and not sent. Only the count is used, to tell typing from a keybind.
@@ -425,14 +424,15 @@ end
 -- The most lifepoints of the boss the boss bar names.
 local BOSS_MAX = "ACTIVITY_PROGRESS_BAR_ACTIVE_MAX_PROGRESS"
 
--- What src/track/frames builds the target frame from, or { target } alone, its id, with no target. The debuffs come
--- from effects, the src/track/targeteffects debuffs() result, followed while it is not complete by those in the panel's
+-- What src/track/frames builds the target frame from, or { target = -1 } alone with no target. The debuffs come from
+-- effects, the src/track/targeteffects debuffs() result, followed while it is not complete by those in the panel's
 -- debuff slots that it does not know. With bare true, reads only what tells whether there is a target: its id, and the
 -- lifepoints label, which says N/A for one that has none.
 function adapter.targetReads(effects, bare)
-  local target = varValue("VarPlayer", "NPCTARGET")
-  if target == nil or target == -1 then
-    return { target = target }
+  -- The var cannot be read before login.
+  local target = varValue("VarPlayer", "NPCTARGET") or -1
+  if target == -1 then
+    return { target = -1 }
   end
   if bare then
     return { target = target, lifepointsLabel = label(TARGET_PANEL, interfaces.TARGET_LIFEPOINTS) }

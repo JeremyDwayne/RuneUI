@@ -415,6 +415,16 @@ function savedcooldownbars.load(store)
     return s.barAbilities(name, style)
   end
 
+  -- Whether a bar is on.
+  function s.anyCooldownBar()
+    for _, bar in pairs(bars) do
+      if bar.on then
+        return true
+      end
+    end
+    return false
+  end
+
   -- Whether a bar that is on holds an ability whose debuff's time it shows, which needs the target read, worked out
   -- once for each change to the bars.
   local readsTarget, targetVersion = false, nil

@@ -6,11 +6,12 @@
 local FUNCTION_LINES = 300
 local COMMENT_WORDS = 120
 local SHARED_LINES = 9
--- Words in the client's names for purchases, banking and account security.
+-- Words in the client's names for purchases, banking and account security. An amount to withdraw is typed in
+-- MESLAYERINPUT.
 local OFF_LIMITS = {}
 for word in
   ([[MTX WOF TRH TREASUREHUNTER RUNECOIN RUNECOINS BOND LOYALTY PREMIER SOLOMON SUBSCRIBE SUBSCRIPTION BANK
-  BANKPIN PASSWORD AUTHENTICATOR]]):gmatch("%a+")
+  BANKPIN MESLAYERINPUT PASSWORD AUTHENTICATOR]]):gmatch("%a+")
 do
   OFF_LIMITS[word] = true
 end

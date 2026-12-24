@@ -89,6 +89,16 @@ function savedresourcebars.load(store)
 
   s.resourceBarsVersion = edit.version
 
+  -- Whether a bar other than the cast bar is on.
+  function s.anyResourceBar()
+    for name, bar in pairs(bars) do
+      if bar.on and name ~= "castbar" then
+        return true
+      end
+    end
+    return false
+  end
+
   -- Saves one of name's settings, or with preview shows it, and returns whether it changed, as edits.put. A value its
   -- check refuses, or a setting the bar does not have, changes nothing.
   function s.setResourceBar(name, field, value, preview)
