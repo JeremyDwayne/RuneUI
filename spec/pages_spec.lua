@@ -2,6 +2,7 @@
 local fake = require("spec/support/fake_ui")
 local form = require("src/ui/form")
 local rig = require("spec/support/optionsrig")
+local samples = require("spec/support/samples")
 local sections = require("src/options/sections")
 local util = require("src/lib/util")
 
@@ -55,9 +56,9 @@ local UNSEEN = {}
 for _, name in ipairs({
   "Expiring flash",
   "Ready flash",
-  "Bar",
   "Frames per column",
-  "Grow direction",
+  "combatBuffs Grow direction",
+  "major Grow direction",
   "Group with stack bars",
   "Icons per row",
   "Match width",
@@ -67,7 +68,6 @@ for _, name in ipairs({
   "ammoText Text align",
   "Colour",
   "Colour by",
-  "Inherit size from Global",
   "Target debuff duration",
   "Necromancy",
   "Ranged",
@@ -239,7 +239,7 @@ describe("options pages", function()
   end)
 
   it("shows each change in the preview, or is one of the few it cannot", function()
-    local missed, seen, groups = {}, {}, {}
+    local wrong, seen, groups = {}, {}, {}
     for _, at in ipairs(parts) do
       local id, group = at.part.id, at.part.group or at.part.id
       if not groups[group] then
@@ -258,18 +258,32 @@ describe("options pages", function()
         end
         try(at.part, function(row, value, section, icon)
           local name = id .. (icon and " icon " or " ") .. row.label
-          local unseen = section == "visibility" or row.idle or UNSEEN[row.label] or UNSEEN[name]
-          if not unseen and not seen[name] then
+          -- Trying Text size before it left the text with Global's size as its own.
+          local same = row.idle or row.label == "Inherit size from Global"
+          if section ~= "visibility" and not same and not seen[name] then
             writes(icon)
             local steady = writes(icon)
             row.set(value)
             seen[name] = writes(icon) ~= steady
-            missed[name] = not seen[name] or nil
+            wrong[name] = seen[name] == (UNSEEN[row.label] or UNSEEN[name] or false) or nil
           end
         end)
       end
     end
-    assert.are.same({}, missed)
+    assert.are.same({}, wrong)
+  end)
+
+  it("has each section at one place across, on every page", function()
+    local across = {}
+    for _, at in ipairs(parts) do
+      ctx.open(at.page.id, at.tab.id, at.part.id)
+      rig.frame()
+      for _, section in ipairs(sections.with(at.part.sections())) do
+        local x = samples.label(section.label).x
+        across[section.id] = across[section.id] or x
+        assert.are.equal(across[section.id], x, at.part.id .. " " .. section.id)
+      end
+    end
   end)
 
   it("builds no more than 1,200 components for a page, and writes nothing while nothing changes", function()

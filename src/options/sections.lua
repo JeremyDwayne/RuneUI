@@ -29,10 +29,10 @@ function sections.with(rows)
   return held
 end
 
--- The rows of each column, a heading over those of each section, without the columns that have none.
+-- The rows of each column, a heading over those of each section.
 local function columns(rows)
   local out = {}
-  for _, ids in ipairs(COLUMNS) do
+  for i, ids in ipairs(COLUMNS) do
     local list = {}
     for _, id in ipairs(ids) do
       local live = form.live(rows[id] or {})
@@ -41,7 +41,7 @@ local function columns(rows)
         table.move(live, 1, #live, #list + 1, list)
       end
     end
-    out[#out + 1] = #list > 0 and list or nil
+    out[i] = list
   end
   return out
 end
@@ -58,9 +58,6 @@ function sections.create(parent, w, rows, popups, found)
 
   function built.show(others)
     local lists = columns(others)
-    if #lists ~= #forms then
-      return false
-    end
     for i, list in ipairs(lists) do
       if not forms[i].fits(list) then
         return false
