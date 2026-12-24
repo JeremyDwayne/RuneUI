@@ -1,12 +1,11 @@
--- Saved aura choices: which row, order and bars each buff and debuff icon shows with, what is tracked and kept up,
--- and the custom buff groups. Pure: reads and writes go through a store with get(key) and set(key, table), so specs
--- use a fake.
+-- Saved aura choices: which row, order and bars each buff and debuff icon shows with, and what is tracked and kept up,
+-- with src/settings/savedbuffgroups' functions among its own. Pure: reads and writes go through a store with get(key)
+-- and set(key, table), so specs use a fake.
 local aurarows = require("src/data/aurarows")
 local edits = require("src/settings/edits")
 local families = require("src/data/families")
 local fields = require("src/settings/fields")
-local labeldefs = require("src/lib/labeldefs")
-local labels = require("src/settings/labels")
+local savedbuffgroups = require("src/settings/savedbuffgroups")
 local showrules = require("src/track/showrules")
 local spirits = require("src/data/spirits")
 local style = require("src/settings/style")
@@ -30,41 +29,10 @@ for _, row in ipairs(aurarows) do
 end
 -- Saved keys of each aura kind's icon order.
 local ORDER_KEYS = { buffs = "orderBuffs", target = "orderTarget", player = "orderPlayer" }
--- Custom buff groups: a title's length, an icon size's default and range, and each label's default
--- src/settings/labels setting by id, as the buff rows' are.
-local GROUP_TITLE_MAX = 20
-local GROUP_SIZE = { default = 30, min = 18, max = 56 }
-local GROUP_LABELS = labeldefs.defaults(tileicon.AURA_LABELS)
-
--- The number in a custom buff group's element name, such as 2 for "buffs2", or nil for any other name.
-function savedauras.groupNumber(name)
-  return type(name) == "string" and math.tointeger(tonumber(name:match("^buffs(%d+)$"))) or nil
-end
-
--- What a custom buff group holds a debuff by: its kind, "player" for one on you or "target" for one you inflict, and
--- its icon, a sprite id or minus an item id, such as "target:14310".
-function savedauras.debuffEntry(kind, sprite)
-  return kind .. ":" .. sprite
-end
-
--- The kind and icon a debuff's entry names, each worked out once, or nil for a buff's or an ability's.
-local debuffs = {}
-function savedauras.debuffOf(entry)
-  local found = debuffs[entry]
-  if found == nil then
-    local kind, sprite = tostring(entry):match("^(%a+):(%-?%d+)$")
-    found = TRACKED_KEYS[kind] ~= nil and { kind = kind, sprite = math.tointeger(tonumber(sprite)) } or false
-    debuffs[entry] = found
-  end
-  if found and found.sprite then
-    return found.kind, found.sprite
-  end
-end
-
 -- The kind the settings of a custom group's entry save under, "buffs", "player" or "target", as its own row's do, and
 -- what they save by: its icon, or an ability's key.
 function savedauras.kindOf(entry)
-  local kind, sprite = savedauras.debuffOf(entry)
+  local kind, sprite = savedbuffgroups.debuffOf(entry)
   return kind or "buffs", sprite or entry
 end
 
@@ -163,65 +131,6 @@ local function readSeen(saved)
   return out
 end
 
-local function groupTitle(value)
-  return util.title(value, GROUP_TITLE_MAX)
-end
-
--- An icon size within GROUP_SIZE, or nil when value is not a whole number.
-local function groupSize(value)
-  local size = math.tointeger(value)
-  return size and util.whole(clamp(size, GROUP_SIZE.min, GROUP_SIZE.max))
-end
-
--- A custom group's entries: whole numbers, ability keys such as "DEFENCE_RESONANCE" and debuffEntry strings, each
--- once.
-local function readEntries(saved)
-  local out = {}
-  for _, entry in ipairs(util.tableOr(saved)) do
-    local key = type(entry) == "string" and (entry:match("^%u[%u%d_]*$") or savedauras.debuffOf(entry) and entry)
-    local value = key or math.tointeger(entry)
-    if value ~= nil and util.indexOf(out, value) == nil then
-      out[#out + 1] = value
-    end
-  end
-  return out
-end
-
--- A custom group's record from saved: { name, title, sprites, size, labels, timers, on }, or nil when saved has no
--- number. sprites lists its buffs as sprite ids, minus item ids, or the cooldown keys of abilities whose buff it
--- shows, and its debuffs as debuffEntry strings, and on is whether it shows on the HUD.
-local function readGroup(saved)
-  local number = type(saved) == "table" and math.tointeger(saved.id)
-  if not number or number < 1 then
-    return nil
-  end
-  local sprites = readEntries(saved.sprites)
-  local record = {
-    name = "buffs" .. number,
-    title = groupTitle(saved.title) or ("Group " .. number),
-    sprites = sprites,
-    size = groupSize(saved.size) or GROUP_SIZE.default,
-    labels = labels.read(saved.labels, GROUP_LABELS),
-    timers = timerbars.read(saved.timers),
-    on = saved.on ~= false,
-  }
-  return record
-end
-
--- The custom groups from saved, each once by number.
-local function readGroups(saved)
-  local out = {}
-  local taken = {}
-  for _, entry in ipairs(util.tableOr(saved)) do
-    local record = readGroup(entry)
-    if record ~= nil and not taken[record.name] then
-      taken[record.name] = true
-      out[#out + 1] = record
-    end
-  end
-  return out
-end
-
 -- Each src/data/aurarows row's src/settings/timerbars record from saved.
 local function readTimers(saved)
   saved = util.tableOr(saved)
@@ -314,14 +223,11 @@ function savedauras.load(store)
     store.set("seenFamilies", seen)
   end
   local timers = readTimers(store.get("auraTimers"))
-  local groups = readGroups(store.get("buffGroups"))
-  -- Whether a custom group reads the target, and the groups' version that was worked out for.
-  local readsTarget, targetVersion = false, nil
   local anyWeapon = showrules.read(nil)
   -- Counts changes to aura rows, tracking and order, so callers rebuild what depends on them only after one.
-  local auraVersion = 0
+  local auraVersion = edits.next()
 
-  local s = {}
+  local s = savedbuffgroups.load(store)
 
   -- { [tostring(sprite)] = "combat" | "upkeep" | "hidden" | "removed" }: the aura row each buff icon seen so far
   -- joins, or removed for one taken off Hidden, which stays off the HUD and the Buffs page until tracked again.
@@ -339,7 +245,7 @@ function savedauras.load(store)
   -- Moves a buff icon to another aura row.
   function s.setAuraCategory(sprite, category)
     auras[tostring(sprite)] = category
-    auraVersion = auraVersion + 1
+    auraVersion = edits.next()
     store.set("auras", auras)
   end
 
@@ -364,7 +270,7 @@ function savedauras.load(store)
 
   function s.setTracked(kind, sprite, on)
     tracked[kind][tostring(sprite)] = on
-    auraVersion = auraVersion + 1
+    auraVersion = edits.next()
     store.set(TRACKED_KEYS[kind], tracked[kind])
   end
 
@@ -375,7 +281,7 @@ function savedauras.load(store)
 
   function s.setOrder(kind, list)
     orders[kind] = list
-    auraVersion = auraVersion + 1
+    auraVersion = edits.next()
     store.set(ORDER_KEYS[kind], list)
   end
 
@@ -534,35 +440,9 @@ function savedauras.load(store)
     store.set("auraTimers", out)
   end)
 
-  local function groupOf(name)
-    for i, group in ipairs(groups) do
-      if group.name == name then
-        return group, i
-      end
-    end
-  end
-
-  -- Saves the custom groups, each with only what differs from the defaults.
-  local groupEdit = edits.new(function()
-    local out = {}
-    for i, group in ipairs(groups) do
-      local entry = { id = savedauras.groupNumber(group.name), title = group.title, sprites = group.sprites }
-      if group.size ~= GROUP_SIZE.default then
-        entry.size = group.size
-      end
-      entry.timers = timerbars.saving(group.timers)
-      if not group.on then
-        entry.on = false
-      end
-      entry.labels = labels.saving({ labels = group.labels }, GROUP_LABELS).labels
-      out[i] = entry
-    end
-    store.set("buffGroups", out)
-  end)
-
   -- The src/settings/timerbars record of row, an aura row's or custom group's name, or nil for none. Read only.
   function s.auraTimers(row)
-    local group = groupOf(row)
+    local group = s.buffGroup(row)
     return group and group.timers or timers[row]
   end
 
@@ -576,149 +456,13 @@ function savedauras.load(store)
     return timerbars.tile(record, field, home ~= nil)
   end
 
-  -- The custom groups' element names, in the order made.
-  function s.buffGroupNames()
-    local names = {}
-    for i, group in ipairs(groups) do
-      names[i] = group.name
-    end
-    return names
-  end
-
-  -- Custom group name's { name, title, sprites, size, labels, timers, on }, or nil for none. Read only.
-  function s.buffGroup(name)
-    return (groupOf(name))
-  end
-
-  -- Whether a custom group that is on holds the buff under sprite.
-  function s.inBuffGroup(sprite)
-    for _, group in ipairs(groups) do
-      if group.on and util.indexOf(group.sprites, sprite) ~= nil then
-        return true
-      end
-    end
-    return false
-  end
-
-  -- Whether a custom group that is on holds a debuff you inflict, which needs the target read.
-  function s.buffGroupsReadTarget()
-    if targetVersion ~= groupEdit.version() then
-      targetVersion, readsTarget = groupEdit.version(), false
-      for _, group in ipairs(groups) do
-        for _, entry in ipairs(group.on and group.sprites or {}) do
-          readsTarget = readsTarget or savedauras.debuffOf(entry) == "target"
-        end
-      end
-    end
-    return readsTarget
-  end
-
-  s.buffGroupsVersion = groupEdit.version
-
-  -- Adds an empty custom group after the others, named Group and its number. Returns its name.
-  function s.addBuffGroup()
-    local number = 0
-    for _, group in ipairs(groups) do
-      number = math.max(number, savedauras.groupNumber(group.name))
-    end
-    local group = readGroup({ id = number + 1 })
-    groups[#groups + 1] = group
-    groupEdit.changed()
-    return group.name
-  end
-
-  -- Renames custom group name. Returns whether it took the title: an empty one is refused.
-  function s.renameBuffGroup(name, title)
-    local group = groupOf(name)
-    title = groupTitle(title)
-    if group == nil or title == nil then
-      return false
-    end
-    groupEdit.put(name, group, "title", title)
-    return true
-  end
-
-  -- Moves custom group name to index in the list. Returns whether it moved.
-  function s.moveBuffGroup(name, index)
-    local group, from = groupOf(name)
-    index = from and util.whole(clamp(index, 1, #groups))
-    if from == nil or index == from then
-      return false
-    end
-    table.remove(groups, from)
-    table.insert(groups, index, group)
-    groupEdit.changed()
-    return true
-  end
-
-  -- Deletes custom group name with its buffs and settings. Returns whether it was deleted.
-  function s.deleteBuffGroup(name)
-    local _, at = groupOf(name)
-    if at == nil then
-      return false
-    end
-    table.remove(groups, at)
-    groupEdit.changed()
-    return true
-  end
-
-  -- Puts sprite, a sprite id, minus an item id, an ability key or a debuffEntry, in custom group name, after its
-  -- others, or takes it out. Returns whether that changed the group.
-  function s.setInBuffGroup(name, sprite, on)
-    local group = groupOf(name)
-    local at = group and util.indexOf(group.sprites, sprite)
-    if group == nil or (at ~= nil) == on then
-      return false
-    end
-    if on then
-      group.sprites[#group.sprites + 1] = sprite
-    else
-      table.remove(group.sprites, at)
-    end
-    groupEdit.changed()
-    return true
-  end
-
-  -- Sets the order of custom group name's buffs, list holding each of them once.
-  function s.setBuffGroupOrder(name, list)
-    local group = groupOf(name)
-    if group ~= nil then
-      group.sprites = readEntries(list)
-      groupEdit.changed()
-    end
-  end
-
-  -- Turns custom group name on or off the HUD, saving only a change.
-  function s.setBuffGroupOn(name, on)
-    groupEdit.put(name, groupOf(name), "on", on)
-  end
-
-  -- Saves custom group name's icon size, clamped to GROUP_SIZE.
-  function s.setBuffGroupSize(name, size)
-    groupEdit.put(name, groupOf(name), "size", groupSize(size))
-  end
-
-  -- Saves one field of custom group name's label id, a tileicon AURA_LABELS one, or with preview shows it, and returns
-  -- whether it changed, as edits.put.
-  function s.setBuffGroupLabel(name, id, field, value, preview)
-    local group = groupOf(name)
-    return groupEdit.put("labels", group and group.labels[id], field, labels.check(field, value), preview)
-  end
-
-  -- Puts custom group name's labels back to their defaults.
-  function s.resetBuffGroupLabels(name)
-    local group = groupOf(name)
-    if group ~= nil then
-      group.labels = labels.read(nil, GROUP_LABELS)
-      groupEdit.changed()
-    end
-  end
-
   -- Saves one field of row's src/settings/timerbars record, or with preview shows it, and returns whether it changed,
   -- as edits.put.
   function s.setAuraTimer(row, field, value, preview)
-    local edit = groupOf(row) and groupEdit or rowEdit
-    return edit.put("timers", s.auraTimers(row), field, timerbars.check(field, value), preview)
+    if s.buffGroup(row) ~= nil then
+      return s.setBuffGroupTimer(row, field, value, preview)
+    end
+    return rowEdit.put("timers", timers[row], field, timerbars.check(field, value), preview)
   end
 
   return s

@@ -28,6 +28,25 @@ function util.tableOr(value)
   return type(value) == "table" and value or {}
 end
 
+-- Moves the entry at from, nil for none, to place to in list, clamped to it. Returns whether it moved.
+function util.move(list, from, to)
+  to = from and util.whole(clamp(to, 1, #list))
+  if from == nil or to == from then
+    return false
+  end
+  table.insert(list, to, table.remove(list, from))
+  return true
+end
+
+-- A copy of record, a table or nil, whose fields can be set without changing record's.
+function util.copy(record)
+  local out = {}
+  for field, value in pairs(record or {}) do
+    out[field] = value
+  end
+  return out
+end
+
 -- A name the player typed, cut to max characters without surrounding spaces, control characters or the < and > the
 -- game reads as markup, or nil when nothing is left.
 function util.title(value, max)

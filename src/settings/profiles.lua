@@ -25,9 +25,15 @@ local PER_PROFILE = {}
 for _, key in ipairs(profiles.KEYS) do
   PER_PROFILE[key] = true
 end
+-- All a profile holds, as src/settings/resetmodules' keysIn and copyKeys take a module.
+local WHOLE = { keys = profiles.KEYS, bars = true }
 
--- Whether key is a cooldown bar's, such as "bar/major" or "bar/custom7".
-local function isBar(key)
+-- Whether each profile holds its own copy of key: one of KEYS, or a cooldown bar's, such as "bar/major" or
+-- "bar/custom7".
+local function isOwn(key)
+  if PER_PROFILE[key] then
+    return true
+  end
   local name = type(key) == "string"
     and key:sub(1, #savedgroups.PREFIX) == savedgroups.PREFIX
     and key:sub(#savedgroups.PREFIX + 1)
@@ -75,15 +81,6 @@ end
 -- An appearance saved without restyleWindows reads it as on, so it always goes with the rest.
 local KEEP_LOOK = { restyleWindows = true }
 local KEEP_NONE = {}
-
--- Every key a profile's store holds settings under: KEYS, then its bars'.
-local function keysIn(store)
-  local keys = { table.unpack(profiles.KEYS) }
-  for _, name in ipairs(savedgroups.saved(store)) do
-    keys[#keys + 1] = savedgroups.PREFIX .. name
-  end
-  return keys
-end
 
 profiles.DEFAULT = 1
 profiles.NAME_MAX = 24
@@ -142,17 +139,31 @@ local function readIndex(saved)
   }
 end
 
--- Makes the profile settings store to holds the same as from's.
-local function copyKeys(from, to)
-  for _, key in ipairs(keysIn(to)) do
-    to.delete(key)
-  end
-  for _, key in ipairs(keysIn(from)) do
-    local value = from.get(key)
-    if value ~= nil then
-      to.set(key, value)
+-- Whether store holds a profile's setting, which a profile new to RuneUI does not.
+function profiles.used(store)
+  for _, key in ipairs(profiles.KEYS) do
+    if store.get(key) ~= nil then
+      return true
     end
   end
+  return false
+end
+
+-- A store that keeps what it is given in memory, and its table of values by key.
+function profiles.memory()
+  local data = {}
+  return {
+    get = function(key)
+      return data[key]
+    end,
+    set = function(key, value)
+      data[key] = value
+    end,
+    delete = function(key)
+      data[key] = nil
+    end,
+  },
+    data
 end
 
 -- Loads the profiles from store. Returns { list, version, active, name, store, trial, add, copy, untouched, keep,
@@ -233,7 +244,7 @@ function profiles.load(store)
   function p.store(id)
     local at = prefix(id)
     local function keyOf(key)
-      return (PER_PROFILE[key] or isBar(key)) and at .. key or key
+      return isOwn(key) and at .. key or key
     end
     return {
       get = function(key)
@@ -251,37 +262,23 @@ function profiles.load(store)
   -- A store like a profile's that keeps its own settings in memory, a copy of profile id's or empty with no id, and
   -- saves only what every profile shares. keep saves it.
   function p.trial(id)
-    local data = {}
+    local own = profiles.memory()
     local function at(key)
-      return (PER_PROFILE[key] or isBar(key)) and data or nil
+      return isOwn(key) and own or store
     end
     local trial = {
       get = function(key)
-        local own = at(key)
-        if own == nil then
-          return store.get(key)
-        end
-        return own[key]
+        return at(key).get(key)
       end,
       set = function(key, value)
-        local own = at(key)
-        if own == nil then
-          store.set(key, value)
-        else
-          own[key] = value
-        end
+        at(key).set(key, value)
       end,
       delete = function(key)
-        local own = at(key)
-        if own == nil then
-          store.delete(key)
-        else
-          own[key] = nil
-        end
+        at(key).delete(key)
       end,
     }
     if id ~= nil then
-      copyKeys(p.store(id), trial)
+      resetmodules.copyKeys(WHOLE, p.store(id), trial)
     end
     return trial
   end
@@ -307,7 +304,7 @@ function profiles.load(store)
   -- Adds a profile named the next free Profile n holding a copy of profile id's settings. Returns its id.
   function p.copy(id)
     local copy = p.add()
-    copyKeys(p.store(id), p.store(copy))
+    resetmodules.copyKeys(WHOLE, p.store(id), p.store(copy))
     return copy
   end
 
@@ -325,7 +322,7 @@ function profiles.load(store)
     else
       id = p.add(name)
     end
-    copyKeys(trial, p.store(id))
+    resetmodules.copyKeys(WHOLE, trial, p.store(id))
     return id
   end
 
@@ -345,14 +342,12 @@ function profiles.load(store)
 
   -- Moves profile id to place to in the list, from 1. Returns whether it moved.
   function p.move(id, to)
-    local e, from = entry(id)
-    if e == nil or to == from then
-      return false
+    local _, from = entry(id)
+    local moved = util.move(index.list, from, to)
+    if moved then
+      save()
     end
-    table.remove(index.list, from)
-    table.insert(index.list, to, e)
-    save()
-    return true
+    return moved
   end
 
   -- Deletes profile id and its settings, and Default takes over where it was in use. Default cannot be deleted.
@@ -363,7 +358,7 @@ function profiles.load(store)
       return false
     end
     local from = p.store(id)
-    for _, key in ipairs(keysIn(from)) do
+    for _, key in ipairs(resetmodules.keysIn(WHOLE, from)) do
       from.delete(key)
     end
     table.remove(index.list, at)
@@ -431,7 +426,7 @@ function profiles.load(store)
   function p.export(id)
     local data = {}
     local from = p.store(id)
-    for _, key in ipairs(keysIn(from)) do
+    for _, key in ipairs(resetmodules.keysIn(WHOLE, from)) do
       data[key] = from.get(key)
     end
     if data[savedgroups.INDEX] ~= nil then
@@ -478,7 +473,7 @@ function profiles.load(store)
     local id = p.add(cleanName(name) or cleanName(named) or "Imported")
     local to = p.store(id)
     for key, value in pairs(data) do
-      if type(value) == "table" and (PER_PROFILE[key] or isBar(key)) then
+      if type(value) == "table" and isOwn(key) then
         to.set(key, value)
       end
     end

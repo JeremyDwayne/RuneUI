@@ -66,9 +66,9 @@ local FIELDS = {
       return value ~= 0 and value or nil
     end,
   },
-  zoom = fields.rounded(tileicon.ZOOM, DEFAULT.zoom),
-  x = fields.rounded(tileicon.NUDGE, DEFAULT.x),
-  y = fields.rounded(tileicon.NUDGE, DEFAULT.y),
+  zoom = fields.number(tileicon.ZOOM, DEFAULT.zoom),
+  x = fields.number(tileicon.NUDGE, DEFAULT.x),
+  y = fields.number(tileicon.NUDGE, DEFAULT.y),
   background = { check = fields.rgb },
   border = { check = tileborder.check },
   alertBorder = { check = tileborder.check },
@@ -125,10 +125,7 @@ end
 
 -- A copy of map, a table or nil, with value under key.
 local function set(map, key, value)
-  local copy = {}
-  for name, held in pairs(util.tableOr(map)) do
-    copy[name] = held
-  end
+  local copy = util.copy(map)
   copy[key] = value
   return copy
 end

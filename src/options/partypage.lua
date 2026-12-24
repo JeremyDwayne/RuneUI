@@ -190,7 +190,7 @@ function partypage.create(page, width, height, deps, state)
       tier("colour", "Colour", "colour", {
         choices = style.BAR_COLOURS,
         rgbOf = function(value)
-          return style.partyRgb(value, deps.tracker.style())
+          return style.barRgb("partyColour", value, deps.tracker.style())
         end,
         health = tier(nil, nil, "healthColour"),
       }),

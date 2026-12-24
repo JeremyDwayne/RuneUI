@@ -178,7 +178,7 @@ describe("profiles", function()
     end
     for _ = 1, 2 do
       local name = saved.addBuffGroup()
-      saved.renameBuffGroup(name, string.rep("w", 20))
+      saved.setBuffGroup(name, "title", string.rep("w", 20))
       for sprite = 30000, 30011 do
         saved.setInBuffGroup(name, sprite, true)
       end

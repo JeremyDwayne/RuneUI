@@ -17,8 +17,6 @@ local savedappearance = {}
 
 local whole = util.whole
 
--- Bar fills: one flat colour, or a gradient from top to bottom or across the bar.
-savedappearance.TEXTURES = { "flat", "vertical", "horizontal" }
 -- Points every HUD text role moves from its size.
 local TEXT_STEP = { min = -3, max = 6 }
 -- The range of a player or target frame's width and height and of the prayer bar's height: as wide as a frame still
@@ -54,145 +52,158 @@ local DEFAULT_MARKERS = { threshold = 25, ultimate = 60 }
 -- How many custom colours the colour popup's Recent row keeps.
 savedappearance.RECENT_COLOURS = 5
 
--- Each appearance field, with its default.
-local FIELDS = {
-  texture = fields.option(savedappearance.TEXTURES, "vertical"),
-  -- The game's target panel, buff bar, debuff bar and cast bar are hidden until chosen otherwise, since RuneUI draws
-  -- each.
-  hideTargetPanel = fields.bool(true),
-  hideBuffBars = fields.bool(true),
-  hideDebuffBars = fields.bool(true),
-  hideCastBar = fields.bool(true),
-  -- Runs the global cooldown as a clock wipe over each ready icon of the cooldown bars, and its opacity in percent.
-  globalSwipe = fields.bool(true),
-  swipeOpacity = fields.strict(savedappearance.SWIPE_OPACITY, 45),
-  -- Draws a draining bar under each aura icon.
-  auraBars = fields.bool(false),
-  -- The button on the minimap: whether it shows, whether it rides the minimap's border and how far round it in
-  -- thousandths, clockwise from the top left corner, and where on the screen it sits when it does not.
-  minimapButton = fields.bool(true),
-  minimapLock = fields.bool(true),
-  minimapSpot = fields.strict({ min = 0, max = 999 }, 875),
-  minimapX = fields.strict({ min = -20000, max = 20000 }, 0),
-  minimapY = fields.strict({ min = -20000, max = 20000 }, 0),
-  -- Draws the player frame, and the target frame while the player has a target.
-  playerFrame = fields.bool(true),
-  targetFrame = fields.bool(true),
-  -- The src/data/modules switches with no setting of their own elsewhere: the cooldown bars, the resource bars but
-  -- the cast bar, the combat and upkeep buff rows, each debuff row, and the missing buff tiles.
-  cooldownBars = fields.bool(true),
-  resourceBars = fields.bool(true),
-  buffRows = fields.bool(true),
-  playerDebuffs = fields.bool(true),
-  targetDebuffs = fields.bool(true),
-  missingBuffs = fields.bool(true),
-  -- Draws each player's name over their head, and each attackable NPC's near the player.
-  nameplates = fields.bool(true),
-  enemyNames = fields.bool(true),
-  -- Draws the target's nameplate, and where the debuffs go on it: the side, for the top and bottom the end they start
-  -- from, how many to a row and how big. Six of the size they start at are as wide as the nameplate.
-  targetPlate = fields.bool(true),
-  targetPlateHealth = fields.option(frames.PLATE_LIFEPOINTS, "percent"),
-  targetPlateSide = fields.option(savedappearance.PLATE_SIDES, "top"),
-  targetPlateAlign = fields.option(labels.ALIGNS, "left"),
-  targetPlatePer = fields.strict(savedappearance.PLATE_PER, 6),
-  targetPlateIcon = fields.strict(savedappearance.AURA_ICON, 30),
-  -- Names a boss by the short name players use, such as Kerapac for Kerapac, the bound.
-  shortBossNames = fields.bool(true),
-  -- Shows the damage meter, which reads the game's Metrics window during a fight.
-  meter = fields.bool(false),
-  -- How it shows while the HUD is in its out of combat state, and the opacity it fades to, in percent.
-  meterOutOfCombat = fields.option(autohide.MODES, "show"),
-  meterOpacity = fields.strict(savedappearance.HUD_OPACITY, 50),
-  -- Its rate, per second or per minute, whether it lists the abilities cast, and its size.
-  meterRate = fields.option(styling.METER_RATES, "dpm"),
-  meterAbilities = fields.bool(true),
-  meterWidth = fields.strict(savedappearance.METER_WIDTH, 272),
-  meterRows = fields.strict(savedappearance.METER_ROWS, 5),
-  plateFont = fields.option(styling.FAMILIES, "noto"),
-  plateTextSize = fields.strict(savedappearance.TEXT_SIZE, 12),
-  plateEdge = fields.option(styling.EDGES, "shadow"),
-  plateNameColour = fields.colour(styling.PLATE_COLOURS, "default"),
-  plateBossColour = fields.colour(styling.PLATE_COLOURS, "default"),
-  plateEnemyColour = fields.colour(styling.PLATE_COLOURS, "default"),
-  font = fields.option(styling.FAMILIES, "museo"),
-  textStep = fields.strict(TEXT_STEP, 0),
-  edge = fields.option(styling.EDGES, "shadow"),
-  textColour = fields.option(styling.TEXT_COLOURS, "auto"),
-  playerColour = fields.colour(styling.BAR_COLOURS, "default"),
-  targetColour = fields.colour(styling.BAR_COLOURS, "default"),
-  -- What each unit frame takes in place of its colour while that changes with health.
-  playerHealthColour = fields.healthColour(styling.BAR_COLOURS),
-  targetHealthColour = fields.healthColour(styling.BAR_COLOURS),
-  hudBorder = fields.option(styling.HUD_BORDERS, "rounded"),
-  border = fields.option(styling.FRAME_BORDERS, "hud"),
-  lifepoints = fields.option(frames.LIFEPOINTS, "short"),
-  -- Each unit frame's width and height.
-  playerWidth = fields.strict(savedappearance.FRAME_WIDTH, 250),
-  playerHeight = fields.strict(savedappearance.FRAME_HEIGHT, 38),
-  targetWidth = fields.strict(savedappearance.FRAME_WIDTH, 250),
-  targetHeight = fields.strict(savedappearance.FRAME_HEIGHT, 38),
-  -- Whether each unit frame writes the percent before the lifepoints beside it, and empties its bars from the left.
-  playerPercentFirst = fields.bool(false),
-  targetPercentFirst = fields.bool(false),
-  playerReversed = fields.bool(false),
-  targetReversed = fields.bool(false),
-  -- The prayer bar in the player frame, whose height comes out of the health bar's, and what its label shows.
-  prayerHeight = fields.strict(savedappearance.PRAYER_HEIGHT, 6),
-  prayerColour = fields.colour(styling.BAR_COLOURS, "default"),
-  prayerText = fields.option(frames.PRAYER, "points"),
-  -- Whether RuneUI restyles the game's windows at all, then the colour of every window's frame and background, and how
-  -- bright each draws in percent.
-  restyleWindows = fields.bool(false),
-  windowFrameColour = fields.colour(styling.WINDOW_COLOURS, "default"),
-  windowFrameBrightness = fields.strict(savedappearance.OPACITY, 30),
-  windowBackgroundColour = fields.colour(styling.WINDOW_COLOURS, "default"),
-  windowBackgroundBrightness = fields.strict(savedappearance.OPACITY, 15),
-  -- Every game window's background opacity in percent, unless src/settings/savedwindows gives the window its own.
-  windowOpacity = fields.strict(savedappearance.OPACITY, 100),
-  hoverAllBars = fields.bool(true),
-  fadeBars = fields.bool(true),
-  outOfCombat = fields.option(autohide.MODES, "show"),
-  outOfCombatOpacity = fields.strict(savedappearance.HUD_OPACITY, 30),
-  -- Keeps the HUD at full while the player has a target.
-  showWithTarget = fields.bool(true),
-  -- The last Fade or Hide picked for outOfCombat.
-  outOfCombatPick = fields.option({ "fade", "hide" }, "fade"),
-  -- The colour and border of each highlight: a running buff, a buffed next hit or cast, a ready ability, and a queued
-  -- ability or pressed key, which keeps its own shapes.
-  runColour = fields.colour(styling.HIGHLIGHT_COLOURS, "default"),
-  runBorder = fields.option(styling.RUN_BORDERS, "light"),
-  nextColour = fields.colour(styling.HIGHLIGHT_COLOURS, "default"),
-  nextBorder = fields.option(styling.HIGHLIGHT_BORDERS, "double"),
-  readyColour = fields.colour(styling.HIGHLIGHT_COLOURS, "default"),
-  readyBorder = fields.option(styling.HIGHLIGHT_BORDERS, "solid"),
-  queuedColour = fields.colour(styling.HIGHLIGHT_COLOURS, "default"),
-  -- The src/settings/alerts border and flash of a buff or debuff kept up.
-  alertBorder = alerts.FIELDS.alertBorder,
-  alertFlash = alerts.FIELDS.alertFlash,
+-- Each appearance field with its default, under the src/settings/resetmodules module that puts it back.
+savedappearance.FIELDS = {
+  style = {
+    texture = fields.option(styling.TEXTURES, "vertical"),
+    hudBorder = fields.option(styling.HUD_BORDERS, "rounded"),
+    font = fields.option(styling.FAMILIES, "museo"),
+    textStep = fields.strict(TEXT_STEP, 0),
+    edge = fields.option(styling.EDGES, "shadow"),
+    textColour = fields.option(styling.TEXT_COLOURS, "auto"),
+    outOfCombat = fields.option(autohide.MODES, "show"),
+    outOfCombatOpacity = fields.strict(savedappearance.HUD_OPACITY, 30),
+    -- The last Fade or Hide picked for outOfCombat.
+    outOfCombatPick = fields.option({ "fade", "hide" }, "fade"),
+    -- Keeps the HUD at full while the player has a target.
+    showWithTarget = fields.bool(true),
+  },
+  -- The colour and border of each highlight, which the Style page puts back on their own: a running buff, a buffed next
+  -- hit or cast, a ready ability, and a queued ability or pressed key, which keeps its own shapes. Then the
+  -- src/settings/alerts border and flash of a buff or debuff kept up.
+  highlights = {
+    runColour = fields.colour(styling.HIGHLIGHT_COLOURS, "default"),
+    runBorder = fields.option(styling.RUN_BORDERS, "light"),
+    nextColour = fields.colour(styling.HIGHLIGHT_COLOURS, "default"),
+    nextBorder = fields.option(styling.HIGHLIGHT_BORDERS, "double"),
+    readyColour = fields.colour(styling.HIGHLIGHT_COLOURS, "default"),
+    readyBorder = fields.option(styling.HIGHLIGHT_BORDERS, "solid"),
+    queuedColour = fields.colour(styling.HIGHLIGHT_COLOURS, "default"),
+    alertBorder = alerts.FIELDS.alertBorder,
+    alertFlash = alerts.FIELDS.alertFlash,
+  },
+  frames = {
+    -- Draws the player frame, and the target frame while the player has a target.
+    playerFrame = fields.bool(true),
+    targetFrame = fields.bool(true),
+    playerColour = fields.colour(styling.BAR_COLOURS, "default"),
+    targetColour = fields.colour(styling.BAR_COLOURS, "default"),
+    -- What each unit frame takes in place of its colour while that changes with health.
+    playerHealthColour = fields.healthColour(styling.BAR_COLOURS),
+    targetHealthColour = fields.healthColour(styling.BAR_COLOURS),
+    border = fields.option(styling.FRAME_BORDERS, "hud"),
+    lifepoints = fields.option(frames.LIFEPOINTS, "short"),
+    playerWidth = fields.strict(savedappearance.FRAME_WIDTH, 250),
+    playerHeight = fields.strict(savedappearance.FRAME_HEIGHT, 38),
+    targetWidth = fields.strict(savedappearance.FRAME_WIDTH, 250),
+    targetHeight = fields.strict(savedappearance.FRAME_HEIGHT, 38),
+    -- Whether each unit frame writes the percent before the lifepoints beside it, and empties its bars from the left.
+    playerPercentFirst = fields.bool(false),
+    targetPercentFirst = fields.bool(false),
+    playerReversed = fields.bool(false),
+    targetReversed = fields.bool(false),
+    -- The prayer bar in the player frame, whose height comes out of the health bar's, and what its label shows.
+    prayerHeight = fields.strict(savedappearance.PRAYER_HEIGHT, 6),
+    prayerColour = fields.colour(styling.BAR_COLOURS, "default"),
+    prayerText = fields.option(frames.PRAYER, "points"),
+  },
+  cooldowns = {
+    cooldownBars = fields.bool(true),
+    -- Runs the global cooldown as a clock wipe over each ready icon of the cooldown bars, and its opacity in percent.
+    globalSwipe = fields.bool(true),
+    swipeOpacity = fields.strict(savedappearance.SWIPE_OPACITY, 45),
+  },
+  bars = {
+    -- Draws the resource bars but the cast bar.
+    resourceBars = fields.bool(true),
+    -- The game's cast bar, target panel, buff bar and debuff bar are hidden until chosen otherwise, since RuneUI draws
+    -- each.
+    hideCastBar = fields.bool(true),
+  },
+  buffs = {
+    -- Draws a draining bar under each aura icon.
+    auraBars = fields.bool(false),
+    hideBuffBars = fields.bool(true),
+    hideDebuffBars = fields.bool(true),
+    -- Draws the combat and upkeep buff rows, each debuff row, and the missing buff tiles.
+    buffRows = fields.bool(true),
+    playerDebuffs = fields.bool(true),
+    targetDebuffs = fields.bool(true),
+    missingBuffs = fields.bool(true),
+  },
+  nameplates = {
+    -- Draws each player's name over their head, and each attackable NPC's near the player.
+    nameplates = fields.bool(true),
+    enemyNames = fields.bool(true),
+    -- Draws the target's nameplate, and where the debuffs go on it: the side, for the top and bottom the end they start
+    -- from, how many to a row and how big. Six of the size they start at are as wide as the nameplate.
+    targetPlate = fields.bool(true),
+    hideTargetPanel = fields.bool(true),
+    targetPlateHealth = fields.option(frames.PLATE_LIFEPOINTS, "percent"),
+    targetPlateSide = fields.option(savedappearance.PLATE_SIDES, "top"),
+    targetPlateAlign = fields.option(labels.ALIGNS, "left"),
+    targetPlatePer = fields.strict(savedappearance.PLATE_PER, 6),
+    targetPlateIcon = fields.strict(savedappearance.AURA_ICON, 30),
+    -- Names a boss by the short name players use, such as Kerapac for Kerapac, the bound.
+    shortBossNames = fields.bool(true),
+    plateFont = fields.option(styling.FAMILIES, "noto"),
+    plateTextSize = fields.strict(savedappearance.TEXT_SIZE, 12),
+    plateEdge = fields.option(styling.EDGES, "shadow"),
+    plateNameColour = fields.colour(styling.PLATE_COLOURS, "default"),
+    plateBossColour = fields.colour(styling.PLATE_COLOURS, "default"),
+    plateEnemyColour = fields.colour(styling.PLATE_COLOURS, "default"),
+  },
+  meter = {
+    -- Shows the damage meter, which reads the game's Metrics window during a fight.
+    meter = fields.bool(false),
+    -- How it shows while the HUD is in its out of combat state, and the opacity it fades to, in percent.
+    meterOutOfCombat = fields.option(autohide.MODES, "show"),
+    meterOpacity = fields.strict(savedappearance.HUD_OPACITY, 50),
+    -- Its rate, per second or per minute, whether it lists the abilities cast, and its size.
+    meterRate = fields.option(styling.METER_RATES, "dpm"),
+    meterAbilities = fields.bool(true),
+    meterWidth = fields.strict(savedappearance.METER_WIDTH, 272),
+    meterRows = fields.strict(savedappearance.METER_ROWS, 5),
+  },
+  windows = {
+    -- Whether RuneUI restyles the game's windows at all, then the colour of every window's frame and background, and
+    -- how bright each draws in percent.
+    restyleWindows = fields.bool(false),
+    windowFrameColour = fields.colour(styling.WINDOW_COLOURS, "default"),
+    windowFrameBrightness = fields.strict(savedappearance.OPACITY, 30),
+    windowBackgroundColour = fields.colour(styling.WINDOW_COLOURS, "default"),
+    windowBackgroundBrightness = fields.strict(savedappearance.OPACITY, 15),
+    -- Every game window's background opacity in percent, unless src/settings/savedwindows gives the window its own.
+    windowOpacity = fields.strict(savedappearance.OPACITY, 100),
+  },
+  -- An action bar with fadeBar<n> set draws at barOpacity<n> percent while fadeBars is on, and hoverBar<n> shows it at
+  -- full while the mouse is over it, or over any faded bar while hoverAllBars is on.
+  actionbars = { hoverAllBars = fields.bool(true), fadeBars = fields.bool(true) },
+  positions = {
+    -- The button on the minimap: whether it shows, whether it rides the minimap's border and how far round it in
+    -- thousandths, clockwise from the top left corner, and where on the screen it sits when it does not.
+    minimapButton = fields.bool(true),
+    minimapLock = fields.bool(true),
+    minimapSpot = fields.strict({ min = 0, max = 999 }, 875),
+    minimapX = fields.strict({ min = -20000, max = 20000 }, 0),
+    minimapY = fields.strict({ min = -20000, max = 20000 }, 0),
+  },
 }
--- The highlight fields, which the Style page's Reset highlights puts back.
-savedappearance.HIGHLIGHTS = {
-  "runColour",
-  "runBorder",
-  "nextColour",
-  "nextBorder",
-  "readyColour",
-  "readyBorder",
-  "queuedColour",
-  "alertBorder",
-  "alertFlash",
-}
--- An action bar with fadeBar<n> set draws at barOpacity<n> percent while fadeBars is on, and hoverBar<n> shows it
--- at full while the mouse is over it, or over any faded bar while hoverAllBars is on.
 for bar = 1, savedappearance.ACTION_BARS do
-  FIELDS["barOpacity" .. bar] = fields.strict(savedappearance.OPACITY, 25)
-  FIELDS["fadeBar" .. bar] = fields.bool(false)
-  FIELDS["hoverBar" .. bar] = fields.bool(true)
+  savedappearance.FIELDS.actionbars["barOpacity" .. bar] = fields.strict(savedappearance.OPACITY, 25)
+  savedappearance.FIELDS.actionbars["fadeBar" .. bar] = fields.bool(false)
+  savedappearance.FIELDS.actionbars["hoverBar" .. bar] = fields.bool(true)
 end
 -- Each aura row's icon size, such as combatBuffsIcon.
 for _, row in ipairs(aurarows) do
-  FIELDS[row.name .. "Icon"] = fields.strict(savedappearance.AURA_ICON, row.icon)
+  savedappearance.FIELDS.buffs[row.name .. "Icon"] = fields.strict(savedappearance.AURA_ICON, row.icon)
+end
+-- Every field by name.
+local FIELDS = {}
+for _, group in pairs(savedappearance.FIELDS) do
+  for name, field in pairs(group) do
+    FIELDS[name] = field
+  end
 end
 
 -- The labels saved with the appearance by the element whose Labels table lists them, in order: frames for the unit
@@ -316,11 +327,13 @@ function savedappearance.load(store)
     edit.changed()
   end
 
-  -- Saves the fields names lists, and the labels of groups, a list of LABEL_GROUPS names, as from has them, another
-  -- profile's s.appearance().
-  function s.takeAppearance(from, names, groups)
-    for _, field in ipairs(names) do
-      appearance[field] = from[field]
+  -- Saves the fields under look, a list of FIELDS groups, and the labels of groups, a list of LABEL_GROUPS names, as
+  -- from has them, another profile's s.appearance().
+  function s.takeAppearance(from, look, groups)
+    for _, name in ipairs(look) do
+      for field in pairs(savedappearance.FIELDS[name]) do
+        appearance[field] = from[field]
+      end
     end
     for _, group in ipairs(groups or {}) do
       for _, def in ipairs(savedappearance.LABEL_GROUPS[group]) do

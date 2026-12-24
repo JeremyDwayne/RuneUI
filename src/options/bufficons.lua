@@ -112,7 +112,7 @@ local function sizeLine(tab, slot, w)
       return
     end
     if tab.saved.buffGroup(row) ~= nil then
-      tab.saved.setBuffGroupSize(row, value)
+      tab.saved.setBuffGroup(row, "size", value)
     else
       tab.saved.setAppearance(row .. "Icon", value)
     end

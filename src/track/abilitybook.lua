@@ -5,6 +5,7 @@ local ammo = require("src/track/ammo")
 local ids = require("src/data/ids")
 local presets = require("src/data/presets")
 local spells = require("src/data/spells")
+local util = require("src/lib/util")
 
 local abilitybook = {}
 
@@ -394,10 +395,7 @@ function abilitybook.create(client)
         for _, form in ipairs(forms or {}) do
           if not listed[form.name] then
             listed[form.name] = true
-            local copy = {}
-            for field, value in pairs(row) do
-              copy[field] = value
-            end
+            local copy = util.copy(row)
             copy.name, copy.sprite, copy.findOnly = form.name, form.icon, findOnly
             copy.struct = form.struct and STRUCT .. form.struct or row.struct
             aliased[#aliased + 1] = copy

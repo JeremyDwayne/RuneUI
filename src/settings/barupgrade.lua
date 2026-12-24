@@ -76,10 +76,7 @@ end
 -- defaults.
 local function oldLayout(store, windowHeight, windowWidth)
   local saved, places = store.get("anchors"), tableOr(store.get("layout"))
-  local anchors = {}
-  for name, anchor in pairs(type(saved) == "table" and saved or savedlayout.DEFAULT_ANCHORS) do
-    anchors[name] = anchor
-  end
+  local anchors = util.copy(type(saved) == "table" and saved or savedlayout.DEFAULT_ANCHORS)
   for name, anchor in pairs(ANCHORS) do
     if type(saved) ~= "table" or saved[name] == nil and places[name] == nil then
       anchors[name] = anchor

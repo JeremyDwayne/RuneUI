@@ -32,18 +32,8 @@ function fields.option(choices, default)
   }
 end
 
--- A number, clamped to limits, { min, max }.
-function fields.number(limits, default)
-  return {
-    default = default,
-    check = function(value)
-      return type(value) == "number" and util.whole(clamp(value, limits.min, limits.max)) or nil
-    end,
-  }
-end
-
 -- A number, clamped to limits, { min, max }, and rounded.
-function fields.rounded(limits, default)
+function fields.number(limits, default)
   return {
     default = default,
     check = function(value)

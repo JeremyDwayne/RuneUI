@@ -20,19 +20,19 @@ local OUTSIDE_GAP = 2
 local SMALLEST = { size = 9, font = "NOTOSANS_9" }
 -- The colours a label offers before a custom one.
 labels.COLOURS = {
-  { id = "hud", label = "Match HUD" },
+  style.OWN_FONTS[1],
   style.find(style.TEXT_COLOURS, "white"),
   style.find(style.TEXT_COLOURS, "yellow"),
 }
 
-local FONT_SIZE = fields.rounded(labels.SIZE)
+local FONT_SIZE = fields.number(labels.SIZE)
 local SCHEMA = {
   on = fields.bool(),
-  place = fields.rounded({ min = 1, max = 9 }),
+  place = fields.number({ min = 1, max = 9 }),
   outside = fields.bool(),
   align = fields.option(labels.ALIGNS),
-  x = fields.rounded(labels.NUDGE),
-  y = fields.rounded(labels.NUDGE),
+  x = fields.number(labels.NUDGE),
+  y = fields.number(labels.NUDGE),
   size = {
     check = function(value)
       return value == "hud" and value or FONT_SIZE.check(value)
@@ -70,10 +70,7 @@ end
 -- differ from defaults, the default settings by id, so a profile string stays short. labels.read takes them back.
 -- With none differing the copy holds no labels.
 function labels.saving(record, defaults)
-  local out = {}
-  for field, value in pairs(record) do
-    out[field] = value
-  end
+  local out = util.copy(record)
   out.labels = nil
   for id, setting in pairs(record.labels) do
     local own = labels.changes(setting, defaults[id])
@@ -87,10 +84,7 @@ end
 
 -- A copy of setting with field set to value, as one icon takes in place of its bar's or row's.
 function labels.with(setting, field, value)
-  local own = {}
-  for name, held in pairs(setting) do
-    own[name] = held
-  end
+  local own = util.copy(setting)
   own[field] = value
   return own
 end

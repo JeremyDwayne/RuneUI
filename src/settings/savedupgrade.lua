@@ -225,19 +225,9 @@ local function splitAmmo(store)
   if spore.height == 6 or spore.height == 8 then
     spore.height = nil
   end
-  bars.wenStacks = {}
-  for field, value in pairs(spore) do
-    bars.wenStacks[field] = value
-  end
+  bars.wenStacks = util.copy(spore)
   store.set(savedbars.KEY, bars)
 end
-
--- The sizes keepSizes keeps, from before the thinner defaults: the appearance fields', and each resource bar's
--- height.
-local OLD_LOOK = { frameHeight = 45, combatBuffsIcon = 36, upkeepBuffsIcon = 26, playerDebuffsIcon = 26 }
-OLD_LOOK.targetDebuffsIcon = 26
-local OLD_BARS = { globalbar = 5, resource = 20, souls = 8, necrosis = 8, bloodlust = 8, bow = 8, ammoStacks = 8 }
-OLD_BARS.familiarLife, OLD_BARS.familiarPoints, OLD_BARS.castbar = 14, 14, 22
 
 -- The saved appearance, or a new one to save. One saved without the window recolour switch reads it as on, so a new one
 -- has it off, as it read.
@@ -246,24 +236,54 @@ local function lookOf(store)
   return type(stored) == "table" and stored or { restyleWindows = false }
 end
 
--- Saves each size the profile drew at an old default.
-local function keepSizes(store)
-  local look = lookOf(store)
-  for field, size in pairs(OLD_LOOK) do
-    if type(look[field]) ~= "number" then
-      look[field] = size
+-- Gives saved, a stored table, each field of old it has none of, or where old's is a number, no number. Returns saved.
+local function keep(saved, old)
+  for field, value in pairs(old) do
+    local held = saved[field]
+    if held == nil or type(value) == "number" and type(held) ~= "number" then
+      saved[field] = value
     end
   end
-  store.set("appearance", look)
+  return saved
+end
+
+-- Gives each resource bar of old, { [name] = fields }, those of its fields the profile has not saved.
+local function keepBarFields(store, old)
   local bars = tableOr(store.get(savedbars.KEY))
-  for name, height in pairs(OLD_BARS) do
-    local bar = tableOr(bars[name])
-    if type(bar.height) ~= "number" then
-      bar.height = height
-    end
-    bars[name] = bar
+  for name, own in pairs(old) do
+    bars[name] = keep(tableOr(bars[name]), own)
   end
   store.set(savedbars.KEY, bars)
+end
+
+-- Gives each element of old, { [name] = anchor }, that the profile neither anchored nor placed that anchor.
+local function keepAnchors(store, old)
+  local anchors, places = tableOr(store.get("anchors")), tableOr(store.get("layout"))
+  for name, anchor in pairs(old) do
+    if anchors[name] == nil and places[name] == nil then
+      anchors[name] = anchor
+    end
+  end
+  store.set("anchors", anchors)
+end
+
+-- Saves each size the profile drew at, from before the thinner defaults.
+local function keepSizes(store)
+  local look = { frameHeight = 45, combatBuffsIcon = 36, upkeepBuffsIcon = 26 }
+  look.playerDebuffsIcon, look.targetDebuffsIcon = 26, 26
+  store.set("appearance", keep(lookOf(store), look))
+  keepBarFields(store, {
+    globalbar = { height = 5 },
+    resource = { height = 20 },
+    souls = { height = 8 },
+    necrosis = { height = 8 },
+    bloodlust = { height = 8 },
+    bow = { height = 8 },
+    ammoStacks = { height = 8 },
+    familiarLife = { height = 14 },
+    familiarPoints = { height = 14 },
+    castbar = { height = 22 },
+  })
 end
 
 -- The label setting of adrenaline's percent in bars, the saved resource bars, making each table it lacks.
@@ -314,28 +334,6 @@ local function splitFrames(store)
   store.set("appearance", look)
 end
 
--- What keepPlaces keeps: the anchors a profile drew with, its global cooldown's height and its percent's size.
-local function oldAnchors()
-  return {
-    globalbar = { target = "rotation", side = "bottom", align = "center", gap = 2, offset = 0 },
-    resource = { target = "globalbar", side = "bottom", align = "center", gap = 2, offset = 0 },
-    party = { target = "player", side = "left", align = "top", gap = 24, offset = 0 },
-  }
-end
-local OLD_GLOBAL_HEIGHT = 4
-local OLD_PERCENT_SIZE = 12
-
--- Gives each element of old, { [name] = anchor }, that the profile neither anchored nor placed that anchor.
-local function keepAnchors(store, old)
-  local anchors, places = tableOr(store.get("anchors")), tableOr(store.get("layout"))
-  for name, anchor in pairs(old) do
-    if anchors[name] == nil and places[name] == nil then
-      anchors[name] = anchor
-    end
-  end
-  store.set("anchors", anchors)
-end
-
 -- A profile that never saved its cooldown bars keeps the ones it started with, and one that did, the sizes its
 -- built-in ones left out. Adrenaline keeps its own width, and the buff and debuff rows, the bars added after
 -- Defensives and an ammo icon or text turned on their places.
@@ -351,23 +349,13 @@ local function keepStart(store, windowHeight, windowWidth)
           bar.styles[style] = split(lists[name] or "")
         end
       end
-      for field, value in pairs(old) do
-        if type(bar[field]) ~= type(value) then
-          bar[field] = value
-        end
-      end
-      store.set(key, bar)
+      store.set(key, keep(bar, old))
     end
   end
   if not saved then
     store.set(savedgroups.INDEX, { names = { "custom1" } })
   end
-  local bars = tableOr(store.get(savedbars.KEY))
-  bars.resource = tableOr(bars.resource)
-  if bars.resource.match == nil then
-    bars.resource.match = false
-  end
-  store.set(savedbars.KEY, bars)
+  keepBarFields(store, { resource = { match = false } })
   keepAnchors(store, {
     upkeepBuffs = { target = "player", side = "bottom", align = "left", gap = 2, offset = 0 },
     playerDebuffs = { target = "player", side = "top", align = "left", gap = 4, offset = 0 },
@@ -389,15 +377,16 @@ end
 -- Keeps the global cooldown between Rotation and adrenaline at its height, the party grid beside the player frame,
 -- and adrenaline's percent on the bar's middle at its size.
 local function keepPlaces(store)
-  keepAnchors(store, oldAnchors())
+  keepAnchors(store, {
+    globalbar = { target = "rotation", side = "bottom", align = "center", gap = 2, offset = 0 },
+    resource = { target = "globalbar", side = "bottom", align = "center", gap = 2, offset = 0 },
+    party = { target = "player", side = "left", align = "top", gap = 24, offset = 0 },
+  })
+  keepBarFields(store, { globalbar = { height = 4 } })
   local bars = tableOr(store.get(savedbars.KEY))
-  bars.globalbar = tableOr(bars.globalbar)
-  if type(bars.globalbar.height) ~= "number" then
-    bars.globalbar.height = OLD_GLOBAL_HEIGHT
-  end
   local value = percentLabel(bars)
   if value.size == nil and bars.resource.textSize == nil then
-    value.size = OLD_PERCENT_SIZE
+    value.size = 12
   end
   value.y = value.y or 0
   store.set(savedbars.KEY, bars)
@@ -572,30 +561,18 @@ local function groupStacks(store)
   store.set("layout", places)
 end
 
--- The height keepBars keeps for the global cooldown and for each of these stack bars.
-local THIN_GLOBAL, THIN_STACK = 3, 6
-local THIN = { "souls", "necrosis", "sparks", "reave", "bloodlust", "ice", "bow", "corruption" }
-
 -- Keeps the thinner global cooldown and stack bars, adrenaline as close to Rotation, and every bar but adrenaline at
 -- adrenaline's width.
 local function keepBars(store)
-  local bars = tableOr(store.get(savedbars.KEY))
-  local function keep(name, field, value)
-    bars[name] = tableOr(bars[name])
-    if bars[name][field] == nil then
-      bars[name][field] = value
-    end
-  end
+  local old = {}
   for _, def in ipairs(bardefs.BARS) do
-    if def.name ~= "resource" then
-      keep(def.name, "match", true)
-    end
+    old[def.name] = def.name ~= "resource" and { match = true } or nil
   end
-  keep("globalbar", "height", THIN_GLOBAL)
-  for _, name in ipairs(THIN) do
-    keep(name, "height", THIN_STACK)
+  old.globalbar.height = 3
+  for _, name in ipairs({ "souls", "necrosis", "sparks", "reave", "bloodlust", "ice", "bow", "corruption" }) do
+    old[name].height = 6
   end
-  store.set(savedbars.KEY, bars)
+  keepBarFields(store, old)
   keepAnchors(store, {
     resource = { target = "rotation", side = "bottom", align = "center", gap = 5, offset = 0 },
   })
@@ -603,33 +580,21 @@ end
 
 -- Keeps the damage meter's rate per second, and each action bar showing on its own hover alone.
 local function keepLook(store)
-  local look = lookOf(store)
-  look.meterRate = look.meterRate or "dps"
-  look.hoverAllBars = look.hoverAllBars == true
-  store.set("appearance", look)
-end
-
--- The heights and places keepLowBars keeps.
-local LOW_BARS = { castbar = 18, familiarLife = 12, familiarPoints = 12 }
-local function lowAnchors()
-  return {
-    familiarLife = { target = "stacks", side = "bottom", align = "center", gap = 2, offset = 0 },
-    castbar = { target = "familiarPoints", side = "bottom", align = "center", gap = 0, offset = 0 },
-    custom3 = { target = "custom1", side = "bottom", align = "center", gap = 6, offset = 0 },
-  }
+  store.set("appearance", keep(lookOf(store), { meterRate = "dps", hoverAllBars = false }))
 end
 
 -- Keeps the cast bar and the familiar's bars at their heights, with the familiar's between the stack bars and it.
 local function keepLowBars(store)
-  local bars = tableOr(store.get(savedbars.KEY))
-  for name, height in pairs(LOW_BARS) do
-    bars[name] = tableOr(bars[name])
-    if type(bars[name].height) ~= "number" then
-      bars[name].height = height
-    end
-  end
-  store.set(savedbars.KEY, bars)
-  keepAnchors(store, lowAnchors())
+  keepBarFields(store, {
+    castbar = { height = 18 },
+    familiarLife = { height = 12 },
+    familiarPoints = { height = 12 },
+  })
+  keepAnchors(store, {
+    familiarLife = { target = "stacks", side = "bottom", align = "center", gap = 2, offset = 0 },
+    castbar = { target = "familiarPoints", side = "bottom", align = "center", gap = 0, offset = 0 },
+    custom3 = { target = "custom1", side = "bottom", align = "center", gap = 6, offset = 0 },
+  })
 end
 
 -- A cooldown bar's rows grew down or up, and its columns left or right, each centred on the bar's middle.
@@ -797,20 +762,19 @@ local function ownAlerts(store)
   end
 end
 
--- Every upgrade in the order they run, each on a profile whose saved version is below its to, and on one that never
--- saved anything only when marked new. The sizes and lists a profile drew with are saved before
--- src/settings/barupgrade, which places bars by them.
+-- Every upgrade in the order they run, each on a profile whose saved version is below its to. The sizes and lists a
+-- profile drew with are saved before src/settings/barupgrade, which places bars by them.
 local STEPS = {
   { to = 6, run = keepSizes },
   { to = 7, run = keepAdrenalineText },
-  { to = 9, run = splitFrames, new = true },
-  { to = 1, run = refreshLists, new = true },
-  { to = 2, run = splitBars, new = true },
+  { to = 9, run = splitFrames },
+  { to = 1, run = refreshLists },
+  { to = 2, run = splitBars },
   { to = 17, run = keepStart },
   { to = 20, run = centreBars },
   { to = 20, run = keepTiles },
-  { to = 3, run = barupgrade.run, new = true },
-  { to = 4, run = renameSpecial, new = true },
+  { to = 3, run = barupgrade.run },
+  { to = 4, run = renameSpecial },
   { to = 8, run = keepBuffRow },
   { to = 9, run = keepPlaces },
   { to = 10, run = splitAmmo },
@@ -829,16 +793,6 @@ local STEPS = {
   { to = 24, run = ownAlerts },
 }
 
--- Whether store holds a profile's setting, which a profile new to RuneUI does not.
-local function used(store)
-  for _, key in ipairs(profiles.KEYS) do
-    if store.get(key) ~= nil then
-      return true
-    end
-  end
-  return false
-end
-
 -- Marks the profile store writes to as having had every upgrade, as a profile written in the current layout of keys.
 function savedupgrade.markCurrent(store)
   store.set(KEY, { version = VERSION })
@@ -852,9 +806,9 @@ function savedupgrade.run(store, windowHeight, windowWidth)
   if version >= VERSION then
     return
   end
-  local earlier = used(store)
-  for _, step in ipairs(STEPS) do
-    if version < step.to and (earlier or step.new) then
+  -- A profile that saved nothing has nothing to upgrade.
+  for _, step in ipairs(profiles.used(store) and STEPS or {}) do
+    if version < step.to then
       step.run(store, windowHeight, windowWidth)
     end
   end

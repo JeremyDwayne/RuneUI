@@ -9,6 +9,7 @@ local resetmodules = require("src/settings/resetmodules")
 local savedammo = require("src/settings/savedammo")
 local savedappearance = require("src/settings/savedappearance")
 local savedauras = require("src/settings/savedauras")
+local savedbuffgroups = require("src/settings/savedbuffgroups")
 local savedbars = require("src/settings/savedbars")
 local savedgroups = require("src/settings/savedgroups")
 local savedlayout = require("src/settings/savedlayout")
@@ -21,30 +22,33 @@ local templates = require("src/settings/templates")
 
 local settings = {}
 
--- The share of a part's change count each load of the parts takes, far above the changes one profile sees.
-local LOAD_STEP = 1 << 32
-
 -- Loads saved settings from store, dropping unknown keys and malformed values. windowHeight and windowWidth,
 -- the game window's size in UI units, place the default HUD; specs leave them out. Returns every part's
 -- functions in one table, with the profile functions below.
 function settings.load(store, windowHeight, windowWidth)
   local list = profiles.load(store)
   local s = {}
-  local loads = 0
   -- The store of the settings tried in place of the profile in use, or nil.
   local trial = nil
+
+  -- The parts the functions in joined build on, as loaded, and those functions, which take the place of a part's own of
+  -- the same name in s because they need another part as well.
+  local layout, stacks, groups, auras
+  local joined = {}
 
   -- Loads every part from the profile in use, or the one tried, into s, upgrading it first.
   local function loadParts()
     local scoped = trial or list.store(list.active())
     savedupgrade.run(scoped, windowHeight, windowWidth)
+    layout, stacks = savedlayout.load(scoped, windowHeight, windowWidth), savedstacks.load(scoped)
+    groups, auras = savedgroups.load(scoped), savedauras.load(scoped)
     local parts = {
-      savedlayout.load(scoped, windowHeight, windowWidth),
-      savedgroups.load(scoped),
+      layout,
+      stacks,
+      groups,
+      auras,
       savedappearance.load(scoped),
       savedbars.load(scoped),
-      savedstacks.load(scoped),
-      savedauras.load(scoped),
       savedparty.load(scoped),
       savedwindows.load(scoped),
       savednpcs.load(scoped),
@@ -55,7 +59,7 @@ function settings.load(store, windowHeight, windowWidth)
       for name, fn in pairs(part) do
         assert(seen[name] == nil, "two saved parts define " .. name)
         seen[name] = true
-        s[name] = fn
+        s[name] = joined[name] or fn
       end
     end
   end
@@ -65,13 +69,13 @@ function settings.load(store, windowHeight, windowWidth)
     if savedgroups.customNumber(name) ~= nil then
       return s.group(name) == nil
     end
-    return savedauras.groupNumber(name) ~= nil and s.buffGroup(name) == nil
+    return savedbuffgroups.groupNumber(name) ~= nil and s.buffGroup(name) == nil
   end
 
   -- Hands what is anchored to an added bar or custom buff group no longer in use to that one's own anchor.
   local function pruneAnchors()
     local targets = {}
-    for name, anchor in pairs(s.anchors()) do
+    for name, anchor in pairs(layout.anchors()) do
       if not gone(name) and gone(anchor.target) then
         targets[#targets + 1] = anchor.target
       end
@@ -84,102 +88,101 @@ function settings.load(store, windowHeight, windowWidth)
     end
   end
 
-  -- Loads every part, then settles anchors and the bars' names between them.
+  -- Loads every part, then settles anchors between them.
   local function reload()
     loadParts()
     pruneAnchors()
-    -- Each part's change count starts again from 0 as it loads, so each load adds its own share on top, and a
-    -- holder that compares a count, such as the HUD's look, never takes a reloaded part for the one it drew.
-    loads = loads + 1
-    local base = loads * LOAD_STEP
-    for name, fn in pairs(s) do
-      if name:match("Version$") then
-        s[name] = function()
-          return base + fn()
-        end
+  end
+
+  -- Every element's position, with the Major bar's rows, which the rest of the HUD hangs from, centred at their own
+  -- width until the bar is placed. Columns keep the default place.
+  function joined.positions()
+    local major = s.group("major")
+    local rows = not grows.BY_ID[major.grow].column
+    return layout.positions(rows and major.perRow * (major.size + major.gap) - major.gap or nil)
+  end
+
+  -- Every element's anchor, with the upkeep buffs in the middle while neither the player frame they sit on nor the
+  -- cooldown bars beside it are on.
+  function joined.anchors()
+    local look = s.appearance()
+    return layout.anchors(not look.playerFrame and not look.cooldownBars)
+  end
+
+  -- Restores the positions and anchors a new profile starts with, around the bars in use, and the stack bars group.
+  function joined.resetPositions()
+    layout.resetPositions()
+    templates.place(s, windowWidth)
+    s.resetStacks()
+    pruneAnchors()
+  end
+
+  -- How far down the group's right side a bar taken out starts, clear of those already there.
+  local function besideGroup()
+    local y = 0
+    for name, anchor in pairs(s.anchors()) do
+      if s.stackAlone(name) and anchor.target == bardefs.GROUP and anchor.side == "right" then
+        y = math.max(y, anchor.offset + s.bars()[name].height + 4)
       end
     end
-    local positions = s.positions
-    -- Every element's position, with the Major bar's rows, which the rest of the HUD hangs from, centred at their own
-    -- width until the bar is placed. Columns keep the default place.
-    function s.positions()
-      local major = s.group("major")
-      local rows = not grows.BY_ID[major.grow].column
-      return positions(rows and major.perRow * (major.size + major.gap) - major.gap or nil)
+    return y
+  end
+
+  -- Takes stack bar name out of the group, starting at its right, or puts it back, forgetting the place it had.
+  function joined.setStackAlone(name, out)
+    if out == s.stackAlone(name) then
+      return
     end
-    local anchors = s.anchors
-    -- Every element's anchor, with the upkeep buffs in the middle while neither the player frame they sit on nor the
-    -- cooldown bars beside it are on.
-    function s.anchors()
-      local look = s.appearance()
-      return anchors(not look.playerFrame and not look.cooldownBars)
-    end
-    local resetPositions = s.resetPositions
-    -- Restores the positions and anchors a new profile starts with, around the bars in use, and the stack bars group.
-    function s.resetPositions()
-      resetPositions()
-      templates.place(s, windowWidth)
-      s.resetStacks()
-      pruneAnchors()
-    end
-    local setStackAlone = s.setStackAlone
-    -- How far down the group's right side a bar taken out starts, clear of those already there.
-    local function besideGroup()
-      local y = 0
-      for name, anchor in pairs(s.anchors()) do
-        if s.stackAlone(name) and anchor.target == bardefs.GROUP and anchor.side == "right" then
-          y = math.max(y, anchor.offset + s.bars()[name].height + 4)
-        end
-      end
-      return y
-    end
-    -- Takes stack bar name out of the group, starting at its right, or puts it back, forgetting the place it had.
-    function s.setStackAlone(name, out)
-      if out == s.stackAlone(name) then
-        return
-      end
-      setStackAlone(name, out)
-      if out then
-        local at = { target = bardefs.GROUP, side = "right", align = "top", gap = 4, offset = besideGroup() }
-        -- It goes beside the group itself, not where the group first was.
-        at.follow = true
-        s.setAnchor(name, at)
-      else
-        s.rejoinStacks(name)
-      end
-    end
-    -- Puts every stack bar back in the group.
-    function s.regroupStacks()
-      for _, name in ipairs(s.stackOrder()) do
-        s.setStackAlone(name, false)
-      end
-    end
-    -- A bar or buff group added starts free in the middle of the window, where it is easy to find and move.
-    for _, add in ipairs({ "addGroup", "duplicateGroup", "addBuffGroup" }) do
-      local make = s[add]
-      s[add] = function(from)
-        local name = make(from)
-        if name ~= nil then
-          s.placeAdded(name)
-        end
-        return name
-      end
-    end
-    local deleteGroup = s.deleteGroup
-    -- Deletes an added bar and its place, as src/settings/savedgroups and src/settings/savedlayout do.
-    function s.deleteGroup(name)
-      if deleteGroup(name) then
-        s.removeElement(name)
-      end
-    end
-    local deleteBuffGroup = s.deleteBuffGroup
-    -- Deletes a custom buff group and its place, as src/settings/savedauras and src/settings/savedlayout do.
-    function s.deleteBuffGroup(name)
-      if deleteBuffGroup(name) then
-        s.removeElement(name)
-      end
+    stacks.setStackAlone(name, out)
+    if out then
+      local at = { target = bardefs.GROUP, side = "right", align = "top", gap = 4, offset = besideGroup() }
+      -- It goes beside the group itself, not where the group first was.
+      at.follow = true
+      s.setAnchor(name, at)
+    else
+      s.rejoinStacks(name)
     end
   end
+
+  -- Puts every stack bar back in the group.
+  function s.regroupStacks()
+    for _, name in ipairs(s.stackOrder()) do
+      s.setStackAlone(name, false)
+    end
+  end
+
+  -- Puts name, a bar or buff group just added or nil, free in the middle of the window, where it is easy to find and
+  -- move. Returns name.
+  local function placed(name)
+    if name ~= nil then
+      s.placeAdded(name)
+    end
+    return name
+  end
+  function joined.addGroup()
+    return placed(groups.addGroup())
+  end
+  function joined.duplicateGroup(name)
+    return placed(groups.duplicateGroup(name))
+  end
+  function joined.addBuffGroup()
+    return placed(auras.addBuffGroup())
+  end
+
+  -- Deletes an added bar and its place.
+  function joined.deleteGroup(name)
+    if groups.deleteGroup(name) then
+      s.removeElement(name)
+    end
+  end
+
+  -- Deletes a custom buff group and its place.
+  function joined.deleteBuffGroup(name)
+    if auras.deleteBuffGroup(name) then
+      s.removeElement(name)
+    end
+  end
+
   reload()
 
   -- Puts the settings of the profile in use back to template's, a src/settings/templates entry, and loads them: those
@@ -187,7 +190,7 @@ function settings.load(store, windowHeight, windowWidth)
   -- profile shares stays: the abilities learned, the recent colours, the buff family members seen and the bars seen.
   -- Every holder of a part's table takes the new one after this, as after useProfile.
   function s.resetDefaults(template, chosen)
-    local bars, groups, had = s.groupNames(), s.buffGroupNames(), {}
+    local bars, buffBars, had = s.groupNames(), s.buffGroupNames(), {}
     local own, made = list.store(list.active()), templates.made(template, windowWidth)
     local look = savedappearance.load(made).appearance()
     for _, module in ipairs(resetmodules.LIST) do
@@ -199,7 +202,7 @@ function settings.load(store, windowHeight, windowWidth)
       end
     end
     reload()
-    for _, names in ipairs({ bars, groups }) do
+    for _, names in ipairs({ bars, buffBars }) do
       for _, name in ipairs(names) do
         had[name] = true
         if gone(name) then

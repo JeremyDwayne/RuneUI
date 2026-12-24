@@ -3,7 +3,7 @@
 local aurasearch = require("src/options/aurasearch")
 local bufftabs = require("src/options/bufftabs")
 local presets = require("src/data/presets")
-local savedauras = require("src/settings/savedauras")
+local savedbuffgroups = require("src/settings/savedbuffgroups")
 local search = require("src/options/search")
 local util = require("src/lib/util")
 
@@ -22,7 +22,7 @@ local DEBUFFS = {
 local function withAbilities(rows, entries, ability)
   local keys = { table.unpack(presets.DAMAGE_REDUCTION) }
   for _, entry in ipairs(entries) do
-    local isKey = type(entry) == "string" and savedauras.debuffOf(entry) == nil
+    local isKey = type(entry) == "string" and savedbuffgroups.debuffOf(entry) == nil
     if isKey and util.indexOf(keys, entry) == nil then
       keys[#keys + 1] = entry
     end
@@ -96,10 +96,8 @@ function buffsearch.create(window, x, y, w, h, tab)
     local rows = withAbilities(buffRows(), entries, tab.ability)
     for _, debuff in ipairs(DEBUFFS) do
       for _, row in ipairs(rowsOf(debuff.find, saved.tracked(debuff.kind))) do
-        local copy = { key = savedauras.debuffEntry(debuff.kind, row.sprite), tag = debuff.tag }
-        for field, value in pairs(row) do
-          copy[field] = value
-        end
+        local copy = util.copy(row)
+        copy.key, copy.tag = savedbuffgroups.debuffEntry(debuff.kind, row.sprite), debuff.tag
         rows[#rows + 1] = copy
       end
     end

@@ -5,7 +5,6 @@ local boxborder = require("src/elements/boxborder")
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
 local ruleform = require("src/options/ruleform")
-local savedbars = require("src/settings/savedbars")
 local style = require("src/settings/style")
 
 local barsettings = {}
@@ -117,7 +116,7 @@ function barsettings.create(layer, box, bar)
       stacks and colour(ammo and "Full stacks colour" or "Full cast colour", "goldColour"),
       ammo and colour("Buff timer colour", "timerColour"),
       cooldown and colour("Cooldown colour", "cooldownColour"),
-      not stacks and kind ~= "global" and field("dropdown", "Shading", "texture", { choices = savedbars.TEXTURES }),
+      not stacks and kind ~= "global" and field("dropdown", "Shading", "texture", { choices = style.OWN_TEXTURES }),
       kind == "cast" and {
         field("dropdown", "Font", "font", { choices = style.OWN_FONTS }),
         form.appearance(saved, bar.changed)("check", "Hide game cast bar", "hideCastBar"),

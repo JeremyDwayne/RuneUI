@@ -149,10 +149,7 @@ function search.rows(rows, kind, source, query, isTracked)
     local shown = not listed[id] and (source == "All" or row.source == source)
     if ofKind(row, kind) and shown and found(row, query, also) then
       listed[id] = true
-      local copy = {}
-      for field, value in pairs(row) do
-        copy[field] = value
-      end
+      local copy = util.copy(row)
       copy.tracked = isTracked(row) == true
       out[#out + 1] = copy
     end

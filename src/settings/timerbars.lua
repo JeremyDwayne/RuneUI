@@ -34,15 +34,15 @@ timerbars.COLOUR_BY = {
 local SCHEMA = {
   show = fields.option(timerbars.SHOWS, "icons"),
   iconGrow = fields.option(timerbars.ICON_GROWS, "default"),
-  iconsPer = fields.rounded(timerbars.PER, 5),
+  iconsPer = fields.number(timerbars.PER, 5),
   icon = fields.bool(true),
   name = fields.bool(true),
   style = fields.option(timerbars.STYLES, "thick"),
-  width = fields.rounded(timerbars.WIDTH, 250),
+  width = fields.number(timerbars.WIDTH, 250),
   match = fields.bool(false),
-  height = fields.rounded(timerbars.HEIGHT, 20),
+  height = fields.number(timerbars.HEIGHT, 20),
   grow = fields.option(grows.WAYS, "down"),
-  barsPer = fields.rounded(timerbars.PER, 5),
+  barsPer = fields.number(timerbars.PER, 5),
   colour = fields.colour(timerbars.COLOURS, "default"),
   colourBy = fields.option(timerbars.COLOUR_BY, "style"),
   longest = fields.bool(true),
@@ -84,11 +84,7 @@ end
 
 -- The rgb of a record's bar colour, Default reading as kind's, "aura" or "cooldown".
 function timerbars.rgb(colour, kind)
-  if type(colour) == "number" then
-    return colour
-  end
-  local choice = style.find(style.COLOURS, colour)
-  return choice and choice.rgb or timerbars.DEFAULT_RGB[kind]
+  return style.colourRgb(colour, timerbars.DEFAULT_RGB[kind])
 end
 
 return timerbars

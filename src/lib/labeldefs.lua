@@ -1,5 +1,7 @@
 -- Declares the labels an element draws, as a list of { id, label, default }: the name its Labels table shows and the
 -- src/settings/labels setting it starts with. Pure.
+local util = require("src/lib/util")
+
 local labeldefs = {}
 
 -- A label at place, 1 to 9 across then down from the top left, that shows unless on is false.
@@ -13,10 +15,7 @@ end
 function labeldefs.defaults(list)
   local out = {}
   for _, def in ipairs(list) do
-    out[def.id] = {}
-    for field, value in pairs(def.default) do
-      out[def.id][field] = value
-    end
+    out[def.id] = util.copy(def.default)
   end
   return out
 end

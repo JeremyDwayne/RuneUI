@@ -2,7 +2,7 @@
 -- debuff, made as it gets its first and destroyed as it loses its last or is deleted, showing which of them run, as
 -- icons or bars. The elements sit in the HUD's element table under the groups' names, so view.arrange and edit mode
 -- place them like any other.
-local savedauras = require("src/settings/savedauras")
+local savedbuffgroups = require("src/settings/savedbuffgroups")
 local view = require("src/elements/view")
 
 local buffgroups = {}
@@ -51,7 +51,7 @@ function buffgroups.create(deps)
     if not find.shows(entry) then
       return nil
     end
-    local kind, sprite = savedauras.debuffOf(entry)
+    local kind, sprite = savedbuffgroups.debuffOf(entry)
     if kind ~= nil then
       return find[kind](sprite)
     end

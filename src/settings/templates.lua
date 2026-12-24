@@ -19,6 +19,7 @@ local savedupgrade = require("src/settings/savedupgrade")
 local showrules = require("src/track/showrules")
 local spirits = require("src/data/spirits")
 local tileborder = require("src/settings/tileborder")
+local util = require("src/lib/util")
 
 local templates = {}
 
@@ -228,10 +229,7 @@ local METER = { x = 729, y = -476, anchorX = 0.5, anchorY = 1 }
 -- nil when unknown. Reset positions puts it there again.
 function templates.place(s, windowWidth)
   for name, gap in pairs(GAPS) do
-    local anchor = {}
-    for field, value in pairs(s.anchors()[name]) do
-      anchor[field] = value
-    end
+    local anchor = util.copy(s.anchors()[name])
     anchor.gap = gap
     s.setAnchor(name, anchor)
   end
@@ -260,8 +258,8 @@ local function base(s)
     s.setPartyTier(id, "showSelf", true)
   end
   local name = s.addBuffGroup()
-  s.renameBuffGroup(name, "Defensives")
-  s.setBuffGroupSize(name, DEFENSIVES_SIZE)
+  s.setBuffGroup(name, "title", "Defensives")
+  s.setBuffGroup(name, "size", DEFENSIVES_SIZE)
   for _, key in ipairs(presets.DAMAGE_REDUCTION) do
     s.setInBuffGroup(name, key, true)
   end
@@ -307,18 +305,7 @@ templates.START = templates.named("Leveling")
 -- What a profile started from template saves in a game window windowWidth wide, or nil when unknown: a store holding
 -- it, and its table of values by key.
 function templates.made(template, windowWidth)
-  local data = {}
-  local memory = {
-    get = function(key)
-      return data[key]
-    end,
-    set = function(key, value)
-      data[key] = value
-    end,
-    delete = function(key)
-      data[key] = nil
-    end,
-  }
+  local memory, data = profiles.memory()
   local s = {}
   for _, part in ipairs({ savedgroups, savedbars, savedappearance, savedauras, savedparty, savedlayout }) do
     for name, fn in pairs(part.load(memory)) do
@@ -341,24 +328,11 @@ function templates.write(store, template, windowWidth)
   savedupgrade.markCurrent(store)
 end
 
--- Whether store, the store every profile is kept in, holds nothing from RuneUI: no profile list and no setting of
--- the first profile, which a profile that ever loaded holds at least its upgrade mark in.
-local function fresh(store)
-  if store.get("profiles") ~= nil then
-    return false
-  end
-  for _, key in ipairs(profiles.KEYS) do
-    if store.get(key) ~= nil then
-      return false
-    end
-  end
-  return true
-end
-
 -- On a new install, names the first profile after templates.START and writes it there, for a game window windowWidth
 -- wide. Returns whether it did. An install that has run before keeps its profiles as they are.
 function templates.install(store, windowWidth)
-  if not fresh(store) then
+  -- A profile that ever loaded holds at least its upgrade mark.
+  if store.get("profiles") ~= nil or profiles.used(store) then
     return false
   end
   local list = profiles.load(store)

@@ -2,6 +2,7 @@
 -- bar is anchored above or below. One with no parent matches adrenaline, and adrenaline itself has its own width. A
 -- row of buffs or debuffs shown as timer bars can match its parent too, and keeps its own width with none.
 local bardefs = require("src/settings/bardefs")
+local util = require("src/lib/util")
 
 local barfit = {}
 
@@ -76,10 +77,7 @@ function barfit.fit(elements, anchors, homes)
   if not look then
     return
   end
-  local bars = {}
-  for name, bar in pairs(look.bars) do
-    bars[name] = bar
-  end
+  local bars = util.copy(look.bars)
   for name, element in pairs(elements) do
     local own = element.matching ~= nil and element.matching()
     if own then

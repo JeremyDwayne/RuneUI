@@ -132,10 +132,7 @@ end
 -- styles, a group's cooldowntile.styles, with the background, border and labels art, a src/settings/tileicon record,
 -- has of its own, and whether one of those labels needs copies for its outline, for a size pixel tile in look.
 function cooldowntile.ownStyles(styles, art, size, look)
-  local out, edged = {}, false
-  for id, held in pairs(styles) do
-    out[id] = held
-  end
+  local out, edged = util.copy(styles), false
   out.background = art.background or out.background
   out.border = art.border or out.border
   for id, setting in pairs(art.labels or NONE) do

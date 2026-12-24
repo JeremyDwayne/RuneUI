@@ -235,7 +235,11 @@ describe("settings", function()
       end
     end
     for _, module in ipairs(resetmodules.LIST) do
-      own("look ", module.look)
+      for _, group in ipairs(module.look or {}) do
+        for field in pairs(savedappearance.FIELDS[group]) do
+          own("look ", { field })
+        end
+      end
       own("labels ", module.labels)
       own("key ", module.keys)
     end

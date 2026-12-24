@@ -2,10 +2,19 @@
 -- which a colour drag shows before its release. Pure.
 local edits = {}
 
+local count = 0
+
+-- The next number of a count every part shares. A part loaded again, as another profile's is, never gives a version it
+-- gave before, so a holder that compares one, such as the HUD's look, never takes it for the part it drew.
+function edits.next()
+  count = count + 1
+  return count
+end
+
 -- save(id) writes what id names, such as a bar, to the store. Returns { version, changed, put }.
 function edits.new(save)
   local e = {}
-  local version = 0
+  local version = edits.next()
   -- The ids with a previewed value put last, which no save has kept yet.
   local previewed = {}
 
@@ -16,7 +25,7 @@ function edits.new(save)
 
   -- Counts a change made to id's settings, and saves it unless preview.
   function e.changed(id, preview)
-    version = version + 1
+    version = edits.next()
     if not preview then
       save(id)
     end

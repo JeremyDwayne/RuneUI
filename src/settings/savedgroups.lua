@@ -281,10 +281,7 @@ function savedgroups.load(store)
   -- The weapon specials used from an Essence of Finality.
   local essence = stringsOnly(savedIndex.essence)
   -- How the player changed abilities' icons, src/settings/tileicon records by key.
-  local icons = {}
-  for key, art in pairs(tileicon.START) do
-    icons[key] = art
-  end
+  local icons = util.copy(tileicon.START)
   for key, art in pairs(util.tableOr(savedIndex.icons)) do
     if type(key) == "string" then
       icons[key] = tileicon.read(art)
@@ -384,15 +381,11 @@ function savedgroups.load(store)
 
   -- Moves name's bar to index in the list. Returns whether it moved.
   function s.moveGroup(name, index)
-    local from = indexOf(order, name)
-    index = from and whole(clamp(index, 1, #order))
-    if from == nil or index == from then
-      return false
+    local moved = util.move(order, indexOf(order, name), index)
+    if moved then
+      edit.changed("order")
     end
-    table.remove(order, from)
-    table.insert(order, index, name)
-    edit.changed("order")
-    return true
+    return moved
   end
 
   -- name's bar as its SETTINGS fields, or nil for one not in use. Read only.
@@ -545,13 +538,9 @@ function savedgroups.load(store)
   -- Moves key to index within name's list for style.
   function s.move(key, name, style, index)
     local list = listFor(name, style)
-    local from = indexOf(list, key)
-    if from == nil then
-      return
+    if util.move(list, indexOf(list, key), index) then
+      edit.changed(name)
     end
-    table.remove(list, from)
-    table.insert(list, whole(clamp(index, 1, #list + 1)), key)
-    edit.changed(name)
   end
 
   -- Swaps keys a and b within name's list for style.

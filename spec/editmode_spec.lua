@@ -1106,7 +1106,7 @@ describe("edit mode", function()
     function()
       local elements, saved, window, root = enterEditMode()
       local name = saved.addBuffGroup()
-      saved.renameBuffGroup(name, "Defensives up")
+      saved.setBuffGroup(name, "title", "Defensives up")
       saved.setInBuffGroup(name, 14228, true)
       local aura = { name = name, align = "left", kind = "Buff", own = saved.buffGroup(name) }
       elements[name] = view.auraRow(root, aura, view.tooltip(root), function() end)

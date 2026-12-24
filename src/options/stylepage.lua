@@ -8,7 +8,6 @@ local form = require("src/ui/form")
 local previewstrip = require("src/options/previewstrip")
 local samplefight = require("src/track/samplefight")
 local savedappearance = require("src/settings/savedappearance")
-local savedbars = require("src/settings/savedbars")
 local savedgroups = require("src/settings/savedgroups")
 local style = require("src/settings/style")
 local tilelook = require("src/options/tilelook")
@@ -21,9 +20,6 @@ local ROWS_Y = STRIP_H + 11
 local ROW_H = 34
 -- The widths of a highlight's colour and border, and the space between them.
 local COLOUR_W, BORDER_W, BESIDE = 128, 125, 6
--- A bar's own shadings, without the first, which follows the one picked here.
-local TEXTURES = { table.unpack(savedbars.TEXTURES, 2) }
-
 -- What the preview draws over the frames: tiles with keybinds on light and dark icons, one cooling with its buff
 -- running, one in the global cooldown and one queued, and an aura with its timer.
 local SAMPLE_TILES = {
@@ -161,7 +157,7 @@ function stylepage.create(page, width, height, deps)
       field("dropdown", "Text edge", "edge", { choices = style.EDGES }),
       field("dropdown", "Text colour", "textColour", { choices = style.TEXT_COLOURS }),
       { kind = "heading", label = "Bars, frames and icons" },
-      field("dropdown", "Bar shading", "texture", { choices = TEXTURES }),
+      field("dropdown", "Bar shading", "texture", { choices = style.TEXTURES }),
       field("dropdown", "Border", "hudBorder", { choices = style.HUD_BORDERS }),
       { kind = "heading", label = "Out of combat" },
       field("dropdown", "HUD out of combat", "outOfCombat", { choices = autohide.MODES }),
@@ -203,7 +199,7 @@ function stylepage.create(page, width, height, deps)
         build = function(y)
           controls.button(page, "Reset highlights", rightX, y + 10, 150, 28, "dark", function()
             popup.close()
-            for _, name in ipairs(savedappearance.HIGHLIGHTS) do
+            for name in pairs(savedappearance.FIELDS.highlights) do
               saved.setAppearance(name, nil)
             end
             b.changed()

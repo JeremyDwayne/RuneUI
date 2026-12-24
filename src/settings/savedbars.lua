@@ -12,13 +12,6 @@ local savedbars = {}
 
 savedbars.KEY = "resourceBars"
 local KEY = savedbars.KEY
--- A bar's shading: the Style page's, or one of its own.
-savedbars.TEXTURES = {
-  { id = "hud", label = "Match HUD" },
-  { id = "flat", label = "Flat" },
-  { id = "vertical", label = "Vertical" },
-  { id = "horizontal", label = "Horizontal" },
-}
 
 local COLOUR = fields.colour(styling.BAR_COLOURS)
 -- Every setting a bar may have, whose src/settings/bardefs defaults say which it has.
@@ -34,7 +27,7 @@ local SCHEMA = {
   timerColour = COLOUR,
   cooldownColour = COLOUR,
   border = fields.option(styling.OWN_BORDERS),
-  texture = fields.option(savedbars.TEXTURES),
+  texture = fields.option(styling.OWN_TEXTURES),
   font = fields.option(styling.OWN_FONTS),
   shape = fields.option(bardefs.SHAPES),
   changeWhen = fields.option(bardefs.CHANGES),

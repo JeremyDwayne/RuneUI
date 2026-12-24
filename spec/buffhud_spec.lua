@@ -204,9 +204,9 @@ describe("buffhud", function()
     -- Hidden from the rows, the group alone keeps its tile.
     saved.setAuraCategory(overload, "hidden")
     assert.are.same({ 0, 0 }, { shown(upkeep) })
-    saved.setBuffGroupOn(name, false)
+    saved.setBuffGroup(name, "on", false)
     assert.are.same({ 1, 1 }, { shown(upkeep) })
-    saved.setBuffGroupOn(name, true)
+    saved.setBuffGroup(name, "on", true)
     worn.style = "magic"
     assert.are.same({ 1, 1 }, { shown(group) })
     on.missingBuffs = false

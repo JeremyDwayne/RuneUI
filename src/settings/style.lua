@@ -56,11 +56,24 @@ style.TEXT_COLOURS = {
   { id = "yellow", label = "Game yellow", rgb = 0xffea00 },
   { id = "auto", label = "Auto", rgb = 0xffffff },
 }
--- The fonts, edges and text colours of an element that can take its own or follow the HUD's.
+-- A bar's shading: one flat colour, or a gradient from top to bottom or across the bar.
+style.TEXTURES = {
+  { id = "flat", label = "Flat" },
+  { id = "vertical", label = "Vertical" },
+  { id = "horizontal", label = "Horizontal" },
+}
+-- The fonts, edges, text colours and shading of an element that can take its own or follow the HUD's.
 local HUD = { id = "hud", label = "Match HUD" }
 style.OWN_FONTS = { HUD, table.unpack(style.FAMILIES) }
 style.OWN_EDGES = { HUD, table.unpack(style.EDGES) }
 style.OWN_TEXT_COLOURS = { HUD, table.unpack(style.TEXT_COLOURS) }
+style.OWN_TEXTURES = { HUD, table.unpack(style.TEXTURES) }
+
+-- What an element draws with while its own setting is own and the Style page's is hud.
+local function ownOr(own, hud)
+  return own == "hud" and hud or own
+end
+
 style.DARK_TEXT = 0x111316
 style.LIGHT_EDGE = 0xffffff
 style.DARK_EDGE = 0x000000
@@ -121,7 +134,7 @@ style.HIGHLIGHT_GOLD = bardefs.GOLD
 -- The empty part of a health bar.
 style.EMPTY_HEALTH = 0x111111
 
--- What Default means for each colour field of the appearance.
+-- What Default means for each colour field.
 style.DEFAULT_COLOURS = {
   playerColour = style.FRAME_COLOURS.player,
   targetColour = style.FRAME_COLOURS.target,
@@ -132,6 +145,8 @@ style.DEFAULT_COLOURS = {
   plateNameColour = 0xffffff,
   plateBossColour = 0xffff00,
   plateEnemyColour = 0xffffff,
+  -- A party tier's own colour field, not the appearance's.
+  partyColour = style.FRAME_COLOURS.party,
 }
 
 -- What the damage meter's rate counts damage over.
@@ -154,7 +169,7 @@ function style.colourRgb(saved, default, styleRgb)
   return fixed and fixed.rgb or default
 end
 
--- A unit frame colour field's saved value as rgb, Combat style taking equippedStyle's colour.
+-- The saved value of a DEFAULT_COLOURS field as rgb, Combat style taking equippedStyle's colour.
 function style.barRgb(field, saved, equippedStyle)
   local default = style.DEFAULT_COLOURS[field]
   return style.colourRgb(saved, default, style.STYLE_COLOURS[equippedStyle] or default)
@@ -162,15 +177,10 @@ end
 
 -- The shapes of the HUD's borders, what a part that can have its own picks from, and what a unit frame does.
 style.HUD_BORDERS = { { id = "rounded", label = "Rounded" }, { id = "square", label = "Square" } }
-style.OWN_BORDERS = { { id = "hud", label = "Match HUD" }, table.unpack(style.HUD_BORDERS) }
+style.OWN_BORDERS = { HUD, table.unpack(style.HUD_BORDERS) }
 style.FRAME_BORDERS = { table.unpack(style.OWN_BORDERS) }
 table.insert(style.FRAME_BORDERS, { id = "game", label = "Game frame" })
 table.insert(style.FRAME_BORDERS, { id = "none", label = "None" })
-
--- The border a part draws while its own setting is own and the Style page's is hud.
-function style.borderOf(own, hud)
-  return own == "hud" and hud or own
-end
 
 -- The entry of list whose id is value, or nil.
 function style.find(list, value)
@@ -357,11 +367,11 @@ local function barLooks(bars, appearance, equippedStyle)
       match = bar.match,
       height = bar.height,
       rgb = rgb(bar.colour, def.rgb),
-      texture = bar.texture == "hud" and appearance.texture or bar.texture,
-      border = style.borderOf(bar.border, appearance.hudBorder),
+      texture = ownOr(bar.texture, appearance.texture),
+      border = ownOr(bar.border, appearance.hudBorder),
       shape = bar.shape,
       labels = bar.labels,
-      family = (bar.font == nil or bar.font == "hud") and appearance.font or bar.font,
+      family = ownOr(bar.font or "hud", appearance.font),
     }
     local id, opacity = colour.split(bar.colour)
     if def.kind == "cast" and id == colour.STYLE then
@@ -433,12 +443,6 @@ function style.healthRgb(rgb, health, fill)
   return style.stopRgb(health.left, percent), style.stopRgb(health.missing, percent)
 end
 
--- A party tier's saved colour as rgb, Combat style taking equippedStyle's colour.
-function style.partyRgb(saved, equippedStyle)
-  local default = style.FRAME_COLOURS.party
-  return style.colourRgb(saved, default, style.STYLE_COLOURS[equippedStyle] or default)
-end
-
 -- The text role a party cell's label, "name" or "number", takes in tier id while its size follows the HUD.
 function style.partyRole(id, label)
   return id == "duo" and label == "name" and "body" or "small"
@@ -448,23 +452,21 @@ end
 local function partyLooks(tiers, appearance, equippedStyle)
   local looks = {}
   for id, tier in pairs(tiers) do
-    local family = tier.font == "hud" and appearance.font or tier.font
-    local edge = style.find(style.EDGES, tier.edge == "hud" and appearance.edge or tier.edge)
-    local textColour =
-      style.find(style.TEXT_COLOURS, tier.textColour == "hud" and appearance.textColour or tier.textColour)
+    local edge = style.find(style.EDGES, ownOr(tier.edge, appearance.edge))
+    local textColour = style.find(style.TEXT_COLOURS, ownOr(tier.textColour, appearance.textColour))
     looks[id] = {
-      rgb = style.partyRgb(tier.colour, equippedStyle),
+      rgb = style.barRgb("partyColour", tier.colour, equippedStyle),
       health = style.healthLook(tier.healthColour, function(value)
-        return style.partyRgb(value, equippedStyle)
+        return style.barRgb("partyColour", value, equippedStyle)
       end),
       labels = tier.labels,
-      family = family,
+      family = ownOr(tier.font, appearance.font),
       tagFont = noto[tier.tagSize],
       outline = edge.outline,
       shadow = edge.shadow,
       text = textColour.rgb,
       auto = textColour.id == "auto",
-      border = style.borderOf(tier.border, appearance.hudBorder),
+      border = ownOr(tier.border, appearance.hudBorder),
     }
   end
   return looks
@@ -495,9 +497,6 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
   end
   local edge = style.find(style.EDGES, appearance.edge)
   local plateEdge = style.find(style.EDGES, appearance.plateEdge)
-  local function plateRgb(field)
-    return style.colourRgb(appearance[field], style.DEFAULT_COLOURS[field], nil)
-  end
   local function healthLook(frame)
     return style.healthLook(appearance[frame .. "HealthColour"], function(value)
       return style.barRgb(frame .. "Colour", value, equippedStyle)
@@ -523,7 +522,7 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     texture = appearance.texture,
     -- The Style page's border, "rounded" or "square", and the unit frames', which "game" and "none" are too.
     hudBorder = appearance.hudBorder,
-    border = style.borderOf(appearance.border, appearance.hudBorder),
+    border = ownOr(appearance.border, appearance.hudBorder),
     frames = {
       player = {
         width = appearance.playerWidth,
@@ -550,9 +549,9 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     plates = {
       family = appearance.plateFont,
       size = appearance.plateTextSize,
-      name = plateRgb("plateNameColour"),
-      boss = plateRgb("plateBossColour"),
-      enemy = plateRgb("plateEnemyColour"),
+      name = style.barRgb("plateNameColour", appearance.plateNameColour),
+      boss = style.barRgb("plateBossColour", appearance.plateBossColour),
+      enemy = style.barRgb("plateEnemyColour", appearance.plateEnemyColour),
       outline = plateEdge.outline,
       shadow = plateEdge.shadow,
       shortNames = appearance.shortBossNames,

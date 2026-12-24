@@ -16,6 +16,7 @@ local draw = require("src/ui/draw")
 local labels = require("src/settings/labels")
 local modules = require("src/data/modules")
 local savedauras = require("src/settings/savedauras")
+local savedbuffgroups = require("src/settings/savedbuffgroups")
 local sidelist = require("src/ui/sidelist")
 local style = require("src/settings/style")
 local timerbars = require("src/settings/timerbars")
@@ -97,7 +98,7 @@ local function buffList(window, height, tab, pick)
     end,
     pick = pick,
     tick = function(name, ticked)
-      saved.setBuffGroupOn(name, ticked)
+      saved.setBuffGroup(name, "on", ticked)
       tab.changed()
     end,
     fill = function(entry, name)
@@ -145,7 +146,7 @@ local function nameRow(tab, deleted)
   -- The group whose name the field shows; a change arriving after another tab was chosen is ignored.
   local nameFor = nil
   controls.onEdit(field, function(_, _, contents)
-    if nameFor == tab.def.id and saved.renameBuffGroup(nameFor, contents or "") then
+    if nameFor == tab.def.id and saved.setBuffGroup(nameFor, "title", contents or "") then
       tab.changed()
     end
   end)
@@ -226,16 +227,11 @@ function buffspage.create(window, windowWidth, height, deps, state)
         return entry and saved.auraColour(entry) or "row"
       end,
       rgbOf = function(value)
-        local choice = type(value) == "string" and style.find(style.COLOURS, value)
-        return type(value) == "number" and value or choice and choice.rgb or timerbars.DEFAULT_RGB.aura
+        return timerbars.rgb(value, "aura")
       end,
       set = function(value, unsaved)
-        local rgb = type(value) == "number" and value or nil
-        if type(value) == "string" and value ~= "row" then
-          rgb = style.find(style.COLOURS, value).rgb
-        end
         local entry = entryOf()
-        if entry ~= nil and saved.setAuraColour(entry, rgb, unsaved) then
+        if entry ~= nil and saved.setAuraColour(entry, style.colourRgb(value), unsaved) then
           tab.changed()
         end
       end,
@@ -292,7 +288,7 @@ function buffspage.create(window, windowWidth, height, deps, state)
     end
     -- A custom group deleted, or gone with the profile, leaves its tab for the first.
     local group = saved.buffGroup(state.tab)
-    if savedauras.groupNumber(state.tab) ~= nil and group == nil then
+    if savedbuffgroups.groupNumber(state.tab) ~= nil and group == nil then
       state.tab = "buffs"
     end
     tab.def = group ~= nil and bufftabs.custom(group) or style.find(bufftabs.TABS, state.tab)

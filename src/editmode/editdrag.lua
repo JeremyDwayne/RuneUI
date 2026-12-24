@@ -3,6 +3,7 @@
 local draw = require("src/ui/draw")
 local grab = require("src/ui/grab")
 local layout = require("src/lib/layout")
+local util = require("src/lib/util")
 
 local editdrag = {}
 
@@ -57,10 +58,7 @@ function editdrag.create(edit, typed)
   -- Starts moving o's element. The move resolves anchors again with o's own set aside, so o follows the cursor.
   local function startMove(o)
     edit.fitWindow()
-    local positions, free, bounds, rects = {}, {}, {}, {}
-    for name, position in pairs(edit.resolved) do
-      positions[name] = position
-    end
+    local positions, free, bounds, rects = util.copy(edit.resolved), {}, {}, {}
     for name, anchor in pairs(saved.anchors()) do
       if name ~= o.name then
         free[name] = anchor
