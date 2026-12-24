@@ -309,12 +309,12 @@ function combathud.create(hud, deps)
     return since, moved
   end
 
-  -- Redraws what here shows the game's buffs once they are read between server ticks: the cooldown bars, or with the
-  -- ammo or its stacks shown, everything redrawChanged does. Returns whether an element's bounds changed.
+  -- Redraws the cooldown bars once the game's buffs are read between server ticks, before the buff rows, which leave
+  -- out those a cooldown icon shows. The ammo in use and its stacks follow in redrawChanged. Returns whether an
+  -- element's bounds changed.
   function s.buffsChanged()
     if s.readsBuffs() then
       barsChanged, iconsChanged = true, true
-      return false
     end
     return s.updateCooldowns()
   end
