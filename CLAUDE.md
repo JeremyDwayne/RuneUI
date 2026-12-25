@@ -68,6 +68,7 @@ Always:
 - Measured rates: Draw about 30 a second, Logic 50 a second, ServerLogic every 0.6 s, var changes in bursts during combat.
 - A steady tick makes zero component writes, and the view, options and edit mode specs assert it. Draw and Logic handlers return before any client call when idle. The few per-frame reads exist because the client rebuilds a hidden interface between ticks, and each is commented where it happens.
 - Every plugin on a root layer shares its 4096 dynamic component ids. The HUD on `TOPLEVEL_V2__GAME_AREA` is built at load, with a cooldown bar made as it is added and destroyed as it is deleted. On `TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP` the options window, the guided setup and edit mode hold nothing while closed, and the cells over the group window and the sidebar stay. Names over heads and the target's nameplate are on `TOPLEVEL_V2__PLUGIN_BUILD_LAYER_BOTTOM`. A create the client refuses gets a stand-in from `draw.new`, so build every component through it, and never pass a constructor straight to `pcall`, which aborts the client.
+- The HUD and the options window are written for 100% and draw at a scale of their own. Every place and size is in units, which `src/ui/draw` and `src/ui/paint` turn into whole pixels by the scale of the layer a component is built on. Give a border or line its width with `draw.px`, and take a game component's or the screen's size through `draw`, in the units of the component it is for.
 - Save to PersistentDB when a value changes, never per tick.
 
 ## Client behaviour
