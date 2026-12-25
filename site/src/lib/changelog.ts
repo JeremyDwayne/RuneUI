@@ -24,13 +24,10 @@ export function parse(markdown: string): Section[] {
     .filter(({ title }) => title !== FOR_MODERATORS);
 }
 
-/** Whether an entry opens with a short name, such as Profiles, which reads as a headline on its own. */
-export const isHeadline = (title: string) => title.length <= 30;
-
-/** The entries for a short list: the headlines with the most to say. */
+/** The entries for a short list: those that open with a short name, such as Profiles, and have the most to say. */
 export const headlines = ({ entries }: Section) =>
   entries
-    .filter(({ title }) => isHeadline(title))
+    .filter(({ title }) => title.length <= 30)
     .sort((a, b) => b.body.length - a.body.length)
     .slice(0, 7);
 
@@ -42,18 +39,4 @@ export function nextVersion(markdown: string) {
   const version = /The next release is (\d[\d.]*\d)/.exec(markdown)?.[1];
   if (version === undefined) throw new Error('CHANGELOG.md does not say "The next release is" and its version.');
   return version;
-}
-
-const sentences = (text: string) => text.split(/(?<=[.?!])\s+/);
-
-/** What after says that before did not: each new entry, and the new sentences of an entry that grew. */
-export function additions(before: string, after: string): Section[] {
-  const known = new Map(parse(before).flatMap(({ entries }) => entries.map(({ id, body }) => [id, sentences(body)])));
-  const added = (now: Entry) => {
-    const old = known.get(now.id);
-    if (old === undefined) return [now];
-    const body = sentences(now.body);
-    return body.length > old.length ? [{ ...entry(body.filter((sentence) => !old.includes(sentence)).join(" ")), id: now.id }] : [];
-  };
-  return parse(after).map((section) => ({ ...section, entries: section.entries.flatMap(added) }));
 }
