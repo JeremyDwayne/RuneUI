@@ -1,12 +1,13 @@
 -- Settings as rows down a column: each a shaded line with its name at the left and, at the right, a control that shows
 -- its value and saves a change. src/options/rows says what a row holds. Every control ends where its row does, and all
--- but a check box and a place picker are controls.W by controls.H. A row with more behind it has a gear left of its
--- control, which opens a popup of further rows.
+-- but a check box, a place picker and a slider are controls.W by controls.H. A row with more behind it has a gear left
+-- of its control, which opens a popup of further rows.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local marks = require("src/ui/marks")
 local placepicker = require("src/ui/placepicker")
 local showrules = require("src/track/showrules")
+local slider = require("src/ui/slider")
 local swatch = require("src/ui/swatch")
 local util = require("src/lib/util")
 
@@ -15,7 +16,7 @@ local form = {}
 local W = draw.WINDOW
 local LEFT = ui.AlignMode.TOPLEFT
 local PAD = controls.ROW_PAD
--- The size of a control but for a check box and a place picker.
+-- The size of a control but for a check box, a place picker and a slider.
 local CONTROL_W, CONTROL_H = controls.W, controls.H
 -- The side of a gear, and the space between it and its control.
 local GEAR, GEAR_GAP = 24, 2
@@ -73,7 +74,7 @@ end
 
 -- How each kind of row draws its control: build(parent, x, y, cell, popups) builds it and returns show(value) and, for
 -- one with a field, close(), run before it is destroyed. cell.row is the row it shows at the time. side(row) is that of
--- a square one, and opens marks a list that opens over the rows under it.
+-- a square one, w the width of one wider than the rest, and opens marks a list that opens over the rows under it.
 local KINDS = {}
 
 KINDS.tick = {
@@ -100,6 +101,16 @@ KINDS.number = {
       stepper.show(n)
     end,
       stepper.close
+  end,
+}
+
+KINDS.slider = {
+  w = slider.W,
+  build = function(parent, x, y, cell)
+    local made = slider.withBox(parent, x, y, cell.row.limits, function(n)
+      cell.row.set(n)
+    end)
+    return made.show, made.close
   end,
 }
 
@@ -283,7 +294,7 @@ function form.create(parent, x, y, w, rows, popups, marked)
     local gearX, gearY = x + w - GEAR, ty + (h - GEAR) // 2
     if kind ~= nil then
       local side = kind.side and kind.side(row)
-      local left, controlY = x + w - (side or CONTROL_W), ty + (h - (side or CONTROL_H)) // 2
+      local left, controlY = x + w - (side or kind.w or CONTROL_W), ty + (h - (side or CONTROL_H)) // 2
       local function build()
         cell.show, closes[#closes + 1] = kind.build(parent, left, controlY, cell, popups)
       end

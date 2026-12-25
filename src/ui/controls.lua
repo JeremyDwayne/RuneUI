@@ -198,24 +198,31 @@ end
 -- A typed whole number from low to high in steps of step in a w by h field at x, y. A keystroke leaving a number in
 -- range on a step calls onChoose(n); Enter, Esc or focus loss calls it with a typed number other than the one shown,
 -- rounded to a step and clamped, then shows the chosen value again, so the field never keeps text it did not take.
--- Half typed text goes as another control redraws the page. Returns { field, show(n), limit(low, high), close() }:
--- limit gives another range, and close, for a field about to go, drops late reports.
-function controls.numberField(parent, x, y, w, h, low, high, onChoose, step)
-  local field = controls.inputField(parent, x, y, w, h, math.max(#tostring(low), #tostring(high)))
+-- Half typed text goes as another control redraws the page. unit, optional, shows after the number. Returns { field,
+-- show(n), limit(low, high), close() }: limit gives another range, and close, for a field about to go, drops late
+-- reports.
+function controls.numberField(parent, x, y, w, h, low, high, onChoose, step, unit)
+  unit = unit or ""
+  local field = controls.inputField(parent, x, y, w, h, math.max(#tostring(low), #tostring(high)) + #unit)
   local number = { field = field }
   -- The number last shown, as text.
   local shown = nil
   -- Whether the field holds typing not yet entered.
   local typing = false
-  -- Whether onChoose is running for a number typed, which must not have show drop what is typed.
-  local choosing = false
+  -- The number last typed that was in range, until another is typed or shown, and whether onChoose is running for it.
+  local chosen, choosing = nil, false
   -- Whether show dropped what was typed, which the client still reports, as the focus loss comes after the click that
   -- caused it.
   local dropped = false
   local closed = false
 
   function number.show(n)
-    shown = tostring(n)
+    shown = tostring(n) .. unit
+    -- Typing goes on from what is in the field.
+    if n == chosen then
+      return
+    end
+    chosen = nil
     if typing and not choosing then
       typing, dropped = false, true
     end
@@ -234,18 +241,18 @@ function controls.numberField(parent, x, y, w, h, low, high, onChoose, step)
     if closed then
       return
     end
-    local n = math.tointeger(tonumber((contents or ""):match("^%s*(%-?%d+)%s*$")))
+    local n = math.tointeger(tonumber((contents or ""):match("^%s*(%-?%d+)%s*%%?%s*$")))
     if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
-      typing, dropped = true, false
+      typing, dropped, chosen = true, false, nil
       if n ~= nil and n >= low and n <= high and n % step == 0 then
-        choosing = true
+        chosen, choosing = n, true
         onChoose(n)
         choosing = false
       end
       return
     end
-    typing = false
-    if not dropped and n ~= nil and tostring(n) ~= shown then
+    typing, chosen = false, nil
+    if not dropped and n ~= nil and tostring(n) .. unit ~= shown then
       onChoose(util.whole(clamp((n + step // 2) // step * step, low, high)))
     end
     dropped = false

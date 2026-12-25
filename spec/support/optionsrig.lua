@@ -119,7 +119,7 @@ end
 function rig.others(row)
   if row.kind == "tick" then
     return { not row.get() }
-  elseif row.kind == "number" then
+  elseif row.kind == "number" or row.kind == "slider" then
     return { row.limits.min, row.limits.max }
   elseif row.kind == "pick" then
     local offered = {}
