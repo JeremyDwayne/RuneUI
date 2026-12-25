@@ -7,7 +7,7 @@ local draw = require("src/ui/draw")
 local globalbar = {}
 
 local rect = draw.rect
--- Server ticks in a global cooldown, and the pixels between their segments.
+-- Server ticks in a global cooldown, and the space between their segments.
 local TICKS = 3
 local GAP = 2
 
@@ -52,8 +52,9 @@ function globalbar.create(root)
   function bar.step(since)
     if left ~= nil and not bar.hidden then
       local done = clamp((length - left + since) / length, 0, 1) * TICKS
-      for i = 1, TICKS do
-        draw.width(fills[i], math.floor(inner[i] * clamp(done - i + 1, 0, 1) + 0.5))
+      for i, fill in ipairs(fills) do
+        local w = draw.trim(fill, inner[i] * clamp(done - i + 1, 0, 1) + draw.px(fill, 0.5))
+        draw.width(fill, math.min(w, inner[i]))
       end
     end
   end

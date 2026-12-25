@@ -23,10 +23,10 @@ function panel.create(parent, closed)
   function p.open(title, w, h, anchor)
     local layer = box.open(anchor == nil and SHADE or 0)
     local titleH = title and panel.TITLE_H or 0
-    local middle = { x = ((parent.width or w) - w) // 2, y = ((parent.height or h) - h - titleH) // 2 }
-    local x, y = box.place(anchor or middle, w, h + titleH)
+    local x, y = box.place(anchor, w, h + titleH)
     if title ~= nil then
-      draw.rect(layer, W.popup, 1, 1, w - 2, titleH - 1)
+      local edge = draw.px(layer, 1)
+      draw.rect(layer, W.popup, edge, edge, w - 2 * edge, titleH - edge)
       local textX, closeX = panel.PAD + controls.ROW_PAD, w - panel.PAD - controls.CLOSE_SIZE
       local text = draw.windowText(layer, draw.FONTS.body, ui.AlignMode.TOPLEFT, textX, 1, closeX - textX, titleH - 1)
       draw.set(text, "content", title)

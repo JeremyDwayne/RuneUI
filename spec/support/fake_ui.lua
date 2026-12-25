@@ -427,7 +427,10 @@ function fake.fire(name, payload)
   end
 end
 
-local constructor = { new = fake.component }
+-- A kind of component of its own, as the client's are.
+local function constructor()
+  return { new = fake.component }
+end
 -- A layer clips what it holds to its size, so one never given a size shows nothing.
 local layer = {
   new = function(parent)
@@ -446,17 +449,17 @@ local check = {
 }
 _G.ui = {
   Layer = layer,
-  Rectangle = constructor,
-  Text = constructor,
-  Sprite = constructor,
-  Canvas = constructor,
-  RadialProgressOverlay = constructor,
+  Rectangle = constructor(),
+  Text = constructor(),
+  Sprite = constructor(),
+  Canvas = constructor(),
+  RadialProgressOverlay = constructor(),
   RadialProgressOverlayFlag = { AUTOMATIC = 1, REVERSE = 2, FLIP_HORIZONTAL = 4 },
-  InputField = constructor,
-  Button = constructor,
+  InputField = constructor(),
+  Button = constructor(),
   Check = check,
-  List = constructor,
-  Model = constructor,
+  List = constructor(),
+  Model = constructor(),
   ModelType = { PLAYER_MODEL = 5, NPC_MODEL = 6 },
   TextDataConfig = {
     new = function()

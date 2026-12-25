@@ -72,7 +72,7 @@ function profilelist.create(parent, ctx)
   local function build(row, w)
     row.w = w
     row.bg = draw.hitArea(draw.rect(row.layer, W.border, 0, 0, w, ROW))
-    row.face = draw.rect(row.layer, W.border, 1, 1, w - 2, ROW - 2)
+    row.face = draw.inside(row.layer, W.border, 0, 0, w, ROW)
     row.name = draw.windowText(row.layer, draw.FONTS.body, LEFT, 0, 0, w - INNER_X - NOTE_W, ROW)
     row.note = draw.windowText(row.layer, draw.FONTS.small, RIGHT, 0, 0, NOTE_W, ROW)
     -- What only a group shows.
@@ -164,7 +164,7 @@ function profilelist.create(parent, ctx)
   draw.set(help, "rgb", W.mutedText)
 
   draw.rect(parent, W.bronze, 0, y, WIDTH, LIST_H)
-  draw.rect(parent, W.border, 1, y + 1, WIDTH - 2, LIST_H - 2)
+  draw.inside(parent, W.border, 0, y, WIDTH, LIST_H)
   local box = { x = 2, y = y + 2, w = WIDTH - 4, rows = ROWS }
   local rows
   rows = rowlist.create(parent, box, ROW, scrolls, build, fill, {

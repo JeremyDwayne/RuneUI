@@ -18,6 +18,7 @@ local LIGHTEN, DARKEN = 0.15, 0.35
 -- fill moves one component. A see-through track covers nothing, so there the gradient is drawn again for each new fill,
 -- no further than that.
 function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
+  x, y, width, height = draw.snap(parent, x, y, width, height)
   local solid = draw.rect(parent, rgb, x, y, width, height)
   local canvas = draw.new(ui.Canvas, parent)
   draw.pos(canvas, x, y)
@@ -33,7 +34,7 @@ function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
   -- The width the gradient is drawn to, nil until it is and once it needs another.
   local painted = nil
 
-  -- Draws the first w pixels of the gradient for the texture and colour, unless they are drawn.
+  -- Draws the gradient w wide for the texture and colour, unless it is.
   local function paintTo(w)
     if w == painted then
       return
@@ -55,7 +56,7 @@ function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
   local function redraw()
     local gradient = texture ~= "flat"
     local covers = colour.opacity(trackRgb) == 100
-    local filled = fill and math.floor(width * fill)
+    local filled = fill and (fill >= 1 and width or draw.trim(parent, width * fill))
     draw.set(solid, "hidden", gradient or fill == nil)
     draw.set(canvas, "hidden", not gradient or fill == nil)
     draw.set(cover, "hidden", not gradient or fill == nil or filled == width or not covers)
@@ -144,6 +145,7 @@ function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
 
   -- Moves and resizes the bar, repainting the gradient at a new size.
   function bar.setBox(newX, newY, w, h)
+    newX, newY, w, h = draw.snap(parent, newX, newY, w, h)
     if newX == x and newY == y and w == width and h == height then
       return
     end

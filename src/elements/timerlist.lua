@@ -120,7 +120,7 @@ local function fillWidth(s, since)
   else
     share = math.max(s.remaining - math.min(since, util.TICK), s.floor) / s.full
   end
-  return math.floor(s.inner * clamp(share, 0, 1))
+  return share >= 1 and s.inner or draw.trim(s.fill, s.inner * math.max(0, share))
 end
 
 local function showFill(s, since)
@@ -189,17 +189,19 @@ function timerlist.create(element, hover, debuffs)
   -- show for the first n of entries in the order given.
   function list.update(entries, n, settings)
     local t, look, since = settings.t, settings.look, settings.since
-    local w, h = settings.width or t.width, t.height
-    local g = timerlist.layout(n, settings.capacity, w, h, t.grow, settings.x, settings.y, t.barsPer)
+    local w = settings.width or t.width
+    local g = timerlist.layout(n, settings.capacity, w, t.height, t.grow, settings.x, settings.y, t.barsPer)
     local b = g.bounds
     local moved = hudparts.setBounds(element, b.x, b.y, b.w, b.h, g.first)
     moved = hudparts.setOrigin(element, g.originX, g.originY) or moved
     draw.size(layer, g.layerW, g.layerH)
 
+    -- As tall as the icon, which stays square, for the two to line up.
+    local h = draw.trim(layer, t.height)
     local thick = t.style == "thick"
     local iconW = t.icon and h or 0
     local barX = thick and iconW or (t.icon and iconW + PAD or 0)
-    local thinH = math.max(4, h // 4)
+    local thinH = math.max(4, draw.trim(layer, h / 4))
     local textH = thick and h or h - thinH - 1
     local trackY = thick and 0 or h - thinH
     local trackH = thick and h or thinH
@@ -220,6 +222,7 @@ function timerlist.create(element, hover, debuffs)
         end
       end
       local sx, sy = layout.at(g, i)
+      sx, sy = draw.snap(layer, sx, sy, 0, 0)
       local art = e.art
       local border = e.edge or art and art.border or settings.border
       if t.icon then
@@ -245,7 +248,7 @@ function timerlist.create(element, hover, debuffs)
       -- Two square borders side by side share the line between them.
       local lead = 0
       if t.icon and thick and not around.rounded then
-        lead = select(2, boxborder.fit(around, w - barX, trackH))
+        lead = draw.px(layer, select(2, boxborder.fit(layer, around, w - barX, trackH)))
       end
       local edge = s.border.place(sx + barX - lead, sy + trackY, w - barX + lead, trackH, around)
       set(s.fill, "rgb", e.rgb or settings.rgb)

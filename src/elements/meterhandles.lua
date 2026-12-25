@@ -11,9 +11,9 @@ local meterhandles = {}
 local set = draw.set
 local on = draw.on
 local opaque = draw.opaque
--- The side of the grip, its squares, each { x, y } of a 2 px square, as steps up to the panel's corner, and the side of
+-- The side of the grip, its squares, each { x, y } of one DOT wide, as steps up to the panel's corner, and the side of
 -- the box in that corner that takes its press.
-local GRIP = 12
+local GRIP, DOT = 12, 2
 local GRIP_DOTS = { { 8, 0 }, { 4, 4 }, { 8, 4 }, { 0, 8 }, { 4, 8 }, { 8, 8 } }
 local CORNER = GRIP + 2
 -- The box that takes the padlock's press, from the panel's corner and clear of the scrollbar, and the size of the icon
@@ -40,20 +40,26 @@ end
 -- Returns the functions below, and areas, the hit areas on root.
 function meterhandles.create(root, layer, panelArea, deps)
   local cornerArea = meterhandles.area(root)
-  -- What is placed from the panel's bottom right corner: the grip, and the padlock shut and open with its hit area.
-  local marks = draw.group()
-  local grip = marks.add(draw.new(ui.Canvas, layer), -CORNER, -CORNER)
+  local grip = draw.new(ui.Canvas, layer)
   draw.size(grip, GRIP, GRIP)
-  for _, dot in ipairs(GRIP_DOTS) do
-    paint.rect(grip, dot[1], dot[2], 2, 2, opaque(draw.COLOURS.text))
-  end
-  local function padlock(isOpen)
-    local canvas, x, y = paint.padlock(layer, 0, 0, LOCK_ICON, isOpen)
-    return marks.add(canvas, LOCK.x + LOCK.w - LOCK_ICON - 1 + x, LOCK.y + LOCK.h - LOCK_ICON - 1 + y)
-  end
-  local shut, open = padlock(false), padlock(true)
-  local lockArea = marks.add(draw.hitArea(draw.rect(layer, 0, 0, 0, LOCK.w, LOCK.h)), LOCK.x, LOCK.y)
+  -- The padlock with its shackle shut and open, and how far the icon of each is from its canvas, with its hit area.
+  local shut, open = { canvas = draw.new(ui.Canvas, layer) }, { canvas = draw.new(ui.Canvas, layer) }
+  local lockArea = draw.hitArea(draw.rect(layer, 0, 0, 0, LOCK.w, LOCK.h))
   set(lockArea, "alpha", 0)
+
+  -- Draws the grip and the padlocks, once for each scale of the HUD.
+  local function paintMarks()
+    if not draw.stale(grip, GRIP) then
+      return
+    end
+    grip:Clear()
+    for _, dot in ipairs(GRIP_DOTS) do
+      paint.rect(grip, dot[1], dot[2], DOT, DOT, opaque(draw.COLOURS.text))
+    end
+    for _, lock in ipairs({ shut, open }) do
+      lock.x, lock.y = paint.padlock(lock.canvas, LOCK_ICON, lock == open)
+    end
+  end
 
   -- Where the panel is, as a src/elements/view position, its size and whether it is locked.
   local at, w, h, locked = nil, 0, 0, true
@@ -64,8 +70,8 @@ function meterhandles.create(root, layer, panelArea, deps)
   local function showMarks()
     local shown = next(hovered) ~= nil
     set(grip, "hidden", not shown)
-    set(shut, "hidden", not shown or not locked)
-    set(open, "hidden", not shown or locked)
+    set(shut.canvas, "hidden", not shown or not locked)
+    set(open.canvas, "hidden", not shown or locked)
   end
 
   -- The src/ui/grab hold of area for drag, one of the two in deps, begun by press.
@@ -110,7 +116,13 @@ function meterhandles.create(root, layer, panelArea, deps)
   end
   function handles.fit(newW, newH)
     w, h = newW, newH
-    marks.place(w, h)
+    paintMarks()
+    draw.pos(grip, w - CORNER, h - CORNER)
+    local x, y = w + LOCK.x, h + LOCK.y
+    draw.pos(lockArea, x, y)
+    for _, lock in ipairs({ shut, open }) do
+      draw.pos(lock.canvas, x + LOCK.w - LOCK_ICON - 1 + lock.x, y + LOCK.h - LOCK_ICON - 1 + lock.y)
+    end
     rest()
   end
 

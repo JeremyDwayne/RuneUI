@@ -94,7 +94,7 @@ function ammoicon.create(root)
 
     -- Everything sits this far into the layer, which a border outside the icon draws in.
     local border = tileicon.forRecord(settings, "border", look.hudBorder)
-    local out = icontile.reach(border, size)
+    local out = icontile.reach(layer, border, size)
     -- The icon's place and the end of what is under it so far, from there.
     local w, h, iconX, foot = size, size, 0, size + out
     local nameX, nameY, nameBoxW, column = 0, 0, 0, CENTRE

@@ -4,6 +4,7 @@
 -- group of members, 3 when nil, and returns the record. FIXTURES are saves from before label settings, which
 -- spec/support/hudrecord.lua holds the record of, and MEMBERS the group size each draws when not 3.
 local fake = require("spec/support/fake_ui")
+local draw = require("src/ui/draw")
 local fakeStore = require("spec/support/fake_store")
 local party = require("src/track/party")
 local settings = require("src/settings/settings")
@@ -195,10 +196,13 @@ local function copy(value)
   return out
 end
 
-function hudshot.take(data, members)
+-- Draws the HUD for data with a group of members, at scale, 1 being 100%. Returns its elements, by name, its root, and
+-- redraw(), which gives them the look and the models again as main.lua does after a setting changed.
+function hudshot.draw(data, members, scale)
   fake.reset()
   local saved = settings.load(fakeStore(copy(data)))
   local root = fake.component()
+  draw.scale(root, scale or 1)
   local tooltip = view.tooltip(root)
   local elements = {
     player = view.playerFrame(root),
@@ -219,23 +223,32 @@ function hudshot.take(data, members)
     elements[name] = view.cooldownBar(root, tooltip)
     elements[name].configure(saved.cooldownBar(name))
   end
-  view.setLook(elements, style.look(saved.appearance(), nil, saved.resourceBars(), saved.partyTiers()))
-  elements.player.update({ hidden = false, name = "Jeremy", valueText = "13.1K | 78%", fill = 0.78, prayerFill = 0.9 })
-  elements.target.update({ hidden = false, name = "Aviansie", valueText = "6,800 | 58%", fill = 0.58 })
-  elements.resource.show({ fill = 0.8, text = "80%", markers = {} })
-  elements.souls.show({ key = "souls", count = 2, max = 3, gold = 0 })
-  elements.necrosis.show({ key = "necrosis", count = 7, max = 12, gold = 6 })
-  elements.castbar.update(ASPHYXIATE)
-  for name in pairs(view.BUFF_ROWS) do
-    elements[name].update(INCITE, saved.buffTimers(name))
+  local function redraw()
+    view.setLook(elements, style.look(saved.appearance(), nil, saved.resourceBars(), saved.partyTiers()))
+    local player = { hidden = false, name = "Jeremy", valueText = "13.1K | 78%", fill = 0.78, prayerFill = 0.9 }
+    elements.player.update(player)
+    elements.target.update({ hidden = false, name = "Aviansie", valueText = "6,800 | 58%", fill = 0.58 })
+    elements.resource.show({ fill = 0.8, text = "80%", markers = {} })
+    elements.souls.show({ key = "souls", count = 2, max = 3, gold = 0 })
+    elements.necrosis.show({ key = "necrosis", count = 7, max = 12, gold = 6 })
+    elements.castbar.update(ASPHYXIATE)
+    for name in pairs(view.BUFF_ROWS) do
+      elements[name].update(INCITE, saved.buffTimers(name))
+    end
+    elements.party.update(partyModel(saved.partyTiers(), members or 3))
+    local meterShown = setmetatable({ meter = true }, { __index = saved.appearance() })
+    elements.meter.update(meterShown, FIGHT, true)
+    for _, name in ipairs(saved.cooldownBarNames()) do
+      elements[name].update(tiles(), 0)
+    end
+    view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
   end
-  elements.party.update(partyModel(saved.partyTiers(), members or 3))
-  local meterShown = setmetatable({ meter = true }, { __index = saved.appearance() })
-  elements.meter.update(meterShown, FIGHT, true)
-  for _, name in ipairs(saved.cooldownBarNames()) do
-    elements[name].update(tiles(), 0)
-  end
-  view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
+  redraw()
+  return elements, root, redraw
+end
+
+function hudshot.take(data, members)
+  local elements = hudshot.draw(data, members)
   local record = {}
   for name, element in pairs(elements) do
     local b = element.bounds

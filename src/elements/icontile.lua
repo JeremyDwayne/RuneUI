@@ -61,13 +61,18 @@ function icontile.hide(tile)
   tile.flashLeft = nil
 end
 
--- How far border reaches out of an icon size pixels square, a debuff's when debuff is true, 0 for one inside it.
-function icontile.reach(border, size, debuff)
-  return border.outside and tileborder.drawn(border, size, debuff) or 0
+-- How far border goes round an icon on layer, size square, a debuff's when debuff is true.
+local function drawn(layer, border, size, debuff)
+  return draw.px(layer, tileborder.drawn(border, draw.pixels(layer, size), debuff))
 end
 
--- Paints tile's border on its frame, with nothing behind the icon and lined with a dark line outside it. Painted again
--- only when one of them changes.
+-- How far border reaches out of an icon on layer, size square, a debuff's when debuff is true, 0 for one inside it.
+function icontile.reach(layer, border, size, debuff)
+  return border.outside and drawn(layer, border, size, debuff) or 0
+end
+
+-- Paints tile's border on its frame, width with a dark line outside it when lined, and with nothing behind the icon.
+-- Painted again only when one of them changes.
 local function paintFrame(tile, border, width, out, lined)
   local frame = tile.frame
   pos(frame, tile.x - out, tile.y - out)
@@ -77,27 +82,30 @@ local function paintFrame(tile, border, width, out, lined)
   end
   draw.size(frame, side, side)
   frame:Clear()
-  local line = lined and width > 0 and 1 or 0
+  local line = lined and width > 0 and draw.px(frame, 1) or 0
   if line > 0 then
-    paint.frame(frame, 0, 0, side, side, line, draw.opaque(COLOURS.border))
+    paint.frame(frame, 0, 0, side, side, 1, draw.opaque(COLOURS.border))
   end
-  boxborder.paint(frame, line, line, side - 2 * line, side - 2 * line, border, width - line)
+  boxborder.paint(frame, line, line, side - 2 * line, side - 2 * line, border, draw.pixels(frame, width - line))
 end
 
--- Shows tile at x, y in its layer, size pixels square, on background, a src/lib/colour or nil for the default, in
+-- Shows tile at x, y in its layer, size square, on background, a src/lib/colour or nil for the default, in
 -- border, a src/settings/tileborder, and a debuff's when debuff is true.
 -- left, top and side are then the box inside its border, where what draws over the icon goes, inset how far the icon
 -- sits in from the tile's sides and out how far the border reaches past them, never on a tile with snug set, such as a
 -- timer bar's, where the bar meets the icon.
 function icontile.place(tile, x, y, size, background, border, debuff)
   background = background or tileicon.BACKGROUND
-  local width = tileborder.drawn(border, size, debuff)
-  local out = tile.snug and 0 or icontile.reach(border, size, debuff)
+  local layer, pixel = tile.layer, draw.px(tile.layer, 1)
+  x, y = draw.snap(layer, x, y, 0, 0)
+  size = draw.trim(layer, size)
+  local width = drawn(layer, border, size, debuff)
+  local out = tile.snug and 0 or icontile.reach(layer, border, size, debuff)
   local inset = width - out
   -- A rounded border has its own dark line. What draws over the icon starts a pixel into the border of one lined, which
   -- keeps the labels where every other icon has them.
   local lined = debuff == true and not border.rounded
-  local inner = math.max(0, inset - (lined and 1 or 0))
+  local inner = math.max(0, inset - (lined and pixel or 0))
   tile.x, tile.y, tile.size, tile.inset, tile.out = x, y, size, inset, out
   tile.left, tile.top, tile.side = x + inner, y + inner, size - 2 * inner
 
@@ -116,8 +124,8 @@ function icontile.place(tile, x, y, size, background, border, debuff)
   if tile.band ~= nil then
     set(tile.band, "hidden", not lined or framed or width == 0)
     set(tile.band, "rgb", border.colour)
-    pos(tile.band, x - out + 1, y - out + 1)
-    draw.size(tile.band, reach - 2, reach - 2)
+    pos(tile.band, x - out + pixel, y - out + pixel)
+    draw.size(tile.band, reach - 2 * pixel, reach - 2 * pixel)
   end
   set(tile.frame, "hidden", not framed)
   if framed then
@@ -145,7 +153,7 @@ end
 -- The box a label on tile sits in, or one outside it sits round, as x, y and the length of a side: the tile, less what
 -- its border takes past the first pixel, or with what it reaches out.
 function icontile.labelBox(tile, outside)
-  local by = outside and -tile.out or math.max(0, tile.left - tile.x - 1)
+  local by = outside and -tile.out or math.max(0, tile.left - tile.x - draw.px(tile.layer, 1))
   return tile.x + by, tile.y + by, tile.size - 2 * by
 end
 

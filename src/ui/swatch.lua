@@ -46,20 +46,22 @@ end
 -- onClick() runs on a click. Returns show(setting, lit), which draws setting's value, one that changes with health as
 -- "By health" with the health left's colours over the missing health's, with a white edge while lit.
 function swatch.create(parent, x, y, w, h, plain, onClick)
-  local W = draw.WINDOW
-  local inset = plain and 2 or (h - SQUARE) // 2
-  local fillW, fillH = plain and w - 4 or SQUARE, plain and h - 4 or SQUARE
+  local W, pixel = draw.WINDOW, draw.px(parent, 1)
+  local inset = plain and 2 * pixel or (h - SQUARE) // 2
+  local fillW, fillH = plain and w - 2 * inset or SQUARE, plain and h - 2 * inset or SQUARE
+  local fillX, fillY
+  fillX, fillY, fillW, fillH = draw.snap(parent, x + inset, y + inset, fillW, fillH)
   local edge = draw.hitArea(draw.rect(parent, W.bronze, x, y, w, h))
   draw.on(edge, "ONCLICK", onClick)
   local name
   if not plain then
-    draw.rect(parent, W.border, x + 1, y + 1, w - 2, h - 2)
-    draw.rect(parent, W.text, x + inset - 1, y + inset - 1, SQUARE + 2, SQUARE + 2)
+    draw.inside(parent, W.border, x, y, w, h)
+    draw.inside(parent, W.text, fillX, fillY, fillW, fillH, -1)
     local nameX = inset + SQUARE + NAME_GAP
     name = draw.windowText(parent, draw.FONTS.row, ui.AlignMode.TOPLEFT, x + nameX, y, w - nameX - 2, h)
   end
   local fill = draw.new(ui.Canvas, parent)
-  draw.pos(fill, x + inset, y + inset)
+  draw.pos(fill, fillX, fillY)
   draw.size(fill, fillW, fillH)
   local drawn = nil
   return function(setting, lit)

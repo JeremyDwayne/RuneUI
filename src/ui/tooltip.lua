@@ -64,9 +64,11 @@ tooltip.NONE = {
 -- tooltip only while Shift is held, as tip.shift reports, so the HUD stays clear in play.
 function tooltip.create(root, shiftOnly)
   local layer = draw.new(ui.Layer, root)
-  local edge = rect(layer, COLOURS.border, 0, 0, TOOLTIP_WIDTH, 0)
-  local inner = rect(layer, COLOURS.tooltipEdge, 1, 1, TOOLTIP_WIDTH - 2, 0)
-  local panel = rect(layer, COLOURS.panel, 2, 2, TOOLTIP_WIDTH - 4, 0)
+  -- Its face in its two edges, a pixel each, from the outside in.
+  local faces = {}
+  for i, rgb in ipairs({ COLOURS.border, COLOURS.tooltipEdge, COLOURS.panel }) do
+    faces[i] = rect(layer, rgb, 0, 0, 0, 0)
+  end
   local textWidth = TOOLTIP_WIDTH - 2 * TOOLTIP_PAD
   local title = text(layer, FONTS.body, ui.AlignMode.TOPLEFT, TOOLTIP_PAD, 6, textWidth, 16)
   local left = text(layer, FONTS.small, ui.AlignMode.TOPLEFT, TOOLTIP_PAD, 24, textWidth, TOOLTIP_LINE)
@@ -81,7 +83,6 @@ function tooltip.create(root, shiftOnly)
   local rule = nil
   local keyRows = {}
   local highlight = draw.outline(root, COLOURS.highlight, 2)
-  local height = nil
   local raised = false
   local tip = {}
   -- The hovered item as { hover, i, show }: shown is the one whose tooltip shows, and waiting the one that
@@ -109,7 +110,7 @@ function tooltip.create(root, shiftOnly)
     if row == nil then
       row = {
         edge = rect(layer, COLOURS.border, TOOLTIP_PAD, 0, SWATCH_W, SWATCH_H),
-        face = rect(layer, COLOURS.border, TOOLTIP_PAD + 1, 0, SWATCH_W - 2, SWATCH_H - 2),
+        face = rect(layer, COLOURS.border, 0, 0, 0, 0),
         label = text(layer, FONTS.small, ui.AlignMode.TOPLEFT, KEY_LABEL_X, 0, 0, TOOLTIP_LINE),
       }
       draw.size(row.label, TOOLTIP_WIDTH - KEY_LABEL_X - TOOLTIP_PAD, TOOLTIP_LINE)
@@ -121,14 +122,16 @@ function tooltip.create(root, shiftOnly)
 
   -- Lays the key's rows out from y down, hiding the spare ones. Returns where they end.
   local function showKey(key, y)
+    local pixel = draw.px(layer, 1)
     if rule == nil and #key > 0 then
-      rule = rect(layer, COLOURS.tooltipEdge, TOOLTIP_PAD, 0, textWidth, 1)
+      rule = rect(layer, COLOURS.tooltipEdge, 0, 0, 0, 0)
     end
     if rule ~= nil then
       set(rule, "hidden", #key == 0)
     end
     if #key > 0 then
       draw.pos(rule, TOOLTIP_PAD, y + KEY_SPACE)
+      draw.size(rule, textWidth, pixel)
       y = y + 2 * KEY_SPACE
     end
     for i = 1, math.max(#key, #keyRows) do
@@ -136,7 +139,7 @@ function tooltip.create(root, shiftOnly)
       draw.hideAll(row.parts, entry == nil)
       local marked = entry ~= nil and entry.mark == true
       if marked and row.mark == nil then
-        row.mark = rect(layer, COLOURS.border, TOOLTIP_PAD + SWATCH_W // 2, 0, 1, SWATCH_H)
+        row.mark = rect(layer, COLOURS.border, 0, 0, 0, 0)
       end
       if row.mark ~= nil then
         set(row.mark, "hidden", not marked)
@@ -148,9 +151,11 @@ function tooltip.create(root, shiftOnly)
         set(row.label, "content", entry.label)
         local top = y + (TOOLTIP_LINE - SWATCH_H) // 2
         draw.pos(row.edge, TOOLTIP_PAD, top)
-        draw.pos(row.face, TOOLTIP_PAD + 1, top + 1)
+        draw.pos(row.face, TOOLTIP_PAD + pixel, top + pixel)
+        draw.size(row.face, SWATCH_W - 2 * pixel, SWATCH_H - 2 * pixel)
         if marked then
           draw.pos(row.mark, TOOLTIP_PAD + SWATCH_W // 2, top)
+          draw.size(row.mark, pixel, SWATCH_H)
         end
         draw.pos(row.label, KEY_LABEL_X, y)
         y = y + KEY_ROW
@@ -159,11 +164,19 @@ function tooltip.create(root, shiftOnly)
     return y
   end
 
-  -- Shows content for the item at x, y on screen, size tall and width wide, or square for nil. content is { title,
-  -- left, right, info, foot, key, around }: the name, a status row's two ends, a description split at <br>, a last
-  -- line, and the item's colours, each { rgb, label, mark }, a mark being a dark line on that colour. around outlines
-  -- the item from outside, for one too thin to hold it.
-  function tip.show(content, x, y, size, width)
+  -- The box x, y, w, h of an item on another layer, straight on the root of its own, as it is on the tooltip's.
+  local function boxHere(from, x, y, w, h)
+    x, y, w, h = draw.snap(from, x, y, w, h)
+    local ratio = draw.scaleOf(from) / draw.scaleOf(layer)
+    return draw.px(layer, from.x) + x * ratio, draw.px(layer, from.y) + y * ratio, w * ratio, h * ratio
+  end
+
+  -- Shows content for the item at x, y on from, its element's layer, size tall and width wide, or square for nil.
+  -- content is { title, left, right, info, foot, key, around }: the name, a status row's two ends, a description split
+  -- at <br>, a last line, and the item's colours, each { rgb, label, mark }, a mark being a dark line on that colour.
+  -- around outlines the item from outside, for one too thin to hold it.
+  function tip.show(content, from, x, y, size, width)
+    x, y, width, size = boxHere(from, x, y, width or size, size)
     set(title, "content", content.title)
     set(left, "content", content.left or "")
     set(right, "content", content.right or "")
@@ -195,25 +208,24 @@ function tooltip.create(root, shiftOnly)
     local key = content.key or NO_KEY
     h = showKey(key, h)
     h = h + ((#parts > 0 or content.foot ~= nil or #key > 0) and 6 or 2)
-    if h ~= height then
-      height = h
-      layer:SetSize(TOOLTIP_WIDTH, h)
-      edge:SetHeight(h)
-      inner:SetHeight(h - 2)
-      panel:SetHeight(h - 4)
+    draw.size(layer, TOOLTIP_WIDTH, h)
+    for i, face in ipairs(faces) do
+      local inset = draw.px(layer, i - 1)
+      draw.pos(face, inset, inset)
+      draw.size(face, TOOLTIP_WIDTH - 2 * inset, h - 2 * inset)
     end
     local top = y - h - TOOLTIP_GAP
     if top < 0 then
       top = y + size + TOOLTIP_GAP
     end
-    local screenWidth = tonumber(root.width)
+    local screenWidth = draw.window(layer)
     local panelX = x
     if screenWidth ~= nil and screenWidth > TOOLTIP_WIDTH then
       panelX = clamp(x, 0, screenWidth - TOOLTIP_WIDTH)
     end
     draw.pos(layer, panelX, top)
-    local inset = content.around and 0 or highlight.thickness
-    draw.placeOutline(highlight, x + inset, y + inset, (width or size) - 2 * inset, size - 2 * inset)
+    local inset = content.around and 0 or draw.px(root, highlight.thickness)
+    draw.placeOutline(highlight, x + inset, y + inset, width - 2 * inset, size - 2 * inset)
     setHidden(false)
     -- The client stops drawing a component moved to the front while hidden, so this waits for the first show.
     if not raised then

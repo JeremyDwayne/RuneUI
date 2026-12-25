@@ -40,8 +40,9 @@ function listdrag.create(list, w, rowH, drag)
     dots[i] = draw.new(ui.Canvas, row.layer)
     draw.pos(dots[i], DOTS_X, (rowH - DOTS_H) // 2)
     draw.size(dots[i], DOTS_W, DOTS_H)
+    local side = draw.trim(dots[i], DOT)
     for dot = 0, 5 do
-      paint.rect(dots[i], dot % 2 * DOT_STEP, dot // 2 * DOT_STEP, DOT, DOT, draw.opaque(W.mutedText))
+      paint.rect(dots[i], dot % 2 * DOT_STEP, dot // 2 * DOT_STEP, side, side, draw.opaque(W.mutedText))
     end
   end
   local outline = draw.outline(list.layer, W.ring, OUTLINE)

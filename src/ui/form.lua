@@ -151,8 +151,8 @@ KINDS.styles = {
     split(x, #showrules.STYLES, function(i, left, w)
       local style = showrules.STYLES[i]
       local edge = draw.hitArea(draw.rect(parent, W.bronze, left, y, w, CONTROL_H))
-      local ring = draw.rect(parent, W.border, left + 1, y + 1, w - 2, CONTROL_H - 2)
-      local face = draw.rect(parent, W.border, left + 2, y + 2, w - 4, CONTROL_H - 4)
+      local ring = draw.inside(parent, W.border, left, y, w, CONTROL_H)
+      local face = draw.inside(parent, W.border, left, y, w, CONTROL_H, 2)
       local icon = styleIcon(parent, style, left, y, w, TOGGLE_ICON)
       draw.on(edge, "ONCLICK", function()
         local rule = cell.row.get()
@@ -266,7 +266,7 @@ function form.create(parent, x, y, w, rows, popups, marked)
       end
     end
     if found ~= nil then
-      draw.rect(parent, W.accent, x - 1, found.top - 1, w + 2, found.h + 2)
+      draw.inside(parent, W.accent, x, found.top, w, found.h, -1)
       draw.rect(parent, W.pick, x, found.top, w, found.h)
     end
   end

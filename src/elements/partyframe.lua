@@ -44,7 +44,7 @@ local NO_CELLS = {}
 -- of its colour, with the font's own outline when that wants one and the font has it. dark draws Auto's dark text,
 -- plain.
 local function styleLabel(label, font, look, dark, rgb)
-  set(label, "font", id.Font[look.outline and not dark and style.outlineFont(font) or font])
+  set(label, "font", id.Font[look.outline and not dark and draw.outlineFont(label, font) or font])
   set(label, "rgb", dark and style.DARK_TEXT or rgb or look.text)
   set(label, "isShadowed", look.shadow and not dark)
 end
@@ -149,13 +149,14 @@ end
 -- Draws tags, a src/lib/tagplaces set, round the cell at p, its text in font, and hides the cell's other tags. The
 -- base tank's is gold with dark text.
 local function fitTags(p, layer, tags, font)
+  local edge = draw.px(layer, 1)
   for i, model in ipairs(tags or NO_CELLS) do
     local tag = tagParts(p, layer, i)
     local x, y, gold = p.x + model.x, p.y + model.y, model.tag == party.BASE_TANK
     pos(tag.edge, x, y)
     size(tag.edge, model.w, model.h)
-    pos(tag.face, x + 1, y + 1)
-    size(tag.face, model.w - 2, model.h - 2)
+    pos(tag.face, x + edge, y + edge)
+    size(tag.face, model.w - 2 * edge, model.h - 2 * edge)
     pos(tag.text, x, y)
     size(tag.text, model.w, model.h)
     set(tag.edge, "rgb", gold and GOLD or COLOURS.text)
@@ -222,8 +223,7 @@ function partyframe.create(root, tooltip)
       return
     end
     local p = cells[i]
-    local x, y = hudparts.screenPos(layer, p.x, p.y)
-    tooltip.show({ title = c.name, left = c.role, right = c.away or c.lifepoints }, x, y, p.h, p.w)
+    tooltip.show({ title = c.name, left = c.role, right = c.away or c.lifepoints }, layer, p.x, p.y, p.h, p.w)
   end
 
   local hover = tooltip.hover({}, showTooltip)
@@ -236,9 +236,10 @@ function partyframe.create(root, tooltip)
     local key = model.overRows and model.tier .. "Rows" or model.tier
     resolved[key] = resolved[key] or resolve(look, model.tier, model.overRows)
     local name, number = resolved[key].name, resolved[key].number
-    local refit = draw.stale(p, c.x, c.y, w, h, oneLine, c.tags, model.tier, model.overRows, look)
+    local refit = draw.stale(p.track, c.x, c.y, w, h, oneLine, c.tags, model.tier, model.overRows, look)
     if refit then
-      p.x, p.y, p.w, p.h, p.oneLine = c.x, c.y, w, h, oneLine
+      p.x, p.y, p.w, p.h = draw.snap(under, c.x, c.y, w, h)
+      p.oneLine = oneLine
       fit(p, name, number, own.border)
       fitTags(p, over, c.tags, id.Font[own.tagFont])
       p.fill.setTexture(look.texture)
@@ -334,31 +335,28 @@ function partyframe.create(root, tooltip)
   function grid.cornerOf(name)
     for i, c in ipairs(current) do
       if c.name == name then
-        local left, top = hudparts.screenPos(layer, 0, 0)
-        return left + c.x + cells[i].w, top + c.y
+        return hudparts.screenPos(layer, cells[i].x + cells[i].w, cells[i].y)
       end
     end
   end
 
-  -- Each shown cell's screen box as { x, y, w, h } by its member's row in the group window, false for a row
+  -- Each shown cell's hudparts.screenBox by its member's row in the group window, false for a row
   -- with no cell, or nil while the grid shows none. The list and its boxes are reused between calls.
   local rowBoxes, boxPool = {}, {}
   function grid.rowBoxes()
     if current == NO_CELLS then
       return nil
     end
-    local left, top = hudparts.screenPos(layer, 0, 0)
     for row = 1, #rowBoxes do
       rowBoxes[row] = false
     end
     for i, c in ipairs(current) do
-      local box = boxPool[i] or {}
-      boxPool[i] = box
-      box.x, box.y, box.w, box.h = left + c.x, top + c.y, cells[i].w, cells[i].h
+      local p = cells[i]
+      boxPool[i] = hudparts.screenBox(layer, p.x, p.y, p.w, p.h, boxPool[i])
       for row = #rowBoxes + 1, c.row - 1 do
         rowBoxes[row] = false
       end
-      rowBoxes[c.row] = box
+      rowBoxes[c.row] = boxPool[i]
     end
     return rowBoxes
   end

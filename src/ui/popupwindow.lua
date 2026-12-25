@@ -28,7 +28,7 @@ local function piece(parent, name, x, y, w, h, tiling, flipped)
   draw.size(c, w, h)
   draw.set(c, "sprite", id.Sprite[name])
   if tiling then
-    draw.set(c, "isTiling", true)
+    draw.tile(c)
   end
   if flipped then
     draw.set(c, "isFlippedHorizontally", true)
@@ -58,9 +58,10 @@ end
 -- runs as the X or close closes it, before it is destroyed. Returns the functions below with root, the window's layer,
 -- and content, the layer inside the frame.
 function popupwindow.create(parent, title, w, h, onClose, position)
-  -- The parent's size, which a window never leaves unless it is larger.
+  -- The game window's size, which this one never leaves unless it is larger.
   local function bounds()
-    return parent.width or w, parent.height or h
+    local screenW, screenH = draw.window(parent)
+    return screenW or w, screenH or h
   end
   local pw, ph = bounds()
   local root = draw.new(ui.Layer, parent)

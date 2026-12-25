@@ -47,8 +47,10 @@ local ROLE = bardefs.BY_NAME.castbar.role
 -- The time label's width, and how far the name and time sit in from the fill's ends in the left and right columns.
 local CAST_TIME_W = 72
 local LABEL_PAD = 5
+-- The pixels between the icon and the fill.
+local ICON_LINE = 1
 
--- The spark at the fill's edge: a 2px white core with a glow of SPARK_GLOW 1px white strips behind it, their alpha
+-- The spark at the fill's edge: a white core with a glow of SPARK_GLOW thin white strips behind it, their alpha
 -- rising evenly to GLOW_PEAK by the core, times the glow level. The level sits at GLOW_BASE and flashes on each
 -- server tick, stepping down through FLASH_LEVELS over FLASH seconds, as the game's spark glow does.
 local SPARK_GLOW = 12
@@ -132,7 +134,8 @@ function castbar.create(root)
         placed = placed + 1
         markAt[placed] = at
         local share = at / model.duration
-        pos(marks[placed], barX + math.floor(barWidth * (model.isCast and share or 1 - share) + 0.5), edge)
+        local along = barWidth * (model.isCast and share or 1 - share) + draw.px(layer, 0.5)
+        pos(marks[placed], barX + draw.trim(layer, along), edge)
       end
     end
     for i, mark in ipairs(marks) do
@@ -185,7 +188,7 @@ function castbar.create(root)
       share = 1 - share
     end
     fill.setFill(share)
-    placeSpark(barX + math.floor(barWidth * share))
+    placeSpark(barX + draw.trim(layer, barWidth * share))
     shadeMarks(current.duration - remaining)
   end
 
@@ -287,9 +290,11 @@ function castbar.create(root)
 
   -- Sizes every part for a w by h bar, the icon a square filling its height, and redraws a running channel.
   local function resize(w, h)
+    local _
+    _, _, w, h = draw.snap(layer, 0, 0, w, h)
     edge = border.place(0, 0, w, h, own.border)
     local inner = h - 2 * edge
-    barX = edge + inner + 1
+    barX = edge + inner + draw.px(layer, ICON_LINE)
     barWidth = w - barX - edge
     draw.size(layer, w, h)
     for _, part in ipairs({ track, iconBack, icon }) do
@@ -298,7 +303,7 @@ function castbar.create(root)
     draw.size(track, w - 2 * edge, inner)
     fill.setBox(barX, edge, barWidth, inner)
     for _, mark in ipairs(marks) do
-      draw.size(mark, 1, inner)
+      draw.size(mark, draw.px(layer, 1), inner)
     end
     draw.size(spark, sparkWidth, inner)
     for _, strip in ipairs(glow) do

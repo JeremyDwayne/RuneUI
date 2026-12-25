@@ -111,8 +111,9 @@ end
 
 -- Draws rgb on canvas as a w by h swatch at x, y with a dark edge.
 local function addSwatch(canvas, x, y, w, h, rgb)
+  local edge = draw.px(canvas, 1)
   paint.rect(canvas, x, y, w, h, draw.opaque(COLOURS.border))
-  paint.swatch(canvas, x + 1, y + 1, w - 2, h - 2, rgb)
+  paint.swatch(canvas, x + edge, y + edge, w - 2 * edge, h - 2 * edge, rgb)
 end
 
 -- Draws a chip for each of choices on canvas in boxes, its colour from rgbOf, with a ring round the one whose id is

@@ -55,7 +55,7 @@ end
 function placepicker.create(parent, x, y, name, onPick)
   local picker, side = PICKERS[name], placepicker.size(name)
   local cell, step = picker.cell, picker.cell + GAP
-  local canvas = draw.new(ui.Canvas, parent)
+  local canvas, box = draw.new(ui.Canvas, parent), draw.trim(parent, cell)
   draw.pos(canvas, x, y)
   draw.size(canvas, side, side)
   local hit = draw.hitArea(draw.rect(parent, W.bronze, x, y, side, side))
@@ -77,9 +77,9 @@ function placepicker.create(parent, x, y, name, onPick)
     for _, spot in ipairs(picker.spots) do
       local left, top, picked = spot.col * step, spot.row * step, spot.id == chosen
       local edge, face = picked and W.accent or W.bronze, picked and W.pick or W.border
-      paint.box(canvas, left, top, cell, cell, draw.opaque(edge), draw.opaque(face))
+      paint.box(canvas, left, top, box, box, draw.opaque(edge), draw.opaque(face))
       if picked then
-        paint.rect(canvas, left + 4, top + 4, cell - 8, cell - 8, draw.opaque(W.accent))
+        paint.rect(canvas, left + 4, top + 4, box - 8, box - 8, draw.opaque(W.accent))
       end
     end
   end

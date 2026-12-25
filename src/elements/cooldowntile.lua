@@ -42,7 +42,8 @@ local BLOCKED_ICON = 0x333333
 local BLOCKED_TEXT = 0xa5a5a5
 local BLOCKED_ALPHA = 0.6
 local COUNT_HEIGHT = 14
--- A queued tile's border: a steady band, BAND wide, and a light segment that runs once around it each server tick.
+-- A queued tile's border: a steady band, BAND pixels wide, and a light segment that runs once around it each server
+-- tick.
 local BAND = 2
 local CHASE = 0xfff1c4
 local CHASE_SHARE = 0.3
@@ -92,10 +93,10 @@ function cooldowntile.points(id, size, look)
   return id == "buff" and labels.timePoints(MATCH_HUD, look, size) or style.ROLES[role(id, size)] + look.step
 end
 
--- The hudparts.resolve style of label id by setting on a size pixel tile in look, with its spot and grow as
+-- The hudparts.resolve style of label id by setting on a size pixel tile on layer in look, with its spot and grow as
 -- labels.place takes them, and whether it takes a font the client has no outlined copy of while look outlines text. A
 -- buff's time always has an outline.
-local function labelStyle(id, setting, size, look)
+local function labelStyle(layer, id, setting, size, look)
   local text
   if id == "buff" then
     text = hudparts.resolveTime(setting, look, size)
@@ -105,36 +106,36 @@ local function labelStyle(id, setting, size, look)
     text.grow = text.points - cooldowntile.points(id, size, look)
   end
   text.spot = SPOTS[id](size, text.points)
-  return text, id ~= "buff" and look.outline and style.outlineFont(text.font) == nil
+  return text, id ~= "buff" and look.outline and draw.outlineFont(layer, text.font) == nil
 end
 
--- What the tiles of a bar showing display, a src/settings/savedcooldownbars record, draw by in look: each label's
--- labelStyle by id, and its background and border. Also returns whether a label, or the initials, needs a copy of its
--- text on each side for its outline.
-function cooldowntile.styles(display, look)
+-- What the tiles of a bar on layer showing display, a src/settings/savedcooldownbars record, draw by in look: each
+-- label's labelStyle by id, and its background and border. Also returns whether a label, or the initials, needs a copy
+-- of its text on each side for its outline.
+function cooldowntile.styles(layer, display, look)
   local out = {
     background = tileicon.forRecord(display, "background", look.hudBorder),
     border = tileicon.forRecord(display, "border", look.hudBorder),
   }
-  local edged = look.outline and style.outlineFont(look.fonts.small) == nil
+  local edged = look.outline and draw.outlineFont(layer, look.fonts.small) == nil
   for id, setting in pairs(display.labels) do
     local copied
-    out[id], copied = labelStyle(id, setting, display.size, look)
+    out[id], copied = labelStyle(layer, id, setting, display.size, look)
     edged = edged or copied
   end
   return out, edged
 end
 
--- styles, the cooldowntile.styles of a bar showing display in look, with the background, border and labels art, a
--- src/settings/tileicon record, has of its own, and whether one of those labels needs copies for its outline.
-function cooldowntile.ownStyles(styles, art, display, look)
+-- styles, the cooldowntile.styles of a bar on layer showing display in look, with the background, border and labels
+-- art, a src/settings/tileicon record, has of its own, and whether one of those labels needs copies for its outline.
+function cooldowntile.ownStyles(layer, styles, art, display, look)
   local out, edged = util.copy(styles), false
   out.background = art.background or out.background
   out.border = art.border or out.border
   for id, setting in pairs(display.labels) do
     local own, copied = tileicon.label(art, id, setting), false
     if own ~= setting then
-      out[id], copied = labelStyle(id, own, display.size, look)
+      out[id], copied = labelStyle(layer, id, own, display.size, look)
     end
     edged = edged or copied
   end
@@ -226,32 +227,33 @@ local function placeOver(parts)
   end
 end
 
--- Moves piece over the part from a to b of side, 1 to 4 clockwise from the top, of parts' queued border band,
+-- Moves piece over the pixels from a to b of side, 1 to 4 clockwise from the top, of parts' queued border band,
 -- measured from the corner the side starts at.
 local function placePiece(piece, parts, side, a, b)
-  local x, y = parts.left, parts.top
-  local far = parts.side - BAND
-  local long = b - a + BAND
+  local x, y, pixel = parts.left, parts.top, draw.px(piece, 1)
+  local band = BAND * pixel
+  local far, long = parts.side - band, (b - a) * pixel + band
+  a, b = a * pixel, b * pixel
   set(piece, "hidden", false)
   if side == 1 then
     pos(piece, x + a, y)
-    draw.size(piece, long, BAND)
+    draw.size(piece, long, band)
   elseif side == 2 then
     pos(piece, x + far, y + a)
-    draw.size(piece, BAND, long)
+    draw.size(piece, band, long)
   elseif side == 3 then
     pos(piece, x + far - b, y + far)
-    draw.size(piece, long, BAND)
+    draw.size(piece, long, band)
   else
     pos(piece, x, y + far - b)
-    draw.size(piece, BAND, long)
+    draw.size(piece, band, long)
   end
 end
 
 -- Moves pieces, three at most, over share of a tile's band from phase of the way round it, clockwise from the top
 -- left corner, split across the sides it spans, and hides the pieces it needs none of.
 local function runSegment(parts, pieces, phase, share)
-  local run = parts.side - BAND
+  local run = draw.pixels(parts.layer, parts.side) - BAND
   local around = run * 4
   local from = math.floor(around * phase)
   local left = math.floor(around * share)
@@ -329,16 +331,16 @@ end
 
 -- Draws the padlock of an ability the player has not unlocked in the corner of a tile's icon, or takes it off.
 local function showLock(parts, locked)
-  if parts.lock ~= nil and not (locked and parts.lock.side == parts.side) then
-    draw.drop(parts.lock.canvas)
+  if parts.lock ~= nil and not locked then
+    draw.drop(parts.lock)
     parts.lock = nil
   end
   if locked then
-    if parts.lock == nil then
-      local canvas, x, y = paint.padlock(parts.layer, 0, 0, parts.side)
-      parts.lock = { canvas = canvas, x = x, y = y, side = parts.side }
+    parts.lock = parts.lock or draw.new(ui.Canvas, parts.layer)
+    if draw.stale(parts.lock, parts.side) then
+      parts.lockX, parts.lockY = paint.padlock(parts.lock, parts.side)
     end
-    pos(parts.lock.canvas, parts.left + parts.lock.x, parts.top + parts.lock.y)
+    pos(parts.lock, parts.left + parts.lockX, parts.top + parts.lockY)
   end
 end
 
@@ -383,7 +385,8 @@ function cooldowntile.showPressed(parts, keybind, rgb)
     paint.frame(canvas, 0, 0, size, size, 1, solid)
     local w = math.min(size, #keybind * KEY_CHAR + KEY_PAD)
     local place = keyed ~= nil and not keyed.outside and keyed.place or 3
-    local x, y = (size - w) * ((place - 1) % 3) // 2, (size - KEY_H) * ((place - 1) // 3) // 2
+    local x = draw.trim(canvas, (size - w) * ((place - 1) % 3) / 2)
+    local y = draw.trim(canvas, (size - KEY_H) * ((place - 1) // 3) / 2)
     paint.rect(canvas, x, y, w, KEY_H, solid)
     local dark = style.dark(rgb)
     local textRgb = dark and COLOURS.border or COLOURS.highlight

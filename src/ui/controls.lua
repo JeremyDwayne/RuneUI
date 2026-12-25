@@ -24,6 +24,15 @@ local NOTHING = {}
 -- What a list keeps at its right for its arrow.
 local ARROW_W = 30
 
+-- Has c, a game control on a layer at another scale, write its text in the size for it. At 100% it keeps the font of
+-- its stylesheet, as it does at any scale if the client refuses this one.
+local function sizeText(c)
+  if draw.scaleOf(c) ~= 1 then
+    draw.set(c, "font", draw.FONTS.body)
+  end
+  return c
+end
+
 -- Button fills: normal and hover colours, dark text for the bright ones, and an edge colour for the edged ones.
 -- plain, edged and accent suit edit mode; dark suits the options window.
 local FILLS = {
@@ -42,7 +51,8 @@ function controls.button(parent, label, x, y, w, h, fill, onClick)
   local hover = colours[2]
   local group = draw.group()
   local bg = group.add(draw.hitArea(draw.rect(parent, colours.edge or normal, x, y, w, h)), 0, 0)
-  local face = colours.edge and group.add(draw.rect(parent, normal, x + 1, y + 1, w - 2, h - 2), 1, 1) or bg
+  local pixel = draw.px(parent, 1)
+  local face = colours.edge and group.add(draw.inside(parent, normal, x, y, w, h), pixel, pixel) or bg
   local t = group.add(draw.text(parent, draw.FONTS.body, ui.AlignMode.CENTRE, x, y, w, h), 0, 0)
   draw.set(t, "content", label)
   draw.set(t, "rgb", colours.dark or colours.text or draw.COLOURS.text)
@@ -87,7 +97,7 @@ function controls.inputField(parent, x, y, w, h, maxLength, search)
   draw.pos(field, x, y)
   draw.size(field, w, h)
   field:Setup(ui.TextContentVisibilityMode.VISIBLE, ui.InputFieldFilterMode.NONE, maxLength)
-  return styled(field, search and "INPUT_SEARCHBOX_24PX" or "INPUT_DEFAULT")
+  return sizeText(styled(field, search and "INPUT_SEARCHBOX_24PX" or "INPUT_DEFAULT"))
 end
 
 -- Edits to the contents of every text field.
@@ -153,7 +163,7 @@ function controls.dropdown(parent, x, y, w, h, onPick)
   local list = draw.new(ui.List, parent)
   draw.pos(list, x, y)
   draw.size(list, w, h)
-  styled(list, "DROPDOWN_DEFAULT")
+  sizeText(styled(list, "DROPDOWN_DEFAULT"))
   draw.set(list, "dropdownMaxVisibleEntries", 8)
   -- The stylesheet draws the open list see-through, so it takes the solid background.
   pcall(solidEntries, list)
@@ -248,7 +258,7 @@ end
 
 -- The game's own button, w by h at x, y on parent, reading label. onPress runs on each press. Returns the button.
 function controls.gameButton(parent, label, x, y, w, h, onPress)
-  local button = styled(draw.new(ui.Button, parent), "BUTTON_DEFAULT")
+  local button = sizeText(styled(draw.new(ui.Button, parent), "BUTTON_DEFAULT"))
   draw.pos(button, x, y)
   draw.size(button, w, h)
   draw.set(button, "label", label)
@@ -264,8 +274,9 @@ end
 function controls.check(parent, x, y, onToggle)
   local check = styled(draw.new(ui.Check, parent), "CHECKBOX_DEFAULT")
   -- The client draws the frame a pixel inside the component.
-  draw.pos(check, x - 1, y - 1)
-  draw.size(check, controls.CHECK + 2, controls.CHECK + 2)
+  local pixel = draw.px(check, 1)
+  draw.pos(check, x - pixel, y - pixel)
+  draw.size(check, controls.CHECK + 2 * pixel, controls.CHECK + 2 * pixel)
   local shown = false
   draw.on(check, "ONBUTTONPRESSED", function(_, now)
     local ticked = now == 1 or now == true
@@ -418,7 +429,7 @@ function controls.option(parent, label, x, y, w, h, onClick, group)
 end
 
 -- Paints a row dark gold in a gold edge while chosen, and in the colour plain otherwise, with an edge of line when
--- given. edge is a rectangle of the row's whole box, under face, one 1px smaller on each side.
+-- given. edge is a rectangle of the row's whole box, under face, a draw.inside of it.
 function controls.paintChosen(edge, face, chosen, plain, line)
   draw.set(edge, "rgb", chosen and draw.WINDOW.accent or line or plain)
   draw.set(face, "rgb", chosen and draw.WINDOW.pick or plain)

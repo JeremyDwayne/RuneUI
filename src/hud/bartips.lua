@@ -6,7 +6,6 @@ local bartips = {}
 local bardefs = require("src/settings/bardefs")
 local draw = require("src/ui/draw")
 local frames = require("src/track/frames")
-local hudparts = require("src/elements/hudparts")
 local style = require("src/settings/style")
 local util = require("src/lib/util")
 
@@ -292,8 +291,7 @@ function bartips.create(deps)
       hover.clear()
       return
     end
-    local x, y = hudparts.screenPos(layer, item.x, item.y)
-    deps.tooltip.show(content, x, y, bounds.h, bounds.w)
+    deps.tooltip.show(content, layer, item.x, item.y, bounds.h, bounds.w)
   end
   hover = deps.tooltip.hover(items, show)
 

@@ -77,14 +77,10 @@ local function fightsButton(layer, onClick)
   on(hit, "ONCLICK", onClick)
   local face = draw.new(ui.Canvas, layer)
   size(face, BUTTON_W, BUTTON_H)
+  local open = false
   local button = {}
 
-  function button.place(x)
-    pos(hit, x, PAD - 1)
-    pos(face, x, PAD - 1)
-  end
-
-  function button.setOpen(open)
+  local function paintFace()
     if not draw.stale(face, open) then
       return
     end
@@ -96,7 +92,17 @@ local function fightsButton(layer, onClick)
     end
   end
 
-  button.setOpen(false)
+  function button.place(x)
+    pos(hit, x, PAD - 1)
+    pos(face, x, PAD - 1)
+    paintFace()
+  end
+
+  function button.setOpen(isOpen)
+    open = isOpen
+    paintFace()
+  end
+
   return button
 end
 
@@ -129,7 +135,7 @@ function meter.create(root, deps)
   local border = boxborder.create(layer)
   local fill = draw.rect(layer, draw.COLOURS.hudPanel, 1, 1, 0, 0)
   border.cover()
-  local line = draw.rect(layer, LINE, PAD, TOTALS_END + 3, 0, 1)
+  local line = draw.rect(layer, LINE, PAD, TOTALS_END + 3, 0, 0)
   local warnings = draw.new(ui.Canvas, layer)
   local render
   local rows = meterrows.create(layer, function()
@@ -251,7 +257,7 @@ function meter.create(root, deps)
     pos(fill, edge, edge)
     size(fill, w - 2 * edge, h - 2 * edge)
     set(line, "hidden", not listed)
-    size(line, inner, 1)
+    size(line, inner, draw.px(line, 1))
     handles.fit(w, h)
     drawWarnings(w, h, unmeasured and MISSING[model.missing] or nil, preciseY, preciseH)
     rows.show(w, h, rowsY, abilities, fit)

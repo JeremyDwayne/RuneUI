@@ -1,47 +1,63 @@
 -- What RuneUI draws on a ui.Canvas: rectangles, lines, gradients and text, and the shapes made of them, such as a
--- padlock. Colours are 0xRRGGBBAA, as draw.opaque and draw.rgba give them, but where a shape takes an rgb.
+-- padlock. Places and sizes are in the canvas's units and the thickness of an edge in pixels, as src/ui/scaling has
+-- them. Colours are 0xRRGGBBAA, as draw.opaque and draw.rgba give them, but where a shape takes an rgb.
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
+local scaling = require("src/ui/scaling")
 
 local paint = {}
 
+-- The box in canvas's pixels.
+local function pixels(canvas, x, y, w, h)
+  local left, across = scaling.span(canvas, x, w)
+  local top, down = scaling.span(canvas, y, h)
+  return left, top, across, down
+end
+
 function paint.rect(canvas, x, y, w, h, rgba)
+  x, y, w, h = pixels(canvas, x, y, w, h)
   canvas:AddRectangle(x, y, w, h, rgba)
 end
 local rect = paint.rect
 
 -- A box of face inside an edge as wide as thickness, 1 when nil.
 function paint.box(canvas, x, y, w, h, edge, face, thickness)
-  local t = thickness or 1
+  local t = draw.px(canvas, thickness or 1)
   rect(canvas, x, y, w, h, edge)
   rect(canvas, x + t, y + t, w - 2 * t, h - 2 * t, face)
 end
 
 -- A band as wide as thickness just inside the edge of a box, with nothing in its middle.
 function paint.frame(canvas, x, y, w, h, thickness, rgba)
-  local t = thickness
+  local t = draw.px(canvas, thickness)
   rect(canvas, x, y, w, t, rgba)
   rect(canvas, x, y + h - t, w, t, rgba)
   rect(canvas, x, y + t, t, h - 2 * t, rgba)
   rect(canvas, x + w - t, y + t, t, h - 2 * t, rgba)
 end
 
--- A line, or nothing where the client refuses it.
+-- A line, thickness units wide, or nothing where the client refuses it.
 function paint.line(canvas, fromX, fromY, toX, toY, thickness, rgba)
+  fromX, fromY = scaling.whole(canvas, fromX), scaling.whole(canvas, fromY)
+  toX, toY = scaling.whole(canvas, toX), scaling.whole(canvas, toY)
+  thickness = math.max(1, scaling.whole(canvas, thickness))
   pcall(canvas.AddLine, canvas, fromX, fromY, toX, toY, thickness, rgba)
 end
 
 -- A box running from one colour at its left, or its top, to another.
 function paint.across(canvas, x, y, w, h, from, to)
+  x, y, w, h = pixels(canvas, x, y, w, h)
   canvas:AddGradientH(x, y, w, h, from, to)
 end
 function paint.down(canvas, x, y, w, h, from, to)
+  x, y, w, h = pixels(canvas, x, y, w, h)
   canvas:AddGradientV(x, y, w, h, from, to)
 end
 
 -- Text by config, a draw.textConfig.
 function paint.text(canvas, x, y, w, h, text, config)
-  canvas:AddText(x, y, w, h, text, config)
+  x, y, w, h = pixels(canvas, x, y, w, h)
+  canvas:AddText(x, y, w, h, text, draw.configOn(canvas, config))
 end
 
 -- The configs of paint.edgedText by font and colour, each built once.
@@ -61,7 +77,7 @@ function paint.edgedText(canvas, x, y, w, h, text, font, rgb, edgeRgb)
   local edge = edgedConfig(font, edgeRgb)
   for dy = -1, 1, 2 do
     for dx = -1, 1, 2 do
-      paint.text(canvas, x + dx, y + dy, w, h, text, edge)
+      paint.text(canvas, x + draw.px(canvas, dx), y + draw.px(canvas, dy), w, h, text, edge)
     end
   end
   paint.text(canvas, x, y, w, h, text, edgedConfig(font, rgb))
@@ -73,19 +89,20 @@ function paint.tick(canvas, rgb)
   paint.line(canvas, 4, 8, 10, 1, 2, draw.opaque(rgb))
 end
 
--- A white padlock with a black edge, or while open a gold one with its shackle swung out to the left, on parent in the
--- bottom right corner of the icon size px wide at x, y. Returns its canvas, and its offset from the icon's corner.
-function paint.padlock(parent, x, y, size, open)
+-- Has canvas be a white padlock with a black edge, or while open a gold one with its shackle swung out to the left, for
+-- the bottom right corner of an icon size units wide. Returns how far right and down of the icon's corner it goes.
+function paint.padlock(canvas, size, open)
+  -- Its parts are worked out in pixels, so that both its sides match at every scale. unit is one of those.
+  local unit = draw.px(canvas, 1)
+  size = scaling.whole(canvas, size)
   local w = (size + 2) // 6 * 2 + 1
   local inner = w - 2
   local thick, inset, bar, body = 2, inner // 5, inner * 4 // 9, inner * 6 // 9
   local h = bar + body + 2
   -- How far left of the body an open one's shackle goes, which leaves its right side in the body's left hole.
   local swing = open and inner // 2 + 1 or 0
-  local offset, down = size - w - swing - 1, size - h - 1
-  local canvas = draw.new(ui.Canvas, parent)
-  draw.pos(canvas, x + offset, y + down)
-  draw.size(canvas, w + swing, h)
+  canvas:Clear()
+  draw.size(canvas, (w + swing) * unit, h * unit)
   -- The shackle's top and sides, then the body, each as { x, y, w, h } inside the edge.
   local parts = {
     { inset, 0, inner - 2 * inset, thick },
@@ -94,15 +111,18 @@ function paint.padlock(parent, x, y, size, open)
     { swing, bar, inner, body },
   }
   local black, rgba = draw.opaque(draw.COLOURS.border), draw.opaque(open and draw.COLOURS.gold or draw.COLOURS.text)
-  for _, part in ipairs(parts) do
-    rect(canvas, part[1], part[2], part[3] + 2, part[4] + 2, black)
+  local function add(px, py, pw, ph, fill)
+    rect(canvas, px * unit, py * unit, pw * unit, ph * unit, fill)
   end
   for _, part in ipairs(parts) do
-    rect(canvas, part[1] + 1, part[2] + 1, part[3], part[4], rgba)
+    add(part[1], part[2], part[3] + 2, part[4] + 2, black)
+  end
+  for _, part in ipairs(parts) do
+    add(part[1] + 1, part[2] + 1, part[3], part[4], rgba)
   end
   local keyW, keyH = inner // 12 * 2 + 1, body // 2
-  rect(canvas, 1 + swing + (inner - keyW) // 2, 1 + bar + (body - keyH) // 2, keyW, keyH, black)
-  return canvas, offset, down
+  add(1 + swing + (inner - keyW) // 2, 1 + bar + (body - keyH) // 2, keyW, keyH, black)
+  return (size - w - swing - 1) * unit, (size - h - 1) * unit
 end
 
 local DASH = 6
@@ -110,15 +130,16 @@ local DASH_GAP = 4
 
 -- The outline of a box in dashes as wide as thickness, inside its edges.
 function paint.dashedBox(canvas, x0, y0, w, h, thickness, rgba)
+  local t = draw.px(canvas, thickness)
   for x = 0, w - 1, DASH + DASH_GAP do
     local length = math.min(DASH, w - x)
-    rect(canvas, x0 + x, y0, length, thickness, rgba)
-    rect(canvas, x0 + x, y0 + h - thickness, length, thickness, rgba)
+    rect(canvas, x0 + x, y0, length, t, rgba)
+    rect(canvas, x0 + x, y0 + h - t, length, t, rgba)
   end
   for y = 0, h - 1, DASH + DASH_GAP do
     local length = math.min(DASH, h - y)
-    rect(canvas, x0, y0 + y, thickness, length, rgba)
-    rect(canvas, x0 + w - thickness, y0 + y, thickness, length, rgba)
+    rect(canvas, x0, y0 + y, t, length, rgba)
+    rect(canvas, x0 + w - t, y0 + y, t, length, rgba)
   end
 end
 

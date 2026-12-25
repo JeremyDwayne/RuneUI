@@ -41,19 +41,19 @@ local function fit(c, x, y, w, h)
   size(c, w, h)
 end
 
--- Lays src/game/adapter's groupButtons out as a column whose corner is at left, top on the screen: the group size, then
+-- Lays src/game/adapter's groupButtons out as a column with its corner at 0, 0: the group size, then
 -- the buttons two to a row with RuneUI's own after the last, or, folded, only Leave Group in a column one tile wide.
 -- Returns { x, y, w, h, tiles, band, logo }: tiles holds the group size's { x, y, w, h, text } and each button's { x,
 -- y, w, h, sprite, static }, band is the { x, y, w, h } across the column that the buttons' rows take, nil with no
 -- button of the game's, and logo the box of RuneUI's own, nil while folded.
-function sidebar.column(buttons, left, top, folded)
+function sidebar.column(buttons, folded)
   local across = folded and 1 or 2
   local width = folded and FOLDED_W or COLUMN_W
   local tiles = {}
-  local y = top + PAD
+  local y = PAD
   for _, b in ipairs(buttons) do
     if b.text ~= nil and not folded then
-      tiles[#tiles + 1] = { x = left + PAD, y = y, w = INNER, h = LABEL_H, text = b.text }
+      tiles[#tiles + 1] = { x = PAD, y = y, w = INNER, h = LABEL_H, text = b.text }
       y = y + LABEL_H + GAP
     end
   end
@@ -62,7 +62,7 @@ function sidebar.column(buttons, left, top, folded)
   local function slot()
     local column, row = count % across, count // across
     count = count + 1
-    return { x = left + PAD + column * (SLOT + GAP), y = y + row * (SLOT + GAP), w = SLOT, h = SLOT }
+    return { x = PAD + column * (SLOT + GAP), y = y + row * (SLOT + GAP), w = SLOT, h = SLOT }
   end
   for _, b in ipairs(buttons) do
     if b.text == nil and (b.leave or not folded) then
@@ -73,8 +73,22 @@ function sidebar.column(buttons, left, top, folded)
   end
   local logo = not folded and slot() or nil
   local h = (count + across - 1) // across * (SLOT + GAP)
-  local band = #tiles > labels and { x = left, y = y, w = width, h = h } or nil
-  return { x = left, y = top, w = width, h = y + h + PAD - top, tiles = tiles, band = band, logo = logo }
+  local band = #tiles > labels and { x = 0, y = y, w = width, h = h } or nil
+  return { x = 0, y = 0, w = width, h = y + h + PAD, tiles = tiles, band = band, logo = logo }
+end
+
+-- column, a sidebar.column on layer, with its boxes as hudparts.screenBox gives them, where the game's own buttons go.
+local function onScreen(layer, column)
+  local function placed(box)
+    return hudparts.screenBox(layer, box.x, box.y, box.w, box.h)
+  end
+  local out = placed(column)
+  out.band, out.tiles = column.band and placed(column.band), {}
+  for i, tile in ipairs(column.tiles) do
+    out.tiles[i] = placed(tile)
+    out.tiles[i].static = tile.static
+  end
+  return out
 end
 
 -- What the party frames do with the game's group window, from state: { on, collapsed, map, frame, open, members,
@@ -160,10 +174,9 @@ function sidebar.create(root, deps)
   -- Draws the tab's arrow, pointing left to fold the column and right to unfold it. A label cannot, as one
   -- reading "<" draws nothing.
   local function pointArrow(folded)
-    if p.arrowFolded == folded then
+    if not draw.stale(p.arrow, folded) then
       return
     end
-    p.arrowFolded = folded
     p.arrow:Clear()
     local rgba = draw.opaque(COLOURS.text)
     for i = 0, ARROW - 1 do
@@ -193,9 +206,9 @@ function sidebar.create(root, deps)
     return t
   end
 
-  -- Draws model, a column tile, on t. left and top are the layer's place on the screen.
-  local function showTile(t, model, left, top)
-    local x, y = model.x - left, model.y - top
+  -- Draws model, a column tile, on t.
+  local function showTile(t, model)
+    local x, y = model.x, model.y
     t.static = model.static
     set(t.face, "hidden", model.text ~= nil)
     fit(t.face, x, y, model.w, model.h)
@@ -266,9 +279,8 @@ function sidebar.create(root, deps)
       return nil, false
     end
     p = p or build()
-    local left, top = hudparts.screenPos(layer, 0, 0)
     local folded = state.collapsed
-    local column = buttons and sidebar.column(buttons, left, top, folded) or nil
+    local column = buttons and sidebar.column(buttons, folded) or nil
     if column ~= nil and #column.tiles == 0 then
       column = nil
     end
@@ -289,11 +301,11 @@ function sidebar.create(root, deps)
     local logo = column and column.logo
     p.logo.group.set("hidden", logo == nil)
     if logo then
-      p.logo.group.place(logo.x - left, logo.y - top)
+      p.logo.group.place(logo.x, logo.y)
     end
     local tiles = column and column.tiles or NO_TILES
     for i, model in ipairs(tiles) do
-      showTile(tile(i), model, left, top)
+      showTile(tile(i), model)
     end
     for i = #tiles + 1, #p.tiles do
       hideTile(p.tiles[i])
@@ -302,7 +314,7 @@ function sidebar.create(root, deps)
     if over ~= nil then
       deps.pointed(over.static)
     end
-    return column, moved
+    return column and onScreen(layer, column), moved
   end
 
   return s

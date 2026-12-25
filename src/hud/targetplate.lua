@@ -91,7 +91,7 @@ function targetplate.create(root, deps)
   function p.debuffs(models, timers)
     shape.background, shape.border, shape.iconBar = timers.background, timers.border, timers.iconBar
     shape.alertBorder, shape.alertFlash = timers.alertBorder, timers.alertFlash
-    gap = ICON_GAP + icontile.reach(timerbars.tile(timers, "border", true), spot.size, true)
+    gap = ICON_GAP + icontile.reach(layer, timerbars.tile(timers, "border", true), spot.size, true)
     icons.update(live and models or NONE, shape)
   end
 

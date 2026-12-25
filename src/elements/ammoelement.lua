@@ -72,7 +72,7 @@ function ammoelement.blocks(layer)
       return
     end
     canvas:Clear()
-    for i, span in ipairs(hudparts.blockSpans(model.max, w)) do
+    for i, span in ipairs(hudparts.blockSpans(canvas, model.max, w)) do
       local inner = i <= model.count and rgb or draw.COLOURS.emptyBlock
       paint.box(canvas, span.x, 0, span.w, BLOCKS_H, draw.opaque(draw.COLOURS.border), draw.rgba(inner))
     end

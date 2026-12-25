@@ -24,10 +24,10 @@ local ARROW = 16
 local END = 5
 local ARROW_STEP = 32
 local MIN_THUMB = 24
--- Pixels a turn of the wheel scrolls per unit of the delta it reports.
+-- How far a turn of the wheel scrolls per unit of the delta it reports.
 local WHEEL_STEP = 48
 
--- The pixels to scroll down for a wheel turn's delta.
+-- How far to scroll down for a wheel turn's delta.
 function scrollbar.turned(delta)
   return math.floor(delta * WHEEL_STEP + 0.5)
 end
@@ -39,7 +39,7 @@ local function sprite(parent, name, x, y, w, h, tiling)
   draw.size(c, w, h)
   set(c, "sprite", id.Sprite[name])
   if tiling then
-    set(c, "isTiling", true)
+    draw.tile(c)
   end
   return c
 end

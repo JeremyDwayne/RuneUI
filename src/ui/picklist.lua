@@ -33,7 +33,7 @@ end
 -- Returns show(name).
 function picklist.box(parent, x, y, w, h, onClick)
   local edge = draw.hitArea(draw.rect(parent, W.bronze, x, y, w, h))
-  draw.rect(parent, W.border, x + 1, y + 1, w - 2, h - 2)
+  draw.inside(parent, W.border, x, y, w, h)
   local labelW = w - marks.SIZE - 20
   local label = draw.windowText(parent, draw.FONTS.body, LEFT, x + controls.ROW_PAD, y, labelW, h)
   marks.draw(parent, "down", x + w - marks.SIZE - 6, y + (h - marks.SIZE) // 2, W.accent)
@@ -68,7 +68,7 @@ function picklist.create(parent, closed)
   local function build(row, w)
     row.w = w
     row.bg = draw.hitArea(draw.rect(row.layer, W.panel, 0, 0, w, ROW))
-    row.face = draw.rect(row.layer, W.panel, 1, 1, w - 2, ROW - 2)
+    row.face = draw.inside(row.layer, W.panel, 0, 0, w, ROW)
     row.tile = draw.rect(row.layer, W.panel, PAD, (ROW - ICON) // 2, ICON, ICON)
     row.icon = draw.new(ui.Sprite, row.layer)
     draw.pos(row.icon, PAD, (ROW - ICON) // 2)

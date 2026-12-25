@@ -11,9 +11,19 @@ local set = draw.set
 local rect = draw.rect
 local COLOURS = draw.COLOURS
 
--- Screen position of a point inside a layer of the HUD's.
+-- Screen position, in the client's pixels, of a point inside a layer of the HUD's.
 function hudparts.screenPos(layer, x, y)
-  return layer.x + x, layer.y + y
+  return layer.x + draw.pixels(layer, x), layer.y + draw.pixels(layer, y)
+end
+
+-- The screen box, in the client's pixels, of a box inside a layer of the HUD's, as { x, y, w, h }: into, filled again,
+-- when given.
+function hudparts.screenBox(layer, x, y, w, h, into)
+  into = into or {}
+  into.x, into.y = hudparts.screenPos(layer, x, y)
+  local right, foot = hudparts.screenPos(layer, x + w, y + h)
+  into.w, into.h = right - into.x, foot - into.y
+  return into
 end
 
 local function setSprite(c, image)
@@ -76,7 +86,7 @@ hudparts.DEFAULT_LOOK = style.look(savedappearance.defaults(), nil)
 -- rgb overrides the look's text colour. Every write skips an unchanged value.
 function hudparts.styleFont(label, font, look, dark, rgb, outlined)
   outlined = outlined or look.outline
-  local native = outlined and not dark and style.outlineFont(font)
+  local native = outlined and not dark and draw.outlineFont(label, font)
   set(label, "font", id.Font[native or font])
   local colour = rgb or look.text
   if dark then
@@ -154,24 +164,29 @@ function hudparts.darkText(parts, fill, left, right)
   return (fill > left and parts.bright or fill <= left and parts.open) == true
 end
 
--- Left edges and widths of count blocks spread evenly across width with 2px gaps, using every pixel.
-function hudparts.blockSpans(count, width)
-  local spans = {}
+-- The space between two blocks of a row.
+local BLOCK_GAP = 2
+
+-- Left edges and widths of count blocks spread evenly across width on canvas, using every pixel.
+function hudparts.blockSpans(canvas, count, width)
+  local spans, pixel = {}, draw.px(canvas, 1)
+  local gap = draw.pixels(canvas, BLOCK_GAP)
+  local wide = draw.pixels(canvas, width) + gap
   for i = 1, count do
-    local left = math.floor((i - 1) * (width + 2) / count)
-    local right = math.floor(i * (width + 2) / count) - 2
-    spans[i] = { x = left, w = right - left }
+    local left = math.floor((i - 1) * wide / count)
+    local right = math.floor(i * wide / count) - gap
+    spans[i] = { x = left * pixel, w = (right - left) * pixel }
   end
   return spans
 end
 
--- Bar marks are faint 1px lines across a bar: dark where the fill has passed them, light ahead of it.
+-- Bar marks are faint lines across a bar, a pixel wide: dark where the fill has passed them, light ahead of it.
 local MARK_DARK_ALPHA = 0.4
 local MARK_LIGHT_ALPHA = 0.3
 
 -- A bar mark at x, y as tall as height.
 function hudparts.barMark(layer, x, y, height)
-  local mark = rect(layer, COLOURS.highlight, x, y, 1, height)
+  local mark = rect(layer, COLOURS.highlight, x, y, draw.px(layer, 1), height)
   set(mark, "alpha", MARK_LIGHT_ALPHA)
   return mark
 end

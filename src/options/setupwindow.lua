@@ -60,7 +60,7 @@ end
 
 -- A row w by h at x, y, shaded inside a thin edge. Returns its edge and its face.
 local function row(parent, x, y, w, h)
-  return draw.rect(parent, COLOURS.line, x, y, w, h), draw.rect(parent, COLOURS.row, x + 1, y + 1, w - 2, h - 2)
+  return draw.rect(parent, COLOURS.line, x, y, w, h), draw.inside(parent, COLOURS.row, x, y, w, h)
 end
 
 -- A choice w wide at x, y: a radio button, its name, and a note or nil. onPick runs on a click anywhere on it. Returns

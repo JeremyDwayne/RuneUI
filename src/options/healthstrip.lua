@@ -152,8 +152,9 @@ function healthstrip.create(parent, x, y, setting, open, hold, rechoose)
   local function paintStrip(part, marks, stops, top)
     local canvas = canvases[part]
     canvas:Clear()
-    paint.rect(canvas, REACH - 1, 0, W + 2, STRIP_H, draw.opaque(COLOURS.mutedText))
-    paint.blend(canvas, REACH, 1, W, STRIP_H - 2, stops)
+    local edge = draw.px(canvas, 1)
+    paint.rect(canvas, REACH - edge, 0, W + 2 * edge, STRIP_H, draw.opaque(COLOURS.mutedText))
+    paint.blend(canvas, REACH, edge, W, STRIP_H - 2 * edge, stops)
     local order, taken = { top }, {}
     for i = 1, #marks do
       if i ~= top then
