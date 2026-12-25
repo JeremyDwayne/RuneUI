@@ -1,0 +1,22 @@
+---
+title: Window skins
+description: Give the game's windows your own frame colour, background colour and opacity.
+group: Game interface
+order: 2
+---
+
+Window skins recolour the game's own windows, such as your backpack, chat and minimap.
+
+| Setting | What it does |
+| --- | --- |
+| Frame colour, Frame brightness | The colour along a window's edges. At 100% it is exactly the colour you picked. |
+| Background colour, Background brightness | The colour behind a window's content. |
+| Background opacity | How much of the game shows through. |
+
+Pick **Combat style** as a colour and your windows change as you swap weapon.
+
+## Give one window its own opacity
+
+Press **Add window** and pick it from the list, which puts the windows you have open first. Then set its **Background opacity**. Every other window keeps following **All windows**.
+
+Untick **Window skins** in the list at the left and the game's own colours come back.

@@ -66,6 +66,19 @@ The plugin runs inside the game's frame, so its cost is the player's frame rate.
 - Write through the primitives that skip unchanged values. A tick where nothing changed makes no writes, and the view specs assert it.
 - Animate only a game state with an end, such as the global cooldown, a queued ability or the light round a running buff, and stop when it ends. Nothing moves at rest.
 
+## Website
+
+[runeui.com](https://runeui.com) is in `site`, built with [Astro](https://astro.build) and pnpm. Its guide is one Markdown page for each page of the options, in `site/src/content/guide`: a pull request that changes how a part is set up changes its page too. The changelog page and the front page's list of changes come from `CHANGELOG.md`.
+
+```sh
+cd site
+pnpm install
+pnpm dev
+pnpm check && pnpm test && pnpm build
+```
+
+Cloudflare builds and publishes it when `site`, `CHANGELOG.md` or `plugin.json` changes on main.
+
 ## Release
 
 The submission zip holds only what the client loads: `main.lua` and `plugin.json` at its top level, `src/` and `resources/`. Docs, licence and branding stay in the repository, and what players need goes on the mod.io listing. `tools/build-zip.sh` builds the zip from a git ref and fails if anything else gets in; CI runs it on every pull request and push to main.

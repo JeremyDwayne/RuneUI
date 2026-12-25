@@ -1,0 +1,62 @@
+---
+import { render } from "astro:content";
+import { GROUPS } from "../../content.config";
+import Base from "../../layouts/Base.astro";
+import { guidePages, hrefOf, slugOf } from "../../lib/guide";
+import { SIZES } from "../../sim/pictures";
+
+export async function getStaticPaths() {
+  const pages = await guidePages();
+  return pages.map((page, i) => ({ params: { slug: slugOf(page.id) }, props: { page, pages, next: pages[i + 1] } }));
+}
+
+const { page, pages, next } = Astro.props;
+const { title, description, picture } = page.data;
+const { Content } = await render(page);
+---
+
+<Base title={`${title} - RuneUI guide`} description={description}>
+  <div class="wrap grid gap-x-16 gap-y-12 pt-6 pb-20 lg:grid-cols-[210px_minmax(0,1fr)]">
+    <article class="guide min-w-0 max-w-[820px] lg:order-2">
+      <a href="#pages" class="mb-4 inline-block py-2 font-bold underline decoration-teal underline-offset-4 lg:hidden">All guide pages</a>
+      <h1 class="text-[clamp(38px,5vw,52px)] leading-none">{title}</h1>
+      <p class="mt-4 text-lg">{description}</p>
+      {picture && (
+        <canvas
+          data-picture={picture}
+          role="img"
+          aria-label={`${title} as RuneUI draws them`}
+          class="my-8 max-w-full"
+          style={{ width: `${SIZES[picture].w * 1.4}px`, aspectRatio: `${SIZES[picture].w} / ${SIZES[picture].h}` }}
+        />
+      )}
+      <Content />
+      {next && (
+        <p class="mt-12 border-t border-line pt-5">Next: <a href={hrefOf(next.id)} class="font-bold">{next.data.title}</a></p>
+      )}
+    </article>
+    <nav id="pages" aria-label="Guide" class="lg:sticky lg:top-6 lg:self-start">
+      {GROUPS.map((group) => (
+        <h2 class="pt-4 pb-1 font-sans text-base first:pt-0">{group}</h2>
+        <ul class="-ml-3">
+          {pages.filter(({ data }) => data.group === group).map(({ id, data }) => (
+            <li>
+              <a
+                href={hrefOf(id)}
+                aria-current={id === page.id ? "page" : undefined}
+                class="block px-3 py-1.5 aria-[current=page]:bg-teal aria-[current=page]:font-bold aria-[current=page]:text-dark max-lg:py-2.5"
+              >
+                {data.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      ))}
+    </nav>
+  </div>
+</Base>
+
+<script>
+  import { drawPictures } from "../../sim/pictures";
+  void drawPictures(document.querySelectorAll<HTMLCanvasElement>("canvas[data-picture]"));
+</script>

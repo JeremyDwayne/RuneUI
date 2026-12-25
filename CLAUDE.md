@@ -17,7 +17,7 @@ Every pull request can go live the day it merges. Jagex's moderators read all of
 - Its whole diff has had a review for bugs, frame cost and the moderation rules below, and what that confirmed is fixed.
 - Everything visible has been seen in the game after `prl runeui`. Specs prove logic and write counts, not what the client draws. An agent cannot do this, so list the open checks in the pull request and leave it unmerged until the owner ticks them.
 - Settings saved by the last release and by main load as they did, unless the change says otherwise. A change to what is saved takes one numbered step in `src/settings/savedupgrade`, with a spec. Settle the format before merging, since each merged one needs a step of its own.
-- `CHANGELOG.md` says what changed for players, and what a moderator would ask about. The README changes only when a feature in its list does, and stays under 600 words.
+- `CHANGELOG.md` says what changed for players, and what a moderator would ask about. The README changes only when a feature in its list does, and stays under 600 words. The guide page in `site/src/content/guide` matches what a player now sees and sets.
 - Nothing is left over: no dead code, copied blocks, debug logs, unused settings or half a feature.
 
 ## Moderation rules

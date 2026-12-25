@@ -1,0 +1,165 @@
+---
+import Simulator from "../components/Simulator.astro";
+import Install from "../components/Install.astro";
+import Base from "../layouts/Base.astro";
+import { firstSentence, headlines } from "../lib/changelog";
+import { DISCORD, GITHUB, PLUGIN_API, PLUGIN_DISCORD } from "../lib/links";
+import { VERSIONS } from "../lib/versions";
+import { SIZES, type Picture } from "../sim/pictures";
+
+const features: { picture: Picture | "window"; width: number; title: string; text: string }[] = [
+  {
+    picture: "cooldowns",
+    width: 376,
+    title: "Cooldowns that follow your weapon",
+    text: "Swap to a bow and the bars swap with you. Each ability appears once you have unlocked it, with its keybind.",
+  },
+  {
+    picture: "upkeep",
+    width: 252,
+    title: "A warning before your overload runs out",
+    text: "The buffs you choose to keep up flash as they end, and leave a dashed icon when they are gone.",
+  },
+  {
+    picture: "nameplate",
+    width: 304,
+    title: "Debuff timers on the target",
+    text: "A nameplate over your target shows its health and the seconds left on Bloat, Haunted and Vulnerability.",
+  },
+  { picture: "party", width: 143, title: "Party frames, duo to raid", text: "Give anyone a role tag, such as BT or Bomb. Only you see them." },
+  {
+    picture: "meter",
+    width: 240,
+    title: "A damage meter with a history",
+    text: "See your damage per minute or per second and how often you used each ability, for this fight and your last 50 bosses.",
+  },
+  {
+    picture: "window",
+    width: 300,
+    title: "Game windows in your colours",
+    text: "Recolour the frames and backgrounds of the game's windows, and fade the action bars you never look at.",
+  },
+];
+const presets = [
+  { name: "Essentials", text: "Your frame, your target, adrenaline and your main abilities." },
+  { name: "Leveling", text: "Essentials plus buffs, debuffs, defensives, movement and party frames." },
+  { name: "Endgame", text: "Leveling plus the damage meter, nameplates and an overload reminder." },
+  { name: "Skilling", text: "Nameplates and a familiar reminder, with no combat parts." },
+];
+const links = [
+  { name: "RuneUI Discord", href: DISCORD, text: "Get help, report a bug, or swap profiles." },
+  { name: "RuneUI on GitHub", href: GITHUB, text: "Every release and all of the code, MIT licensed." },
+  { name: "RuneScape Plugin Discord", href: PLUGIN_DISCORD, text: "Jagex's server for plugin players and makers." },
+  { name: "Plugin API docs", href: PLUGIN_API, text: "Jagex's Lua reference, for building your own." },
+];
+// Bullets that open with a short name read as headlines on their own.
+const newest = VERSIONS[0]!;
+const news = headlines(newest.sections[0]!);
+---
+
+<Base
+  title="RuneUI: combat HUD and UI plugin for RuneScape 3"
+  description="A RuneScape 3 plugin that puts your lifepoints, adrenaline, cooldowns, buffs and target in one block under your character. Try it in your browser."
+>
+  <header class="wrap flex flex-col gap-6 pt-2">
+    <div class="grid items-end gap-x-16 gap-y-6 lg:grid-cols-2">
+      <h1 class="text-[clamp(40px,5vw,72px)] leading-none tracking-[-0.01em]">Your whole fight in one place</h1>
+      <div class="flex flex-col items-start gap-4">
+        <p class="text-lg">
+          RuneUI is a RuneScape 3 plugin that puts your lifepoints, adrenaline, cooldowns, buffs and target in one block under your character. Move,
+          resize, restyle or turn off every part.
+        </p>
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <a href="#install" class="cut bg-teal px-7 py-4 text-lg font-bold text-dark hover:bg-white hover:text-dark">Install RuneUI</a>
+          <span>For the RuneScape beta client.<br />Live game release planned for January.</span>
+        </div>
+      </div>
+    </div>
+    <Simulator />
+  </header>
+
+  <section aria-label="Features" class="wrap grid gap-x-10 gap-y-12 py-[clamp(40px,5vw,72px)] sm:grid-cols-2 lg:grid-cols-3">
+    {features.map(({ picture, width, title, text }) => (
+      <div class="row-span-3 grid grid-rows-subgrid gap-y-3.5 border-t border-line pt-5">
+        <div class="flex items-end">
+          {picture === "window" ? (
+            <div aria-hidden="true" class="w-full border-2 border-[#2f6fb0] bg-[#0d1722] text-[13px] leading-[1.7] outline-1 outline-black" style={{ maxWidth: `${width}px` }}>
+              <div class="flex gap-4 border-b border-[#2f6fb0] bg-[#16304d] px-3 py-1 font-bold">
+                <span class="text-white">All</span>
+                <span>Clan</span>
+                <span>Group</span>
+              </div>
+              <p class="px-3 py-2 text-white">
+                <span class="text-[#9fd0ff]">Mirelle:</span> bank after this one?<br />
+                <span class="text-[#9fd0ff]">Brunt:</span> one more, I'm on bomb<br />
+                <span class="text-[#ffd24a]">Your overload is about to run out.</span><br />
+                <span class="text-[#9fd0ff]">Tamsin:</span> pulling in 3
+              </p>
+            </div>
+          ) : (
+            <canvas data-picture={picture} aria-hidden="true" class="max-w-full" style={{ width: `${width}px`, aspectRatio: `${SIZES[picture].w} / ${SIZES[picture].h}` }} />
+          )}
+        </div>
+        <h2 class="text-2xl">{title}</h2>
+        <p class="text-soft">{text}</p>
+      </div>
+    ))}
+  </section>
+
+  <section class="bg-band">
+    <div class="wrap flex flex-col gap-8 py-[clamp(40px,5vw,72px)]">
+      <h2 class="text-[40px]">Start from one of four setups</h2>
+      <div class="grid gap-x-8 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
+        {presets.map(({ name, text }) => (
+          <div class="border-t-3 border-teal pt-3.5">
+            <h3 class="mb-1.5 text-2xl">{name}</h3>
+            <p class="text-soft">{text}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap grid gap-x-18 gap-y-14 py-[clamp(40px,5vw,72px)] lg:grid-cols-2">
+    <div id="install" class="flex min-w-0 flex-col gap-6">
+      <h2 class="text-[40px]">Install</h2>
+      <Install />
+    </div>
+    <div class="flex min-w-0 flex-col gap-6">
+      <h2 class="text-[40px]">{newest.released ? "New" : "Coming"} in {newest.version}</h2>
+      <ul>
+        {news.map(({ id, title, body }) => (
+          <li class="border-t border-line py-3.5">
+            <a href={`/changelog/#${id}`} class="font-bold underline decoration-teal underline-offset-4">{title}</a>{" "}
+            <span class="text-soft">{firstSentence(body)}</span>
+          </li>
+        ))}
+      </ul>
+      <a href="/changelog/" class="font-bold underline underline-offset-4">Read the full changelog</a>
+    </div>
+  </section>
+
+  <section class="bg-teal text-dark">
+    <div class="wrap grid items-center gap-x-16 gap-y-5 py-11 lg:grid-cols-2">
+      <h2 class="text-[40px]">It never plays for you</h2>
+      <p class="text-lg font-medium">
+        RuneUI shows what the game already tells you. It sends no input to the game and nothing off your computer. Turn a part off and the game's own
+        interface comes back.
+      </p>
+    </div>
+  </section>
+
+  <section aria-label="Links" class="wrap grid gap-x-8 py-[clamp(40px,5vw,72px)] sm:grid-cols-2 lg:grid-cols-4">
+    {links.map(({ name, href, text }) => (
+      <div class="border-t border-line py-4">
+        <a href={href} class="text-lg font-bold underline decoration-teal underline-offset-4">{name}</a>
+        <p class="mt-1.5 text-soft">{text}</p>
+      </div>
+    ))}
+  </section>
+</Base>
+
+<script>
+  import { drawPictures } from "../sim/pictures";
+  void drawPictures(document.querySelectorAll<HTMLCanvasElement>("canvas[data-picture]"));
+</script>

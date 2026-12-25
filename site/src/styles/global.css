@@ -1,0 +1,72 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/outfit";
+
+@theme {
+  --color-*: initial;
+  --color-ground: #0e0c09;
+  --color-band: #17140f;
+  --color-well: #1d1914;
+  --color-line: #39332a;
+  --color-ink: #f5f3ef;
+  --color-soft: #cfcac1;
+  --color-teal: #05d1a0;
+  --color-dark: #0b0a08;
+  --color-white: #fff;
+  --font-sans: "Inter Variable", Arial, sans-serif;
+  --font-head: "Outfit Variable", "Trebuchet MS", sans-serif;
+}
+
+@layer base {
+  html {
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-size: 17px;
+    scroll-padding-top: 1rem;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-head);
+    font-weight: 700;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  a:hover {
+    color: var(--color-teal);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-white);
+    outline-offset: 3px;
+  }
+}
+
+/** The page's width and side margins. */
+@utility wrap {
+  margin-inline: auto;
+  max-width: 1344px;
+  padding-inline: clamp(16px, 3.4vw, 48px);
+}
+
+/** The brand's cut corners. */
+@utility cut {
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+
+/** A guide page's text, which comes from Markdown and so carries no classes. */
+@layer components {
+  .guide {
+    & h2 { margin-top: 2.5rem; font-size: 1.75rem; }
+    & h2 ~ :is(p, ul, ol, pre, table), & > p ~ :is(p, ul, ol, pre, table) { margin-top: 1rem; }
+    & :is(p, li) a { text-decoration: underline; text-decoration-color: var(--color-teal); text-underline-offset: 4px; }
+    & ol { list-style: decimal; padding-left: 1.5rem; }
+    & ul { list-style: square; padding-left: 1.25rem; }
+    & li { margin-top: 0.5rem; }
+    & li::marker { color: var(--color-teal); font-weight: 700; }
+    & code { background: var(--color-well); padding: 0.15em 0.35em; font-size: 0.9em; overflow-wrap: anywhere; }
+    & pre { overflow-x: auto; background: var(--color-well) !important; padding: 0.75rem 1rem; }
+    & pre code { padding: 0; }
+    & table { width: 100%; border-collapse: collapse; }
+    & :is(th, td) { border-top: 1px solid var(--color-line); padding: 0.6rem 1.5rem 0.6rem 0; text-align: left; vertical-align: top; }
+    & th { border-top: 0; font-weight: 700; }
+    & td:first-child { width: 34%; font-weight: 600; }
+  }
+}
