@@ -70,7 +70,6 @@ function rowpopups.create(parent, w, h, saved, toggled)
     if stale and gearForm ~= nil then
       build()
     end
-    colour.frame()
   end
 
   -- Closes the one on top. Returns whether one was open.

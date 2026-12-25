@@ -121,4 +121,33 @@ describe("keypress.tracker", function()
     press.step(keypress.DELAY)
     assert.are.equal("E", press.shown())
   end)
+
+  it("holds back the first key after a message and none of those that follow it fast", function()
+    local press = tracker()
+    press.down(GameKey.ENTER)
+    local lit = {}
+    for i, key in ipairs({ GameKey.Q, GameKey.E, GameKey.F5 }) do
+      press.down(key)
+      press.up(key)
+      press.step(0.07)
+      lit[i] = press.shown() or false
+    end
+    assert.are.same({ false, "E", "F5" }, lit)
+  end)
+
+  it("still waits for a letter typed after an Enter that came just after an ability's key", function()
+    local press, _, chat = tracker()
+    press.down(GameKey.Q)
+    press.up(GameKey.Q)
+    press.step(0.09)
+    press.down(GameKey.ENTER)
+    press.step(0.5)
+    press.down(GameKey.E)
+    press.step(0.08)
+    assert.is_nil(press.shown())
+    chat.length = 1
+    press.step(0.02)
+    press.step(1)
+    assert.is_nil(press.shown())
+  end)
 end)

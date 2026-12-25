@@ -1,5 +1,6 @@
 local fake = require("spec/support/fake_ui")
 local boxborder = require("src/elements/boxborder")
+local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local samples = require("spec/support/samples")
 local tileborder = require("src/settings/tileborder")
@@ -74,6 +75,12 @@ describe("boxborder", function()
       "rrrrrrrrr",
       "rrrrrrrrr",
     }, pixels(shown(layer)))
+    -- The black under it stays inside the corners a rounded one cuts.
+    local black = border.parts[1]
+    assert.are.same({ 1, 1, 7, 6 }, { black.x, black.y, black.width, black.height })
+    -- None is under a see-through line, which would show it in two tones.
+    border.place(0, 0, 20, 20, tileborder.new(colour.with(RED, 50), 4, false))
+    assert.are.same({ 4, 4, 12, 12 }, { black.x, black.y, black.width, black.height })
     assert.are.equal(3, border.place(0, 0, 12, 12, tileborder.new(RED, 2, false, true)))
     assert.are.same({ "..########..", ".##rrrrrr##.", "##rrrrrrrr##", "#rr......rr#" }, {
       table.unpack(pixels(shown(layer)), 1, 4),
@@ -87,6 +94,7 @@ describe("boxborder", function()
   end)
 
   it("draws a square line round a box under 8 px, and none with no width, nor the black under it", function()
+    assert.are.equal(2, border.place(0, 0, 20, 8, ROUNDED))
     assert.are.equal(1, border.place(0, 0, 20, 7, ROUNDED))
     assert.are.equal(("#"):rep(20), pixels(shown(layer))[1])
     assert.are.equal(1, border.place(0, 0, 20, 20, tileborder.new(RED, 0, false, true)))

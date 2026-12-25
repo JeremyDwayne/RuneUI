@@ -272,6 +272,7 @@ describe("templates", function()
       "castBar",
       "playerDebuffs",
       "targetDebuffs",
+      "targetPlate",
       "meter",
     }, off)
     local look = s.appearance()

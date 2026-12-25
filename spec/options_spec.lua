@@ -5,6 +5,7 @@ local grab = require("src/ui/grab")
 local ribbon = require("src/options/ribbon")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
+local tileborder = require("src/settings/tileborder")
 
 -- Options that note what they tell main.lua, over changes to what it gives them, and those notes.
 local function told(changes)
@@ -112,6 +113,46 @@ describe("options", function()
     assert.are.equal(y + 28, rig.row("Default").y)
     rig.escape()
     assert.are.equal(y, rig.row("Default").y)
+  end)
+
+  it("keeps an open colour popup's rows to those its colour has, as the game's own border has none", function()
+    local r = rig.create()
+    r.window.open("frames")
+    rig.click("Border")
+    local shown = {}
+    for i, choice in ipairs({ "Game frame", "White" }) do
+      fake.hook(samples.chip(choice), "ONCLICK", 1, 1)
+      rig.frame()
+      shown[i] = rig.shows("Border size", "Corners")
+    end
+    assert.are.same({ false, true }, shown)
+  end)
+
+  it("writes a border's size in its popup as it draws, in a frame with no room for all of it", function()
+    local r = rig.create()
+    r.saved.setAppearance("playerHeight", 30)
+    r.saved.setAppearance("playerBorder", tileborder.new(0xffffff, 8, false, true))
+    r.window.open("frames")
+    rig.click("Border")
+    local function size()
+      return samples.onRow("Border size", function(c)
+        return tonumber(c.content) ~= nil
+      end)[1].content
+    end
+    local read = { size() }
+    for i, sign in ipairs({ "-", "+", "+" }) do
+      fake.hook(
+        samples.onRow("Border size", function(c)
+          return c.label == sign
+        end)[1],
+        "ONBUTTONPRESSED",
+        0,
+        1
+      )
+      rig.frame()
+      read[i + 1] = size()
+    end
+    assert.are.same({ "6", "5", "6", "6" }, read)
   end)
 
   it("marks the box of a colour while its popup is open", function()

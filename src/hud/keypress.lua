@@ -60,8 +60,9 @@ function keypress.tracker(typedLength)
   local keysDown = {}
   local age = 0
   local length = typedLength()
-  -- Whether the next press is likely typed too, as after one that was and after Enter, which opens the chat line.
-  local typing = false
+  -- Whether a press is likely typed too, as after one that was and after Enter, which opens the chat line, and how long
+  -- typedLength has stayed the same since the first press after that, nil before one.
+  local typing, unchanged = false, nil
   -- Seconds left to watch typedLength after the last press.
   local watching = 0
   local tracker = {}
@@ -72,7 +73,9 @@ function keypress.tracker(typedLength)
     end
     watching = TYPING
     keysDown[gameKey] = true
-    typing = typing or gameKey == GameKey.ENTER
+    if gameKey == GameKey.ENTER then
+      typing, unchanged = true, nil
+    end
     local name = NAMES[gameKey]
     if name == nil then
       return
@@ -84,6 +87,7 @@ function keypress.tracker(typedLength)
       end
     end
     key, label, held, age = gameKey, prefix .. name, true, 0
+    unchanged = unchanged or 0
   end
 
   function tracker.up(gameKey)
@@ -103,14 +107,17 @@ function keypress.tracker(typedLength)
       watching = watching - seconds
       local now = typedLength()
       if now ~= length then
-        length, label, typing = now, nil, true
+        length, label, typing, unchanged = now, nil, true, nil
       end
     end
     if label == nil then
       return
     end
     age = age + seconds
-    typing = typing and age < TYPING
+    if typing and unchanged ~= nil then
+      unchanged = unchanged + seconds
+      typing = unchanged < TYPING
+    end
     if not held and age >= keypress.SHOWN then
       label = nil
     end

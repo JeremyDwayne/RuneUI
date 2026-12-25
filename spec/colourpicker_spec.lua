@@ -25,8 +25,8 @@ local results = ui.InputFieldActionResult
 
 -- The popup open from box, BOX when nil, for a colour that starts at value and, with changes, can change with health.
 -- Holds { popup, saved, value, health, saves, shown }: saves is how often a value was saved and shown how often one
--- was only shown.
-local function open(value, changes, box)
+-- was only shown. rowsFor(value), optional, gives the rows under it.
+local function open(value, changes, box, rowsFor)
   local root = fake.component()
   root:SetSize(W, H)
   local h = { saved = settings.load(fakeStore()), value = value, health = false, saves = 0, shown = 0 }
@@ -48,6 +48,9 @@ local function open(value, changes, box)
   row.label, row.choices, row.health = "Lifepoints colour", CHOICES, changes and access("health") or nil
   row.rgbOf = function(held)
     return style.colourRgb(held, DEFAULT_RGB, STYLE_RGB)
+  end
+  row.gear = rowsFor and function()
+    return rowsFor(h.value)
   end
   h.popup.open({ row = row }, box or BOX)
   return h
@@ -171,6 +174,24 @@ describe("colourpicker", function()
     end
   end)
 
+  it("has the rows of the colour picked under it, once a press that picks one ends", function()
+    local rows = {}
+    for i, size in ipairs({ "Border size", "Corners" }) do
+      rows[i] = { kind = "check", label = size, get = function() end, set = function() end }
+    end
+    local h = open("default", nil, nil, function(value)
+      return value ~= "default" and rows or {}
+    end)
+    assert.is_nil(label("Corners"))
+    local square = strip("width", shades.W)
+    fake.hook(square, "ONCLICK", shades.W, 0)
+    assert.are.same({ "number", nil }, { type(h.value), label("Corners") })
+    fake.hook(square, "ONRELEASE")
+    assert.are.same({ 1, true }, { h.saves, label("Corners") ~= nil })
+    fake.hook(chip("Default"), "ONCLICK")
+    assert.is_nil(label("Corners"))
+  end)
+
   it("moves the hue mark when a hue is picked for a grey, whose colour the hue does not change", function()
     local h = open(0xffffff)
     local hues = strip("width", 14)
@@ -235,7 +256,6 @@ describe("colourpicker", function()
     local function turnedOn()
       local h = open("default", true)
       fake.press("Colour by health")
-      h.popup.frame()
       local strips = {}
       fake.find(function(c, d)
         strips[#strips + 1] = d.width == grid.COLUMN_W + 14 and fake.hasHook(c, "ONRELEASE") and c or nil
@@ -264,7 +284,6 @@ describe("colourpicker", function()
       assert.are.same({ "100 default", "20 gold" }, marks(h))
       assert.is_truthy(label("Health left"))
       fake.press("Colour by health")
-      h.popup.frame()
       assert.are.same({ nil, false, "default" }, { label("Health left"), h.health.on, h.value })
       fake.hook(chip("Blue"), "ONCLICK")
       assert.are.equal("blue", h.value)
@@ -339,11 +358,10 @@ describe("colourpicker", function()
       assert.are.same({ "100 default", "20 blue" }, marks(h))
     end)
 
-    it("makes no writes on a redraw or a frame with nothing changed", function()
+    it("makes no writes on a redraw with nothing changed", function()
       local h = turnedOn()
       fake.writes = 0
       h.popup.redraw()
-      h.popup.frame()
       assert.are.equal(0, fake.writes)
     end)
   end)

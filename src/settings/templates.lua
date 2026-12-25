@@ -27,7 +27,7 @@ local templates = {}
 local COMBAT_KEPT = { "overload" }
 local SKILLING_KEPT = { "familiar" }
 -- The src/data/modules switches Skilling turns off.
-local SKILLING_OFF = { "unitFrames", "cooldownBars", "resourceBars", "playerDebuffs", "targetDebuffs" }
+local SKILLING_OFF = { "unitFrames", "cooldownBars", "resourceBars", "playerDebuffs", "targetDebuffs", "targetPlate" }
 
 -- The Buffs and debuffs page's lists a template starts with, each { sprite, row }: buffs on you as sprites, or minus
 -- item ids for buffs the buff bar shows as an item, by the row src/settings/savedbuffs files them in, in the order the

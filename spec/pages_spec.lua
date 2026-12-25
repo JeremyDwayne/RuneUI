@@ -371,16 +371,34 @@ describe("options pages", function()
       return saved.appearance().playerBorder
     end
     assert.are.equal(tileborder.new(row.rgbOf("red"), 5, false), own())
+    assert.are.equal("red", row.get())
     row.set("none")
     assert.are.equal(tileborder.new(row.rgbOf("red"), 0, false), own())
     row.set("game")
-    assert.are.equal("game", own())
+    assert.are.same({ "game", "game" }, { own(), row.get() })
     assert.are.same({ false, false }, room("player"))
     row.set("hud")
     assert.are.equal("hud", own())
+    -- One wider than fits says how wide it draws, and keeps its width for a larger frame.
+    row, size = border("player")
+    row.set("red")
+    size.set(8)
+    saved.setAppearance("playerHeight", 20)
+    row, size = border("player")
+    row.set("blue")
+    assert.are.same({ 4, 8 }, { size.get(), own().width })
     -- A thin bar has room for a thin square line alone.
     saved.setResourceBar("souls", "height", 5)
     assert.are.same({ 1, false }, room("souls"))
+  end)
+
+  it("has Default give the line its shape starts with, the shape changed in the same popup too", function()
+    local row = listed(part("global").sections().style).Border
+    util.flat(row.gear())[2].set(false)
+    row.set("red")
+    row.set("default")
+    assert.are.equal(tileborder.HUD.square, saved.appearance().hudBorder)
+    assert.are.equal("default", row.get())
   end)
 
   it("says a text's colour comes from Global settings only where it does", function()

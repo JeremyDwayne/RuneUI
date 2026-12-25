@@ -194,7 +194,7 @@ describe("minimapicon", function()
     assert.are.same({ 400, 430 }, { calls.moved[3], calls.moved[4] })
     icon.update(settings({ minimapLock = false, minimapX = 400, minimapY = 430 }), BOX)
     local over = { icon.hovered, far.hidden }
-    icon.update(settings({ minimapLock = false, minimapX = 900, minimapY = 90 }), BOX)
+    icon.update(settings({ minimapLock = false, minimapX = 900, minimapY = 430 }), BOX)
     assert.are.same({ { true, false }, { false, true } }, { over, { icon.hovered, far.hidden } })
   end)
 

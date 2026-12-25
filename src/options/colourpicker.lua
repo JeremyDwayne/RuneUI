@@ -180,14 +180,15 @@ local function onHealth(setting)
   return value and value.on or false
 end
 
--- The rows under the rest of the popup, always the same ones for a setting.
+-- The rows under the rest of the popup, those that apply to the setting's value.
 local function footOf(setting)
   return form.live(setting.gear and setting.gear() or {})
 end
 
 -- Builds the popup for setting, as colourpicker.create takes one, opened from opener, a box. page: { layer, w, h,
--- saved, shade, the src/options/shades it uses, panel, the src/ui/panel it opens }. Returns { redraw(), destroy(),
--- stale() }, stale saying whether the colour began or stopped changing with health since, which lays it out anew.
+-- saved, shade, the src/options/shades it uses, panel, the src/ui/panel it opens }. Returns { redraw(), destroy() },
+-- redraw returning false once the popup has to be built again: the colour began or stopped changing with health, or it
+-- has other rows under it.
 local function build(page, setting, opener)
   local byHealth = onHealth(setting)
   local foot = footOf(setting)
@@ -370,18 +371,19 @@ local function build(page, setting, opener)
     })
   end
 
-  function view.stale()
-    return byHealth ~= onHealth(setting)
-  end
-
   function view.redraw()
-    if view.stale() then
-      return
+    local rows = footOf(setting)
+    local fits = byHealth == onHealth(setting) and footRows.fits(rows)
+    -- Built again it would let go of a colour that is held.
+    if not fits and from == nil then
+      return false
     end
     if strip ~= nil then
       strip.show()
     end
-    footRows.show(footOf(setting))
+    if fits then
+      footRows.show(rows)
+    end
     local value = target.get()
     drawChips(type(value) == "string" and colour.split(value) or nil)
     mark(target.rgbOf(value))
@@ -437,17 +439,10 @@ function colourpicker.create(layer, pageW, pageH, saved, toggled)
     toggled()
   end
 
-  -- Redraws the open popup from the setting's value, previewed or saved.
+  -- Redraws the open popup from the setting's value, previewed or saved. For a setting with health or gear, run it from
+  -- a frame and not from a press, as it can build the popup again and what was pressed goes with it.
   function p.redraw()
-    if view ~= nil then
-      view.redraw()
-    end
-  end
-
-  -- Runs every frame. A colour that began or stopped changing with health has the popup built again here, as the check
-  -- box pressed goes with it.
-  function p.frame()
-    if view ~= nil and view.stale() then
+    if view ~= nil and view.redraw() == false then
       p.open(cell, opener)
     end
   end

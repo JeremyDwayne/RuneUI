@@ -23,8 +23,10 @@ local CORNERS = { { id = true, label = "Rounded" }, { id = false, label = "Squar
 -- Makers of rows for the size, placement and corners of the src/settings/tileborder that read() gives and save(border)
 -- keeps, its size up to most pixels.
 local function borderRows(read, save, most)
+  most = most or tileborder.WIDTH.max
   local over = rows.over(function(field)
-    return read()[field]
+    -- One wider than fits draws as wide as does.
+    return field == "width" and math.min(read().width, most) or read()[field]
   end, function(field, value)
     local border = read()
     if field == "width" then
@@ -35,7 +37,7 @@ local function borderRows(read, save, most)
       save(tileborder.shaped(border, value))
     end
   end)
-  local size = over.number("Border size", "width", { min = 0, max = most or tileborder.WIDTH.max })
+  local size = over.number("Border size", "width", { min = 0, max = most })
   return size, over.pick("Corners", "rounded", CORNERS), over.pick("Placement", "outside", PLACEMENTS)
 end
 
@@ -181,13 +183,12 @@ function tilelook.alerts(source)
 end
 
 -- The row for the border of a frame or a bar, which is always inside its edge, saved as field of over, src/options/rows
--- makers. It follows hudBorder, Global settings', until it has its own. more may have:
+-- makers. It follows hudBorder, Global settings', until it has its own. more has one of the first two:
 --
 -- start    the border it starts with, for one that follows nothing, whose hudBorder is nil
 -- side     how many pixels its shorter side is, which says how wide a border fits and whether a rounded one does
 -- game     true for a unit frame, which can have the game's own frame too
 function tilelook.box(over, field, hudBorder, more)
-  more = more or {}
   local source = {
     follow = { [field] = hudBorder and GLOBAL },
     unset = hudBorder and GLOBAL.id,
@@ -206,12 +207,19 @@ function tilelook.box(over, field, hudBorder, more)
       rows.when(nil, side == nil or side >= boxborder.MIN, { corners }),
     })
   end
-  local extra = more.game and GAME
-  if more.start then
-    local border = tileborder.shaped(more.start, over.get(field).rounded)
-    extra = { id = "default", label = "Default", rgb = border.colour }
+  if not more.start then
+    return colourRow(source, "Border", field, def, more.game and GAME)
   end
-  return colourRow(source, "Border", field, def, extra)
+  -- The colour the border starts with in the shape it has now.
+  local function startRgb()
+    return tileborder.shaped(more.start, over.get(field).rounded).colour
+  end
+  local start = { id = "default", label = "Default", rgb = startRgb() }
+  function source.set(...)
+    over.set(...)
+    start.rgb = startRgb()
+  end
+  return colourRow(source, "Border", field, def, start)
 end
 
 return tilelook
