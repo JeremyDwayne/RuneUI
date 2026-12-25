@@ -1,5 +1,8 @@
-require("spec/support/fake_ui")
+-- Loaded before the fake, whose id table holds fewer kinds of names than the game interfaces need.
+require("src/game/interfaces")
+local fake = require("spec/support/fake_ui")
 local keypress = require("src/hud/keypress")
+local keys = require("src/hud/keys")
 
 -- A tracker over a chat line of chat.length characters, whose down(...) also runs the moment a press waits to show.
 local function tracker()
@@ -149,5 +152,24 @@ describe("keypress.tracker", function()
     press.step(0.02)
     press.step(1)
     assert.is_nil(press.shown())
+  end)
+end)
+
+describe("keys.follow", function()
+  it("lights no key while a game window takes the keyboard, and every key otherwise", function()
+    fake.reset()
+    _G.var = { VarPlayer = {}, VarClient = {} }
+    local pressed = keys.follow(function() end)
+    -- What a press shows with the game's keyboard manager reading systems, nil when the client has no such var.
+    local function lit(systems)
+      _G.var.VarClient.KEYBOARD_MANAGER_SECONDARY_SYSTEMS_1 = systems and { value = systems }
+      fake.fire("KeyDown", { gameKey = GameKey._1 })
+      local label = pressed(1)
+      fake.fire("KeyUp", { gameKey = GameKey._1 })
+      pressed(1)
+      return label or "none"
+    end
+    -- A number prompt reads 3604498 and a message box 12.
+    assert.are.same({ "1", "none", "none", "1", "1" }, { lit(0), lit(3604498), lit(12), lit(0), lit(nil) })
   end)
 end)

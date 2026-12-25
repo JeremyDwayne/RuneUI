@@ -8,13 +8,13 @@ local keys = {}
 
 -- Follows the keys. shift(held) runs as Shift goes down and up. Returns a function to run each logic tick with the
 -- seconds since the last, giving the key held or just tapped as a keybind is written, or nil, as for one typed into
--- chat or one of RuneUI's text fields.
+-- chat, one of RuneUI's text fields or a game window that takes the keyboard.
 function keys.follow(shift)
   local presses = keypress.tracker(function()
     return adapter.typedLength() + controls.edits()
   end)
   Event.KeyDown.Subscribe("keys", function(e)
-    if not e.isRepeat then
+    if not e.isRepeat and not adapter.keysTaken() then
       presses.down(e.gameKey)
     end
     if e.gameKey == GameKey.SHIFT then

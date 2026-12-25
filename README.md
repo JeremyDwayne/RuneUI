@@ -40,7 +40,7 @@ It reads:
 - Your lifepoints, prayer, adrenaline, cooldowns, buffs, selected spell, skill levels, unlocked abilities and quests, familiar, worn gear and backpack, and your action bars' icons and keybinds
 - Your target and its debuffs, the boss bar, the game clock, and your damage total in the Metrics window
 - The names and positions of players and NPCs in view, the camera, your group window, and your friends, ignore and chat lists and chat colours, to place, colour or hide names
-- The key you press, to light its cooldown icon, and how many characters wait in chat, to tell typing from a keybind
+- The key you press, to light its cooldown icon, and, to skip typing, your chat line's length and whether a window takes the keys
 
 It saves your settings, the abilities, buffs, debuffs and stack bars you have seen, the NPC names you hid and each character's last 50 boss fights. Characters are kept apart by a hash of their name. It saves nothing about other players.
 

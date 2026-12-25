@@ -73,6 +73,12 @@ function adapter.typedLength()
   return length
 end
 
+-- Whether a game window takes the keyboard, as a number prompt and a message box do, so that no key reaches the action
+-- bars. The game's keyboard manager lists there what else is listening, and reads 0 for nothing.
+function adapter.keysTaken()
+  return (varValue("VarClient", "KEYBOARD_MANAGER_SECONDARY_SYSTEMS_1") or 0) > 0
+end
+
 -- The VarPlayer varbit name as { base, mask }: its base var's name and the bits it covers, or nil when the
 -- client lacks it.
 adapter.varbit = guarded(function(name)
