@@ -116,6 +116,7 @@ function popupwindow.create(parent, title, w, h, onClose, position)
 
   -- Frees the window without running onClose.
   function win.destroy()
+    hold.cancel()
     root:Destroy()
     area:Destroy()
   end

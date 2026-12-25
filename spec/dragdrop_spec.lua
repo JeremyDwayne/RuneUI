@@ -130,6 +130,27 @@ describe("dragdrop", function()
     end
   )
 
+  it("puts back what is held as a button is pressed, which does nothing, or as the drags are destroyed", function()
+    local clicks = 0
+    local button = draw.hitArea(draw.rect(draw.screen(handles[1].edge), 0, 480, 280, 40, 40))
+    draw.on(button, "ONCLICK", function()
+      clicks = clicks + 1
+    end)
+    local function press()
+      button:MoveToFront()
+      mouse.down()
+      mouse.up()
+      return clicks
+    end
+    mouse.pull(X + 20, Y + 20, 500, 300, drag.follow)
+    assert.are.same({ 0, false, 1, nil }, { press(), drag.dragging(), seen.finished, seen.dropped })
+    assert.are.equal(1, press())
+    mouse.up()
+    mouse.pull(X + 20, Y + 20, 500, 300, drag.follow)
+    drag.destroy()
+    assert.are.same({ 2, false, 2, nil }, { press(), drag.dragging(), seen.finished, seen.dropped })
+  end)
+
   it("shows a handle that is given its place back as its press ends", function()
     local box = handles[1].box
     function seen.back()

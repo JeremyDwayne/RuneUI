@@ -1,7 +1,7 @@
 -- Drags that go on with the cursor anywhere in the game window. The client lets go of a press as the cursor leaves
 -- the pressed component, or the layer it is in, so a hit area straight on a root layer covers that layer while it is
 -- held. grab.hold makes a hit area do that, and grab.over does it for handles inside other layers. Another mouse button
--- pressed meanwhile, or the game's right click menu opening, puts back what is held.
+-- pressed meanwhile, on anything of the plugin, or the game's right click menu opening, puts back what is held.
 local draw = require("src/ui/draw")
 
 local grab = {}
@@ -75,23 +75,19 @@ function grab.hold(area, handlers, group)
     if press == nil then
       return false
     end
-    press, group.held = nil, nil
+    press, group.held, draw.held = nil, nil, nil
     place()
     handlers.cancel()
     return true
   end
 
   draw.on(area, "ONCLICK", function(_, x, y)
-    -- A press while one is held is another mouse button's.
-    if group.cancel() then
-      return
-    end
     draw.pressAt(area, x)
     local mx, my = draw.cursor()
     if mx == nil or handlers.press(x, y) == false then
       return
     end
-    press, group.held = { x = mx, y = my }, hold
+    press, group.held, draw.held = { x = mx, y = my }, hold, hold
     local screen = draw.screen(area)
     draw.place(area, 0, 0, 0, 0)
     draw.size(area, tonumber(screen.width) or 0, tonumber(screen.height) or 0)
@@ -101,7 +97,7 @@ function grab.hold(area, handlers, group)
     -- The cursor can have gone on since the last frame.
     hold.follow()
     if press ~= nil then
-      press, group.held = nil, nil
+      press, group.held, draw.held = nil, nil, nil
       place()
       handlers.release()
     end
@@ -224,6 +220,7 @@ function grab.over(layer, handlers)
   end
 
   function over.destroy()
+    group.cancel()
     over.area:Destroy()
   end
 

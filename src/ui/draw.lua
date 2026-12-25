@@ -719,8 +719,23 @@ function draw.hitArea(c)
   return c
 end
 
+-- What the mouse holds, a src/ui/grab hold, or nil. It holds one thing at a time.
+draw.held = nil
+
+-- What a click runs in place of fn: one while something is held is another mouse button's, and only puts that back.
+local function clicked(fn)
+  return function(...)
+    if draw.held ~= nil then
+      draw.held.cancel()
+    else
+      fn(...)
+    end
+  end
+end
+
+-- Runs fn on hook of c.
 function draw.on(c, hook, fn)
-  c:Subscribe(ui.Hook[hook], fn)
+  c:Subscribe(ui.Hook[hook], hook == "ONCLICK" and clicked(fn) or fn)
 end
 
 -- Mouse reports physical pixels, a multiple of UI units on a high-DPI display. pressAt sets the multiple

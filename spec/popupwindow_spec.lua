@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local draw = require("src/ui/draw")
 local popupwindow = require("src/ui/popupwindow")
 
 -- A 400 by 300 window on a 1000 by 800 root, centred at 300, 250. Returns the window, the root and its title
@@ -45,6 +46,19 @@ describe("popupwindow", function()
     window.follow()
     assert.is_true(window.cancel())
     assert.are.same({ 300, 250 }, { window.root.x, window.root.y })
+  end)
+
+  it("lets go of its title as it is freed, so the next click on anything else works", function()
+    local window, root, grab = open()
+    press(grab, 400, 260)
+    window.destroy()
+    local clicks = 0
+    local button = fake.component(root)
+    draw.on(button, "ONCLICK", function()
+      clicks = clicks + 1
+    end)
+    fake.hook(button, "ONCLICK")
+    assert.are.equal(1, clicks)
   end)
 
   it("writes nothing on a frame with its title not held", function()

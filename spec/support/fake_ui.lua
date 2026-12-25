@@ -202,6 +202,7 @@ function fake.reset()
   fake.global = false
   fake.mouse.x, fake.mouse.y = 0, 0
   fake.mouse.held, fake.mouse.over, fake.mouse.menu = nil, nil, nil
+  require("src/ui/draw").held = nil
 end
 
 -- Whether c and every parent it has are shown and not destroyed, with every layer among them given a size.
