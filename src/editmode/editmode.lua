@@ -13,6 +13,7 @@ local editoverlays = require("src/editmode/editoverlays")
 local edittoolbar = require("src/editmode/edittoolbar")
 local layout = require("src/lib/layout")
 local overlappanel = require("src/editmode/overlappanel")
+local paint = require("src/ui/paint")
 local popups = require("src/editmode/popups")
 local showrules = require("src/track/showrules")
 local stackpanel = require("src/editmode/stackpanel")
@@ -67,13 +68,13 @@ local function drawGrid(grid, w, h)
   local cx = w // 2
   for dx = GRID, cx, GRID do
     local rgba = dx % GRID_MAJOR == 0 and GRID_MAJOR_RGBA or GRID_RGBA
-    grid:AddRectangle(cx - dx, 0, 1, h, rgba)
-    grid:AddRectangle(cx + dx, 0, 1, h, rgba)
+    paint.rect(grid, cx - dx, 0, 1, h, rgba)
+    paint.rect(grid, cx + dx, 0, 1, h, rgba)
   end
   for dy = GRID, h, GRID do
-    grid:AddRectangle(0, h - dy, w, 1, dy % GRID_MAJOR == 0 and GRID_MAJOR_RGBA or GRID_RGBA)
+    paint.rect(grid, 0, h - dy, w, 1, dy % GRID_MAJOR == 0 and GRID_MAJOR_RGBA or GRID_RGBA)
   end
-  grid:AddRectangle(cx, 0, 1, h, GRID_CENTER_RGBA)
+  paint.rect(grid, cx, 0, 1, h, GRID_CENTER_RGBA)
 end
 
 -- The names of the elements edit mode may outline, in stacking order.

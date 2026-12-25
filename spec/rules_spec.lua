@@ -90,6 +90,10 @@ describe("the code", function()
     expectOnlyIn("src/ui/draw.lua", "ui%.%u%a+%.new", "a component built outside src/ui/draw")
   end)
 
+  it("draws on every canvas through src/ui/paint", function()
+    expectOnlyIn("src/ui/paint.lua", "[:.]Add%u", "a canvas drawn on outside src/ui/paint")
+  end)
+
   it("holds every press through src/ui/grab, which knows when another mouse button interrupts one", function()
     expectOnlyIn("src/ui/grab.lua", "ONRELEASE", "a press held outside src/ui/grab")
   end)

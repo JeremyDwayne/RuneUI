@@ -3,6 +3,7 @@
 -- shared header above them, over every overlay, so no other element covers its button.
 local draw = require("src/ui/draw")
 local matchparent = require("src/editmode/matchparent")
+local paint = require("src/ui/paint")
 
 local editoverlays = {}
 
@@ -40,7 +41,7 @@ local function header(layer, x, y)
   h.arrow = draw.new(ui.Canvas, layer)
   draw.size(h.arrow, ARROW_W, ARROW_H)
   for i = 0, ARROW_H - 1 do
-    h.arrow:AddRectangle(i, i, ARROW_W - 2 * i, 1, draw.opaque(COLOURS.accentText))
+    paint.rect(h.arrow, i, i, ARROW_W - 2 * i, 1, draw.opaque(COLOURS.accentText))
   end
   return h
 end
@@ -113,7 +114,7 @@ local function sharedHeader(edit)
   set(fitText, "content", FIT)
   local fitTick = draw.new(ui.Canvas, layer)
   draw.size(fitTick, 12, 10)
-  draw.tick(fitTick, COLOURS.accentText)
+  paint.tick(fitTick, COLOURS.accentText)
   set(layer, "hidden", true)
 
   -- Shows Match parent at x, on or off, or hides it when match is nil. Returns its width.

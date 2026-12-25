@@ -10,6 +10,7 @@ local form = require("src/ui/form")
 local grid = require("src/options/grid")
 local grab = require("src/ui/grab")
 local healthstrip = require("src/options/healthstrip")
+local paint = require("src/ui/paint")
 local panel = require("src/ui/panel")
 local savedappearance = require("src/settings/savedappearance")
 local shades = require("src/options/shades")
@@ -110,8 +111,8 @@ end
 
 -- Draws rgb on canvas as a w by h swatch at x, y with a dark edge.
 local function addSwatch(canvas, x, y, w, h, rgb)
-  canvas:AddRectangle(x, y, w, h, draw.opaque(COLOURS.border))
-  draw.addSwatch(canvas, x + 1, y + 1, w - 2, h - 2, rgb)
+  paint.rect(canvas, x, y, w, h, draw.opaque(COLOURS.border))
+  paint.swatch(canvas, x + 1, y + 1, w - 2, h - 2, rgb)
 end
 
 -- Draws a chip for each of choices on canvas in boxes, its colour from rgbOf, with a ring round the one whose id is
@@ -121,11 +122,11 @@ local function addChips(canvas, boxes, choices, chosen, rgbOf)
   for i, choice in ipairs(choices) do
     local b = boxes[i]
     local on = choice.id == chosen
-    canvas:AddRectangle(b.x, b.y, b.w, b.h, draw.opaque(on and COLOURS.ring or COLOURS.border))
-    canvas:AddRectangle(b.x + 1, b.y + 1, b.w - 2, b.h - 2, draw.opaque(on and COLOURS.buttonHover or COLOURS.button))
+    local edge, face = on and COLOURS.ring or COLOURS.border, on and COLOURS.buttonHover or COLOURS.button
+    paint.box(canvas, b.x, b.y, b.w, b.h, draw.opaque(edge), draw.opaque(face))
     addSwatch(canvas, b.x + SWATCH_IN, b.y + (b.h - CHIP_SWATCH) // 2, CHIP_SWATCH, CHIP_SWATCH, rgbOf(choice.id))
     local x, w = b.x + LABEL_IN, b.w - LABEL_IN - 1
-    draw.addEdgedText(canvas, x, b.y, w, b.h, choice.label, FONTS.small, 0xffffff, COLOURS.border)
+    paint.edgedText(canvas, x, b.y, w, b.h, choice.label, FONTS.small, 0xffffff, COLOURS.border)
   end
 end
 

@@ -6,6 +6,7 @@
 local draw = require("src/ui/draw")
 local grab = require("src/ui/grab")
 local hudparts = require("src/elements/hudparts")
+local paint = require("src/ui/paint")
 
 local minimapicon = {}
 
@@ -234,7 +235,7 @@ function minimapicon.create(root, deps)
     for i = 1, RING_SIDES do
       local fromX, fromY = point(i - 1)
       local toX, toY = point(i)
-      ring:AddLine(fromX, fromY, toX, toY, RING_LINE, draw.opaque(draw.COLOURS.text))
+      paint.line(ring, fromX, fromY, toX, toY, RING_LINE, draw.opaque(draw.COLOURS.text))
     end
     if drag == nil then
       place()

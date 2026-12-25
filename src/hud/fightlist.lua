@@ -2,6 +2,7 @@
 -- damage and rate, and a last row that opens them all. A click on a fight picks it.
 local draw = require("src/ui/draw")
 local fights = require("src/track/fights")
+local paint = require("src/ui/paint")
 local popup = require("src/ui/popup")
 
 local fightlist = {}
@@ -45,15 +46,15 @@ function fightlist.create(parent, deps)
     for i, fight in ipairs(rows) do
       local rowY = 1 + (i - 1) * ROW
       local x = at.w - PAD - RATE_W
-      canvas:AddText(x, rowY, RATE_W, ROW, fights.short(fights[per](fight.damage, fight.ticks)), right)
+      paint.text(canvas, x, rowY, RATE_W, ROW, fights.short(fights[per](fight.damage, fight.ticks)), right)
       x = x - DAMAGE_W
-      canvas:AddText(x, rowY, DAMAGE_W, ROW, fights.short(fight.damage), right)
-      canvas:AddText(PAD, rowY, x - PAD, ROW, fight.boss, left)
-      canvas:AddRectangle(1, rowY + ROW - 1, at.w - 2, 1, opaque(LINE))
+      paint.text(canvas, x, rowY, DAMAGE_W, ROW, fights.short(fight.damage), right)
+      paint.text(canvas, PAD, rowY, x - PAD, ROW, fight.boss, left)
+      paint.rect(canvas, 1, rowY + ROW - 1, at.w - 2, 1, opaque(LINE))
     end
     local lastY = 1 + #rows * ROW
     local last = count == 0 and fightlist.NONE or ("All " .. count .. " fights")
-    canvas:AddText(PAD, lastY, inner, ROW, last, count == 0 and left or gold)
+    paint.text(canvas, PAD, lastY, inner, ROW, last, count == 0 and left or gold)
 
     draw.on(edge, "ONCLICK", function(_, _, cy)
       local fight = rows[(cy - 1) // ROW + 1]

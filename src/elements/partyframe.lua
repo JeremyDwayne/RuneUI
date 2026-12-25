@@ -9,9 +9,9 @@ local partyframe = {}
 local boxborder = require("src/elements/boxborder")
 local draw = require("src/ui/draw")
 local fillbar = require("src/ui/fillbar")
-local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
 local labels = require("src/settings/labels")
+local paint = require("src/ui/paint")
 local party = require("src/track/party")
 local style = require("src/settings/style")
 
@@ -109,10 +109,11 @@ local function showMark(p, state, w, h)
     return
   end
   if state == "dead" then
-    draw.dashedBox(p.mark, w, h, 1, edge)
+    p.mark:Clear()
+    paint.dashedBox(p.mark, 0, 0, w, h, 1, edge)
   else
     p.mark:Clear()
-    highlight.frame(p.mark, 0, 0, w, h, 1, edge)
+    paint.frame(p.mark, 0, 0, w, h, 1, edge)
   end
 end
 

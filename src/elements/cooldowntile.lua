@@ -13,6 +13,7 @@ local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
+local paint = require("src/ui/paint")
 local style = require("src/settings/style")
 local swipe = require("src/elements/swipe")
 local tilebars = require("src/elements/tilebars")
@@ -334,7 +335,7 @@ local function showLock(parts, locked)
   end
   if locked then
     if parts.lock == nil then
-      local canvas, x, y = draw.padlock(parts.layer, 0, 0, parts.side)
+      local canvas, x, y = paint.padlock(parts.layer, 0, 0, parts.side)
       parts.lock = { canvas = canvas, x = x, y = y, side = parts.side }
     end
     pos(parts.lock.canvas, parts.left + parts.lock.x, parts.top + parts.lock.y)
@@ -378,15 +379,15 @@ function cooldowntile.showPressed(parts, keybind, rgb)
     local solid = draw.rgba(rgb)
     draw.size(canvas, size, size)
     canvas:Clear()
-    canvas:AddRectangle(0, 0, size, size, draw.rgba(colour.with(rgb, math.floor(colour.opacity(rgb) * WASH))))
-    highlight.frame(canvas, 0, 0, size, size, 1, solid)
+    paint.rect(canvas, 0, 0, size, size, draw.rgba(colour.with(rgb, math.floor(colour.opacity(rgb) * WASH))))
+    paint.frame(canvas, 0, 0, size, size, 1, solid)
     local w = math.min(size, #keybind * KEY_CHAR + KEY_PAD)
     local place = keyed ~= nil and not keyed.outside and keyed.place or 3
     local x, y = (size - w) * ((place - 1) % 3) // 2, (size - KEY_H) * ((place - 1) // 3) // 2
-    canvas:AddRectangle(x, y, w, KEY_H, solid)
+    paint.rect(canvas, x, y, w, KEY_H, solid)
     local dark = style.dark(rgb)
     local textRgb = dark and COLOURS.border or COLOURS.highlight
-    draw.addEdgedText(canvas, x, y, w, KEY_H, keybind, FONTS.small, textRgb, dark and rgb or COLOURS.border)
+    paint.edgedText(canvas, x, y, w, KEY_H, keybind, FONTS.small, textRgb, dark and rgb or COLOURS.border)
   end
   set(canvas, "hidden", false)
 end

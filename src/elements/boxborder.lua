@@ -3,7 +3,7 @@
 -- src/elements/icontile paints those of icons with it.
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
-local highlight = require("src/elements/highlight")
+local paint = require("src/ui/paint")
 local tileborder = require("src/settings/tileborder")
 local util = require("src/lib/util")
 
@@ -36,24 +36,24 @@ function boxborder.paint(canvas, x, y, w, h, border, edge)
   if border.width == 0 then
     return
   elseif not border.rounded then
-    highlight.frame(canvas, x, y, w, h, edge, rgba)
+    paint.frame(canvas, x, y, w, h, edge, rgba)
     return
   end
   for at, line in ipairs({ SHADE, rgba }) do
     local inset, corner = at - 1, at == 1 and 2 or 1
     local from, far = at + 1, corner + at - 1
-    canvas:AddRectangle(x + from, y + inset, w - 2 * from, 1, line)
-    canvas:AddRectangle(x + from, y + h - 1 - inset, w - 2 * from, 1, line)
-    canvas:AddRectangle(x + inset, y + from, 1, h - 2 * from, line)
-    canvas:AddRectangle(x + w - 1 - inset, y + from, 1, h - 2 * from, line)
+    paint.rect(canvas, x + from, y + inset, w - 2 * from, 1, line)
+    paint.rect(canvas, x + from, y + h - 1 - inset, w - 2 * from, 1, line)
+    paint.rect(canvas, x + inset, y + from, 1, h - 2 * from, line)
+    paint.rect(canvas, x + w - 1 - inset, y + from, 1, h - 2 * from, line)
     for _, left in ipairs({ x + at, x + w - 1 - far }) do
       for _, top in ipairs({ y + at, y + h - 1 - far }) do
-        canvas:AddRectangle(left, top, corner, corner, line)
+        paint.rect(canvas, left, top, corner, corner, line)
       end
     end
   end
   if edge > 2 then
-    highlight.frame(canvas, x + 2, y + 2, w - 4, h - 4, edge - 2, rgba)
+    paint.frame(canvas, x + 2, y + 2, w - 4, h - 4, edge - 2, rgba)
   end
 end
 

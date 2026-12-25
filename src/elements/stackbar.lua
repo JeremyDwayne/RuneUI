@@ -6,6 +6,7 @@ local boxborder = require("src/elements/boxborder")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local hudparts = require("src/elements/hudparts")
+local paint = require("src/ui/paint")
 local style = require("src/settings/style")
 
 local stackbar = {}
@@ -39,9 +40,9 @@ function stackbar.create(root, name)
     local border, edge = boxborder.fit(own.border, w, own.height)
     local h = own.height - 2 * edge
     if border.width > 0 then
-      canvas:AddRectangle(x + edge, edge, w - 2 * edge, h, draw.opaque(COLOURS.border))
+      paint.rect(canvas, x + edge, edge, w - 2 * edge, h, draw.opaque(COLOURS.border))
     end
-    canvas:AddRectangle(x + edge, edge, w - 2 * edge, h, draw.rgba(rgb))
+    paint.rect(canvas, x + edge, edge, w - 2 * edge, h, draw.rgba(rgb))
     return edge
   end
   local function outline(x, w)
@@ -55,7 +56,7 @@ function stackbar.create(root, name)
     for left = -tall + STRIPE // 2, w - 1, STRIPE do
       local from, to = math.max(left, 0), math.min(left + tall, w)
       local foot = edge + tall
-      pcall(canvas.AddLine, canvas, x + from, foot - (from - left), x + to, foot - (to - left), 2, dark)
+      paint.line(canvas, x + from, foot - (from - left), x + to, foot - (to - left), 2, dark)
     end
   end
 
@@ -82,12 +83,12 @@ function stackbar.create(root, name)
     for _, part in ipairs({ { row.count, filled }, { row.gold, gold } }) do
       local w = inner * part[1] // row.max
       if w > 0 then
-        canvas:AddRectangle(edge, edge, w, h, draw.rgba(part[2]))
+        paint.rect(canvas, edge, edge, w, h, draw.rgba(part[2]))
       end
     end
     for _, at in ipairs(row.marks or NO_MARKS) do
       local rgb = row.count >= at and COLOURS.border or COLOURS.highlight
-      canvas:AddRectangle(edge + inner * at // row.max, edge, MARK, h, draw.opaque(rgb))
+      paint.rect(canvas, edge + inner * at // row.max, edge, MARK, h, draw.opaque(rgb))
     end
     if row.timer == "cooldown" then
       stripe(edge, inner * row.count // row.max, filled, edge)
@@ -111,8 +112,8 @@ function stackbar.create(root, name)
       return
     end
     canvas:Clear()
-    local paint = (own.shape == "bar" or whole) and drawBar or drawBlocks
-    paint(row, filled, gold)
+    local paintRow = (own.shape == "bar" or whole) and drawBar or drawBlocks
+    paintRow(row, filled, gold)
   end
 
   -- Shows the count where its label's setting puts it, after the row's name when it has one. The row's words, such as

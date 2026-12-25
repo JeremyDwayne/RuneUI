@@ -1,6 +1,7 @@
 -- The part of a bar that fills: lifepoints, prayer, adrenaline, a cast or a stack bar.
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
+local paint = require("src/ui/paint")
 local style = require("src/settings/style")
 
 local fillbar = {}
@@ -33,7 +34,7 @@ function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
   local painted = nil
 
   -- Draws the first w pixels of the gradient for the texture and colour, unless they are drawn.
-  local function paint(w)
+  local function paintTo(w)
     if w == painted then
       return
     end
@@ -44,10 +45,10 @@ function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
     end
     local light, dark = style.mix(rgb, 0xffffff, LIGHTEN), style.mix(rgb, 0x000000, DARKEN)
     if texture == "vertical" then
-      canvas:AddGradientV(0, 0, w, height, draw.rgba(light), draw.rgba(dark))
+      paint.down(canvas, 0, 0, w, height, draw.rgba(light), draw.rgba(dark))
     else
       local start, stop = draw.rgba(dark), draw.rgba(style.mix(dark, light, w / width))
-      canvas:AddGradientH(0, 0, w, height, reversed and stop or start, reversed and start or stop)
+      paint.across(canvas, 0, 0, w, height, reversed and stop or start, reversed and start or stop)
     end
   end
 
@@ -63,7 +64,7 @@ function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
     end
     local fillX = reversed and x + width - filled or x
     if gradient then
-      paint(covers and width or filled)
+      paintTo(covers and width or filled)
       draw.pos(canvas, covers and x or fillX, y)
       draw.pos(cover, reversed and x or x + filled, y)
       draw.width(cover, width - filled)

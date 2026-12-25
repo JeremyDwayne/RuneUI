@@ -7,6 +7,7 @@ local sidebar = {}
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local hudparts = require("src/elements/hudparts")
+local paint = require("src/ui/paint")
 
 local set = draw.set
 local pos = draw.pos
@@ -167,7 +168,7 @@ function sidebar.create(root, deps)
     local rgba = draw.opaque(COLOURS.text)
     for i = 0, ARROW - 1 do
       local x = folded and (TAB_W + ARROW) // 2 - 1 - i or (TAB_W - ARROW) // 2 + i
-      p.arrow:AddRectangle(x, TAB_H // 2 - i, 1, 2 * i + 1, rgba)
+      paint.rect(p.arrow, x, TAB_H // 2 - i, 1, 2 * i + 1, rgba)
     end
   end
 

@@ -5,6 +5,7 @@ local bardefs = require("src/settings/bardefs")
 local draw = require("src/ui/draw")
 local layout = require("src/lib/layout")
 local matchparent = require("src/editmode/matchparent")
+local paint = require("src/ui/paint")
 
 local anchorpick = {}
 
@@ -17,7 +18,8 @@ local BLACK = draw.opaque(COLOURS.border)
 local function dashedAt(canvas, x, y, w, h)
   draw.place(canvas, x, y, 0.5, 1)
   draw.size(canvas, w, h)
-  draw.dashedBox(canvas, w, h, 2, WHITE)
+  canvas:Clear()
+  paint.dashedBox(canvas, 0, 0, w, h, 2, WHITE)
   set(canvas, "hidden", false)
 end
 
@@ -48,24 +50,24 @@ local function measure(canvas, r, t, side, gap)
     local x = (w - gap) // 2
     draw.place(canvas, (side == "left" and r.x + r.w or t.x + t.w) - x, along, 0.5, 1)
     draw.size(canvas, w, m.ends + 2 + m.h)
-    canvas:AddRectangle(x, 0, gap, m.ends, BLACK)
-    canvas:AddRectangle(x, 0, 2, m.ends, WHITE)
-    canvas:AddRectangle(x + gap - 2, 0, 2, m.ends, WHITE)
-    canvas:AddRectangle(x, m.ends // 2 - 1, gap, 2, WHITE)
-    canvas:AddRectangle((w - m.w) // 2, m.ends + 2, m.w, m.h, BLACK)
-    canvas:AddText((w - m.w) // 2, m.ends + 2, m.w, m.h, gap .. " px", measureText)
+    paint.rect(canvas, x, 0, gap, m.ends, BLACK)
+    paint.rect(canvas, x, 0, 2, m.ends, WHITE)
+    paint.rect(canvas, x + gap - 2, 0, 2, m.ends, WHITE)
+    paint.rect(canvas, x, m.ends // 2 - 1, gap, 2, WHITE)
+    paint.rect(canvas, (w - m.w) // 2, m.ends + 2, m.w, m.h, BLACK)
+    paint.text(canvas, (w - m.w) // 2, m.ends + 2, m.w, m.h, gap .. " px", measureText)
     return
   end
   local h = math.max(gap, m.h)
   local y = (h - gap) // 2
   draw.place(canvas, along, (side == "top" and r.y + r.h or t.y + t.h) - y, 0.5, 1)
   draw.size(canvas, m.ends + 2 + m.w, h)
-  canvas:AddRectangle(0, y, m.ends, gap, BLACK)
-  canvas:AddRectangle(0, y, m.ends, 2, WHITE)
-  canvas:AddRectangle(0, y + gap - 2, m.ends, 2, WHITE)
-  canvas:AddRectangle(m.ends // 2 - 1, y, 2, gap, WHITE)
-  canvas:AddRectangle(m.ends + 2, (h - m.h) // 2, m.w, m.h, BLACK)
-  canvas:AddText(m.ends + 2, (h - m.h) // 2, m.w, m.h, gap .. " px", measureText)
+  paint.rect(canvas, 0, y, m.ends, gap, BLACK)
+  paint.rect(canvas, 0, y, m.ends, 2, WHITE)
+  paint.rect(canvas, 0, y + gap - 2, m.ends, 2, WHITE)
+  paint.rect(canvas, m.ends // 2 - 1, y, 2, gap, WHITE)
+  paint.rect(canvas, m.ends + 2, (h - m.h) // 2, m.w, m.h, BLACK)
+  paint.text(canvas, m.ends + 2, (h - m.h) // 2, m.w, m.h, gap .. " px", measureText)
 end
 
 -- edit is what src/editmode/editmode shares with its parts. Returns the pick: name is the element choosing its target,

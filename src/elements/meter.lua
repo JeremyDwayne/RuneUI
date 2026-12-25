@@ -11,6 +11,7 @@ local fights = require("src/track/fights")
 local hudparts = require("src/elements/hudparts")
 local meterhandles = require("src/elements/meterhandles")
 local meterrows = require("src/elements/meterrows")
+local paint = require("src/ui/paint")
 local savedappearance = require("src/settings/savedappearance")
 local tileborder = require("src/settings/tileborder")
 local set = draw.set
@@ -87,12 +88,11 @@ local function fightsButton(layer, onClick)
     if not draw.stale(face, open) then
       return
     end
-    local edged = open and 2 or 1
+    local edge = open and draw.COLOURS.gold or TILE_EDGE
     face:Clear()
-    face:AddRectangle(0, 0, BUTTON_W, BUTTON_H, opaque(open and draw.COLOURS.gold or TILE_EDGE))
-    face:AddRectangle(edged, edged, BUTTON_W - 2 * edged, BUTTON_H - 2 * edged, opaque(TRACK))
+    paint.box(face, 0, 0, BUTTON_W, BUTTON_H, opaque(edge), opaque(TRACK), open and 2 or 1)
     for i = 0, 2 do
-      face:AddRectangle(6, 5 + 4 * i, BUTTON_W - 12, 2, opaque(draw.COLOURS.text))
+      paint.rect(face, 6, 5 + 4 * i, BUTTON_W - 12, 2, opaque(draw.COLOURS.text))
     end
   end
 
@@ -190,12 +190,12 @@ function meter.create(root, deps)
     size(warnings, w, h)
     warnings:Clear()
     if missing ~= nil then
-      draw.dashedBoxAt(warnings, PAD, MISSING_Y, inner, WARNING_H, 1, opaque(WARN))
-      warnings:AddText(PAD, MISSING_Y, inner, WARNING_H, missing, warning)
+      paint.dashedBox(warnings, PAD, MISSING_Y, inner, WARNING_H, 1, opaque(WARN))
+      paint.text(warnings, PAD, MISSING_Y, inner, WARNING_H, missing, warning)
     end
     if preciseY ~= nil then
-      draw.dashedBoxAt(warnings, PAD, preciseY, inner, preciseH, 1, opaque(WARN))
-      warnings:AddText(PAD, preciseY, inner, preciseH, PRECISE_VALUES, warning)
+      paint.dashedBox(warnings, PAD, preciseY, inner, preciseH, 1, opaque(WARN))
+      paint.text(warnings, PAD, preciseY, inner, preciseH, PRECISE_VALUES, warning)
     end
   end
 

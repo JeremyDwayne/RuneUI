@@ -1,6 +1,7 @@
 -- A box that shows the colour a src/options/colourpicker setting has, and opens the colour popup on a click.
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
+local paint = require("src/ui/paint")
 local style = require("src/settings/style")
 
 local swatch = {}
@@ -70,10 +71,10 @@ function swatch.create(parent, x, y, w, h, plain, onClick)
       drawn = key
       fill:Clear()
       if look ~= nil then
-        draw.addBlend(fill, 0, 0, fillW, fillH // 2, look.left)
-        draw.addBlend(fill, 0, fillH // 2, fillW, fillH - fillH // 2, look.missing)
+        paint.blend(fill, 0, 0, fillW, fillH // 2, look.left)
+        paint.blend(fill, 0, fillH // 2, fillW, fillH - fillH // 2, look.missing)
       else
-        draw.addSwatch(fill, 0, 0, fillW, fillH, setting.rgbOf(value))
+        paint.swatch(fill, 0, 0, fillW, fillH, setting.rgbOf(value))
       end
     end
     if name ~= nil then

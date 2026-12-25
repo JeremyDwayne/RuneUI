@@ -2,6 +2,7 @@
 -- choice buttons and the close X, and the game's own button, check box and select list, which cost one component each.
 local draw = require("src/ui/draw")
 local labels = require("src/settings/labels")
+local paint = require("src/ui/paint")
 local util = require("src/lib/util")
 
 local styled = draw.styled
@@ -334,7 +335,7 @@ function controls.stepper(parent, x, y, low, high, step, save, fontOf)
   end
   local minus = controls.gameButton(parent, "-", x, y, STEP_W, h, move(-step))
   local plus = controls.gameButton(parent, "+", x + w - STEP_W, y, STEP_W, h, move(step))
-  local function paint()
+  local function fadeEnds()
     for button, delta in pairs({ [minus] = -step, [plus] = step }) do
       local stuck = fontOf ~= nil and toward(delta) == shown
       draw.set(button, "alpha", (dimmed or stuck) and controls.FADED or 1)
@@ -350,11 +351,11 @@ function controls.stepper(parent, x, y, low, high, step, save, fontOf)
     show = function(n)
       shown = n
       field.show(n)
-      paint()
+      fadeEnds()
     end,
     fade = function(faded)
       dimmed = faded
-      paint()
+      fadeEnds()
     end,
   }
 end
@@ -370,9 +371,8 @@ end
 -- Adds o's frame to canvas: its edge, then its face 1px inside.
 local function addFrame(canvas, o)
   local W = draw.WINDOW
-  canvas:AddRectangle(o.x, o.y, o.w, o.h, draw.opaque(o.chosen and W.accent or W.bronze))
-  local face = o.chosen and W.pick or o.hovered and W.buttonHover or W.button
-  canvas:AddRectangle(o.x + 1, o.y + 1, o.w - 2, o.h - 2, draw.opaque(face))
+  local edge, face = o.chosen and W.accent or W.bronze, o.chosen and W.pick or o.hovered and W.buttonHover or W.button
+  paint.box(canvas, o.x, o.y, o.w, o.h, draw.opaque(edge), draw.opaque(face))
 end
 
 local function redrawFrames(group)

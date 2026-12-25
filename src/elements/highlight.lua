@@ -3,6 +3,7 @@
 -- round. Cooldown tiles, buff and ammo icons and timer bars' icons are marked with them, and Global settings lists
 -- them.
 local draw = require("src/ui/draw")
+local paint = require("src/ui/paint")
 local style = require("src/settings/style")
 
 local highlight = {}
@@ -17,24 +18,15 @@ local DARK = draw.opaque(0x000000)
 -- How much black a light border's band takes, so the light stands out on it.
 local BAND_DARK = 0.55
 
--- Draws a band of width t just inside the edge of the w by h box at x, y.
-local function frame(canvas, x, y, w, h, t, colour)
-  canvas:AddRectangle(x, y, w, t, colour)
-  canvas:AddRectangle(x, y + h - t, w, t, colour)
-  canvas:AddRectangle(x, y + t, t, h - 2 * t, colour)
-  canvas:AddRectangle(x + w - t, y + t, t, h - 2 * t, colour)
-end
-highlight.frame = frame
-
 -- Draws dashes band wide along a side from a to b: across when along is "x" at row fixed, else down at column fixed.
 local function dashes(canvas, along, fixed, a, b, band, colour)
   local at = a
   while at < b do
     local length = math.min(DASH, b - at)
     if along == "x" then
-      canvas:AddRectangle(at, fixed, length, band, colour)
+      paint.rect(canvas, at, fixed, length, band, colour)
     else
-      canvas:AddRectangle(fixed, at, band, length, colour)
+      paint.rect(canvas, fixed, at, band, length, colour)
     end
     at = at + DASH + DASH_GAP
   end
@@ -42,19 +34,19 @@ end
 
 -- Clears canvas, side pixels square, and paints border, a src/settings/style RUN_BORDERS id, round its edge in rgb, a
 -- solid or dashed one band wide.
-local function paint(canvas, side, rgb, border, band)
+local function paintBorder(canvas, side, rgb, border, band)
   canvas:Clear()
   local colour = draw.rgba(rgb)
   if border == "light" then
-    frame(canvas, 0, 0, side, side, BAND, draw.rgba(style.mix(rgb, 0x000000, BAND_DARK)))
+    paint.frame(canvas, 0, 0, side, side, BAND, draw.rgba(style.mix(rgb, 0x000000, BAND_DARK)))
   elseif border == "solid" then
-    frame(canvas, 0, 0, side, side, band, colour)
+    paint.frame(canvas, 0, 0, side, side, band, colour)
   elseif border == "double" then
-    frame(canvas, 0, 0, side, side, BAND, colour)
-    frame(canvas, BAND, BAND, side - 2 * BAND, side - 2 * BAND, 1, DARK)
-    frame(canvas, BAND + 1, BAND + 1, side - 2 * BAND - 2, side - 2 * BAND - 2, 1, colour)
+    paint.frame(canvas, 0, 0, side, side, BAND, colour)
+    paint.frame(canvas, BAND, BAND, side - 2 * BAND, side - 2 * BAND, 1, DARK)
+    paint.frame(canvas, BAND + 1, BAND + 1, side - 2 * BAND - 2, side - 2 * BAND - 2, 1, colour)
   elseif border == "dashed" then
-    frame(canvas, 0, 0, side, side, band, DARK)
+    paint.frame(canvas, 0, 0, side, side, band, DARK)
     dashes(canvas, "x", 0, 0, side, band, colour)
     dashes(canvas, "x", side - band, 0, side, band, colour)
     dashes(canvas, "y", 0, band, side - band, band, colour)
@@ -64,8 +56,8 @@ local function paint(canvas, side, rgb, border, band)
     local far, edge = side - arm, side - CORNER
     for _, corner in ipairs({ { 0, 0 }, { far, 0 }, { 0, far }, { far, far } }) do
       local x, y = corner[1], corner[2]
-      canvas:AddRectangle(x, y == 0 and 0 or edge, arm, CORNER, colour)
-      canvas:AddRectangle(x == 0 and 0 or edge, y, CORNER, arm, colour)
+      paint.rect(canvas, x, y == 0 and 0 or edge, arm, CORNER, colour)
+      paint.rect(canvas, x == 0 and 0 or edge, y, CORNER, arm, colour)
     end
   end
 end
@@ -95,7 +87,7 @@ function highlight.show(tile, key, rgb, border, width)
   local band = math.min(width or BAND, side // 4)
   if draw.stale(canvas, side, rgb, border, band) then
     draw.size(canvas, side, side)
-    paint(canvas, side, rgb, border, band)
+    paintBorder(canvas, side, rgb, border, band)
   end
   draw.set(canvas, "hidden", false)
 end

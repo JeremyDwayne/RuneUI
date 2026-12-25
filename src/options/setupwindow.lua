@@ -3,6 +3,7 @@
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local paint = require("src/ui/paint")
 local popupwindow = require("src/ui/popupwindow")
 local profiles = require("src/settings/profiles")
 local savedappearance = require("src/settings/savedappearance")
@@ -88,9 +89,8 @@ local function swatches(parent, right, y, colours)
   draw.size(canvas, #colours * step, SWATCH)
   for i, rgb in ipairs(colours) do
     local x = (i - 1) * step
-    canvas:AddRectangle(x, 0, SWATCH, SWATCH, draw.opaque(COLOURS.bronze))
-    canvas:AddRectangle(x + 1, 1, SWATCH - 2, SWATCH - 2, draw.opaque(COLOURS.border))
-    canvas:AddRectangle(x + 2, 2, SWATCH - 4, SWATCH - 4, draw.opaque(rgb))
+    paint.rect(canvas, x, 0, SWATCH, SWATCH, draw.opaque(COLOURS.bronze))
+    paint.box(canvas, x + 1, 1, SWATCH - 2, SWATCH - 2, draw.opaque(COLOURS.border), draw.opaque(rgb))
   end
 end
 

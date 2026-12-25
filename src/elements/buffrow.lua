@@ -13,6 +13,7 @@ local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
 local layout = require("src/lib/layout")
+local paint = require("src/ui/paint")
 local tileicon = require("src/settings/tileicon")
 local timerbars = require("src/settings/timerbars")
 local timerlist = require("src/elements/timerlist")
@@ -109,7 +110,7 @@ local function fitTile(parts, size)
   draw.size(parts.stripes, inner, BAR_H - 2)
   parts.stripes:Clear()
   for x = 0, inner - 1, STRIPE + STRIPE_GAP do
-    parts.stripes:AddRectangle(x, 0, math.min(STRIPE, inner - x), BAR_H - 2, white)
+    paint.rect(parts.stripes, x, 0, math.min(STRIPE, inner - x), BAR_H - 2, white)
   end
 end
 

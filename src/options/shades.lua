@@ -2,6 +2,7 @@
 -- black down, a strip of hues beside it and a strip of opacity under them, each with a mark at the colour shown.
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
+local paint = require("src/ui/paint")
 local style = require("src/settings/style")
 
 local shades = {}
@@ -16,24 +17,24 @@ local HUE_STOPS = { 0xFF0000FF, 0xFF00FFFF, 0x0000FFFF, 0x00FFFFFF, 0x00FF00FF, 
 -- Paints canvas with the shades of hue.
 local function paintSquare(canvas, hue)
   canvas:Clear()
-  canvas:AddRectangle(0, 0, W, H, draw.opaque(style.rgb(hue, 1, 1)))
-  canvas:AddGradientH(0, 0, W, H, 0xFFFFFFFF, 0xFFFFFF00)
-  canvas:AddGradientV(0, 0, W, H, 0x00000000, 0x000000FF)
+  paint.rect(canvas, 0, 0, W, H, draw.opaque(style.rgb(hue, 1, 1)))
+  paint.across(canvas, 0, 0, W, H, 0xFFFFFFFF, 0xFFFFFF00)
+  paint.down(canvas, 0, 0, W, H, 0x00000000, 0x000000FF)
 end
 
 local function paintHues(canvas)
   local segment = H / (#HUE_STOPS - 1)
   for i = 1, #HUE_STOPS - 1 do
     local top = math.floor((i - 1) * segment)
-    canvas:AddGradientV(0, top, HUE_W, math.floor(i * segment) - top, HUE_STOPS[i], HUE_STOPS[i + 1])
+    paint.down(canvas, 0, top, HUE_W, math.floor(i * segment) - top, HUE_STOPS[i], HUE_STOPS[i + 1])
   end
 end
 
 -- Paints canvas, w wide, with rgb from clear to solid.
 local function paintOpacity(canvas, w, rgb)
   canvas:Clear()
-  draw.checks(canvas, 0, 0, w, OPACITY_H)
-  canvas:AddGradientH(0, 0, w, OPACITY_H, draw.rgba(colour.with(rgb, 0)), draw.opaque(rgb))
+  paint.checks(canvas, 0, 0, w, OPACITY_H)
+  paint.across(canvas, 0, 0, w, OPACITY_H, draw.rgba(colour.with(rgb, 0)), draw.opaque(rgb))
 end
 
 -- The shades of one popup, built anew each time it opens. Returns the functions below.

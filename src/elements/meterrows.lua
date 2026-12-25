@@ -2,6 +2,7 @@
 -- as long as its share of the most casts, and a scrollbar past what fits.
 local cooldowns = require("src/track/cooldowns")
 local draw = require("src/ui/draw")
+local paint = require("src/ui/paint")
 local savedappearance = require("src/settings/savedappearance")
 local scrollbar = require("src/ui/scrollbar")
 local style = require("src/settings/style")
@@ -56,7 +57,7 @@ function meterrows.create(layer, redraw)
   local shownCasts = {}
 
   -- Draws fit abilities from the one after first at y, nil for none, clear of the scrollbar while it shows.
-  local function paint(w, h, y, abilities, first, fit)
+  local function paintRows(w, h, y, abilities, first, fit)
     local right = barShown and scrollbar.WIDTH + 2 or 0
     local top = abilities[1] and abilities[1].casts or 1
     local stale = draw.stale(canvas, y, first, w, right, top, configs)
@@ -82,26 +83,19 @@ function meterrows.create(layer, redraw)
       set(icons[i], "hidden", ability == nil or ability.icon == nil)
       if ability ~= nil then
         local rowY = y + (i - 1) * ROW_H
-        canvas:AddRectangle(PAD, rowY + 1, ICON, ICON, opaque(TILE_EDGE))
         local back = ability.icon and tileicon.BACKGROUND or TRACK
-        canvas:AddRectangle(PAD + 1, rowY + 2, ICON - 2, ICON - 2, opaque(back))
+        paint.box(canvas, PAD, rowY + 1, ICON, ICON, opaque(TILE_EDGE), opaque(back))
         if ability.icon ~= nil then
           draw.icon(icons[i], ability.icon)
           pos(icons[i], PAD + 1, rowY + 2)
         else
-          canvas:AddText(PAD, rowY + 1, ICON, ICON, initials(ability.name), configs.initials)
+          paint.text(canvas, PAD, rowY + 1, ICON, ICON, initials(ability.name), configs.initials)
         end
-        canvas:AddRectangle(barX, rowY + 1, barW, ICON, opaque(TRACK))
+        paint.rect(canvas, barX, rowY + 1, barW, ICON, opaque(TRACK))
         local rgb = style.STYLE_COLOURS[cooldowns.styleOf(ability.key)] or FILL
-        canvas:AddRectangle(
-          barX,
-          rowY + 1,
-          math.max(1, math.floor(barW * ability.casts / top + 0.5)),
-          ICON,
-          opaque(rgb)
-        )
-        canvas:AddText(barX + GAP, rowY + 1, countX - barX - GAP, ICON, ability.name or ability.key, configs.name)
-        canvas:AddText(countX, rowY + 1, COUNT_W, ICON, tostring(ability.casts), configs.count)
+        paint.rect(canvas, barX, rowY + 1, math.max(1, math.floor(barW * ability.casts / top + 0.5)), ICON, opaque(rgb))
+        paint.text(canvas, barX + GAP, rowY + 1, countX - barX - GAP, ICON, ability.name or ability.key, configs.name)
+        paint.text(canvas, countX, rowY + 1, COUNT_W, ICON, tostring(ability.casts), configs.count)
       end
     end
   end
@@ -158,7 +152,7 @@ function meterrows.create(layer, redraw)
   function rows.show(w, h, y, abilities, fit)
     local scrolls = #abilities > fit and fit >= BAR_ROWS
     scroll = showBar(scrolls, w - PAD - scrollbar.WIDTH, y or 0, fit, #abilities * ROW_H)
-    paint(w, h, y, abilities, math.floor(scroll / ROW_H + 0.5), fit)
+    paintRows(w, h, y, abilities, math.floor(scroll / ROW_H + 0.5), fit)
   end
 
   -- Draws the rows' text in font from the next show.

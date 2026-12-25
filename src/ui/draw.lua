@@ -582,30 +582,6 @@ end
 -- The ui.AlignMode of each labels.place column: left, centre and right.
 draw.COLUMNS = { [0] = ui.AlignMode.TOPLEFT, ui.AlignMode.CENTRE, ui.AlignMode.BOTTOMRIGHT }
 
--- Canvas text configs by font and colour, each built once: centred in its box and unshadowed.
-local textConfigs = {}
-
-local function plainConfig(font, rgb)
-  local key = tostring(font) .. ":" .. rgb
-  local config = textConfigs[key]
-  if config == nil then
-    config = draw.textConfig(font, ui.AlignMode.CENTRE, rgb)
-    config.isShadowed = false
-    textConfigs[key] = config
-  end
-  return config
-end
-
--- Adds text centred in the w by h box at x, y on canvas, in font and rgb over four copies in edgeRgb offset 1px
--- diagonally, the outline draw.edgedText draws with five components.
-function draw.addEdgedText(canvas, x, y, w, h, text, font, rgb, edgeRgb)
-  local edge = plainConfig(font, edgeRgb)
-  for _, offset in ipairs(EDGE_OFFSETS) do
-    canvas:AddText(x + offset[1], y + offset[2], w, h, text, edge)
-  end
-  canvas:AddText(x, y, w, h, text, plainConfig(font, rgb))
-end
-
 -- A draw.text label with four hidden copies under it, offset 1px diagonally, that draw.setEdge shows as an
 -- outline. Built before the label so they draw beneath it.
 function draw.edgedText(parent, font, horizontal, x, y, width, height)
@@ -661,53 +637,6 @@ function draw.windowText(parent, font, horizontal, x, y, width, height)
   local t = draw.text(parent, font, horizontal, x, y, width, height)
   draw.set(t, "rgb", draw.WINDOW.text)
   return t
-end
-
--- Draws a tick 12 by 10 on canvas in rgb.
-function draw.tick(canvas, rgb)
-  pcall(canvas.AddLine, canvas, 1, 5, 4, 8, 2, draw.opaque(rgb))
-  pcall(canvas.AddLine, canvas, 4, 8, 10, 1, 2, draw.opaque(rgb))
-end
-
--- The opacity of an icon with a draw.padlock.
-draw.LOCKED_ALPHA = 0.45
-
--- A white padlock with a black edge, or while open a gold one with its shackle swung out to the left, on parent in the
--- bottom right corner of the icon size px wide at x, y. Returns its canvas, and its offset from the icon's corner.
-function draw.padlock(parent, x, y, size, open)
-  local w = (size + 2) // 6 * 2 + 1
-  local inner = w - 2
-  local thick, inset, bar, body = 2, inner // 5, inner * 4 // 9, inner * 6 // 9
-  local h = bar + body + 2
-  -- How far left of the body an open one's shackle goes, which leaves its right side in the body's left hole.
-  local swing = open and inner // 2 + 1 or 0
-  local offset, down = size - w - swing - 1, size - h - 1
-  local canvas = draw.new(ui.Canvas, parent)
-  draw.pos(canvas, x + offset, y + down)
-  draw.size(canvas, w + swing, h)
-  -- The shackle's top and sides, then the body, each as { x, y, w, h } inside the edge.
-  local parts = {
-    { inset, 0, inner - 2 * inset, thick },
-    { inset, 0, thick, bar },
-    { inner - inset - thick, 0, thick, bar },
-    { swing, bar, inner, body },
-  }
-  local rgba = draw.opaque(open and draw.COLOURS.gold or draw.COLOURS.text)
-  for _, part in ipairs(parts) do
-    canvas:AddRectangle(part[1], part[2], part[3] + 2, part[4] + 2, draw.opaque(draw.COLOURS.border))
-  end
-  for _, part in ipairs(parts) do
-    canvas:AddRectangle(part[1] + 1, part[2] + 1, part[3], part[4], rgba)
-  end
-  local keyW, keyH = inner // 12 * 2 + 1, body // 2
-  canvas:AddRectangle(
-    1 + swing + (inner - keyW) // 2,
-    1 + bar + (body - keyH) // 2,
-    keyW,
-    keyH,
-    draw.opaque(draw.COLOURS.border)
-  )
-  return canvas, offset, down
 end
 
 -- Makes c take clicks and stop them, like a button: plain components start enabled = false and
@@ -857,35 +786,16 @@ function draw.placeOutline(box, x, y, w, h)
   draw.size(box[4], t, h)
 end
 
-local DASH = 6
-local DASH_GAP = 4
-
--- Redraws canvas as a w by h box outline of dashes thickness wide, inside its edges. rgba is 0xRRGGBBAA.
-function draw.dashedBox(canvas, w, h, thickness, rgba)
-  canvas:Clear()
-  draw.dashedBoxAt(canvas, 0, 0, w, h, thickness, rgba)
-end
-
--- Adds a dashed box at x, y to canvas without clearing it, so one canvas can hold several.
-function draw.dashedBoxAt(canvas, x0, y0, w, h, thickness, rgba)
-  for x = 0, w - 1, DASH + DASH_GAP do
-    local length = math.min(DASH, w - x)
-    canvas:AddRectangle(x0 + x, y0, length, thickness, rgba)
-    canvas:AddRectangle(x0 + x, y0 + h - thickness, length, thickness, rgba)
-  end
-  for y = 0, h - 1, DASH + DASH_GAP do
-    local length = math.min(DASH, h - y)
-    canvas:AddRectangle(x0, y0 + y, thickness, length, rgba)
-    canvas:AddRectangle(x0 + w - thickness, y0 + y, thickness, length, rgba)
-  end
-end
-
--- Adds rgb to canvas in the w by h box at x, y as a page shows a colour, over draw.checks while it is see-through.
-function draw.addSwatch(canvas, x, y, w, h, rgb)
-  if colour.opacity(rgb) < 100 then
-    draw.checks(canvas, x, y, w, h)
-  end
-  canvas:AddRectangle(x, y, w, h, draw.rgba(rgb))
+-- How src/ui/paint writes text on a canvas: in font, a ui.AlignMode across its box and centred down it, in rgb, with a
+-- shadow unless plain is true.
+function draw.textConfig(font, horizontal, rgb, plain)
+  local config = ui.TextDataConfig.new()
+  config.font = font
+  config.alignHorizontal = horizontal
+  config.alignVertical = ui.AlignMode.CENTRE
+  config.rgba = draw.rgba(rgb)
+  config.isShadowed = not plain
+  return config
 end
 
 -- Canvas colours are 0xRRGGBBAA. draw.opaque gives rgb as one, and draw.rgba a colour the player picks, at its opacity.
@@ -894,48 +804,6 @@ function draw.opaque(rgb)
 end
 function draw.rgba(rgb)
   return colour.plain(rgb) << 8 | math.floor(colour.opacity(rgb) * 2.55 + 0.5)
-end
-
--- The side of a draw.checks square, and the two greys.
-local CHECK = 5
-local CHECKS = { draw.opaque(0x5a5a5a), draw.opaque(0xb4b4b4) }
-
--- Adds grey squares to canvas in the w by h box at x, y, for a see-through colour to show over.
-function draw.checks(canvas, x, y, w, h)
-  canvas:AddRectangle(x, y, w, h, CHECKS[1])
-  for row = 0, (h - 1) // CHECK do
-    for column = row % 2, (w - 1) // CHECK, 2 do
-      local dx, dy = column * CHECK, row * CHECK
-      canvas:AddRectangle(x + dx, y + dy, math.min(CHECK, w - dx), math.min(CHECK, h - dy), CHECKS[2])
-    end
-  end
-end
-
--- Adds stops, as src/settings/style healthLook gives them, to canvas as a strip w by h at x, y that runs from no health
--- at its left to full at its right.
-function draw.addBlend(canvas, x, y, w, h, stops)
-  local right, rgb = w, stops[1].rgb
-  for _, stop in ipairs(stops) do
-    local left = w * stop.at // 100
-    if left < right then
-      canvas:AddGradientH(x + left, y, right - left, h, draw.rgba(stop.rgb), draw.rgba(rgb))
-    end
-    right, rgb = left, stop.rgb
-  end
-  if right > 0 then
-    canvas:AddRectangle(x, y, right, h, draw.rgba(rgb))
-  end
-end
-
--- A text config for a canvas's AddText: font, a ui.AlignMode across, centred down, in rgb with a shadow.
-function draw.textConfig(font, horizontal, rgb)
-  local config = ui.TextDataConfig.new()
-  config.font = font
-  config.alignHorizontal = horizontal
-  config.alignVertical = ui.AlignMode.CENTRE
-  config.rgba = draw.rgba(rgb)
-  config.isShadowed = true
-  return config
 end
 
 return draw

@@ -3,6 +3,7 @@
 -- presses is straight on the layer that spans the game window, the only place src/ui/grab can hold one anywhere.
 local draw = require("src/ui/draw")
 local grab = require("src/ui/grab")
+local paint = require("src/ui/paint")
 local scrollbar = require("src/ui/scrollbar")
 
 local meterhandles = {}
@@ -16,7 +17,7 @@ local GRIP = 12
 local GRIP_DOTS = { { 8, 0 }, { 4, 4 }, { 8, 4 }, { 0, 8 }, { 4, 8 }, { 8, 8 } }
 local CORNER = GRIP + 2
 -- The box that takes the padlock's press, from the panel's corner and clear of the scrollbar, and the size of the icon
--- draw.padlock draws it for, which ends a pixel inside that box.
+-- paint.padlock draws it for, which ends a pixel inside that box.
 local LOCK, LOCK_ICON = { x = -28 - scrollbar.WIDTH, y = -16, w = 20, h = 16 }, 28
 
 -- A clear hit area straight on root, the layer that spans the game window, which hides with the HUD.
@@ -44,10 +45,10 @@ function meterhandles.create(root, layer, panelArea, deps)
   local grip = marks.add(draw.new(ui.Canvas, layer), -CORNER, -CORNER)
   draw.size(grip, GRIP, GRIP)
   for _, dot in ipairs(GRIP_DOTS) do
-    grip:AddRectangle(dot[1], dot[2], 2, 2, opaque(draw.COLOURS.text))
+    paint.rect(grip, dot[1], dot[2], 2, 2, opaque(draw.COLOURS.text))
   end
   local function padlock(isOpen)
-    local canvas, x, y = draw.padlock(layer, 0, 0, LOCK_ICON, isOpen)
+    local canvas, x, y = paint.padlock(layer, 0, 0, LOCK_ICON, isOpen)
     return marks.add(canvas, LOCK.x + LOCK.w - LOCK_ICON - 1 + x, LOCK.y + LOCK.h - LOCK_ICON - 1 + y)
   end
   local shut, open = padlock(false), padlock(true)

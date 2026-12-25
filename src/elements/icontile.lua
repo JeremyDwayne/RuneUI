@@ -3,8 +3,8 @@
 local boxborder = require("src/elements/boxborder")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
-local highlight = require("src/elements/highlight")
 local labels = require("src/settings/labels")
+local paint = require("src/ui/paint")
 local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
@@ -79,7 +79,7 @@ local function paintFrame(tile, border, width, out, lined)
   frame:Clear()
   local line = lined and width > 0 and 1 or 0
   if line > 0 then
-    highlight.frame(frame, 0, 0, side, side, line, draw.opaque(COLOURS.border))
+    paint.frame(frame, 0, 0, side, side, line, draw.opaque(COLOURS.border))
   end
   boxborder.paint(frame, line, line, side - 2 * line, side - 2 * line, border, width - line)
 end

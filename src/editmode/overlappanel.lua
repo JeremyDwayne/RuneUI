@@ -4,6 +4,7 @@
 local bardefs = require("src/settings/bardefs")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local paint = require("src/ui/paint")
 local util = require("src/lib/util")
 
 local overlappanel = {}
@@ -83,7 +84,7 @@ function overlappanel.create(edit)
     for name in pairs(panel.hidden) do
       if edit.resolved[name] ~= nil then
         local r = edit.rectOf(name)
-        draw.dashedBoxAt(outlines, edit.w // 2 + r.x, edit.h + r.y, r.w, r.h, 1, HIDDEN_RGBA)
+        paint.dashedBox(outlines, edit.w // 2 + r.x, edit.h + r.y, r.w, r.h, 1, HIDDEN_RGBA)
       end
     end
   end
