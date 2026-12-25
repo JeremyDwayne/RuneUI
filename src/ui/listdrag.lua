@@ -26,8 +26,8 @@ end
 -- finish()           optional, runs once an entry was let go or put back
 -- palette            optional, { ring, mutedText } in place of the window's
 --
--- Returns { hits, order(items), show(), follow(), cancel(), destroy() }: hits are the hit areas over the dots, order
--- gives what the rows should show for the list's items, and show, run once they do, draws the dots and the outline.
+-- Returns { hits, order(items), show(), cancel(), destroy() }: hits are the hit areas over the dots, order gives what
+-- the rows should show for the list's items, and show, run once they do, draws the dots and the outline.
 function listdrag.create(list, w, rowH, drag)
   local W, can, count = drag.palette or draw.WINDOW, drag.can or always, #list.rows
   -- What the list holds, and the entry pressed or nil: { item, items, y, order, to, told }, with what the list held
@@ -90,7 +90,6 @@ function listdrag.create(list, w, rowH, drag)
 
   local grips = {
     hits = { column.edge, drags.area },
-    follow = drags.follow,
     cancel = drags.cancel,
     destroy = drags.destroy,
   }

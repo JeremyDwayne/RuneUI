@@ -186,7 +186,6 @@ function cooldownstrip.create(layer, stage)
       end
       clear.group.place(left(shown + 1), INSET)
     end,
-    follow = strip.follow,
     cancel = strip.cancel,
     close = strip.close,
   }

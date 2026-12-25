@@ -2,6 +2,7 @@
 local fake = require("spec/support/fake_ui")
 local dragdrop = require("src/ui/dragdrop")
 local draw = require("src/ui/draw")
+local grab = require("src/ui/grab")
 local mouse = require("spec/support/mouse")
 
 -- Where the layer of the handles is in the game window.
@@ -51,19 +52,19 @@ describe("dragdrop", function()
     for _, x in ipairs({ 10, 25, 39 }) do
       for _, y in ipairs({ 5, 20, 34 }) do
         seen = { finished = 0 }
-        mouse.drag(X + x, Y + y, 900, 500, drag.follow)
+        mouse.drag(X + x, Y + y, 900, 500, grab.follow)
         assert.are.same({ moved = { "first", 700, 400 }, dropped = "first", finished = 1 }, seen)
       end
     end
   end)
 
   it("drops where the cursor is as the button goes up, and reports a click when it has not moved", function()
-    mouse.pull(X + 20, Y + 20, X + 60, Y + 20, drag.follow)
+    mouse.pull(X + 20, Y + 20, X + 60, Y + 20, grab.follow)
     mouse.to(X + 75, Y + 25)
     mouse.up()
     assert.are.same({ { "first", 75, 25 }, "first" }, { seen.moved, seen.dropped })
     seen = { finished = 0 }
-    mouse.drag(X + 20, Y + 20, X + 21, Y + 21, drag.follow)
+    mouse.drag(X + 20, Y + 20, X + 21, Y + 21, grab.follow)
     assert.are.same({ clicked = "first", on = "first", finished = 1 }, seen)
   end)
 
@@ -71,7 +72,7 @@ describe("dragdrop", function()
     fake.global, fake.mouse.x, fake.mouse.y = true, X + 20, Y + 20
     mouse.down()
     mouse.to(X + 79, Y + 39)
-    drag.follow()
+    grab.follow()
     assert.are.same({ "first", 79, 39 }, seen.moved)
     mouse.to(X + 300, Y + 39)
     assert.are.equal("first", seen.dropped)
@@ -88,16 +89,18 @@ describe("dragdrop", function()
   end)
 
   it("cancels without dropping, and writes nothing while idle or held still", function()
-    mouse.pull(X + 20, Y + 20, X + 60, Y + 20, drag.follow)
+    mouse.pull(X + 20, Y + 20, X + 60, Y + 20, grab.follow)
     fake.writes = 0
-    drag.follow()
+    grab.follow()
     assert.are.equal(0, fake.writes)
-    assert.are.same({ true, true, false }, { drag.dragging(), drag.cancel(), fake.shown(drag.area) })
+    assert.is_true(drag.dragging())
+    drag.cancel()
+    assert.are.same({ false, false }, { drag.dragging(), fake.shown(drag.area) })
     mouse.up()
     assert.are.same({ nil, 1 }, { seen.dropped, seen.finished })
     fake.writes = 0
-    drag.follow()
-    assert.are.same({ 0, false }, { fake.writes, drag.cancel() })
+    grab.follow()
+    assert.are.same({ 0, false }, { fake.writes, grab.cancel() })
   end)
 
   it(
@@ -106,16 +109,16 @@ describe("dragdrop", function()
       local function endsWith(act)
         seen = { finished = 0 }
         act()
-        drag.follow()
+        grab.follow()
         mouse.up()
         assert.are.same({ false, 1, nil, nil }, { drag.dragging(), seen.finished, seen.dropped, seen.clicked })
       end
       endsWith(function()
-        mouse.pull(X + 20, Y + 20, X + 60, Y + 20, drag.follow)
+        mouse.pull(X + 20, Y + 20, X + 60, Y + 20, grab.follow)
         mouse.down()
       end)
       endsWith(function()
-        mouse.pull(X + 20, Y + 20, X + 60, Y + 20, drag.follow)
+        mouse.pull(X + 20, Y + 20, X + 60, Y + 20, grab.follow)
         fake.mouse.menu = true
       end)
       fake.mouse.menu = nil
@@ -124,7 +127,7 @@ describe("dragdrop", function()
         fake.mouse.over, fake.mouse.x, fake.mouse.y = {}, X + 20, Y + 20
         mouse.down()
         mouse.to(X + 60, Y + 20)
-        drag.follow()
+        grab.follow()
         mouse.down()
       end)
     end
@@ -142,11 +145,11 @@ describe("dragdrop", function()
       mouse.up()
       return clicks
     end
-    mouse.pull(X + 20, Y + 20, 500, 300, drag.follow)
+    mouse.pull(X + 20, Y + 20, 500, 300, grab.follow)
     assert.are.same({ 0, false, 1, nil }, { press(), drag.dragging(), seen.finished, seen.dropped })
     assert.are.equal(1, press())
     mouse.up()
-    mouse.pull(X + 20, Y + 20, 500, 300, drag.follow)
+    mouse.pull(X + 20, Y + 20, 500, 300, grab.follow)
     drag.destroy()
     assert.are.same({ 2, false, 2, nil }, { press(), drag.dragging(), seen.finished, seen.dropped })
   end)
@@ -157,18 +160,18 @@ describe("dragdrop", function()
       handles[1].box = box
       drag.place(handles[1])
     end
-    mouse.pull(X + 20, Y + 20, X + 60, Y + 20, drag.follow)
+    mouse.pull(X + 20, Y + 20, X + 60, Y + 20, grab.follow)
     handles[1].box = nil
     drag.place(handles[1])
     assert.are.same({ 1, true }, { seen.finished, fake.shown(handles[1].edge) })
   end)
 
   it("ends the press of a handle that goes away, or whose release never came as another is pressed", function()
-    mouse.pull(X + 20, Y + 20, X + 60, Y + 20, drag.follow)
+    mouse.pull(X + 20, Y + 20, X + 60, Y + 20, grab.follow)
     handles[1].box = nil
     drag.place(handles[1])
     assert.are.same({ false, 1, nil }, { drag.dragging(), seen.finished, seen.dropped })
-    mouse.pull(X + 50, Y + 20, X + 60, Y + 20, drag.follow)
+    mouse.pull(X + 50, Y + 20, X + 60, Y + 20, grab.follow)
     -- As when the game hides all of it for a moment.
     fake.mouse.held = nil
     mouse.down()

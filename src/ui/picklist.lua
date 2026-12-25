@@ -43,9 +43,9 @@ function picklist.box(parent, x, y, w, h, onClick)
   end
 end
 
--- A list on parent, which spans the window. closed, optional, runs as it closes. Returns { isOpen, close, follow,
--- cancel, open(at, entries, options), show(entries) }: open lists entries under the box at, { x, y, w, h }, and show
--- lists others in the open one.
+-- A list on parent, which spans the window. closed, optional, runs as it closes. Returns { isOpen, close, open(at,
+-- entries, options), show(entries) }: open lists entries under the box at, { x, y, w, h }, and show lists others in
+-- the open one.
 --
 -- An entry is { id, label, note } and, each optional, picture { icon, initials, background }, press() in place of
 -- options.pick for one that is no choice, rename(), copy() and remove(), moves, whether it can be dragged, and inner,
@@ -63,12 +63,7 @@ function picklist.create(parent, closed)
       closed()
     end
   end)
-  local p = { isOpen = box.isOpen }
-
-  function p.close()
-    p.cancel()
-    box.close()
-  end
+  local p = { isOpen = box.isOpen, close = box.close }
 
   local function build(row, w)
     row.w = w
@@ -168,18 +163,6 @@ function picklist.create(parent, closed)
       end
     end
     p.show(entries)
-  end
-
-  -- Runs every frame, and reads nothing unless an entry or the scrollbar is held.
-  function p.follow()
-    if list ~= nil then
-      list.follow()
-    end
-  end
-
-  -- Lets go of a held entry or scrollbar. Returns whether one was.
-  function p.cancel()
-    return list ~= nil and list.cancel()
   end
 
   return p

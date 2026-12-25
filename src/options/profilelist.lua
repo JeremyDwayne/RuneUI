@@ -30,8 +30,8 @@ local HELP = "Click a profile to use it. Drag its dots to move it or put it in a
 -- How far the list is scrolled, kept as the window is built again for another profile.
 local scrolled = 0
 
--- Draws the list in the top left of parent with New group under it. ctx is the page's. Returns { show(), follow(),
--- cancel(), close() }, as a src/options/pages body does.
+-- Draws the list in the top left of parent with New group under it. ctx is the page's. Returns { show(), cancel(),
+-- close() }, as a src/options/pages body does.
 function profilelist.create(parent, ctx)
   local list = ctx.saved.profiles()
   local groups, active = list.groups, list.active()
@@ -201,11 +201,9 @@ function profilelist.create(parent, ctx)
     rows.show(shown)
   end
 
-  -- follow runs every frame, and reads nothing unless the dots or the scrollbar are held.
-  l.follow, l.cancel = rows.follow, rows.cancel
+  l.cancel = rows.cancel
 
   function l.close()
-    l.cancel()
     scrolled = rows.first
     rows.destroy()
   end

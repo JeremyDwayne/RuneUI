@@ -60,8 +60,7 @@ end
 -- wheel(c)                 scrolls by the wheel over c
 -- grip(layer, x, y)        builds the thumb's grab areas on layer, where the scrollbar sits at x, y. Run it after
 --                          building everything they must sit above
--- follow()                 run every frame
--- cancel()                 lets go of a held thumb, and returns whether one was
+-- cancel()                 lets go of a held thumb
 -- destroy()                frees what grip built on the screen layer, as destroying the owner's window does not
 function scrollbar.create(parent, x, y, h, onScroll)
   local trackY = y + ARROW
@@ -162,11 +161,8 @@ function scrollbar.create(parent, x, y, h, onScroll)
       wheel(hold.area)
       placeGrip()
     end,
-    follow = function()
-      hold.follow()
-    end,
     cancel = function()
-      return hold.cancel()
+      hold.cancel()
     end,
     destroy = function()
       hold.destroy()

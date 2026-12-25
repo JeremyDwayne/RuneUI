@@ -109,8 +109,7 @@ local function drawCasts(canvas, configs, y, fight, log)
 end
 
 -- deps: { fights = function returning the character's src/settings/savedfights, rate = function returning "dps" or
--- "dpm" }. Returns { open(id), close(), isOpen(), follow() }: open shows the window with fight id open, or as it was
--- left for nil, and follow runs every frame to move a held window or scrollbar thumb.
+-- "dpm" }. Returns { open(id), close(), isOpen() }: open shows the window, with fight id open when it is given.
 function historywindow.create(parent, deps)
   local window = nil
   local parts = nil
@@ -371,13 +370,6 @@ function historywindow.create(parent, deps)
   function history.close()
     if window ~= nil then
       window.close()
-    end
-  end
-
-  function history.follow()
-    if window ~= nil then
-      window.follow()
-      parts.bar.follow()
     end
   end
 

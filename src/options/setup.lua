@@ -241,10 +241,10 @@ function setup.create(root, deps)
     end
   end
 
-  -- Runs every frame, to follow a held title bar or colour.
-  function s.follow()
+  -- Runs every frame.
+  function s.frame()
     if window ~= nil then
-      window.follow()
+      window.frame()
     end
   end
 

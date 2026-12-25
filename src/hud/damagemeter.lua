@@ -151,12 +151,6 @@ function damagemeter.create(hud, top, deps)
     return element.update(appearance, tracker.model(), precise)
   end
 
-  -- Moves a held meter, window or scrollbar thumb, each frame. Reads nothing while none is held.
-  function s.follow()
-    element.follow()
-    history.follow()
-  end
-
   -- Takes Esc: closes the quick list, or else the history window. Returns whether there was one.
   function s.escape()
     local open = list.isOpen() and list or history.isOpen() and history

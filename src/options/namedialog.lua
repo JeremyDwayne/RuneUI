@@ -12,7 +12,7 @@ local BUTTON_Y = PAD + controls.H + REASON_H
 local HEIGHT = BUTTON_Y + controls.H + PAD
 
 -- The dialog, on parent, which spans the window. Returns { open(title, name, max, save, other), isOpen(), close(),
--- follow() }: open shows name in a field of up to max characters, and save(typed) keeps what is typed, or returns why
+-- frame() }: open shows name in a field of up to max characters, and save(typed) keeps what is typed, or returns why
 -- it cannot. other, optional, is { label, about, press } for one more button, about being a line on what it does.
 function namedialog.create(parent)
   -- What is typed, nil while closed, and whether Enter was pressed on it.
@@ -62,7 +62,7 @@ function namedialog.create(parent)
   end
 
   -- Runs every frame. Enter saves here, once the field it was pressed in is done with it.
-  function dialog.follow()
+  function dialog.frame()
     if entered then
       entered = false
       keep()

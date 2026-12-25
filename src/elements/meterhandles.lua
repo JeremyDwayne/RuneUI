@@ -67,7 +67,6 @@ function meterhandles.create(root, layer, panelArea, deps)
     set(open, "hidden", not shown or locked)
   end
 
-  local holds = grab.group()
   -- The src/ui/grab hold of area for drag, one of the two in deps, begun by press.
   local function holdOf(area, drag, press)
     return grab.hold(area, {
@@ -85,7 +84,7 @@ function meterhandles.create(root, layer, panelArea, deps)
           deps.moved()
         end
       end,
-    }, holds)
+    })
   end
   local sizing = holdOf(cornerArea, deps.resize, deps.resize.start)
   local moving = holdOf(panelArea, deps.move, function()
@@ -142,9 +141,6 @@ function meterhandles.create(root, layer, panelArea, deps)
   on(lockArea, "ONCLICK", function()
     deps.setLocked(not locked)
   end)
-
-  -- Runs every frame to move a held panel, and returns before reading the mouse unless one is held.
-  handles.follow = holds.follow
 
   -- Frees what is not on the panel's layer.
   function handles.destroy()

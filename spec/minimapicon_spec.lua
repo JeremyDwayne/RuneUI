@@ -62,7 +62,7 @@ describe("minimapicon", function()
     end
     local function dragBy(dx, dy)
       fake.mouse.x, fake.mouse.y = fake.mouse.x + dx, fake.mouse.y + dy
-      icon.follow()
+      grab.follow()
     end
     return icon, calls, press, dragBy, far
   end
@@ -139,7 +139,7 @@ describe("minimapicon", function()
     assert.are.equal(1710, far.width)
     fake.mouse.y = icon.layer.y + 2
     fake.mouse.menu = true
-    icon.follow()
+    grab.follow()
     assert.are.same({ 32, true, 0 }, { far.width, icon.hovered, calls.opened })
   end)
 

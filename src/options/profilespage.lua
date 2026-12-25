@@ -146,7 +146,6 @@ local function body(parent, _, _, ctx)
         groups.show(entries, used.group or false)
       end
     end,
-    follow = rows.follow,
     cancel = rows.cancel,
     close = rows.close,
   }

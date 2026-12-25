@@ -1,6 +1,7 @@
 -- The list that opens under a select box: src/ui/picklist, over src/ui/rowlist, whose entries src/ui/listdrag moves.
 local fake = require("spec/support/fake_ui")
 local draw = require("src/ui/draw")
+local grab = require("src/ui/grab")
 local mouse = require("spec/support/mouse")
 local picklist = require("src/ui/picklist")
 local samples = require("spec/support/samples")
@@ -72,10 +73,10 @@ local function dotted()
 end
 
 -- Presses the dots of the entry reading label and moves the mouse down by rows, two pixels under where it was in one.
-local function hold(list, label, rows)
+local function hold(label, rows)
   local at = fake.place(fake.parentOf(samples.label(label)))
   local x, y = at.x + 14, at.y + 14
-  mouse.pull(x, y, x, y + rows * 28 + 2, list.follow)
+  mouse.pull(x, y, x, y + rows * 28 + 2, grab.follow)
 end
 
 describe("picklist", function()
@@ -101,29 +102,29 @@ describe("picklist", function()
   it(
     "moves an entry by its dots, but for the fixed ones and the one that adds, showing the order as it does",
     function()
-      local list, seen = open(4, { most = 8, fixed = 1 })
+      local _, seen = open(4, { most = 8, fixed = 1 })
       assert.are.equal(3, dotted())
-      hold(list, "Bar 2", 2)
+      hold("Bar 2", 2)
       assert.are.same({ "Bar 1", "Bar 3", "Bar 4", "Bar 2", "+ New bar" }, shown())
       assert.are.same({ {}, 4 }, { seen.moved, outlined() })
       mouse.up()
       assert.is_nil(outlined())
       assert.are.same({ "Bar 1", "Bar 3", "Bar 4", "Bar 2", "+ New bar" }, shown())
       -- No higher than the fixed one, and no lower than the one that adds.
-      hold(list, "Bar 4", -9)
+      hold("Bar 4", -9)
       mouse.up()
-      hold(list, "Bar 4", 9)
+      hold("Bar 4", 9)
       mouse.up()
       assert.are.same({ "bar2 to 4", "bar4 to 2", "bar4 to 4" }, seen.moved)
       -- A press at the left of a fixed one picks it.
-      hold(list, "Bar 1", 1)
+      hold("Bar 1", 1)
       assert.are.equal("bar1", seen.picked)
     end
   )
 
   it("moves the entry whose dots were pressed, though the wheel scrolls the list meanwhile", function()
-    local list, seen = open(12, { most = 6 })
-    hold(list, "Bar 2", 1)
+    local _, seen = open(12, { most = 6 })
+    hold("Bar 2", 1)
     fake.hook(fake.mouse.held, "ONSCROLLWHEEL", 3)
     assert.are.same({ "Bar 8", "Bar 9", "Bar 2", "Bar 10" }, { table.unpack(shown(), 1, 4) })
     mouse.up()
@@ -132,11 +133,11 @@ describe("picklist", function()
 
   it("puts an entry back as the drag is cancelled or the list closes on it", function()
     local list, seen = open(4, { most = 8 })
-    hold(list, "Bar 1", 2)
-    assert.is_true(list.cancel())
+    hold("Bar 1", 2)
+    assert.is_true(grab.cancel())
     assert.are.equal("Bar 1", shown()[1])
     mouse.up()
-    hold(list, "Bar 1", 2)
+    hold("Bar 1", 2)
     list.close()
     mouse.up()
     assert.are.same({ {}, false }, { seen.moved, list.isOpen() })

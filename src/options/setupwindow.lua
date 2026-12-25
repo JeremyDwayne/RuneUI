@@ -331,10 +331,10 @@ function setupwindow.open(parent, step, position, deps)
   return {
     show = show,
     position = win.position,
-    follow = function()
-      win.follow()
+    -- Runs every frame.
+    frame = function()
       if popup ~= nil then
-        popup.follow()
+        popup.frame()
       end
     end,
     -- Closes the colour popup, or the window when it is not open.

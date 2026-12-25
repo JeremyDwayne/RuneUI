@@ -186,9 +186,8 @@ local function footOf(setting)
 end
 
 -- Builds the popup for setting, as colourpicker.create takes one, opened from opener, a box. page: { layer, w, h,
--- saved, shade, the src/options/shades it uses, panel, the src/ui/panel it opens }. Returns { redraw(), follow(),
--- cancel(), destroy(), stale() }, stale saying whether the colour began or stopped changing with health since, which
--- lays it out anew.
+-- saved, shade, the src/options/shades it uses, panel, the src/ui/panel it opens }. Returns { redraw(), destroy(),
+-- stale() }, stale saying whether the colour began or stopped changing with health since, which lays it out anew.
 local function build(page, setting, opener)
   local byHealth = onHealth(setting)
   local foot = footOf(setting)
@@ -237,9 +236,11 @@ local function build(page, setting, opener)
   end
 
   -- A press on b, a box of the popup, which goes on with the cursor anywhere on the page, for src/ui/grab's handlers.
-  local holds = grab.group()
+  local holds = {}
   local function hold(b, handlers)
-    grab.hold(clearArea(over, b), handlers, holds).rest(layerX + b.x, layerY + b.y, b.w, b.h)
+    local held = grab.hold(clearArea(over, b), handlers)
+    held.rest(layerX + b.x, layerY + b.y, b.w, b.h)
+    holds[#holds + 1] = held
   end
 
   -- A canvas over the popup's top h.
@@ -386,10 +387,12 @@ local function build(page, setting, opener)
     mark(target.rgbOf(value))
   end
 
-  view.follow, view.cancel = holds.follow, holds.cancel
-
-  -- Frees what the popup holds outside its own layer, and has its fields save nothing more.
+  -- Puts back a colour that is held, frees what the popup has outside its own layer, and has its fields save nothing
+  -- more.
   function view.destroy()
+    for _, held in ipairs(holds) do
+      held.cancel()
+    end
     percent.close()
     footRows.close()
     if strip ~= nil then
@@ -419,17 +422,7 @@ function colourpicker.create(layer, pageW, pageH, saved, toggled)
     view = nil
     toggled()
   end)
-  p.isOpen = page.panel.isOpen
-
-  -- Ends a held press, putting back the colour from before it. Returns whether there was one.
-  function p.cancel()
-    return view ~= nil and view.cancel()
-  end
-
-  function p.close()
-    p.cancel()
-    page.panel.close()
-  end
+  p.isOpen, p.close = page.panel.isOpen, page.panel.close
 
   -- Whether the popup is open for other, a form cell.
   function p.shows(other)
@@ -451,16 +444,12 @@ function colourpicker.create(layer, pageW, pageH, saved, toggled)
     end
   end
 
-  -- Moves a held press with the cursor, run every frame. A colour that began or stopped changing with health has the
-  -- popup built again here, as the check box pressed goes with it.
-  function p.follow()
-    if view == nil then
-      return
-    end
-    if view.stale() then
+  -- Runs every frame. A colour that began or stopped changing with health has the popup built again here, as the check
+  -- box pressed goes with it.
+  function p.frame()
+    if view ~= nil and view.stale() then
       p.open(cell, opener)
     end
-    view.follow()
   end
 
   return p

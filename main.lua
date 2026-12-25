@@ -492,8 +492,6 @@ end)
 Event.Draw.Subscribe("nameplates", names.frame)
 Event.Draw.Subscribe("targetplate", plate.follow)
 Event.Draw.Subscribe("gameui", gameui.onFrame)
-Event.Draw.Subscribe("meter", damageMeter.follow)
-Event.Draw.Subscribe("minimap", minimapIcon.follow)
 
 Event.ServerLogic.Subscribe("tick", function()
   gameui.watch()

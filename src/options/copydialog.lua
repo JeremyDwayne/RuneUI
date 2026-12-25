@@ -26,8 +26,8 @@ local function hasAll(list)
 end
 
 -- The dialogs, on parent, which spans the window. Returns { apply(name, sections, targets, run), reset(name, sections,
--- run), isOpen(), close(), follow(), cancel() }. name is the part's, and sections and targets are { id, label } each.
--- run gets the ids of the ticked sections, and for apply those of the ticked targets, as sets.
+-- run), isOpen(), close() }. name is the part's, and sections and targets are { id, label } each. run gets the ids of
+-- the ticked sections, and for apply those of the ticked targets, as sets.
 function copydialog.create(parent)
   local lists = {}
   local box = panel.create(parent, function()
@@ -36,24 +36,7 @@ function copydialog.create(parent)
     end
     lists = {}
   end)
-  local dialog = { isOpen = box.isOpen }
-
-  function dialog.cancel()
-    for _, list in ipairs(lists) do
-      list.rows.cancel()
-    end
-  end
-
-  function dialog.close()
-    dialog.cancel()
-    box.close()
-  end
-
-  function dialog.follow()
-    for _, list in ipairs(lists) do
-      list.rows.follow()
-    end
-  end
+  local dialog = { isOpen = box.isOpen, close = box.close }
 
   -- Builds list's ticks at x, y on layer, rows of them w wide in all. ticked() runs after each change.
   local function addList(layer, list, x, y, w, rows, ticked)

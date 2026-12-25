@@ -246,21 +246,19 @@ function optionswindow.create(root, deps)
     end
   end
 
-  -- Runs every frame. A change is drawn here, however many settings it was made of. The rest returns before reading the
-  -- mouse unless something is held.
-  function w.follow()
+  -- Runs every frame. A change is drawn here, however many settings it was made of.
+  function w.frame()
     if window == nil then
       return
     end
-    window.follow()
-    page.follow()
-    popups.follow()
-    dropList.follow()
-    for _, dialog in pairs(dialogs) do
-      dialog.follow()
-      if window == nil then
-        return
-      end
+    page.frame()
+    popups.frame()
+    dialogs.search.frame()
+    dialogs.finder.frame()
+    dialogs.naming.frame()
+    -- A name just saved can have closed it.
+    if window == nil then
+      return
     end
     if changed then
       changed, stale = false, true

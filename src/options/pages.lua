@@ -28,7 +28,7 @@
 --   duplicate(),                         returns the id of the copy, or nil and why not
 --   remove = { body, run() },            asks body first when it has one
 --   body(parent, w, h, ctx) }            draws all under the tabs in place of preview and sections, and returns
---                                        { show(), follow(), cancel(), close() }, as src/options/pageview runs them
+--                                        { show(), cancel(), close() }, as a preview does
 --
 -- Every page is made from a src/options/context.
 local actionbarspage = require("src/options/actionbarspage")

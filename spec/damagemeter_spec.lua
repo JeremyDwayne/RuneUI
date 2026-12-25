@@ -99,7 +99,7 @@ describe("damagemeter", function()
     local layer = meter.element.layer
     local function pull(dx, dy)
       local at = fake.place(layer)
-      mouse.pull(at.x + 60, at.y + 60, at.x + 60 + dx, at.y + 60 + dy, meter.follow)
+      mouse.pull(at.x + 60, at.y + 60, at.x + 60 + dx, at.y + 60 + dy, grab.follow)
     end
     local function savedPlace()
       local s = settings.load(store)

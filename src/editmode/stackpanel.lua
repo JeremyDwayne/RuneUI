@@ -77,9 +77,9 @@ end
 
 -- The panel on root, hidden until open. deps: { saved = src/settings/settings, style() = the
 -- combat style in hand or nil, away(name) = whether a bar's weapon or ammo is not in use, changed() redrawing and
--- placing the HUD }. Returns { layer, w, h, open, close, isOpen, style, show, follow, destroy }, a
+-- placing the HUD }. Returns { layer, w, h, open, close, isOpen, style, show, destroy }, a
 -- src/editmode/popups popup: style is the one whose bars the HUD shows, that in hand until a tab is picked, and nil
--- while closed; show redraws the panel from settings; and follow runs every frame to move a held row.
+-- while closed; and show redraws the panel from settings.
 function stackpanel.create(root, deps)
   local saved = deps.saved
   local layer = draw.new(ui.Layer, root)
@@ -239,8 +239,6 @@ function stackpanel.create(root, deps)
       deps.changed()
     end
   end
-
-  panel.follow = list.follow
 
   function panel.destroy()
     list.destroy()

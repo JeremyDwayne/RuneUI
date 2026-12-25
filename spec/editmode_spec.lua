@@ -906,11 +906,11 @@ describe("edit mode", function()
     fake.press("Options")
     fake.press("Edit mode")
     assert.is_true(fake.live(root) > before)
-    assert.is_not_nil(fake.handlers.Draw.runeuiEditMode)
+    assert.is_not_nil(fake.handlers.KeyDown.runeuiEditModeKeys)
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
     assert.is_false(window.configuring())
     assert.are.equal(before, fake.live(root))
-    assert.is_nil(fake.handlers.Draw.runeuiEditMode)
+    assert.is_nil(fake.handlers.KeyDown.runeuiEditModeKeys)
   end)
 
   it("places the HUD from the saved positions while edit mode is not built, as edit mode places it", function()
@@ -1211,7 +1211,7 @@ describe("edit mode", function()
     local function count()
       presses = presses + 1
     end
-    local elements, saved = openOptions(function(root)
+    local _, saved = openOptions(function(root)
       local drags = { start = count, by = count, finish = count, cancel = count }
       return { meter = meterOn(root, { move = drags, moved = count, resized = count }, { meterLocked = false }) }
     end)
@@ -1224,13 +1224,13 @@ describe("edit mode", function()
     fake.fire("KeyUp", { gameKey = GameKey.CONTROL })
     fake.tick(panelTicks()[1])
     -- The middle of the meter, then the corner that sizes it.
-    mouse.drag(620, 380, 720, 430, elements.meter.follow, 40)
-    mouse.drag(768, 467, 860, 520, elements.meter.follow, 40)
+    mouse.drag(620, 380, 720, 430, frame, 40)
+    mouse.drag(768, 467, 860, 520, frame, 40)
     assert.are.equal(0, presses)
     -- The options open again, and close.
     fake.press("Done")
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
-    mouse.drag(620, 380, 720, 430, elements.meter.follow, 40)
+    mouse.drag(620, 380, 720, 430, frame, 40)
     assert.is_true(presses > 0)
   end)
 

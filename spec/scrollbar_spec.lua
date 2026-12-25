@@ -1,5 +1,6 @@
 local fake = require("spec/support/fake_ui")
 local draw = require("src/ui/draw")
+local grab = require("src/ui/grab")
 local mouse = require("spec/support/mouse")
 local scrollbar = require("src/ui/scrollbar")
 
@@ -33,7 +34,7 @@ describe("scrollbar", function()
       return scroll
     end
     local function pull(y, toY)
-      mouse.pull(508, 100 + y, 900, 100 + toY, bar.follow)
+      mouse.pull(508, 100 + y, 900, 100 + toY, grab.follow)
       return scroll
     end
     assert.are.same({ 32, 0, 96, 0 }, { click(88), click(8), click(70), click(20) })
@@ -43,13 +44,13 @@ describe("scrollbar", function()
     assert.are.same({ 48, 0 }, { scroll, click(20) })
     assert.are.equal(30, pull(40, 50))
     mouse.to(20, 1000)
-    bar.follow()
+    grab.follow()
     mouse.up()
     assert.are.equal(96, scroll)
     assert.are.equal(66, pull(60, 50))
-    assert.is_true(bar.cancel())
+    assert.is_true(grab.cancel())
     mouse.to(20, 20)
-    bar.follow()
-    assert.are.same({ 66, false }, { scroll, bar.cancel() })
+    grab.follow()
+    assert.are.same({ 66, false }, { scroll, grab.cancel() })
   end)
 end)

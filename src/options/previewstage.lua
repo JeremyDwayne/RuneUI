@@ -3,9 +3,9 @@
 --
 -- A part's preview draws the picture: a function called with the layer to draw on and stage, { w, h, ctx, part, say,
 -- over }, its size, the src/options/context, the part, say(words), which writes a line along the bottom, and a layer
--- over that line, for lists that open. It returns { show(icon), follow(), cancel(), close() }, all but the first
--- optional: show draws the part's settings as they are, with the icon called icon marked, follow runs every frame,
--- cancel lets go of what is held and returns whether something was, and close frees what is not on the layers.
+-- over that line, for lists that open. It returns { show(icon), cancel(), close() }, all but the first optional: show
+-- draws the part's settings as they are, with the icon called icon marked, cancel puts back what is held and puts away
+-- what is over the mouse, and close frees what is not on the layers.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local status = require("src/options/status")
@@ -105,9 +105,7 @@ function previewstage.create(parent, w, shown)
     say = stage.say,
     over = inside(),
   })
-  for _, name in ipairs({ "follow", "cancel", "close" }) do
-    stage[name] = picture[name] or nothing
-  end
+  stage.cancel, stage.close = picture.cancel or nothing, picture.close or nothing
 
   local lit, buttons = shown.lit, {}
   local function paint()

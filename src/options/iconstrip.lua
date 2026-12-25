@@ -282,7 +282,7 @@ function iconstrip.create(layer, stage, bar)
     sayHint()
   end
 
-  strip.follow, strip.cancel, strip.close = drag.follow, drag.cancel, drag.destroy
+  strip.cancel, strip.close = drag.cancel, drag.destroy
   return strip
 end
 

@@ -16,7 +16,7 @@ function popup.place(anchor, w, h, screenW, screenH)
 end
 
 -- A popup on parent, a layer that spans the window, in face with an edge of edge. It is built as it opens and
--- destroyed as it closes, so it holds nothing while closed. closed, optional, runs as it closes.
+-- destroyed as it closes, so it holds nothing while closed. closed, optional, runs as it closes, before its layer goes.
 function popup.create(parent, face, edge, closed)
   local p = {}
   local layer, sheet, rim, fill = nil, nil, nil, nil
@@ -30,12 +30,13 @@ function popup.create(parent, face, edge, closed)
     if layer == nil then
       return
     end
-    layer:Destroy()
-    sheet:Destroy()
+    local going, under = layer, sheet
     layer = nil
     if closed ~= nil then
       closed()
     end
+    going:Destroy()
+    under:Destroy()
   end
 
   -- Builds an empty popup, for place to show, over a black sheet at shade, clear when nil, that spans the window and

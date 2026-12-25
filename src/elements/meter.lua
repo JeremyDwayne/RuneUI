@@ -321,12 +321,6 @@ function meter.create(root, deps)
   })
   element.placed, element.areas = handles.place, handles.areas
 
-  -- Runs every frame to move a held panel or scrollbar thumb, and returns before reading the mouse unless one is held.
-  function element.follow()
-    rows.follow()
-    handles.follow()
-  end
-
   -- Frees what is not on its layer.
   function element.destroy()
     rows.destroy()

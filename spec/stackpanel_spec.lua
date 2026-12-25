@@ -58,9 +58,9 @@ local function rows()
 end
 
 -- Presses the dots of the row reading name and moves the mouse down by down rows.
-local function hold(h, name, down)
+local function hold(name, down)
   local at = fake.place(fake.parentOf(samples.label(name)))
-  mouse.pull(at.x + 14, at.y + 13, at.x + 14, at.y + 13 + down * 26, h.panel.follow)
+  mouse.pull(at.x + 14, at.y + 13, at.x + 14, at.y + 13 + down * 26, grab.follow)
 end
 
 describe("stackpanel", function()
@@ -86,7 +86,7 @@ describe("stackpanel", function()
     local function order(saved)
       return { table.unpack(saved.groupedStacks(), 1, 4) }
     end
-    hold(h, "Death Spark", -2)
+    hold("Death Spark", -2)
     assert.are.same({ "sparks", "souls", "necrosis", "reave" }, order(h.saved))
     assert.are.same({ "Death Spark", "Residual souls", "Necrosis", "Soul Reave, not worn" }, (rows()))
     assert.is_true(grab.cancel())
@@ -95,7 +95,7 @@ describe("stackpanel", function()
     assert.are.same({ "Residual souls", "Necrosis", "Death Spark", "Soul Reave, not worn" }, (rows()))
     assert.is_false(grab.cancel())
     mouse.up()
-    hold(h, "Death Spark", -2)
+    hold("Death Spark", -2)
     mouse.up()
     assert.are.same({ "sparks", "souls", "necrosis", "reave" }, order(settings.load(store)))
     assert.are.same({ "Death Spark", "Residual souls", "Necrosis", "Soul Reave, not worn" }, (rows()))

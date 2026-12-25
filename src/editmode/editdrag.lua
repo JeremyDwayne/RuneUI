@@ -27,8 +27,6 @@ local NUDGES = {
 function editdrag.create(edit, typed)
   local saved = edit.saved
   local drag = {}
-  -- The src/ui/grab holds of every overlay and every corner handle.
-  local holds = grab.group()
   -- The move under way: see startMove.
   local move = nil
   -- Shift and Ctrl as their key events report them; Keyboard.IsShiftDown reads false inside Event.Logic.
@@ -166,7 +164,7 @@ function editdrag.create(edit, typed)
       move = by,
       release = release,
       cancel = cancel,
-    }, holds)
+    })
   end
 
   for _, o in pairs(edit.overlays.byName) do
@@ -192,13 +190,12 @@ function editdrag.create(edit, typed)
     end
   end
 
-  -- Runs every frame.
-  drag.follow = holds.follow
-
-  -- Puts back what is dragged, only when it is overlay o's while that is given. Returns whether it did.
+  -- Puts back the element of overlay o if it is dragged.
   function drag.cancel(o)
-    local held = holds.held
-    return (o == nil or held == o.hold or held == o.sizer) and holds.cancel()
+    o.hold.cancel()
+    if o.sizer ~= nil then
+      o.sizer.cancel()
+    end
   end
 
   -- Puts a moved element back under the cursor, after everything was placed.
@@ -221,7 +218,7 @@ function editdrag.create(edit, typed)
   Event.KeyDown.Subscribe("runeuiEditModeKeys", function(e)
     modifiers(e, true)
     local step, o = NUDGES[e.gameKey], edit.locked
-    if step == nil or o == nil or holds.held ~= nil or edit.pick.name ~= nil or (typed ~= nil and typed() > 0) then
+    if step == nil or o == nil or draw.held ~= nil or edit.pick.name ~= nil or (typed ~= nil and typed() > 0) then
       return
     end
     local from = edit.resolved[o.name]
@@ -238,7 +235,7 @@ function editdrag.create(edit, typed)
   end)
 
   function drag.destroy()
-    drag.cancel()
+    grab.cancel()
     guideX:Destroy()
     guideY:Destroy()
     Event.KeyDown.Unsubscribe("runeuiEditModeKeys")

@@ -66,11 +66,11 @@ function rowpopups.create(parent, w, h, saved, toggled)
 
   -- Runs every frame while the window is open. The rows are built again here, as the control that was used, which goes
   -- with them, must first be done.
-  function popups.follow()
+  function popups.frame()
     if stale and gearForm ~= nil then
       build()
     end
-    colour.follow()
+    colour.frame()
   end
 
   -- Closes the one on top. Returns whether one was open.

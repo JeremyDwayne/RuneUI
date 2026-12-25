@@ -376,7 +376,7 @@ describe("view.meter", function()
     fake.hook(panelOf(meter), "ONSCROLLWHEEL", 1)
     fake.writes = 0
     assert.is_false(meter.update(shown, model, true))
-    meter.follow()
+    grab.follow()
     assert.are.equal(0, fake.writes)
   end)
 
@@ -443,12 +443,12 @@ describe("view.meter", function()
     })
     -- Pulls the corner of the panel, 272 by 171, and holds it there.
     local function pull(dx, dy)
-      mouse.pull(500 + 262, 300 + 161, 500 + 262 + dx, 300 + 161 + dy, meter.follow)
+      mouse.pull(500 + 262, 300 + 161, 500 + 262 + dx, 300 + 161 + dy, grab.follow)
     end
     pull(48, 45)
     assert.are.same({ 320, 211, 1 }, { meter.bounds.w, meter.bounds.h, moves })
     fake.writes = 0
-    meter.follow()
+    grab.follow()
     assert.are.equal(0, fake.writes)
     mouse.up()
     assert.are.same({ 320, 7 }, saved)
@@ -494,26 +494,26 @@ describe("view.meter", function()
     }, { meterLocked = false })
     -- Its name, a row, under the fights button, beside the scrollbar, its left edge and its bottom one.
     for _, at in ipairs({ { 30, 14 }, { 130, 150 }, { 262, 45 }, { 268, 100 }, { 0, 90 }, { 100, 170 } }) do
-      mouse.drag(500 + at[1], 300 + at[2], 1200, 20, meter.follow, 90)
+      mouse.drag(500 + at[1], 300 + at[2], 1200, 20, grab.follow, 90)
       assert.are.same({ "start", 700 - at[1], -280 - at[2], "finish" }, told)
     end
     told, places = {}, 0
     -- The fights button, in its top right corner.
-    mouse.drag(500 + 272 - 16, 300 + 14, 700, 400, meter.follow, 90)
+    mouse.drag(500 + 272 - 16, 300 + 14, 700, 400, grab.follow, 90)
     assert.are.same({ {}, 1 }, { told, opened })
-    mouse.pull(600, 400, 700, 400, meter.follow)
+    mouse.pull(600, 400, 700, 400, grab.follow)
     assert.are.same({ true, { "start", 100, 0, "cancel" }, 2 }, { grab.cancel(), told, places })
     mouse.up()
     -- The client sends no release for a press whose area hid, so what is held goes back as the panel shows again.
-    mouse.pull(600, 400, 700, 400, meter.follow)
+    mouse.pull(600, 400, 700, 400, grab.follow)
     meter.setAway(true)
-    meter.follow()
+    grab.follow()
     assert.are.same({ "start", 100, 0, "cancel" }, told)
     meter.setAway(false)
     mouse.up()
     told = {}
     meter.update(meterSettings(), fightModel(9), true)
-    mouse.drag(600, 400, 900, 20, meter.follow, 90)
+    mouse.drag(600, 400, 900, 20, grab.follow, 90)
     assert.are.same({}, told)
   end)
 

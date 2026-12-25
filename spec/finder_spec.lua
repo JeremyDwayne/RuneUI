@@ -131,7 +131,7 @@ describe("finder", function()
     type_("sto")
     assert.is_true(shows("Still reading the game's items"))
     reading, items = false, { { sprite = 9, name = "Stormstone", source = "Items" } }
-    f.follow()
+    f.frame()
     assert.is_true(shows("Stormstone"))
     type_("st")
     assert.is_false(shows("Stormstone"))

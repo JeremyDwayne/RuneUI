@@ -341,15 +341,7 @@ function editmode.create(root, deps)
     end
   end
 
-  -- Moves a drag with the cursor on every rendered frame. Each returns before reading the mouse unless one is held.
-  Event.Draw.Subscribe("runeuiEditMode", function()
-    if stackPanel ~= nil then
-      stackPanel.follow()
-    end
-    edit.drag.follow()
-  end)
-
-  -- Destroys every component edit mode built and drops its handlers, once. Leaving edit mode runs it.
+  -- Destroys every component edit mode built, once, with the handlers of its parts. Leaving edit mode runs it.
   function mode.destroy()
     if not editing then
       return
@@ -362,7 +354,6 @@ function editmode.create(root, deps)
       c:Destroy()
     end
     stackPanel = nil
-    Event.Draw.Unsubscribe("runeuiEditMode")
   end
 
   return mode

@@ -25,7 +25,7 @@ local MOST_PARTS, MOST_ICONS = 17, 12
 
 local function nothing() end
 -- In place of a preview or settings that are not there.
-local NONE = { show = nothing, follow = nothing, cancel = nothing, close = nothing, say = nothing, outdated = nothing }
+local NONE = { show = nothing, cancel = nothing, close = nothing, say = nothing, outdated = nothing }
 
 -- Reserves the box w by h at x, y on parent. Each call of what this returns clears the box and gives an empty layer
 -- for it.
@@ -270,7 +270,7 @@ function pageview.create(content, x, w, h, shell)
     end
     local popups = shell.popups.forFormAt(x + PAD - 1, SECTIONS_Y)
     local built = sections.create(settingsLayer, 1, part.sections(icon), popups, marked)
-    body = { follow = nothing, cancel = nothing, close = built.close }
+    body = { cancel = nothing, close = built.close }
     function body.show()
       return built.show(part.sections(icon))
     end
@@ -285,7 +285,6 @@ function pageview.create(content, x, w, h, shell)
     tabstrip.create(tabsBox(), w, page.tabs, tab.id, function(id)
       v.show(page.id, id)
     end)
-    stage.cancel()
     stage.close()
     stage = NONE
     local layer = stageBox()
@@ -341,22 +340,20 @@ function pageview.create(content, x, w, h, shell)
   end
 
   -- Runs every frame.
-  function v.follow()
+  function v.frame()
     if rebuild ~= nil then
       build()
     end
-    stage.follow()
-    body.follow()
   end
 
-  -- Lets go of what is held. Returns whether something was.
+  -- Puts back what is held on the page, and puts away what it has over the mouse.
   function v.cancel()
-    return stage.cancel() or body.cancel() or false
+    stage.cancel()
+    body.cancel()
   end
 
   -- Frees what the page holds outside its own layers.
   function v.close()
-    v.cancel()
     stage.close()
     body.close()
   end

@@ -235,9 +235,6 @@ function minimapicon.create(root, deps)
     end
   end
 
-  -- Runs every frame to move a held button.
-  icon.follow = hold.follow
-
   function icon.destroy()
     icon.mark(false)
     hold.destroy()

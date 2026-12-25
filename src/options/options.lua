@@ -183,14 +183,15 @@ function options.create(root, deps)
   })
 
   Event.Draw.Subscribe("runeuiOptions", function()
+    -- What is held moves first, for the window to draw what that changes in the same frame.
+    grab.follow()
     if pickedProfile ~= nil then
       local id = pickedProfile
       pickedProfile = nil
       useProfile(id)
     end
-    window.follow()
-    dialogs.follow()
-    guided.follow()
+    window.frame()
+    guided.frame()
   end)
 
   Event.KeyDown.Subscribe("runeuiOptions", function(e)

@@ -20,9 +20,9 @@ local ROW_H, ICON, BUTTON_W = 38, 26, 58
 local MOST_TYPED = 30
 
 -- The popup, on parent, which spans the window. closed, optional, runs as it closes. Returns { open(what, under,
--- typed), type(typed), isOpen(), close(), follow(), cancel() }. open opens it in the middle of the window. With under,
--- a box { x, y, w, h }, it opens under that and as wide, without a title or a field, and lists what typed finds, then
--- what each type gives it does. what is
+-- typed), type(typed), isOpen(), close(), frame() }. open opens it in the middle of the window. With under, a box
+-- { x, y, w, h }, it opens under that and as wide, without a title or a field, and lists what typed finds, then what
+-- each type gives it does. what is
 --
 -- { title, empty, rows,       empty is what its field reads while empty, and rows are src/options/search rows
 --   picked(row),              whether a row is picked already
@@ -55,21 +55,7 @@ function finder.create(parent, closed)
       closed()
     end
   end)
-  local f = { isOpen = box.isOpen }
-
-  function f.cancel()
-    if results ~= nil then
-      results.cancel()
-      if groups ~= nil then
-        groups.cancel()
-      end
-    end
-  end
-
-  function f.close()
-    f.cancel()
-    box.close()
-  end
+  local f = { isOpen = box.isOpen, close = box.close }
 
   -- Lists what the query finds.
   local function find()
@@ -199,15 +185,8 @@ function finder.create(parent, closed)
   end
 
   -- Runs every frame. The items the game names are read a few at a time, so once they are the query finds more.
-  function f.follow()
-    if results == nil then
-      return
-    end
-    results.follow()
-    if groups ~= nil then
-      groups.follow()
-    end
-    if wasReading and not what.reading() then
+  function f.frame()
+    if results ~= nil and wasReading and not what.reading() then
       find()
     end
   end

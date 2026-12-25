@@ -1,7 +1,10 @@
 -- Drags that go on with the cursor anywhere in the game window. The client lets go of a press as the cursor leaves
 -- the pressed component, or the layer it is in, so a hit area straight on a root layer covers that layer while it is
--- held. grab.hold makes a hit area do that, and grab.over does it for handles inside other layers. Esc, another mouse
--- button pressed meanwhile on anything of the plugin, or the game's right click menu opening puts back what is held.
+-- held. grab.hold makes a hit area do that, and grab.over does it for handles inside other layers.
+--
+-- The mouse holds one thing at a time, draw.held. src/options/options moves it with the cursor every frame, whatever
+-- part of the plugin it is, and it goes back on Esc, as another mouse button is pressed on anything of the plugin, as
+-- the game's right click menu opens, and as what holds it goes away.
 local draw = require("src/ui/draw")
 
 local grab = {}
@@ -14,31 +17,22 @@ local function menuOpen()
   return ok and open == true
 end
 
--- Puts back what is held, whatever holds it. Returns whether something was.
+-- Moves what is held with the cursor. Run every frame, it returns before any client call with nothing held.
+function grab.follow()
+  if draw.held ~= nil then
+    draw.held.follow()
+  end
+end
+
+-- Puts back what is held, and returns whether something was.
 function grab.cancel()
   return draw.held ~= nil and draw.held.cancel()
 end
 
--- A group for grab.holds beside each other, of which one is held at a time: held is that one, or nil, and follow and
--- cancel are its own.
-function grab.group()
-  local group = { held = nil }
-  function group.follow()
-    if group.held ~= nil then
-      group.held.follow()
-    end
-  end
-  function group.cancel()
-    return group.held ~= nil and group.held.cancel()
-  end
-  return group
-end
-
 -- Makes area, a hit area, hold a press. handlers: press(x, y) as one begins there on area, returning false to refuse
 -- it; move(dx, dy), how far the cursor is from where it began; release() as it ends; and cancel() as it is put back.
--- group is the grab.group it is in, optional for one by itself.
-function grab.hold(area, handlers, group)
-  group = group or grab.group()
+-- Returns { rest(x, y, w, h, anchorX, anchorY), follow(), cancel() }.
+function grab.hold(area, handlers)
   local hold = {}
   local at = {}
   -- The cursor as the press began, { x, y }, with where it was last seen.
@@ -57,7 +51,7 @@ function grab.hold(area, handlers, group)
     end
   end
 
-  -- Moves a held press with the cursor. Run every frame, it returns before reading the mouse unless one is held.
+  -- Moves a held press with the cursor.
   function hold.follow()
     if press == nil then
       return
@@ -80,7 +74,7 @@ function grab.hold(area, handlers, group)
     if press == nil then
       return false
     end
-    press, group.held, draw.held = nil, nil, nil
+    press, draw.held = nil, nil
     place()
     handlers.cancel()
     return true
@@ -92,7 +86,7 @@ function grab.hold(area, handlers, group)
     if mx == nil or handlers.press(x, y) == false then
       return
     end
-    press, group.held, draw.held = { x = mx, y = my }, hold, hold
+    press, draw.held = { x = mx, y = my }, hold
     local screen = draw.screen(area)
     draw.place(area, 0, 0, 0, 0)
     draw.size(area, tonumber(screen.width) or 0, tonumber(screen.height) or 0)
@@ -102,7 +96,7 @@ function grab.hold(area, handlers, group)
     -- The cursor can have gone on since the last frame.
     hold.follow()
     if press ~= nil then
-      press, group.held, draw.held = nil, nil, nil
+      press, draw.held = nil, nil
       place()
       handlers.release()
     end
@@ -118,12 +112,12 @@ end
 --
 -- handlers are grab.hold's with three changes: it is press(handle, x, y), release and cancel are optional, and so is
 -- hover(handle), run as the mouse reaches a handle, and with nil as it leaves. Returns { area, add(handle),
--- place(handle), follow(), cancel(), destroy() }.
+-- place(handle), cancel(), destroy() }.
 function grab.over(layer, handlers)
   local over = { area = draw.hitArea(draw.rect(draw.screen(layer), 0, 0, 0, 0, 0)) }
-  -- The hold of each handle's edge, that of area, and the group they are in.
-  local near, far, group = {}, nil, grab.group()
-  -- The handle area is over, or nil, and the one last pressed.
+  -- The hold of each handle's edge, and that of area.
+  local near, far = {}, nil
+  -- The handle area is over and the one held, each or nil.
   local last, pressed = nil, nil
 
   -- Puts area over handle, or away for nil.
@@ -155,6 +149,7 @@ function grab.over(layer, handlers)
   -- What ends a press with handler. Area grew for the press, so it may no longer be over the handle the mouse is on.
   local function ending(handler)
     return function()
+      pressed = nil
       if handler ~= nil then
         handler()
       end
@@ -177,25 +172,23 @@ function grab.over(layer, handlers)
       move = handlers.move,
       release = ending(handlers.release),
       cancel = ending(handlers.cancel),
-    }, group)
+    })
   end
 
-  -- Moves a held press with the cursor. Run every frame, it returns before reading the mouse unless one is held.
-  over.follow = group.follow
-
-  -- Ends a press and puts area away, as when the window of the handles closes. Returns whether one was held.
+  -- Puts back a handle that is held, and puts area away, as when the window of the handles closes.
   function over.cancel()
-    local was = group.cancel()
+    if pressed ~= nil then
+      grab.cancel()
+    end
     if last ~= nil then
       cover(nil)
     end
-    return was
   end
 
   -- Puts handle where its box now is, once a press on it ends. One without a box goes away, ending a press on it.
   function over.place(handle)
     if handle.box == nil and handle == pressed then
-      group.cancel()
+      grab.cancel()
     end
     -- What a press runs as it ends can give the handle a box again.
     local box = handle.box
@@ -203,7 +196,7 @@ function grab.over(layer, handlers)
     if box ~= nil then
       near[handle].rest(box.x, box.y, box.w, box.h)
     end
-    if handle == last and group.held == nil then
+    if handle == last and pressed == nil then
       cover(box and handle)
     end
   end
@@ -216,7 +209,7 @@ function grab.over(layer, handlers)
     over.place(handle)
     draw.on(handle.edge, "ONMOUSEOVER", function()
       -- A held edge has grown over the others, and meets the mouse again.
-      if group.held == nil then
+      if pressed == nil then
         cover(handle)
       else
         last = handle
@@ -225,7 +218,7 @@ function grab.over(layer, handlers)
   end
 
   function over.destroy()
-    group.cancel()
+    over.cancel()
     over.area:Destroy()
   end
 
@@ -236,7 +229,7 @@ function grab.over(layer, handlers)
   end)
   draw.on(over.area, "ONMOUSELEAVE", function()
     -- It may have gone over the next handle already.
-    if group.held == nil and last ~= nil and not isUnderCursor(last) then
+    if pressed == nil and last ~= nil and not isUnderCursor(last) then
       cover(nil)
     end
   end)

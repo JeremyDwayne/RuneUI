@@ -27,15 +27,15 @@ describe("popupwindow", function()
     local window, _, title = open()
     press(title, 400, 260)
     fake.mouse.x, fake.mouse.y = 450, 300
-    window.follow()
+    grab.follow()
     assert.are.same({ 350, 290 }, { window.root.x, window.root.y })
     fake.mouse.x, fake.mouse.y = 5000, -50
-    window.follow()
+    grab.follow()
     assert.are.same({ 600, 0 }, { window.root.x, window.root.y })
     fake.hook(title, "ONRELEASE")
     assert.are.same({ 600, 0, 32 }, { title.x, title.y, title.height })
     fake.mouse.x = 0
-    window.follow()
+    grab.follow()
     assert.are.equal(600, window.root.x)
   end)
 
@@ -44,7 +44,7 @@ describe("popupwindow", function()
     assert.is_false(grab.cancel())
     press(title, 400, 260)
     fake.mouse.x = 700
-    window.follow()
+    grab.follow()
     assert.is_true(grab.cancel())
     assert.are.same({ 300, 250 }, { window.root.x, window.root.y })
   end)
@@ -63,9 +63,9 @@ describe("popupwindow", function()
   end)
 
   it("writes nothing on a frame with its title not held", function()
-    local window = open()
+    open()
     fake.writes = 0
-    window.follow()
+    grab.follow()
     assert.are.equal(0, fake.writes)
   end)
 

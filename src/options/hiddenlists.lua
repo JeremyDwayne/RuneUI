@@ -81,19 +81,13 @@ function hiddenlists.create(parent, w, h, ctx)
     end
   end
 
-  function body.follow()
+  function body.cancel()
     for _, column in ipairs(columns) do
-      column.list.follow()
+      column.list.cancel()
     end
   end
 
-  function body.cancel()
-    local first, second = columns[1].list.cancel(), columns[2].list.cancel()
-    return first or second
-  end
-
   function body.close()
-    body.cancel()
     for _, column in ipairs(columns) do
       column.list.destroy()
     end

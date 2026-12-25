@@ -64,12 +64,6 @@ function optionsdialogs.create(root, saved, opening, positionsReset, defaultsRes
     return open ~= nil
   end
 
-  function dialogs.follow()
-    if open ~= nil then
-      open.follow()
-    end
-  end
-
   function dialogs.close()
     if open ~= nil then
       open.destroy()

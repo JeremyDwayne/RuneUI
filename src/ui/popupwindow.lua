@@ -56,7 +56,7 @@ end
 
 -- Builds a w by h window reading title on parent, its top left at position, { x, y }, or centred without one. onClose
 -- runs as the X or close closes it, before it is destroyed. Returns the functions below with root, the window's layer,
--- content, the layer inside the frame, and follow, run every frame to move a held window.
+-- and content, the layer inside the frame.
 function popupwindow.create(parent, title, w, h, onClose, position)
   -- The parent's size, which a window never leaves unless it is larger.
   local function bounds()
@@ -101,7 +101,7 @@ function popupwindow.create(parent, title, w, h, onClose, position)
   })
   moveTo(position or { x = math.max(0, pw - w) // 2, y = math.max(0, ph - h) // 2 })
 
-  local win = { root = root, content = content, follow = hold.follow }
+  local win = { root = root, content = content }
 
   -- Where the window's top left is, for opening it there again.
   function win.position()
@@ -163,8 +163,7 @@ end
 
 -- A confirm dialog centred on parent over a clear layer that stops clicks reaching anything behind it. options:
 -- { title, body, confirmLabel, cancelLabel, onConfirm, onCancel }. The confirm button runs onConfirm, and the
--- cancel button or the X runs onCancel. Returns { destroy, follow }, as popupwindow.create does: destroy() frees the
--- dialog and runs neither.
+-- cancel button or the X runs onCancel. Returns { destroy }, which frees the dialog and runs neither.
 function popupwindow.confirm(parent, options)
   local buttonY = CONFIRM_H - TITLE_H - BORDER - PAD - BUTTON_H
   local win, w, _, destroy = popupwindow.dialog(parent, options, CONFIRM_W, CONFIRM_H, buttonY, ui.AlignMode.CENTRE)
@@ -176,7 +175,7 @@ function popupwindow.confirm(parent, options)
     options.onConfirm()
   end)
   controls.gameButton(win.content, options.cancelLabel, confirmX - PAD - cancelW, buttonY, cancelW, BUTTON_H, win.close)
-  return { follow = win.follow, destroy = destroy }
+  return { destroy = destroy }
 end
 
 return popupwindow
