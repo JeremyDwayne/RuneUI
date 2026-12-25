@@ -191,7 +191,6 @@ function options.create(root, deps)
       useProfile(id)
     end
     window.frame()
-    guided.frame()
   end)
 
   Event.KeyDown.Subscribe("runeuiOptions", function(e)

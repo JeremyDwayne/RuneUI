@@ -216,15 +216,12 @@ function editmode.create(root, deps)
     return isStack(name) and group.element.inUse ~= false and group or nil
   end
 
-  -- Shows the overlay of each element in use that the overlap panel does not hide, and lets go of one gone out of
-  -- use, such as a stack bar after a weapon swap, whose lock passes to its group.
+  -- Shows the overlay of each element in use that the overlap panel does not hide. One dragged as its overlay hides
+  -- goes back. The lock of one gone out of use, such as a stack bar after a weapon swap, passes to its group.
   local function showOverlays()
     for name, o in pairs(edit.overlays.byName) do
       local gone = o.element.inUse == false
       edit.overlays.show(o, not gone and not edit.panel.hidden[name])
-      if gone then
-        edit.drag.cancel(o)
-      end
       if gone and edit.locked == o then
         edit.lock(pickedBy(name))
       end

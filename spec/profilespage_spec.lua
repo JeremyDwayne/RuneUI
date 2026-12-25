@@ -63,8 +63,12 @@ describe("profiles page", function()
 
   it("names a group, renames it and takes it away, which leaves its profiles", function()
     rig.press("New group")
-    rig.type("", "Slayer")
-    rig.press("Save")
+    -- Enter saves as Save does.
+    local field = fake.find(function(c, d)
+      return d.content == "" and fake.hasHook(c, "ONCONTENTCHANGED")
+    end)
+    fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, "Slayer")
+    rig.frame()
     click("Bossing", 2)
     rig.type("Bossing", "Skills")
     rig.press("Save")
@@ -133,14 +137,19 @@ describe("profiles page", function()
     rig.escape()
     mouse.wheel(10)
     assert.is_true(rig.shows("Boss 20", "Skills"))
-    -- Turned before the mouse moves, while the list still has the profiles.
-    r.window.open("profiles")
-    rig.holdRow("Bossing", 0)
-    mouse.wheel(10)
-    mouse.to(fake.mouse.x, fake.mouse.y + 5 * 28)
-    rig.frame()
-    mouse.up()
-    assert.are.equal("Default [Skills] [Bossing", rows():sub(1, 25))
+    -- Turned before the mouse moves, while the list still has the profiles, by two rows each, the first time as many as
+    -- it has left. The group stays under the mouse.
+    list.add("Lone")
+    for turns = 2, 6 do
+      r.window.open("profiles")
+      rig.holdRow("Bossing", 0)
+      mouse.wheel(turns)
+      mouse.to(fake.mouse.x + 8, fake.mouse.y)
+      rig.frame()
+      assert.are.same({ 3, true, false }, look("Bossing"))
+      mouse.up()
+      assert.are.equal("Default Lone [Bossing", rows():sub(1, 21))
+    end
   end)
 
   it("stays scrolled where it was as the wheel turns while a group further down is dragged", function()

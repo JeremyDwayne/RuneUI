@@ -253,13 +253,8 @@ function optionswindow.create(root, deps)
     end
     page.frame()
     popups.frame()
-    dialogs.search.frame()
     dialogs.finder.frame()
     dialogs.naming.frame()
-    -- A name just saved can have closed it.
-    if window == nil then
-      return
-    end
     if changed then
       changed, stale = false, true
       deps.refresh()

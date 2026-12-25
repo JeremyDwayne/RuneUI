@@ -959,6 +959,24 @@ describe("edit mode", function()
     end
   )
 
+  it("puts back a stack bar dragged as a weapon swap takes it off the HUD", function()
+    local elements, saved, window = enterEditMode()
+    saved.setStackAlone("souls", true)
+    use(elements.souls)
+    window.placeAll()
+    local layer = elements.souls.layer
+    local x = layer.x
+    grab(elements.souls)
+    fake.mouse.x = 400
+    frame()
+    assert.are.equal(x + 100, layer.x)
+    elements.souls.inUse = false
+    window.placeAll()
+    fake.mouse.x = 500
+    frame()
+    assert.are.equal(x, layer.x)
+  end)
+
   it("hides the group's bars with its row in the overlap panel, and shows them again on leaving", function()
     local elements, _, window = enterEditMode()
     elements.stacks.inUse = true

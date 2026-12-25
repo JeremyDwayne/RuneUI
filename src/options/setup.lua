@@ -241,13 +241,6 @@ function setup.create(root, deps)
     end
   end
 
-  -- Runs every frame.
-  function s.frame()
-    if window ~= nil then
-      window.frame()
-    end
-  end
-
   -- Closes the colour popup, or the setup with none open. Returns whether the window was there to close.
   function s.escape()
     if window == nil then

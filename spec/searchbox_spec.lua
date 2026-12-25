@@ -3,6 +3,8 @@ local fake = require("spec/support/fake_ui")
 local mouse = require("spec/support/mouse")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
+local listdrag = require("src/ui/listdrag")
+local scrollbar = require("src/ui/scrollbar")
 
 describe("search box", function()
   local r
@@ -58,15 +60,36 @@ describe("search box", function()
     end
   end)
 
-  it("opens the setting clicked in its list though the mouse was on an icon under that as it was typed", function()
-    r.window.open("cooldowns")
-    rig.frame()
-    local icon = fake.place(rig.icons()[#rig.icons()])
-    mouse.to(icon.x + 5, icon.y + 5)
-    rig.type("Search settings", "bar")
-    mouse.down()
-    mouse.up()
-    assert.is_false(rig.shows("Open"))
+  it("takes a click made where the mouse was on an icon, a profile's dots or a scrollbar as it was typed", function()
+    for i = 1, 20 do
+      r.saved.setBuffCategory(100 + i, "hidden")
+    end
+    local on = {
+      cooldowns = function()
+        return rig.icons()[#rig.icons()]
+      end,
+      profiles = function()
+        return rig.all(function(c)
+          return fake.hasHook(c, "ONRELEASE") and c.width == listdrag.TEXT_X
+        end)[1]
+      end,
+      buffs = function()
+        rig.press("Hidden")
+        return rig.all(function(c)
+          return fake.hasHook(c, "ONRELEASE") and c.width == scrollbar.WIDTH and c.x > 0
+        end)[1]
+      end,
+    }
+    for page, find in pairs(on) do
+      r.window.open(page)
+      rig.frame()
+      local at = fake.place(find())
+      mouse.to(at.x + 5, at.y + 5)
+      rig.type("Search settings", "bar")
+      mouse.down()
+      mouse.up()
+      assert.is_false(rig.shows("Open"), page)
+    end
   end)
 
   it("takes a click while its list is open, and is under every other popup", function()

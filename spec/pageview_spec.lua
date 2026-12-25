@@ -48,6 +48,14 @@ describe("options page", function()
     assert.is_false(samples.chosen(samples.label("Prayer bar height")))
   end)
 
+  it("lays out a colour's popup again a frame after it starts to change with health", function()
+    r.window.open("frames")
+    rig.frame()
+    rig.click("Lifepoints colour")
+    rig.press("Colour by health")
+    assert.is_true(rig.shows("Health left"))
+  end)
+
   it("adds a bar, then names, copies, moves and deletes it from the list over the preview", function()
     -- The bars after the five a new profile has.
     local function titles()
@@ -134,6 +142,24 @@ describe("options page", function()
     rig.press("Remove")
     assert.is_true(rig.shows("All icons", "Icon size"))
     assert.are_not.equal(first, saved.barAbilities("major", "magic")[2])
+  end)
+
+  it("finds more pictures for an icon once every item the game names is read", function()
+    r = rig.create({
+      readItem = function(objID)
+        return objID == 9000 and "Stormstone" or nil
+      end,
+    })
+    r.window.open("cooldowns")
+    rig.frame()
+    rig.drag(rig.icons()[1], 0, 0)
+    rig.press("Choose")
+    rig.type("Find a picture", "stormst")
+    assert.are.same({ true, false }, { rig.shows("Still reading the game's items"), rig.shows("Stormstone") })
+    for _ = 1, 400 do
+      rig.frame()
+    end
+    assert.is_true(rig.shows("Stormstone"))
   end)
 
   it("applies the ticked sections to the parts ticked, and nothing while either has none", function()

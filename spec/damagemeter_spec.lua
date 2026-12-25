@@ -71,6 +71,33 @@ describe("damagemeter", function()
     assert.is_nil(drawn)
   end)
 
+  it("closes its quick list on Esc, then the fight history, and says when it had neither open", function()
+    local root = fake.component()
+    root:SetSize(1710, 1041)
+    local function none() end
+    local saved = settings.load(fakeStore({ appearance = { meter = true } }))
+    local meter = damagemeter.create(root, root, {
+      saved = saved,
+      store = fakeStore(),
+      character = "c1",
+      placeAll = none,
+      refresh = none,
+    })
+    meter.setCharacter("c1")
+    meter.update(saved.appearance())
+    local closed = fake.live(root)
+    meter.openHistory()
+    local history = fake.live(root)
+    -- The fights button, in the top right corner of the meter.
+    mouse.to(272 - 16, 14)
+    mouse.down()
+    mouse.up()
+    assert.is_true(fake.live(root) > history)
+    assert.are.same({ true, history }, { meter.escape(), fake.live(root) })
+    assert.are.same({ true, closed }, { meter.escape(), fake.live(root) })
+    assert.is_false(meter.escape())
+  end)
+
   it("moves by a drag once its padlock is open, saving its place as it is let go and not on Esc", function()
     local place = { x = 500, y = 300, anchorX = 0, anchorY = 0 }
     -- The same spot from the window's bottom centre, where the place of a part that is anchored to is kept from.

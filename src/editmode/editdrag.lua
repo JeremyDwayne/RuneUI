@@ -190,14 +190,6 @@ function editdrag.create(edit, typed)
     end
   end
 
-  -- Puts back the element of overlay o if it is dragged.
-  function drag.cancel(o)
-    o.hold.cancel()
-    if o.sizer ~= nil then
-      o.sizer.cancel()
-    end
-  end
-
   -- Puts a moved element back under the cursor, after everything was placed.
   function drag.refollow()
     if move ~= nil and move.to ~= nil then
