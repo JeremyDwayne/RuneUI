@@ -16,28 +16,40 @@ local LAID_OUT_FOR = { w = 1710, h = 1041 }
 -- window in UI units, nil when unknown.
 function savedscale.load(store, windowHeight, windowWidth)
   local scales = fields.read(SCHEMA, store.get(KEY))
+  -- The HUD scale tried in place of the one saved, or nil.
+  local tried = nil
 
-  local function set(name, percent, unsaved)
+  local function set(name, percent)
     scales[name] = SCHEMA[name].check(percent) or scales[name]
-    if not unsaved then
-      store.set(KEY, fields.saving(SCHEMA, scales) or {})
-    end
+    store.set(KEY, fields.saving(SCHEMA, scales) or {})
   end
 
   local s = {}
 
   function s.hudScale()
-    return scales.hud
+    return tried or scales.hud
   end
 
-  -- Takes percent when it is on a step. An unsaved one lasts until another is set.
-  function s.setHudScale(percent, unsaved)
-    set("hud", percent, unsaved)
+  -- Takes percent when it is on a step. With trying it is not saved, and lasts until keepHudScale.
+  function s.setHudScale(percent, trying)
+    if trying then
+      tried = SCHEMA.hud.check(percent) or tried
+    else
+      set("hud", percent)
+    end
+  end
+
+  -- Saves the scale being tried, if there is one, or with keep false goes back to the saved one.
+  function s.keepHudScale(keep)
+    if tried ~= nil and keep then
+      set("hud", tried)
+    end
+    tried = nil
   end
 
   -- The height and width of the game window in the units the HUD draws in, each nil when unknown.
   function s.hudWindow()
-    local scale = scales.hud / 100
+    local scale = s.hudScale() / 100
     return windowHeight and windowHeight / scale, windowWidth and windowWidth / scale
   end
 

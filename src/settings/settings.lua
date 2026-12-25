@@ -191,9 +191,9 @@ function settings.load(store, windowHeight, windowWidth)
 
   reload()
 
-  -- Has the HUD draw at percent, as src/settings/savedscale takes it.
-  function s.setHudScale(percent, unsaved)
-    setScale(percent, unsaved)
+  -- Has the HUD draw at percent, as src/settings/savedscale takes it, unsaved while settings are being tried.
+  function s.setHudScale(percent)
+    setScale(percent, trial ~= nil)
     layout.setWindow(s.hudWindow())
   end
 
@@ -237,16 +237,17 @@ function settings.load(store, windowHeight, windowWidth)
   end
 
   -- Puts profile id in use and loads its settings. Every holder of a part's table, such as the HUD's Keep up
-  -- list, takes the new one after this. A new character stays new with staysNew.
+  -- list, takes the new one after this. A new character stays new with staysNew. A HUD scale being tried is kept.
   function s.useProfile(id, staysNew)
     trial = nil
+    s.keepHudScale(true)
     list.use(id, staysNew)
     reload()
   end
 
-  -- Loads a profile started from template, a src/settings/templates entry, without saving it: it and every change to it
-  -- are kept in memory until keepTrial, or dropped by endTrial. Every holder of a part's table takes the new one after
-  -- this, as after useProfile.
+  -- Loads a profile started from template, a src/settings/templates entry, without saving it: it, every change to it
+  -- and a HUD scale set are kept in memory until keepTrial, or dropped by endTrial. Every holder of a part's table
+  -- takes the new one after this, as after useProfile.
   function s.tryTemplate(template)
     trial = list.trial()
     templates.write(trial, template, s.hudWindow())
@@ -254,7 +255,7 @@ function settings.load(store, windowHeight, windowWidth)
   end
 
   -- Loads a copy of profile id's settings without putting it in use, until endTrial or useProfile. Changes to it are
-  -- not saved.
+  -- not saved, but for a HUD scale set, which useProfile saves.
   function s.tryProfile(id)
     trial = list.trial(id)
     reload()
@@ -271,6 +272,7 @@ function settings.load(store, windowHeight, windowWidth)
       return false
     end
     trial = nil
+    s.keepHudScale(false)
     reload()
     return true
   end

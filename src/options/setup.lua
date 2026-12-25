@@ -139,6 +139,12 @@ function setup.create(root, deps)
       load()
       window.show()
     end,
+    -- The template is written again, as where its parts go depends on the scale.
+    pickScale = function(percent)
+      saved.setHudScale(percent)
+      load()
+      window.show()
+    end,
     pickLook = function(id, own)
       picks.look, picks.own = id, own
       setuplooks.apply(saved, id, own)
