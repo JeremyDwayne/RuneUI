@@ -16,6 +16,7 @@ local savedcooldownbars = require("src/settings/savedcooldownbars")
 local savedlayout = require("src/settings/savedlayout")
 local savedparty = require("src/settings/savedparty")
 local savedresourcebars = require("src/settings/savedresourcebars")
+local savedscale = require("src/settings/savedscale")
 local savedupgrade = require("src/settings/savedupgrade")
 local spirits = require("src/data/spirits")
 local tileborder = require("src/settings/tileborder")
@@ -239,7 +240,7 @@ function templates.place(s, windowWidth)
     anchor.gap = gap
     s.setAnchor(name, anchor)
   end
-  if windowWidth == nil or METER.x + s.appearance().meterWidth <= windowWidth // 2 then
+  if windowWidth == nil or METER.x + s.appearance().meterWidth <= windowWidth / 2 then
     s.setPosition("meter", METER)
   end
 end
@@ -308,15 +309,15 @@ end
 -- The template a new character starts from.
 templates.START = templates.named("Leveling")
 
--- What a profile started from template saves in a game window windowWidth wide, or nil when unknown: a store holding
--- it, and its table of values by key.
-function templates.made(template, windowWidth)
+-- What a profile started from template saves in a game window windowHeight by windowWidth, in the HUD's units, or nil
+-- when unknown: a store holding it, and its table of values by key.
+function templates.made(template, windowHeight, windowWidth)
   local memory, data = profiles.memory()
   local s = {}
   local parts =
     { savedcooldownbars, savedresourcebars, savedappearance, savedbuffs, savedparty, savedlayout, savedammo }
   for _, part in ipairs(parts) do
-    for name, fn in pairs(part.load(memory)) do
+    for name, fn in pairs(part.load(memory, windowHeight, windowWidth)) do
       s[name] = fn
     end
   end
@@ -328,17 +329,18 @@ end
 
 -- Writes template's settings, as templates.made has them, to store, a profile's src/settings/profiles store, marked as
 -- needing no upgrade so it keeps the current default sizes.
-function templates.write(store, template, windowWidth)
-  local _, data = templates.made(template, windowWidth)
+function templates.write(store, template, windowHeight, windowWidth)
+  local _, data = templates.made(template, windowHeight, windowWidth)
   for key, value in pairs(data) do
     store.set(key, value)
   end
   savedupgrade.markCurrent(store)
 end
 
--- On a new install, names the first profile after templates.START and writes it there, for a game window windowWidth
--- wide. Returns whether it did. An install that has run before keeps its profiles as they are.
-function templates.install(store, windowWidth)
+-- On a new install, names the first profile after templates.START, writes it there and saves the HUD scale that fits
+-- the game window, windowHeight by windowWidth. Returns whether it did. An install that has run before keeps its
+-- profiles and its scale as they are.
+function templates.install(store, windowHeight, windowWidth)
   -- A profile that ever loaded holds at least its upgrade mark.
   if store.get("profiles") ~= nil or profiles.used(store) then
     return false
@@ -346,7 +348,7 @@ function templates.install(store, windowWidth)
   local list = profiles.load(store)
   list.countCharacters()
   list.rename(profiles.DEFAULT, templates.START.name)
-  templates.write(list.store(profiles.DEFAULT), templates.START, windowWidth)
+  templates.write(list.store(profiles.DEFAULT), templates.START, savedscale.start(store, windowHeight, windowWidth))
   return true
 end
 

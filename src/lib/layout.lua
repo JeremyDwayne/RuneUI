@@ -28,6 +28,28 @@ function layout.placedPart(bounds)
   return bounds.first or bounds
 end
 
+-- Where the point anchorX across and anchorY down a window w by h, each a fraction of it, is from its bottom middle.
+local function pointOf(anchorX, anchorY, w, h)
+  return math.floor((anchorX - 0.5) * w), math.floor((anchorY - 1) * h)
+end
+
+-- at, a place { x, y, anchorX, anchorY } from a point of a window w by h, as one from the window's bottom middle.
+function layout.fromMiddle(at, w, h)
+  local x, y = pointOf(at.anchorX, at.anchorY, w, h)
+  return { x = at.x + x, y = at.y + y, anchorX = 0.5, anchorY = 1 }
+end
+
+-- at, such a place, as one from the edges it is near: the window's left or right side and its top, or else the middle
+-- and the bottom. Kept from there, an element at an edge stays at it in a window of another size, which the HUD's scale
+-- gives it too.
+function layout.fromEdge(at, w, h)
+  local middle = layout.fromMiddle(at, w, h)
+  local anchorX = middle.x < -w / 3 and 0 or middle.x > w / 4 and 1 or 0.5
+  local anchorY = middle.y < -h * 2 / 3 and 0 or 1
+  local x, y = pointOf(anchorX, anchorY, w, h)
+  return { x = middle.x - x, y = middle.y - y, anchorX = anchorX, anchorY = anchorY }
+end
+
 -- Start of a span of length size aligned to the span from start to start + length, before the offset.
 local function aligned(align, start, length, size)
   if align == "center" then

@@ -77,8 +77,9 @@ windowskin.drawWith(windowtrim)
 -- Settings --------------------------------------------------------------------------------------------------
 
 local store = adapter.store()
-templates.install(store, tonumber(hud.width))
-local saved = settings.load(store, tonumber(hud.height), tonumber(hud.width))
+local windowHeight, windowWidth = tonumber(hud.height), tonumber(hud.width)
+templates.install(store, windowHeight, windowWidth)
+local saved = settings.load(store, windowHeight, windowWidth)
 -- The character playing as src/settings/profiles knows it, nil until its name reads: at load, and again after each
 -- login.
 local character = nil

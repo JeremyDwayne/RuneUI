@@ -48,7 +48,7 @@ local function start(data, size)
   local h = { store = fakeStore(data), combat = false, redraws = 0 }
   local root = fake.component()
   root.width, root.height = (size or SCREEN).w, (size or SCREEN).h
-  templates.install(h.store, root.width)
+  templates.install(h.store, root.height, root.width)
   local saved = settings.load(h.store, root.height, root.width)
   local elements = view.resourceBars(root)
   elements.player, elements.target = view.playerFrame(root), view.targetFrame(root)
@@ -426,7 +426,7 @@ describe("setup", function()
         return d.parent == h.root and c.width == setupwindow.W and c.height == setupwindow.H
       end)
       local middle = (size.h - setupwindow.H) // 2
-      local top = size.h + h.saved.positions().major.y
+      local top = size.h + h.saved.positions().major.y * h.saved.hudScale() / 100
       assert.are.equal((size.w - setupwindow.W) // 2, window.x)
       assert.is_true(window.y == middle or window.y + setupwindow.H < top and window.y < middle)
       assert.is_true(window.y + setupwindow.H < top)
@@ -437,7 +437,7 @@ describe("setup", function()
     opened()
     assert.is_false(says("Interface scaling"))
     fake.reset()
-    opened(nil, { w = 700, h = 560 })
+    opened(nil, { w = 400, h = 320 })
     assert.is_true(says("Interface scaling"))
   end)
 

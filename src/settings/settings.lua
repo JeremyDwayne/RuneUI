@@ -17,6 +17,7 @@ local savedlayout = require("src/settings/savedlayout")
 local savednpcs = require("src/settings/savednpcs")
 local savedparty = require("src/settings/savedparty")
 local savedresourcebars = require("src/settings/savedresourcebars")
+local savedscale = require("src/settings/savedscale")
 local savedstacks = require("src/settings/savedstacks")
 local savedupgrade = require("src/settings/savedupgrade")
 local savedwindows = require("src/settings/savedwindows")
@@ -29,7 +30,9 @@ local settings = {}
 -- functions in one table, with the profile functions below.
 function settings.load(store, windowHeight, windowWidth)
   local list = profiles.load(store)
-  local s = {}
+  -- Everything saved, starting with the scales, which every profile shares.
+  local s = savedscale.load(store, windowHeight, windowWidth)
+  local setScale = s.setHudScale
   -- The store of the settings tried in place of the profile in use, or nil.
   local trial = nil
 
@@ -37,35 +40,6 @@ function settings.load(store, windowHeight, windowWidth)
   -- the same name in s because they need another part as well.
   local layout, stacks, cooldownBars, buffs
   local joined = {}
-
-  -- Loads every part from the profile in use, or the one tried, into s, upgrading it first.
-  local function loadParts()
-    local scoped = trial or list.store(list.active())
-    savedupgrade.run(scoped, windowHeight, windowWidth)
-    layout, stacks = savedlayout.load(scoped, windowHeight, windowWidth), savedstacks.load(scoped)
-    cooldownBars, buffs = savedcooldownbars.load(scoped), savedbuffs.load(scoped)
-    local parts = {
-      layout,
-      stacks,
-      cooldownBars,
-      buffs,
-      savedknown.load(scoped),
-      savedappearance.load(scoped),
-      savedresourcebars.load(scoped),
-      savedparty.load(scoped),
-      savedwindows.load(scoped),
-      savednpcs.load(scoped),
-      savedammo.load(scoped),
-    }
-    local seen = {}
-    for _, part in ipairs(parts) do
-      for name, fn in pairs(part) do
-        assert(seen[name] == nil, "two saved parts define " .. name)
-        seen[name] = true
-        s[name] = joined[name] or fn
-      end
-    end
-  end
 
   -- Whether name is an added cooldown bar or buff row no longer in use.
   local function gone(name)
@@ -91,9 +65,34 @@ function settings.load(store, windowHeight, windowWidth)
     end
   end
 
-  -- Loads every part, then settles anchors between them.
+  -- Loads every part from the profile in use, or the one tried, into s, upgrading it first, then settles anchors
+  -- between them.
   local function reload()
-    loadParts()
+    local scoped = trial or list.store(list.active())
+    savedupgrade.run(scoped, windowHeight, windowWidth)
+    layout, stacks = savedlayout.load(scoped, s.hudWindow()), savedstacks.load(scoped)
+    cooldownBars, buffs = savedcooldownbars.load(scoped), savedbuffs.load(scoped)
+    local parts = {
+      layout,
+      stacks,
+      cooldownBars,
+      buffs,
+      savedknown.load(scoped),
+      savedappearance.load(scoped),
+      savedresourcebars.load(scoped),
+      savedparty.load(scoped),
+      savedwindows.load(scoped),
+      savednpcs.load(scoped),
+      savedammo.load(scoped),
+    }
+    local seen = {}
+    for _, part in ipairs(parts) do
+      for name, fn in pairs(part) do
+        assert(seen[name] == nil, "two saved parts define " .. name)
+        seen[name] = true
+        s[name] = joined[name] or fn
+      end
+    end
     pruneAnchors()
   end
 
@@ -115,7 +114,8 @@ function settings.load(store, windowHeight, windowWidth)
   -- Restores the positions and anchors a new profile starts with, around the bars in use, and the stack bars group.
   function joined.resetPositions()
     layout.resetPositions()
-    templates.place(s, windowWidth)
+    local _, width = s.hudWindow()
+    templates.place(s, width)
     s.resetStacks()
     pruneAnchors()
   end
@@ -191,13 +191,19 @@ function settings.load(store, windowHeight, windowWidth)
 
   reload()
 
+  -- Has the HUD draw at percent, as src/settings/savedscale takes it.
+  function s.setHudScale(percent, unsaved)
+    setScale(percent, unsaved)
+    layout.setWindow(s.hudWindow())
+  end
+
   -- Puts the settings of the profile in use back to template's, a src/settings/templates entry, and loads them: those
   -- of the src/settings/resetmodules modules in chosen, { [id] = true }, or of every one with none given. What every
   -- profile shares stays: the abilities learned, the recent colours, the buff family members seen and the bars seen.
   -- Every holder of a part's table takes the new one after this, as after useProfile.
   function s.resetDefaults(template, chosen)
     local bars, rows, had = s.cooldownBarNames(), s.addedBuffRowNames(), {}
-    local own, made = list.store(list.active()), templates.made(template, windowWidth)
+    local own, made = list.store(list.active()), templates.made(template, s.hudWindow())
     local look = savedappearance.load(made).appearance()
     for _, module in ipairs(resetmodules.LIST) do
       if chosen == nil or chosen[module.id] then
@@ -243,7 +249,7 @@ function settings.load(store, windowHeight, windowWidth)
   -- this, as after useProfile.
   function s.tryTemplate(template)
     trial = list.trial()
-    templates.write(trial, template, windowWidth)
+    templates.write(trial, template, s.hudWindow())
     reload()
   end
 
@@ -282,7 +288,7 @@ function settings.load(store, windowHeight, windowWidth)
       return
     end
     local id = list.add(template.name)
-    templates.write(list.store(id), template, windowWidth)
+    templates.write(list.store(id), template, s.hudWindow())
     s.useProfile(id)
   end
 
