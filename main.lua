@@ -77,9 +77,12 @@ windowskin.drawWith(windowtrim)
 -- Settings --------------------------------------------------------------------------------------------------
 
 local store = adapter.store()
-local windowHeight, windowWidth = tonumber(hud.height), tonumber(hud.width)
-templates.install(store, windowHeight, windowWidth)
-local saved = settings.load(store, windowHeight, windowWidth)
+-- The game window's height and width in UI units, each nil when it does not read.
+local function windowSize()
+  return tonumber(hud.height), tonumber(hud.width)
+end
+templates.install(store, windowSize())
+local saved = settings.load(store, windowSize())
 -- The character playing as src/settings/profiles knows it, nil until its name reads: at load, and again after each
 -- login.
 local character = nil
@@ -343,7 +346,7 @@ function refresh()
   readModules()
   local appearance = saved.appearance()
   gameui.apply(appearance, saved.windowOpacities(), hides, skills.tracker.style())
-  local restyled = restyle()
+  local resized, restyled = saved.setWindow(windowSize()), restyle()
   local player, target, moved = combat.update()
   names.setSelf(player.name)
   moved = partyHud.update(player) or moved
@@ -351,8 +354,8 @@ function refresh()
   moved = damageMeter.update(appearance, target) or moved
   minimapIcon.redraw(appearance, saved.appearanceVersion())
   showHud()
-  -- Anchored elements follow an element whose shown bounds changed.
-  if moved or restyled then
+  -- Anchored elements follow an element whose shown bounds changed, and the ones at an edge of the game window it.
+  if moved or restyled or resized then
     placeAll()
   end
   combat.updateTips()

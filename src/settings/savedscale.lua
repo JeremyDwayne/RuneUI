@@ -47,7 +47,23 @@ function savedscale.load(store, windowHeight, windowWidth)
     tried = nil
   end
 
-  -- The height and width of the game window in the units the HUD draws in, each nil when unknown.
+  -- The height and width of the game window in UI units, each nil when unknown.
+  function s.window()
+    return windowHeight, windowWidth
+  end
+
+  -- Takes another height and width of the game window, and nothing while either is 0 or nil. Returns whether they
+  -- changed.
+  function s.setWindow(height, width)
+    local known = (height or 0) > 0 and (width or 0) > 0
+    if not known or height == windowHeight and width == windowWidth then
+      return false
+    end
+    windowHeight, windowWidth = height, width
+    return true
+  end
+
+  -- s.window in the units the HUD draws in.
   function s.hudWindow()
     local scale = s.hudScale() / 100
     return windowHeight and windowHeight / scale, windowWidth and windowWidth / scale

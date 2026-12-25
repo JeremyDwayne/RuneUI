@@ -25,6 +25,18 @@ local templates = require("src/settings/templates")
 
 local settings = {}
 
+-- How far down the right side of the stack bars group a bar taken out of it starts, clear of those already there. s is
+-- what settings.load returns.
+local function besideGroup(s)
+  local y = 0
+  for name, anchor in pairs(s.anchors()) do
+    if s.stackAlone(name) and anchor.target == bardefs.GROUP and anchor.side == "right" then
+      y = math.max(y, anchor.offset + s.resourceBars()[name].height + 4)
+    end
+  end
+  return y
+end
+
 -- Loads saved settings from store, dropping unknown keys and malformed values. windowHeight and windowWidth,
 -- the game window's size in UI units, place the default HUD; specs leave them out. Returns every part's
 -- functions in one table, with the profile functions below.
@@ -32,7 +44,7 @@ function settings.load(store, windowHeight, windowWidth)
   local list = profiles.load(store)
   -- Everything saved, starting with the scales, which every profile shares.
   local s = savedscale.load(store, windowHeight, windowWidth)
-  local setScale = s.setHudScale
+  local setScale, setWindow = s.setHudScale, s.setWindow
   -- The store of the settings tried in place of the profile in use, or nil.
   local trial = nil
 
@@ -69,7 +81,7 @@ function settings.load(store, windowHeight, windowWidth)
   -- between them.
   local function reload()
     local scoped = trial or list.store(list.active())
-    savedupgrade.run(scoped, windowHeight, windowWidth)
+    savedupgrade.run(scoped, s.window())
     layout, stacks = savedlayout.load(scoped, s.hudWindow()), savedstacks.load(scoped)
     cooldownBars, buffs = savedcooldownbars.load(scoped), savedbuffs.load(scoped)
     local parts = {
@@ -120,15 +132,14 @@ function settings.load(store, windowHeight, windowWidth)
     pruneAnchors()
   end
 
-  -- How far down the group's right side a bar taken out starts, clear of those already there.
-  local function besideGroup()
-    local y = 0
-    for name, anchor in pairs(s.anchors()) do
-      if s.stackAlone(name) and anchor.target == bardefs.GROUP and anchor.side == "right" then
-        y = math.max(y, anchor.offset + s.resourceBars()[name].height + 4)
-      end
+  -- Takes the game window's height and width in UI units as they change, which move what is kept from its edges.
+  -- Returns whether they did.
+  function joined.setWindow(height, width)
+    local changed = setWindow(height, width)
+    if changed then
+      layout.setWindow(s.hudWindow())
     end
-    return y
+    return changed
   end
 
   -- Takes stack bar name out of the group, starting at its right, or puts it back, forgetting the place it had.
@@ -138,7 +149,7 @@ function settings.load(store, windowHeight, windowWidth)
     end
     stacks.setStackAlone(name, out)
     if out then
-      local at = { target = bardefs.GROUP, side = "right", align = "top", gap = 4, offset = besideGroup() }
+      local at = { target = bardefs.GROUP, side = "right", align = "top", gap = 4, offset = besideGroup(s) }
       -- It goes beside the group itself, not where the group first was.
       at.follow = true
       s.setAnchor(name, at)

@@ -298,7 +298,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
 
   local s = {}
 
-  -- Gives the window another size in the HUD's units, as the HUD's scale changes.
+  -- Gives the window another size in the HUD's units, as the HUD's scale or the window changes.
   function s.setWindow(height, width)
     windowHeight, windowWidth = height, width
     defaults = savedlayout.start(height, width)
