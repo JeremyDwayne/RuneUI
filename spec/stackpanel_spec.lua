@@ -99,6 +99,10 @@ describe("stackpanel", function()
     mouse.up()
     assert.are.same({ "sparks", "souls", "necrosis", "reave" }, order(settings.load(store)))
     assert.are.same({ "Death Spark", "Residual souls", "Necrosis", "Soul Reave, not worn" }, (rows()))
+    -- Closing it puts a held row back too.
+    hold("Residual souls", -1)
+    h.panel.close()
+    assert.are.same({ "sparks", "souls", "necrosis", "reave" }, order(h.saved))
   end)
 
   it("takes a bar out and puts it back from its tick, and every bar from Put all back", function()

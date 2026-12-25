@@ -1,4 +1,4 @@
-require("spec/support/fake_ui")
+local fake = require("spec/support/fake_ui")
 local popup = require("src/ui/popup")
 
 describe("popup", function()
@@ -20,5 +20,15 @@ describe("popup", function()
     assert.are.same({ 0, 0 }, placed({ x = 50, y = 50 }))
     assert.are.same({ -30, -10 }, placed({ x = -30, y = -10 }))
     assert.are.same({ -50, -20 }, placed({ x = -900, y = -900 }))
+  end)
+
+  it("tells what is in it that it closes while that is still there, to put back what is held", function()
+    local root, there = fake.component(), nil
+    local p = popup.create(root, 0, 0, function()
+      there = fake.live(root) > 0
+    end)
+    p.open()
+    p.close()
+    assert.are.same({ true, 0 }, { there, fake.live(root) })
   end)
 end)

@@ -126,6 +126,7 @@ function minimapicon.create(root, deps)
       hold.cancel()
       return
     end
+    local wasX, wasY = x, y
     if settings.minimapLock then
       x, y = onBorder(settings.minimapSpot)
     else
@@ -135,6 +136,10 @@ function minimapicon.create(root, deps)
       if screenW ~= nil and screenH ~= nil then
         x, y = clamp(x, 0, screenW - SIZE), clamp(y, 0, screenH - SIZE)
       end
+    end
+    if x ~= wasX or y ~= wasY then
+      -- It goes from under the mouse, as when another profile comes in use.
+      hold.cancel()
     end
     moveTo(x, y)
   end
@@ -170,7 +175,8 @@ function minimapicon.create(root, deps)
       local d = drag
       drag = nil
       if d.dragging then
-        deps.moved(d.lock, d.spot, d.toX, d.toY)
+        x, y = d.toX, d.toY
+        deps.moved(d.lock, d.spot, x, y)
       else
         deps.open()
         -- The options can open over the button, which the mouse is then no longer on though it has not moved.

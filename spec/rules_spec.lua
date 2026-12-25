@@ -133,6 +133,11 @@ describe("the code", function()
     end)
   end)
 
+  it("closes the options before it gives the game's interfaces back, since closing them can redraw the HUD", function()
+    local stop = FILES[1].text:match("\nfunction PluginShutdown%(%)(.-)\nend")
+    assert.is_true(stop:find("optionsWindow.shutdown", 1, true) < stop:find("gameui.restore", 1, true))
+  end)
+
   it("keeps functions and comments short enough to read", function()
     expectNone(function(file, report)
       local open, words = {}, 0

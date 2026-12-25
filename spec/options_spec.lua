@@ -1,6 +1,7 @@
 -- RuneUI's options in the game: the window, the dialogs and edit mode src/options/options opens, and the ribbon panel.
 local fake = require("spec/support/fake_ui")
 local draw = require("src/ui/draw")
+local grab = require("src/ui/grab")
 local ribbon = require("src/options/ribbon")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
@@ -147,6 +148,22 @@ describe("options", function()
     assert.are.same({ 2, 2 }, { list.active(), seen.profiles })
     assert.is_true(samples.chosen(samples.label("Party frames")))
     assert.is_true(rig.shows("Default copy"))
+  end)
+
+  it("puts back what is held in the profile it is from, before another is in use", function()
+    local r = rig.create()
+    r.saved.newProfile()
+    panel()
+    local area, from = fake.component(), nil
+    grab.hold(area, {
+      press = function() end,
+      cancel = function()
+        from = r.saved.profiles().active()
+      end,
+    })
+    fake.hook(area, "ONCLICK", 1, 1)
+    fake.press("Default")
+    assert.are.same({ 2, 1 }, { from, r.saved.profiles().active() })
   end)
 
   it(

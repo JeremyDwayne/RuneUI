@@ -25,9 +25,7 @@ local BUTTON_W = 48
 -- The ring round the element a page sets, and the space between them.
 local RING, RING_GAP = 2, 2
 
-local function nothing()
-  return false
-end
+local function nothing() end
 
 -- A ring on layer for previewstage.line.
 function previewstage.ring(layer)

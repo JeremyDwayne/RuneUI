@@ -3,7 +3,7 @@
 -- held. grab.hold makes a hit area do that, and grab.over does it for handles inside other layers.
 --
 -- The mouse holds one thing at a time, draw.held. src/options/options moves it with the cursor every frame, whatever
--- part of the plugin it is, and it goes back on Esc, as another mouse button is pressed on anything of the plugin, as
+-- part of the plugin it is, and it goes back on Esc, as another mouse button clicks one of the plugin's hit areas, as
 -- the game's right click menu opens, and as what holds it goes away.
 local draw = require("src/ui/draw")
 

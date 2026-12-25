@@ -544,9 +544,10 @@ end)
 refresh()
 
 function PluginShutdown()
+  -- Closing the options puts back what is held in them, which can redraw the HUD and hide the game's interfaces again.
+  optionsWindow.shutdown()
   gameui.restore()
   partyHud.destroy()
-  optionsWindow.shutdown()
   names.destroy()
   plate.layer:Destroy()
   damageMeter.destroy()

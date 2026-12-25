@@ -101,6 +101,8 @@ function options.create(root, deps)
   -- Puts profile id in use, as either Profile dropdown does.
   local function useProfile(id)
     if id ~= saved.profiles().active() then
+      -- What is held is of the profile in use until now.
+      grab.cancel()
       guided.close()
       saved.useProfile(id)
       reloadAll()

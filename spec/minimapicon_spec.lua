@@ -186,6 +186,18 @@ describe("minimapicon", function()
     assert.is_false(grab.cancel())
   end)
 
+  it("leaves nothing over the game where it was, as another profile puts it elsewhere", function()
+    local icon, calls, press, dragBy, far = shown({ minimapLock = false, minimapX = 500, minimapY = 490 })
+    press()
+    dragBy(-100, -60)
+    fake.hook(far, "ONRELEASE")
+    assert.are.same({ 400, 430 }, { calls.moved[3], calls.moved[4] })
+    icon.update(settings({ minimapLock = false, minimapX = 400, minimapY = 430 }), BOX)
+    local over = { icon.hovered, far.hidden }
+    icon.update(settings({ minimapLock = false, minimapX = 900, minimapY = 90 }), BOX)
+    assert.are.same({ { true, false }, { false, true } }, { over, { icon.hovered, far.hidden } })
+  end)
+
   it("draws a ring round the button that moves with it, until it is no longer pointed out", function()
     local icon, _, press, dragBy = shown({ minimapLock = false, minimapX = 500, minimapY = 300 })
     local root = fake.parentOf(icon.layer)
