@@ -6,18 +6,17 @@ local draw = require("src/ui/draw")
 local plateView = require("src/elements/plate")
 
 -- The plates on a layer of their own on root, hidden until hide(false). Returns { zoom, fit, hide, draw, clear, free,
--- destroy }: zoom is the scale names draw at.
+-- destroy }: zoom is the size names draw at for the camera, on top of the HUD's scale.
 function platepool.create(root)
-  local layer = draw.new(ui.Layer, root)
+  local layer = draw.span(root)
   local width, height
   -- The plates built that no entry holds.
   local spare = {}
   local p = { zoom = 1 }
 
-  -- Sizes the layer to root, which follows the game window.
+  -- Reads the size of root, which follows the game window.
   function p.fit()
     width, height = tonumber(root.width) or 4096, tonumber(root.height) or 4096
-    draw.size(layer, width, height)
   end
 
   function p.hide(hidden)
@@ -32,9 +31,9 @@ function platepool.create(root)
     end
   end
 
-  -- Shows entry's plate with the bottom centre of its name at entry.x, entry.y while that is on screen, and hides it
-  -- otherwise or with no x. look is a kind of name in a src/settings/style look's plates, and rgb its colour, nil for
-  -- the look's. Its name, colour and size are written only while entry.styled is not true.
+  -- Shows entry's plate with the bottom centre of its name at the pixel entry.x, entry.y while that is on screen, and
+  -- hides it otherwise or with no x. look is a kind of name in a src/settings/style look's plates, and rgb its colour,
+  -- nil for the look's. Its name, colour and size are written only while entry.styled is not true.
   function p.draw(entry, look, rgb)
     local x, y = entry.x, entry.y
     if x == nil or x < 0 or x > width or y < 0 or y > height then
@@ -48,7 +47,7 @@ function platepool.create(root)
       entry.styled = true
       entry.view.show(entry.label or entry.name, look, rgb, p.zoom * (entry.scale or 1))
     end
-    entry.view.place(x, y)
+    entry.view.place(draw.px(layer, x), draw.px(layer, y))
   end
 
   -- Hides the plates of every entry in list.

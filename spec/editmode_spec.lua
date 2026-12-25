@@ -35,35 +35,39 @@ local function group(root, tooltip, name, count, perRow)
   return g
 end
 
--- The options window over every HUD element, opened, with the elements extra(root) returns among them when it is
--- given. The HUD draws from data, a store's saved tables, or else an earlier profile's. Returns the elements by name,
--- the settings, the options window and the root.
+-- The options window over every HUD element, opened, with the elements extra(hud) returns among them when it is
+-- given. The HUD draws from data, a store's saved tables, or else an earlier profile's, on a layer at its scale. Only
+-- one with a scale in data knows the window's size. Returns the elements by name, the settings, the options window and
+-- the root.
 local function openOptions(extra, data, typed)
   local root = fake.component()
   root:SetSize(1710, 1041)
-  local tooltip = view.tooltip(root)
+  local store = data and fakeStore(data) or earlier()
+  local saved = data and data.scale and settings.load(store, 1041, 1710) or settings.load(store)
+  local hud = draw.span(root)
+  draw.scale(hud, saved.hudScale() / 100)
+  local tooltip = view.tooltip(hud)
   local elements = {
-    player = view.playerFrame(root),
-    target = view.targetFrame(root),
-    major = group(root, tooltip, "major"),
-    rotation = group(root, tooltip, "rotation"),
-    utility = group(root, tooltip, "utility"),
-    custom1 = group(root, tooltip, "custom1", 0),
-    combatBuffs = view.buffRow(root, view.BUFF_ROWS.combatBuffs, tooltip, function() end),
+    player = view.playerFrame(hud),
+    target = view.targetFrame(hud),
+    major = group(hud, tooltip, "major"),
+    rotation = group(hud, tooltip, "rotation"),
+    utility = group(hud, tooltip, "utility"),
+    custom1 = group(hud, tooltip, "custom1", 0),
+    combatBuffs = view.buffRow(hud, view.BUFF_ROWS.combatBuffs, tooltip, function() end),
   }
   elements.custom1.conceal(nil)
-  for name, bar in pairs(view.resourceBars(root)) do
+  for name, bar in pairs(view.resourceBars(hud)) do
     elements[name] = bar
   end
   for _, name in ipairs({ "souls", "necrosis", "bloodlust", "familiarLife", "familiarPoints" }) do
     elements[name].inUse = false
     elements[name].conceal(false)
   end
-  for name, element in pairs(extra and extra(root) or {}) do
+  for name, element in pairs(extra and extra(hud) or {}) do
     elements[name] = element
   end
-  local saved = settings.load(data and fakeStore(data) or earlier())
-  elements.stacks = view.stackGroup(root, saved.groupedStacks)
+  elements.stacks = view.stackGroup(hud, saved.groupedStacks)
   view.setLook(elements, style.look(saved.appearance(), nil, saved.resourceBars()))
   local window = options.create(root, rig.deps(root, saved, { elements = elements, typed = typed }))
   fake.fire("ContentLayerReady", { component = fake.component() })
@@ -322,6 +326,54 @@ describe("edit mode", function()
     assert.is_truthy(overlayOf(elements.meter))
   end)
 
+  it("moves and resizes by the cursor's distance on a scaled HUD, saving what it is at 100%", function()
+    local resized = nil
+    local data = { scale = { hud = 150 }, appearance = { frameWidth = 250 } }
+    local elements, saved, window = enterEditMode(function(hud)
+      return {
+        meter = meterOn(hud, {
+          resized = function(width)
+            resized = width
+          end,
+        }),
+      }
+    end, data)
+    -- The box element shows in on the screen.
+    local function boxOf(element)
+      local at, b = fake.place(element.layer), element.bounds
+      return { x = at.x + b.x * 1.5, y = at.y + b.y * 1.5, w = b.w * 1.5, h = b.h * 1.5 }
+    end
+    local major, from = boxOf(elements.major), saved.positions().major
+    shift(true)
+    mouse.drag(major.x + 50, major.y + 20, major.x + 50 - 90, major.y + 20 - 60, frame)
+    shift(false)
+    local to, now = boxOf(elements.major), saved.positions().major
+    assert.are.same({ -90, -60 }, { to.x - major.x, to.y - major.y })
+    assert.are.same({ -60, -40 }, { now.x - from.x, now.y - from.y })
+
+    saved.setPosition("meter", { x = 100, y = 100, anchorX = 0, anchorY = 0 })
+    window.placeAll()
+    local meter = boxOf(elements.meter)
+    local right, foot = meter.x + meter.w, meter.y + meter.h
+    mouse.drag(right - 6, foot - 6, right - 6 + 60, foot - 6, frame)
+    assert.are.equal(272 + 40, resized)
+
+    -- A popup stays clear of what it opens for, and the tag on an overlay keeps its size.
+    local player = boxOf(elements.player)
+    mouse.drag(player.x + 200, player.y + 50, player.x + 200, player.y + 50, frame)
+    local popup = fake.parentOf(fake.find(function(_, d)
+      return d.content == "Player to Rotation"
+    end))
+    local at = fake.place(popup)
+    assert.is_false(layout.touches(at.x, at.y, popup.width, popup.height, player, 0))
+    assert.are.equal(
+      16,
+      fake.find(function(_, d)
+        return d.content == "Player"
+      end).height
+    )
+  end)
+
   it("moves the damage meter whether it is locked or not", function()
     for _, locked in ipairs({ true, false }) do
       local elements, saved = openOptions(function(root)
@@ -423,7 +475,7 @@ describe("edit mode", function()
     fake.hook(spotAt("top", "left"), "ONMOUSEOVER")
     -- Not the outline round where it is now.
     local landing = fake.find(function(_, d)
-      return d.rects ~= nil and d.width == player.bounds.w and d.x ~= player.layer.x and d.parent == player.layer.parent
+      return d.rects ~= nil and d.width == player.bounds.w and d.anchorX == 0.5 and d.x ~= player.layer.x
     end)
     local shown = { landing.x, landing.y }
     chooseSpot("top", "left")

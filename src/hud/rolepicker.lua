@@ -79,10 +79,11 @@ function rolepicker.create(root, deps)
   local box = popup.create(root, W.popup, W.bronze)
   local picker = { isOpen = box.isOpen, close = box.close }
 
-  -- Shows the picker for the member called name with its corner at x, y on the screen, moved to stay on it. A second
-  -- line of chosen tags grows it upward, so the tiles stay under the mouse while there is room over it.
+  -- Shows the picker for the member called name with its corner at x, y on root, moved to stay on it. A second line of
+  -- chosen tags grows it upward, so the tiles stay under the mouse while there is room over it.
   function picker.open(name, x, y)
     local layer = box.open()
+    local line = draw.px(layer, 1)
     -- Everything under the chosen tags, moved down as one by their lines past the first.
     local body = draw.new(ui.Layer, layer)
     draw.size(body, layout.w, layout.h)
@@ -113,8 +114,8 @@ function rolepicker.create(root, deps)
           local gold, top = tags[i] == party.BASE_TANK, layout.chips + model.y
           draw.pos(chip.edge, model.x, top)
           draw.size(chip.edge, model.w - X_W, CHIP_H)
-          draw.pos(chip.face, model.x + 1, top + 1)
-          draw.size(chip.face, model.w - X_W - 2, CHIP_H - 2)
+          draw.pos(chip.face, model.x + line, top + line)
+          draw.size(chip.face, model.w - X_W - 2 * line, CHIP_H - 2 * line)
           draw.pos(chip.text, model.x, top)
           draw.size(chip.text, model.w - X_W, CHIP_H)
           draw.pos(chip.x, model.x + model.w - X_W, top)

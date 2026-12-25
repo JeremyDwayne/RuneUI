@@ -56,7 +56,8 @@ local function addSlot(layer, onClick)
   draw.set(plus, "rgb", W.accent)
   draw.on(edge, "ONCLICK", onClick)
   return function(box)
-    for inset, c in pairs({ [0] = edge, [1] = face }) do
+    for count, c in pairs({ [0] = edge, [1] = face }) do
+      local inset = draw.px(layer, count)
       draw.pos(c, box.x + inset, box.y + inset)
       draw.size(c, box.w - 2 * inset, box.h - 2 * inset)
     end
@@ -98,8 +99,9 @@ local function addFeedback(layer)
     if swap then
       draw.placeOutline(swapBox, box.x, box.y, box.w, box.h)
     elseif target ~= nil then
-      draw.pos(line, box.x - LINE_W, box.y - LINE_REACH)
-      draw.size(line, LINE_W, box.h + 2 * LINE_REACH)
+      local lineW = draw.px(line, LINE_W)
+      draw.pos(line, box.x - lineW, box.y - LINE_REACH)
+      draw.size(line, lineW, box.h + 2 * LINE_REACH)
     end
   end
 

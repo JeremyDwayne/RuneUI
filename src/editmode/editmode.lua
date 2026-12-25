@@ -13,6 +13,7 @@ local editoverlays = require("src/editmode/editoverlays")
 local edittoolbar = require("src/editmode/edittoolbar")
 local layout = require("src/lib/layout")
 local overlappanel = require("src/editmode/overlappanel")
+local paint = require("src/ui/paint")
 local popups = require("src/editmode/popups")
 local showrules = require("src/track/showrules")
 local stackpanel = require("src/editmode/stackpanel")
@@ -52,8 +53,8 @@ for _, list in ipairs({ BELOW, ABOVE }) do
   end
 end
 
--- The grid that src/editmode/editdrag snaps to, with brighter lines every GRID_MAJOR px and a teal line up the
--- window's center. Canvas colours are 0xRRGGBBAA.
+-- The grid that src/editmode/editdrag snaps to, with brighter lines every GRID_MAJOR and a teal line up the window's
+-- center. Canvas colours are 0xRRGGBBAA.
 local GRID = editdrag.GRID
 local GRID_MAJOR = 64
 local GRID_RGBA = 0xFFFFFF12
@@ -61,19 +62,18 @@ local GRID_MAJOR_RGBA = 0xFFFFFF24
 local GRID_CENTER_RGBA = (COLOURS.accent << 8) | 0x73
 
 local function drawGrid(grid, w, h)
-  grid:SetPos(0, 0)
-  grid:SetSize(w, h)
+  draw.size(grid, w, h)
   grid:Clear()
-  local cx = w // 2
+  local cx, line = w // 2, draw.px(grid, 1)
   for dx = GRID, cx, GRID do
     local rgba = dx % GRID_MAJOR == 0 and GRID_MAJOR_RGBA or GRID_RGBA
-    grid:AddRectangle(cx - dx, 0, 1, h, rgba)
-    grid:AddRectangle(cx + dx, 0, 1, h, rgba)
+    paint.rect(grid, cx - dx, 0, line, h, rgba)
+    paint.rect(grid, cx + dx, 0, line, h, rgba)
   end
   for dy = GRID, h, GRID do
-    grid:AddRectangle(0, h - dy, w, 1, dy % GRID_MAJOR == 0 and GRID_MAJOR_RGBA or GRID_RGBA)
+    paint.rect(grid, 0, h - dy, w, line, dy % GRID_MAJOR == 0 and GRID_MAJOR_RGBA or GRID_RGBA)
   end
-  grid:AddRectangle(cx, 0, 1, h, GRID_CENTER_RGBA)
+  paint.rect(grid, cx, 0, line, h, GRID_CENTER_RGBA)
 end
 
 -- The names of the elements edit mode may outline, in stacking order.
@@ -114,11 +114,13 @@ function editmode.create(root, deps)
   local mode = {}
   local stackPanel = nil
 
-  -- What the parts share. Each part joins it as it is built below, which is how one calls another: the window's size,
-  -- w by h, every element's position resolved through its anchor, the rect each anchored one was placed against, by
-  -- name, and the overlay a Shift click locked onto.
+  -- What the parts share. Each part joins it as it is built below, which is how one calls another: hud, the layer at
+  -- the HUD's scale for what lies over its elements, while the toolbar and the popups keep the game's size on root, the
+  -- window's size in the HUD's units, w by h, every element's position resolved through its anchor, the rect each
+  -- anchored one was placed against, by name, and the overlay a Shift click locked onto.
   local edit = {
     root = root,
+    hud = draw.span(root),
     saved = saved,
     elements = elements,
     view = deps.view,
@@ -129,6 +131,16 @@ function editmode.create(root, deps)
     against = {},
     locked = nil,
   }
+  local scale = saved.hudScale() / 100
+  draw.scale(edit.hud, scale)
+
+  -- count pixels in the HUD's units, and units of the HUD's in pixels.
+  function edit.px(count)
+    return draw.px(edit.hud, count)
+  end
+  function edit.pixels(units)
+    return draw.pixels(edit.hud, units)
+  end
 
   -- What an element is called.
   function edit.label(name)
@@ -146,7 +158,8 @@ function editmode.create(root, deps)
 
   -- Reads the window's size, drawing the grid again when it changed.
   function edit.fitWindow()
-    local w, h = tonumber(root.width) or 0, tonumber(root.height) or 0
+    local w, h = draw.window(edit.hud)
+    w, h = w or 0, h or 0
     if w ~= edit.w or h ~= edit.h then
       edit.w, edit.h = w, h
       drawGrid(edit.grid, w, h)
@@ -260,16 +273,16 @@ function editmode.create(root, deps)
   -- the outlines of hidden displays, a clear hit area over the window for edit.catchClicks, and the shade over the HUD
   -- while picking.
   edit.popups = popups.create(edit)
-  edit.grid = draw.new(ui.Canvas, root)
+  edit.grid = draw.new(ui.Canvas, edit.hud)
   edit.panel = overlappanel.create(edit)
-  edit.blank = draw.hitArea(draw.rect(root, COLOURS.accent, 0, 0, 0, 0))
+  edit.blank = draw.hitArea(draw.rect(edit.hud, COLOURS.accent, 0, 0, 0, 0))
   set(edit.blank, "alpha", 0)
   set(edit.blank, "hidden", true)
   draw.on(edit.blank, "ONCLICK", function()
     edit.pick.cancel()
     edit.lock(nil)
   end)
-  edit.dim = draw.hitArea(draw.rect(root, COLOURS.border, 0, 0, 0, 0))
+  edit.dim = draw.hitArea(draw.rect(edit.hud, COLOURS.border, 0, 0, 0, 0))
   set(edit.dim, "alpha", 0.5)
   set(edit.dim, "hidden", true)
   edit.overlays = editoverlays.create(edit, elementNames(saved))
@@ -310,8 +323,12 @@ function editmode.create(root, deps)
     return stackPanel ~= nil and stackPanel.style() or nil
   end
 
-  -- Whether the bars and buff rows in use are no longer the ones outlined, so edit mode has to be built again.
+  -- Whether the bars and buff rows in use are no longer the ones outlined, or the HUD's scale is another, so edit mode
+  -- has to be built again.
   function mode.stale()
+    if saved.hudScale() / 100 ~= scale then
+      return true
+    end
     local built = edit.overlays.byName
     for name, o in pairs(built) do
       if elements[name] ~= o.element then
@@ -344,12 +361,10 @@ function editmode.create(root, deps)
       return
     end
     editing = false
-    for _, part in ipairs({ edit.drag, edit.panel, edit.overlays, edit.pick, edit.toolbar, edit.menu, stackPanel }) do
+    for _, part in ipairs({ edit.drag, edit.panel, edit.toolbar, edit.menu, stackPanel }) do
       part.destroy()
     end
-    for _, c in ipairs({ edit.grid, edit.blank, edit.dim }) do
-      c:Destroy()
-    end
+    edit.hud:Destroy()
     stackPanel = nil
   end
 

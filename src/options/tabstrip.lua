@@ -13,12 +13,13 @@ local W, TAB_W, H = draw.WINDOW, controls.W, controls.H
 -- Draws tabs, up to five of { id, label }, on parent, w wide, the one whose id is chosen marked. pick(id) runs as
 -- another is clicked.
 function tabstrip.create(parent, w, tabs, chosen, pick)
-  draw.rect(parent, W.popup, 0, 0, w, tabstrip.H - 1)
-  draw.rect(parent, W.line, 0, tabstrip.H - 1, w, 1)
+  local lineH = draw.px(parent, 1)
+  draw.rect(parent, W.popup, 0, 0, w, tabstrip.H - lineH)
+  draw.rect(parent, W.line, 0, tabstrip.H - lineH, w, lineH)
   local x, top = grid.PAD, tabstrip.Y
   for _, tab in ipairs(tabs) do
     local edge = draw.hitArea(draw.rect(parent, W.popup, x, top, TAB_W, H))
-    local face = draw.rect(parent, W.popup, x + 1, top + 1, TAB_W - 2, H - 2)
+    local face = draw.inside(parent, W.popup, x, top, TAB_W, H)
     controls.paintChosen(edge, face, tab.id == chosen, W.popup)
     draw.on(edge, "ONCLICK", function()
       pick(tab.id)

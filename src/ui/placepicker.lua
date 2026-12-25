@@ -1,6 +1,7 @@
 -- A picker of where a text or a set of tags sits: a square for each place, on and round a stone face that stands for
 -- the icon, bar or frame it goes with.
 local draw = require("src/ui/draw")
+local paint = require("src/ui/paint")
 local tagplaces = require("src/lib/tagplaces")
 
 local placepicker = {}
@@ -54,7 +55,7 @@ end
 function placepicker.create(parent, x, y, name, onPick)
   local picker, side = PICKERS[name], placepicker.size(name)
   local cell, step = picker.cell, picker.cell + GAP
-  local canvas = draw.new(ui.Canvas, parent)
+  local canvas, box = draw.new(ui.Canvas, parent), draw.trim(parent, cell)
   draw.pos(canvas, x, y)
   draw.size(canvas, side, side)
   local hit = draw.hitArea(draw.rect(parent, W.bronze, x, y, side, side))
@@ -72,13 +73,13 @@ function placepicker.create(parent, x, y, name, onPick)
     end
     canvas:Clear()
     local faceAt, faceW = picker.from * step, picker.span * step - GAP
-    canvas:AddRectangle(faceAt, faceAt, faceW, faceW, draw.opaque(STONE))
+    paint.rect(canvas, faceAt, faceAt, faceW, faceW, draw.opaque(STONE))
     for _, spot in ipairs(picker.spots) do
       local left, top, picked = spot.col * step, spot.row * step, spot.id == chosen
-      canvas:AddRectangle(left, top, cell, cell, draw.opaque(picked and W.accent or W.bronze))
-      canvas:AddRectangle(left + 1, top + 1, cell - 2, cell - 2, draw.opaque(picked and W.pick or W.border))
+      local edge, face = picked and W.accent or W.bronze, picked and W.pick or W.border
+      paint.box(canvas, left, top, box, box, draw.opaque(edge), draw.opaque(face))
       if picked then
-        canvas:AddRectangle(left + 4, top + 4, cell - 8, cell - 8, draw.opaque(W.accent))
+        paint.rect(canvas, left + 4, top + 4, box - 8, box - 8, draw.opaque(W.accent))
       end
     end
   end

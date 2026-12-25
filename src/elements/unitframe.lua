@@ -17,7 +17,7 @@ local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 -- The least height the prayer bar leaves the health bar, unless the frame is too short for that, where the prayer bar
 -- takes a third.
 local MIN_HEALTH = 12
--- Game frame: the 2px window border the game draws round its action bars. The right side is the left one flipped.
+-- Game frame: the 2 pixel window border the game draws round its action bars. The right side is the left one flipped.
 local GAME_EDGE = 2
 local GAME_SPRITES = {
   cornerTop = id.Sprite.RS3_HUD_WINDOW_COMPACT_CORNER_TOP,
@@ -48,10 +48,10 @@ local function gameFrame(layer)
   local bottom = part(S.bottom, false, true)
   local left = part(S.side, false, true)
   local right = part(S.side, true, true)
-  local e = GAME_EDGE
   local frame = { parts = parts }
 
   function frame.place(w, h)
+    local e = draw.px(layer, GAME_EDGE)
     for c, box in pairs({
       [topLeft] = { 0, 0, e, e },
       [topRight] = { w - e, 0, e, e },
@@ -148,13 +148,17 @@ local function unitFrame(root, kind)
   end
 
   local function resize(w, h, prayerHeight, own)
+    local _
+    _, _, w, h = draw.snap(layer, 0, 0, w, h)
     -- The game's border is drawn over a black line.
     edge = border.place(0, 0, w, h, own == "game" and tileborder.HUD.square or own)
     local inner, room = w - 2 * edge, h - 2 * edge
-    -- A line parts the two bars.
-    prayerBar.h = hasPrayer and math.min(prayerHeight, math.max(room - 1 - MIN_HEALTH, (room - 1) // 3)) or 0
-    healthBar.y, healthBar.h = edge, hasPrayer and room - prayerBar.h - 1 or room
-    prayerBar.y = edge + healthBar.h + 1
+    -- A line a pixel thick parts the two bars.
+    local line = draw.px(layer, 1)
+    local most = math.max(room - line - MIN_HEALTH, (room - line) / 3)
+    prayerBar.h = hasPrayer and draw.trim(layer, math.min(prayerHeight, most)) or 0
+    healthBar.y, healthBar.h = edge, hasPrayer and room - prayerBar.h - line or room
+    prayerBar.y = edge + healthBar.h + line
     draw.size(layer, w, h)
     pos(track, edge, edge)
     draw.size(track, inner, healthBar.h)

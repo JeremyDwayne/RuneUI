@@ -46,11 +46,15 @@ function setup.create(root, deps)
   end
   startOver()
 
-  -- The boxes of the parts of the HUD on the screen, from its bottom middle, and the screen's size.
+  -- The boxes of the parts of the HUD on the screen, from its bottom middle, and the screen's size, all in the units of
+  -- the setup's window, which draws at 100%.
   local function shown()
     local resolved = deps.view.resolve(deps.elements, saved.positions(), saved.anchors(), saved.homes())
-    local w, h = tonumber(root.width) or setupwindow.W, tonumber(root.height) or setupwindow.H
-    return deps.view.shown(deps.elements, resolved), w, h
+    local boxes, scale = deps.view.shown(deps.elements, resolved), saved.hudScale() / 100
+    for _, b in ipairs(boxes) do
+      b.x, b.y, b.w, b.h = b.x * scale, b.y * scale, b.w * scale, b.h * scale
+    end
+    return boxes, tonumber(root.width) or setupwindow.W, tonumber(root.height) or setupwindow.H
   end
 
   local function fits()
@@ -70,7 +74,7 @@ function setup.create(root, deps)
     local y = (h - setupwindow.H) // 2
     for _, b in ipairs(boxes) do
       if b.x < half and b.x + b.w > -half then
-        y = math.min(y, h + b.y - CLEAR - setupwindow.H)
+        y = math.min(y, math.floor(h + b.y) - CLEAR - setupwindow.H)
       end
     end
     return { x = w // 2 - half, y = y }
@@ -132,6 +136,12 @@ function setup.create(root, deps)
     end,
     pickProfile = function(id)
       picks.profile = id
+      load()
+      window.show()
+    end,
+    -- The template is written again, as where its parts go depends on the scale.
+    pickScale = function(percent)
+      saved.setHudScale(percent)
       load()
       window.show()
     end,

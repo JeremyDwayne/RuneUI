@@ -1,5 +1,7 @@
 -- Saved HUD layout: each element's position and anchor, a place for each combat style's stack bars, and whether edit
--- mode snaps. Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
+-- mode snaps. A position is saved from the edge of the window it is near, by src/lib/layout, and read and given from
+-- the window's bottom middle, in the units the HUD draws in. Pure: reads and writes go through a store with get(key)
+-- and set(key, table), so specs use a fake.
 local bardefs = require("src/settings/bardefs")
 local layout = require("src/lib/layout")
 local savedbuffrows = require("src/settings/savedbuffrows")
@@ -111,7 +113,7 @@ local function addedPosition(name, windowHeight)
     return nil
   end
   local step = number % ADDED.steps * ADDED.step
-  return spot(x + step, y + step - windowHeight // 2)
+  return spot(x + step, y + step - math.floor(windowHeight / 2))
 end
 
 -- Whether name is an element's: one with a default place, or any added cooldown bar or buff row.
@@ -134,6 +136,16 @@ local function copyPosition(pos)
     copy[field] = whole(pos[field])
   end
   return copy
+end
+
+-- pos, a position from any point of a window windowHeight by windowWidth, as it is saved: a copy from the edge it is
+-- near, or as it is with no window size. nil when it is malformed.
+function savedlayout.toEdge(pos, windowHeight, windowWidth)
+  pos = copyPosition(pos)
+  if pos == nil or windowHeight == nil or windowWidth == nil then
+    return pos
+  end
+  return copyPosition(layout.fromEdge(pos, windowWidth, windowHeight))
 end
 
 -- A saved anchor naming a known element, side and alignment, or nil.
@@ -263,19 +275,18 @@ function savedlayout.start(windowHeight, windowWidth)
     out[name] = spot(pos.x, pos.y + shift)
   end
   if windowWidth ~= nil then
-    out.sidebar.x = -(windowWidth // 2)
+    out.sidebar.x = -math.floor(windowWidth / 2)
     out.sidebar.y = -math.floor(windowHeight * (1 - SIDEBAR_TOP))
-    out.party.x = windowWidth // 4 - windowWidth // 2
-    out.party.y = math.min(-(windowHeight // 2) - PARTY_HALF, out.custom2.y - PARTY_COLUMN)
+    out.party.x = math.floor(windowWidth / 4) - math.floor(windowWidth / 2)
+    out.party.y = math.min(-math.floor(windowHeight / 2) - PARTY_HALF, out.custom2.y - PARTY_COLUMN)
   end
   return out
 end
 
 -- Loads the layout from store, dropping malformed values. windowHeight and windowWidth, the game window's size
--- in UI units, place the default HUD; specs leave them out.
+-- in the HUD's units, place the default HUD and what is kept from an edge; specs leave them out.
 function savedlayout.load(store, windowHeight, windowWidth)
   local defaults = savedlayout.start(windowHeight, windowWidth)
-  local middle = windowHeight or WINDOW_H
   local positions = readPositions(store.get("layout"))
   local anchors = readAnchors(store.get("anchors"), positions)
   local places = readPlaces(store.get("stackPlaces"))
@@ -286,6 +297,12 @@ function savedlayout.load(store, windowHeight, windowWidth)
   local editMode = { snap = type(savedEditMode) ~= "table" or savedEditMode.snap ~= false }
 
   local s = {}
+
+  -- Gives the window another size in the HUD's units, as the HUD's scale or the window changes.
+  function s.setWindow(height, width)
+    windowHeight, windowWidth = height, width
+    defaults = savedlayout.start(height, width)
+  end
 
   -- Saves every element's place and anchor.
   function s.saveLayout()
@@ -332,17 +349,23 @@ function savedlayout.load(store, windowHeight, windowWidth)
       out.major.x = -(majorWidth // 2)
     end
     for name, pos in pairs(positions) do
-      out[name] = pos
+      local known = windowHeight ~= nil and windowWidth ~= nil
+      out[name] = known and layout.fromMiddle(pos, windowWidth, windowHeight) or pos
     end
     return setmetatable(out, {
       __index = function(_, name)
-        return addedPosition(name, middle)
+        return addedPosition(name, windowHeight or WINDOW_H)
       end,
     })
   end
 
+  -- Has name at pos, from the window's bottom middle, until it is saved.
+  local function put(name, pos)
+    positions[name] = savedlayout.toEdge(pos, windowHeight, windowWidth)
+  end
+
   function s.setPosition(name, pos)
-    positions[name] = copyPosition(pos)
+    put(name, pos)
     store.set("layout", positions)
     if name == STACKS then
       savePlace()
@@ -355,7 +378,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
     local anchor = anchors[name]
     if anchor == nil then
       local from = s.positions()[name]
-      positions[name] = { x = from.x + dx, y = from.y + dy, anchorX = from.anchorX, anchorY = from.anchorY }
+      put(name, { x = from.x + dx, y = from.y + dy, anchorX = from.anchorX, anchorY = from.anchorY })
       return
     end
     -- The two change alike whatever the sizes, so a point is moved from a point.
@@ -367,7 +390,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
   -- Places a bar or buff row just added at its starting position, free of the default anchor its name may have.
   function s.placeAdded(name)
     anchors[name] = nil
-    s.setPosition(name, addedPosition(name, middle))
+    s.setPosition(name, addedPosition(name, windowHeight or WINDOW_H))
     store.set("anchors", anchors)
   end
 
@@ -493,7 +516,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
     for child, childAnchor in pairs(anchors) do
       if childAnchor.target == name then
         if anchor == nil then
-          positions[child] = copyPosition(position)
+          put(child, position)
           anchors[child] = nil
         else
           anchors[child] = copyAnchor(anchor)

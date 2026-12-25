@@ -15,7 +15,6 @@ local tilelooks = require("src/elements/tilelooks")
 local timerbars = require("src/settings/timerbars")
 local timerlist = require("src/elements/timerlist")
 local set = draw.set
-local screenPos = hudparts.screenPos
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 -- How often, in seconds, the light on running buffs' borders moves.
 local LIGHT_STEP = 0.04
@@ -121,7 +120,7 @@ function cooldownbar.create(root, tooltip, describe, artOf)
   bar.bounds, bar.origin = { x = 0, y = 0, w = 0, h = 0 }, { x = 0, y = 0 }
   -- The number of tiles asked for when the client last refused one, so a full pool is tried again only for another.
   local refusedFor = nil
-  local looks = tilelooks.create(artOf)
+  local looks = tilelooks.create(layer, artOf)
   -- Whether the tiles' labels are built with edge copies, which a look among them needs, and whether their icons can
   -- zoom, which takes a layer each, from the first shown that does.
   local edged, clipped = false, false
@@ -139,8 +138,8 @@ function cooldownbar.create(root, tooltip, describe, artOf)
       tooltip.hide()
       return
     end
-    local x, y = screenPos(layer, tiles[i].x, tiles[i].y)
-    tooltip.show(tooltipOf(model, tiles[i].secondsShown, describe and describe(model)), x, y, shown.display.size)
+    local content = tooltipOf(model, tiles[i].secondsShown, describe and describe(model))
+    tooltip.show(content, layer, tiles[i].x, tiles[i].y, tiles[i].size)
   end
 
   local hover = tooltip.hover({}, showTooltip)

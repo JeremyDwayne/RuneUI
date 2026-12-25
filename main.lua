@@ -77,8 +77,12 @@ windowskin.drawWith(windowtrim)
 -- Settings --------------------------------------------------------------------------------------------------
 
 local store = adapter.store()
-templates.install(store, tonumber(hud.width))
-local saved = settings.load(store, tonumber(hud.height), tonumber(hud.width))
+-- The game window's height and width in UI units, each nil when it does not read.
+local function windowSize()
+  return tonumber(hud.height), tonumber(hud.width)
+end
+templates.install(store, windowSize())
+local saved = settings.load(store, windowSize())
 -- The character playing as src/settings/profiles knows it, nil until its name reads: at load, and again after each
 -- login.
 local character = nil
@@ -105,6 +109,24 @@ end
 readModules()
 
 -- The parts of the HUD, built from the back to the front ---------------------------------------------------------
+
+-- What the HUD shows over the game's windows: the group sidebar, and the lists that open from the party frames and the
+-- damage meter.
+local over = draw.span(top)
+-- Draws the HUD at the scale the player set for it, and what is added to it later. Returns whether that changed.
+local hudScale = nil
+local function scaleHud()
+  local scale = saved.hudScale() / 100
+  if scale == hudScale then
+    return false
+  end
+  hudScale = scale
+  for _, layer in ipairs({ hud, bottom, over }) do
+    draw.scale(layer, scale)
+  end
+  return true
+end
+scaleHud()
 
 local optionsWindow, refresh
 -- What the parts call back, given before the options window exists.
@@ -140,7 +162,7 @@ local plate = targetplate.create(bottom, {
 
 -- Every element edit mode places, by name.
 local elements = { player = view.playerFrame(hud), target = view.targetFrame(hud) }
-local partyHud = grouphud.create(hud, top, tooltip, {
+local partyHud = grouphud.create(hud, over, tooltip, {
   saved = saved,
   on = on,
   wants = wants,
@@ -154,7 +176,7 @@ local partyHud = grouphud.create(hud, top, tooltip, {
 })
 elements.party = partyHud.party
 elements.sidebar = partyHud.sidebar
-local damageMeter = damagemeter.create(hud, top, {
+local damageMeter = damagemeter.create(hud, over, top, {
   saved = saved,
   store = store,
   character = character,
@@ -298,14 +320,16 @@ local function showHud()
   nearby.show(state.mapOpen)
 end
 
--- Gives every element the current look, built again only after an appearance, resource bar or party tier change or a
--- weapon swap. Returns whether an element's bounds changed.
+-- Gives every element the current look at the HUD's scale, built again only after a scale, appearance, resource bar or
+-- party tier change or a weapon swap. Returns whether an element's bounds or the scale changed.
 local builtFrom = {}
 local function restyle()
   local style = handStyle()
   local version, bars, tiers = saved.appearanceVersion(), saved.resourceBarsVersion(), saved.partyVersion()
   local from = builtFrom
-  if look ~= nil and from.version == version and from.bars == bars and from.tiers == tiers and from.style == style then
+  local scaled = scaleHud()
+  local styled = look ~= nil and not scaled
+  if styled and from.version == version and from.bars == bars and from.tiers == tiers and from.style == style then
     return false
   end
   from.version, from.bars, from.tiers, from.style = version, bars, tiers, style
@@ -313,7 +337,7 @@ local function restyle()
   partyHud.cells.setLook(look)
   names.setLook(look.plates)
   plate.setLook(look)
-  return view.setLook(elements, look)
+  return view.setLook(elements, look) or scaled
 end
 
 -- Redraws the whole HUD from the client, each server tick and after a settings change.
@@ -322,7 +346,7 @@ function refresh()
   readModules()
   local appearance = saved.appearance()
   gameui.apply(appearance, saved.windowOpacities(), hides, skills.tracker.style())
-  local restyled = restyle()
+  local resized, restyled = saved.setWindow(windowSize()), restyle()
   local player, target, moved = combat.update()
   names.setSelf(player.name)
   moved = partyHud.update(player) or moved
@@ -330,8 +354,8 @@ function refresh()
   moved = damageMeter.update(appearance, target) or moved
   minimapIcon.redraw(appearance, saved.appearanceVersion())
   showHud()
-  -- Anchored elements follow an element whose shown bounds changed.
-  if moved or restyled then
+  -- Anchored elements follow an element whose shown bounds changed, and the ones at an edge of the game window it.
+  if moved or restyled or resized then
     placeAll()
   end
   combat.updateTips()
@@ -557,6 +581,7 @@ function PluginShutdown()
   end
   outside:Destroy()
   barLayer:Destroy()
+  over:Destroy()
   tooltip.destroy()
 end
 

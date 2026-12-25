@@ -854,6 +854,35 @@ describe("savedupgrade", function()
     assert.are.same({ "castBar upkeepBuffs major resource", "missing" }, { shown, s.buffTimers("upkeepBuffs").shown })
   end)
 
+  it("saves each place from the edge it is near, and moves none", function()
+    local function at(x, y)
+      return { x = x, y = y, anchorX = 0.5, anchorY = 1 }
+    end
+    local places = { sidebar = at(-855, -728), player = at(-408, -357), meter = at(583, -200) }
+    local store = fakeStore({
+      upgraded = { version = 25 },
+      layout = { sidebar = at(-855, -728), player = at(-408, -357), meter = at(583, -200) },
+      stackPlaces = { perStyle = true, styles = { melee = { position = at(700, -300) } } },
+    })
+    for _ = 1, 2 do
+      local s = settings.load(store, 1041, 1710)
+      for name, place in pairs(places) do
+        assert.are.same(place, s.positions()[name])
+      end
+      s.useStackStyle("melee")
+      assert.are.same(at(700, -300), s.positions().stacks)
+    end
+    local saved = store.data.layout
+    assert.are.same({ 0, 0, 0.5, 1, 1, 1 }, {
+      saved.sidebar.anchorX,
+      saved.sidebar.anchorY,
+      saved.player.anchorX,
+      saved.player.anchorY,
+      saved.meter.anchorX,
+      saved.meter.anchorY,
+    })
+  end)
+
   it("matches debuff bars to the unit frame they hang from unless the player gave them a width", function()
     local function matches(timers, anchors)
       local s = settings.load(fakeStore({ upgraded = { version = 21 }, auraTimers = timers, anchors = anchors }))

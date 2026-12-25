@@ -125,28 +125,28 @@ end)
 
 describe("sidebar.column", function()
   it("stacks the group size over the buttons two wide, with RuneUI's own after the last", function()
-    local column = sidebar.column(buttons(), 0, 300)
+    local column = sidebar.column(buttons())
     assert.are.same({
       x = 0,
-      y = 300,
+      y = 0,
       w = 64,
       h = 88,
       tiles = {
-        { x = 6, y = 306, w = 52, h = 16, text = "2/50" },
-        { x = 6, y = 326, w = 24, h = 24, sprite = 25853, static = 20 },
-        { x = 34, y = 326, w = 24, h = 24, sprite = 25851, static = 19 },
-        { x = 6, y = 354, w = 24, h = 24, sprite = 25860, static = 27 },
+        { x = 6, y = 6, w = 52, h = 16, text = "2/50" },
+        { x = 6, y = 26, w = 24, h = 24, sprite = 25853, static = 20 },
+        { x = 34, y = 26, w = 24, h = 24, sprite = 25851, static = 19 },
+        { x = 6, y = 54, w = 24, h = 24, sprite = 25860, static = 27 },
       },
-      band = { x = 0, y = 326, w = 64, h = 56 },
-      logo = { x = 34, y = 354, w = 24, h = 24 },
+      band = { x = 0, y = 26, w = 64, h = 56 },
+      logo = { x = 34, y = 54, w = 24, h = 24 },
     }, column)
   end)
 
   it("starts a row for RuneUI's own button when the game's fill theirs", function()
     local shown = buttons()
     shown[#shown + 1] = { static = 22, sprite = 25855 }
-    local column = sidebar.column(shown, 0, 300)
-    assert.are.same({ 116, { x = 6, y = 382, w = 24, h = 24 } }, { column.h, column.logo })
+    local column = sidebar.column(shown)
+    assert.are.same({ 116, { x = 6, y = 82, w = 24, h = 24 } }, { column.h, column.logo })
   end)
 end)
 
@@ -195,7 +195,7 @@ describe("sidebar", function()
     assert.is_true(saved.sidebar().collapsed)
     assert.are.equal(1, state.changes)
     local column = s.update(true, buttons())
-    assert.are.same({ { x = 6, y = 306, w = 24, h = 24, sprite = 25860, static = 27 } }, column.tiles)
+    assert.are.same({ { x = 6, y = 306, w = 24, h = 24, static = 27 } }, column.tiles)
     assert.are.same({ x = 0, y = 306, w = 36, h = 28 }, column.band)
     assert.are.same({ nil, nil, true }, { icon("logo"), icon(25853), icon(25860) ~= nil })
     assert.is_false(pointsLeft())

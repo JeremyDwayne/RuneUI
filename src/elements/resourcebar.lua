@@ -59,13 +59,13 @@ function resourcebar.create(root, name)
   end
 
   local function placeMarkers()
-    local inner = width - 2 * edge
+    local inner, pixel = width - 2 * edge, draw.px(layer, 1)
     for i, marker in ipairs(last and last.markers or {}) do
       if markers[i] == nil then
         markers[i] = hudparts.barMark(layer, 0, 1, 0)
       end
-      pos(markers[i], math.min(math.floor(marker.at * inner), inner - 1) + edge, edge)
-      draw.size(markers[i], 1, own.height - 2 * edge)
+      pos(markers[i], math.min(draw.trim(layer, marker.at * inner), inner - pixel) + edge, edge)
+      draw.size(markers[i], pixel, own.height - 2 * edge)
     end
   end
 

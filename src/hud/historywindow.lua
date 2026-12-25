@@ -6,6 +6,7 @@
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local fights = require("src/track/fights")
+local paint = require("src/ui/paint")
 local popupwindow = require("src/ui/popupwindow")
 local savedfights = require("src/settings/savedfights")
 local scrollbar = require("src/ui/scrollbar")
@@ -63,18 +64,18 @@ local function tables(canvas, configs, alone, y)
 
   -- way is 1 when this kill is over the best, -1 when under it and 0 for neither.
   local function line(label, now, best, diff, way, left, right)
-    canvas:AddText(TABLE_X, t.y, LABEL_W, LINE, label, left)
-    canvas:AddText(TABLE_X + LABEL_W, t.y, THIS_W, LINE, now, right)
+    paint.text(canvas, TABLE_X, t.y, LABEL_W, LINE, label, left)
+    paint.text(canvas, TABLE_X + LABEL_W, t.y, THIS_W, LINE, now, right)
     if not alone then
-      canvas:AddText(TABLE_X + LABEL_W + THIS_W, t.y, BEST_W, LINE, best, right)
-      canvas:AddText(DIFF_X + 16, t.y, TABLE_W - DIFF_X - 16, LINE, diff, left)
+      paint.text(canvas, TABLE_X + LABEL_W + THIS_W, t.y, BEST_W, LINE, best, right)
+      paint.text(canvas, DIFF_X + 16, t.y, TABLE_W - DIFF_X - 16, LINE, diff, left)
       -- A stepped mark beside the difference: wide at the bottom for over the best, at the top for under it.
       for step = 0, way ~= 0 and 2 or -1 do
         local width = way > 0 and 2 + 4 * step or 10 - 4 * step
-        canvas:AddRectangle(DIFF_X + (10 - width) // 2, t.y + 8 + 2 * step, width, 2, opaque(COLOURS.text))
+        paint.rect(canvas, DIFF_X + (10 - width) // 2, t.y + 8 + 2 * step, width, 2, opaque(COLOURS.text))
       end
     end
-    canvas:AddRectangle(TABLE_X, t.y + LINE - 1, TABLE_W, 1, opaque(COLOURS.line))
+    paint.rect(canvas, TABLE_X, t.y + LINE - 1, TABLE_W, 1, opaque(COLOURS.line))
     t.y = t.y + LINE
   end
 
@@ -102,8 +103,8 @@ local function drawCasts(canvas, configs, y, fight, log)
   for i, cast in ipairs(log) do
     local x = TABLE_X + (i - 1) // perColumn * columnW
     local lineY = y + (i - 1) % perColumn * LOG_LINE
-    canvas:AddText(x, lineY, 44, LOG_LINE, fights.clock(cast[1]), configs.smallRight)
-    canvas:AddText(x + 52, lineY, columnW - 56, LOG_LINE, names[cast[2]] or cast[2], configs.small)
+    paint.text(canvas, x, lineY, 44, LOG_LINE, fights.clock(cast[1]), configs.smallRight)
+    paint.text(canvas, x + 52, lineY, columnW - 56, LOG_LINE, names[cast[2]] or cast[2], configs.small)
   end
   return y + math.min(perColumn, #log) * LOG_LINE + 4
 end
@@ -200,15 +201,14 @@ function historywindow.create(parent, deps)
     end
 
     y = t.y + 8
-    canvas:AddText(TABLE_X, y, 200, BUTTON_H, note, configs.left)
+    paint.text(canvas, TABLE_X, y, 200, BUTTON_H, note, configs.left)
     local x = TABLE_X + TABLE_W
     local buttons = openButtons(fight)
     for i = #buttons, 1, -1 do
       local button = buttons[i]
       x = x - button.w
-      canvas:AddRectangle(x, y, button.w, BUTTON_H, opaque(COLOURS.bronze))
-      canvas:AddRectangle(x + 1, y + 1, button.w - 2, BUTTON_H - 2, opaque(COLOURS.button))
-      canvas:AddText(x, y, button.w, BUTTON_H, button.label, configs.centre)
+      paint.box(canvas, x, y, button.w, BUTTON_H, opaque(COLOURS.bronze), opaque(COLOURS.button))
+      paint.text(canvas, x, y, button.w, BUTTON_H, button.label, configs.centre)
       regions[#regions + 1] = { x = x, y = y, w = button.w, h = BUTTON_H, fn = button.fn }
       x = x - 8
     end
@@ -231,7 +231,7 @@ function historywindow.create(parent, deps)
     local openY = 0
     local bests = {}
     if #list == 0 then
-      canvas:AddText(PAD, 0, ROW_W - 2 * PAD, 2 * ROW, historywindow.NONE, configs.left)
+      paint.text(canvas, PAD, 0, ROW_W - 2 * PAD, 2 * ROW, historywindow.NONE, configs.left)
       y = 2 * ROW
     end
     for _, fight in ipairs(list) do
@@ -240,19 +240,19 @@ function historywindow.create(parent, deps)
       local best = bests[fight.boss].id == fight.id
       if open then
         openY = y
-        canvas:AddRectangle(0, y, ROW_W, ROW, opaque(COLOURS.accent))
-        canvas:AddRectangle(1, y + 1, ROW_W - 2, ROW - 2, opaque(COLOURS.pick))
+        paint.box(canvas, 0, y, ROW_W, ROW, opaque(COLOURS.accent), opaque(COLOURS.pick))
       end
       local rate = fights.short(fights[per](fight.damage, fight.ticks))
       local x = ROW_W - PAD - RATE_W
-      canvas:AddText(x, y, RATE_W, ROW, best and rate .. " best" or rate, best and configs.goldRight or configs.right)
+      local config = best and configs.goldRight or configs.right
+      paint.text(canvas, x, y, RATE_W, ROW, best and rate .. " best" or rate, config)
       x = x - DAMAGE_W
-      canvas:AddText(x, y, DAMAGE_W, ROW, fights.short(fight.damage), configs.right)
+      paint.text(canvas, x, y, DAMAGE_W, ROW, fights.short(fight.damage), configs.right)
       x = x - TIME_W
-      canvas:AddText(x, y, TIME_W, ROW, fights.clock(fight.ticks), configs.right)
-      canvas:AddText(ARROW_X, y, 14, ROW, open and "v" or ">", configs.left)
-      canvas:AddText(BOSS_X, y, BOSS_W, ROW, fight.boss, configs.left)
-      canvas:AddText(BOSS_X + BOSS_W + 4, y, x - BOSS_X - BOSS_W - 8, ROW, fight.time or "", configs.left)
+      paint.text(canvas, x, y, TIME_W, ROW, fights.clock(fight.ticks), configs.right)
+      paint.text(canvas, ARROW_X, y, 14, ROW, open and "v" or ">", configs.left)
+      paint.text(canvas, BOSS_X, y, BOSS_W, ROW, fight.boss, configs.left)
+      paint.text(canvas, BOSS_X + BOSS_W + 4, y, x - BOSS_X - BOSS_W - 8, ROW, fight.time or "", configs.left)
       regions[#regions + 1] = {
         x = 0,
         y = y,
@@ -268,7 +268,7 @@ function historywindow.create(parent, deps)
       if open then
         y = drawOpen(fight, list, y, per)
       end
-      canvas:AddRectangle(0, y - 1, ROW_W, 1, opaque(COLOURS.line))
+      paint.rect(canvas, 0, y - 1, ROW_W, 1, opaque(COLOURS.line))
     end
     parts.height = y
     draw.size(parts.body, ROW_W, math.max(y, 1))
@@ -298,7 +298,7 @@ function historywindow.create(parent, deps)
       parts.bar.destroy()
       window = nil
       parts = nil
-    end, lastPosition)
+    end, { position = lastPosition })
     local content = window.content
     parts = { height = 0 }
     parts.count = draw.windowText(content, FONTS.body, ui.AlignMode.TOPLEFT, PAD, 0, 300, HEAD)

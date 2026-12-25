@@ -2,6 +2,7 @@
 -- choice buttons and the close X, and the game's own button, check box and select list, which cost one component each.
 local draw = require("src/ui/draw")
 local labels = require("src/settings/labels")
+local paint = require("src/ui/paint")
 local util = require("src/lib/util")
 
 local styled = draw.styled
@@ -23,6 +24,31 @@ local NOTHING = {}
 -- What a list keeps at its right for its arrow.
 local ARROW_W = 30
 
+-- The font that the stylesheets below give the text of a game control.
+local STYLED_FONT = id.Font.NOTOSANS_12
+
+local function writeText(c, text)
+  text.font = draw.fontOn(c, STYLED_FONT)
+  text.alignVertical = ui.AlignMode.CENTRE
+end
+
+-- Has c, a game control on a layer at another scale, write its text in the size for it and centred down it, where part
+-- names the property that holds how it does. At 100% it writes as its stylesheet has it, as it does at any scale if the
+-- client refuses this.
+local function sizeText(c, part)
+  if draw.scaleOf(c) ~= 1 then
+    pcall(writeText, c, c[part])
+  end
+  return c
+end
+
+-- Has the entries of list's open menu, on a layer at another scale, take the height for it.
+local function sizeEntries(list)
+  if draw.scaleOf(list) ~= 1 then
+    list.entryHeight = draw.pixels(list, list.entryHeight)
+  end
+end
+
 -- Button fills: normal and hover colours, dark text for the bright ones, and an edge colour for the edged ones.
 -- plain, edged and accent suit edit mode; dark suits the options window.
 local FILLS = {
@@ -41,7 +67,8 @@ function controls.button(parent, label, x, y, w, h, fill, onClick)
   local hover = colours[2]
   local group = draw.group()
   local bg = group.add(draw.hitArea(draw.rect(parent, colours.edge or normal, x, y, w, h)), 0, 0)
-  local face = colours.edge and group.add(draw.rect(parent, normal, x + 1, y + 1, w - 2, h - 2), 1, 1) or bg
+  local pixel = draw.px(parent, 1)
+  local face = colours.edge and group.add(draw.inside(parent, normal, x, y, w, h), pixel, pixel) or bg
   local t = group.add(draw.text(parent, draw.FONTS.body, ui.AlignMode.CENTRE, x, y, w, h), 0, 0)
   draw.set(t, "content", label)
   draw.set(t, "rgb", colours.dark or colours.text or draw.COLOURS.text)
@@ -86,7 +113,7 @@ function controls.inputField(parent, x, y, w, h, maxLength, search)
   draw.pos(field, x, y)
   draw.size(field, w, h)
   field:Setup(ui.TextContentVisibilityMode.VISIBLE, ui.InputFieldFilterMode.NONE, maxLength)
-  return styled(field, search and "INPUT_SEARCHBOX_24PX" or "INPUT_DEFAULT")
+  return sizeText(styled(field, search and "INPUT_SEARCHBOX_24PX" or "INPUT_DEFAULT"), "text")
 end
 
 -- Edits to the contents of every text field.
@@ -152,7 +179,8 @@ function controls.dropdown(parent, x, y, w, h, onPick)
   local list = draw.new(ui.List, parent)
   draw.pos(list, x, y)
   draw.size(list, w, h)
-  styled(list, "DROPDOWN_DEFAULT")
+  sizeText(styled(list, "DROPDOWN_DEFAULT"), "entryText")
+  pcall(sizeEntries, list)
   draw.set(list, "dropdownMaxVisibleEntries", 8)
   -- The stylesheet draws the open list see-through, so it takes the solid background.
   pcall(solidEntries, list)
@@ -187,24 +215,31 @@ end
 -- A typed whole number from low to high in steps of step in a w by h field at x, y. A keystroke leaving a number in
 -- range on a step calls onChoose(n); Enter, Esc or focus loss calls it with a typed number other than the one shown,
 -- rounded to a step and clamped, then shows the chosen value again, so the field never keeps text it did not take.
--- Half typed text goes as another control redraws the page. Returns { field, show(n), limit(low, high), close() }:
--- limit gives another range, and close, for a field about to go, drops late reports.
-function controls.numberField(parent, x, y, w, h, low, high, onChoose, step)
-  local field = controls.inputField(parent, x, y, w, h, math.max(#tostring(low), #tostring(high)))
+-- Half typed text goes as another control redraws the page. unit, optional, shows after the number. Returns { field,
+-- show(n), limit(low, high), close() }: limit gives another range, and close, for a field about to go, drops late
+-- reports.
+function controls.numberField(parent, x, y, w, h, low, high, onChoose, step, unit)
+  unit = unit or ""
+  local field = controls.inputField(parent, x, y, w, h, math.max(#tostring(low), #tostring(high)) + #unit)
   local number = { field = field }
   -- The number last shown, as text.
   local shown = nil
   -- Whether the field holds typing not yet entered.
   local typing = false
-  -- Whether onChoose is running for a number typed, which must not have show drop what is typed.
-  local choosing = false
+  -- The number last typed that was in range, until another is typed or shown, and whether onChoose is running for it.
+  local chosen, choosing = nil, false
   -- Whether show dropped what was typed, which the client still reports, as the focus loss comes after the click that
   -- caused it.
   local dropped = false
   local closed = false
 
   function number.show(n)
-    shown = tostring(n)
+    shown = tostring(n) .. unit
+    -- Typing goes on from what is in the field.
+    if n == chosen then
+      return
+    end
+    chosen = nil
     if typing and not choosing then
       typing, dropped = false, true
     end
@@ -223,18 +258,18 @@ function controls.numberField(parent, x, y, w, h, low, high, onChoose, step)
     if closed then
       return
     end
-    local n = math.tointeger(tonumber((contents or ""):match("^%s*(%-?%d+)%s*$")))
+    local n = math.tointeger(tonumber((contents or ""):match("^%s*(%-?%d+)%s*%%?%s*$")))
     if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
-      typing, dropped = true, false
+      typing, dropped, chosen = true, false, nil
       if n ~= nil and n >= low and n <= high and n % step == 0 then
-        choosing = true
+        chosen, choosing = n, true
         onChoose(n)
         choosing = false
       end
       return
     end
-    typing = false
-    if not dropped and n ~= nil and tostring(n) ~= shown then
+    typing, chosen = false, nil
+    if not dropped and n ~= nil and tostring(n) .. unit ~= shown then
       onChoose(util.whole(clamp((n + step // 2) // step * step, low, high)))
     end
     dropped = false
@@ -247,7 +282,7 @@ end
 
 -- The game's own button, w by h at x, y on parent, reading label. onPress runs on each press. Returns the button.
 function controls.gameButton(parent, label, x, y, w, h, onPress)
-  local button = styled(draw.new(ui.Button, parent), "BUTTON_DEFAULT")
+  local button = sizeText(styled(draw.new(ui.Button, parent), "BUTTON_DEFAULT"), "text")
   draw.pos(button, x, y)
   draw.size(button, w, h)
   draw.set(button, "label", label)
@@ -263,8 +298,9 @@ end
 function controls.check(parent, x, y, onToggle)
   local check = styled(draw.new(ui.Check, parent), "CHECKBOX_DEFAULT")
   -- The client draws the frame a pixel inside the component.
-  draw.pos(check, x - 1, y - 1)
-  draw.size(check, controls.CHECK + 2, controls.CHECK + 2)
+  local pixel = draw.px(check, 1)
+  draw.pos(check, x - pixel, y - pixel)
+  draw.size(check, controls.CHECK + 2 * pixel, controls.CHECK + 2 * pixel)
   local shown = false
   draw.on(check, "ONBUTTONPRESSED", function(_, now)
     local ticked = now == 1 or now == true
@@ -334,7 +370,7 @@ function controls.stepper(parent, x, y, low, high, step, save, fontOf)
   end
   local minus = controls.gameButton(parent, "-", x, y, STEP_W, h, move(-step))
   local plus = controls.gameButton(parent, "+", x + w - STEP_W, y, STEP_W, h, move(step))
-  local function paint()
+  local function fadeEnds()
     for button, delta in pairs({ [minus] = -step, [plus] = step }) do
       local stuck = fontOf ~= nil and toward(delta) == shown
       draw.set(button, "alpha", (dimmed or stuck) and controls.FADED or 1)
@@ -350,11 +386,11 @@ function controls.stepper(parent, x, y, low, high, step, save, fontOf)
     show = function(n)
       shown = n
       field.show(n)
-      paint()
+      fadeEnds()
     end,
     fade = function(faded)
       dimmed = faded
-      paint()
+      fadeEnds()
     end,
   }
 end
@@ -370,9 +406,8 @@ end
 -- Adds o's frame to canvas: its edge, then its face 1px inside.
 local function addFrame(canvas, o)
   local W = draw.WINDOW
-  canvas:AddRectangle(o.x, o.y, o.w, o.h, draw.opaque(o.chosen and W.accent or W.bronze))
-  local face = o.chosen and W.pick or o.hovered and W.buttonHover or W.button
-  canvas:AddRectangle(o.x + 1, o.y + 1, o.w - 2, o.h - 2, draw.opaque(face))
+  local edge, face = o.chosen and W.accent or W.bronze, o.chosen and W.pick or o.hovered and W.buttonHover or W.button
+  paint.box(canvas, o.x, o.y, o.w, o.h, draw.opaque(edge), draw.opaque(face))
 end
 
 local function redrawFrames(group)
@@ -418,7 +453,7 @@ function controls.option(parent, label, x, y, w, h, onClick, group)
 end
 
 -- Paints a row dark gold in a gold edge while chosen, and in the colour plain otherwise, with an edge of line when
--- given. edge is a rectangle of the row's whole box, under face, one 1px smaller on each side.
+-- given. edge is a rectangle of the row's whole box, under face, a draw.inside of it.
 function controls.paintChosen(edge, face, chosen, plain, line)
   draw.set(edge, "rgb", chosen and draw.WINDOW.accent or line or plain)
   draw.set(face, "rgb", chosen and draw.WINDOW.pick or plain)

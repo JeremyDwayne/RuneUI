@@ -10,11 +10,12 @@ function zoomicon.create(parent)
   return clip, draw.new(ui.Sprite, clip)
 end
 
--- Places sprite as art says, or whole for nil, in its layer, side pixels square.
+-- Places sprite as art says, or whole for nil, in its layer, side square.
 function zoomicon.place(sprite, side, art)
-  local x, y, size = tileicon.box(side, art)
-  draw.pos(sprite, x, y)
-  draw.size(sprite, size, size)
+  local x, y, size = tileicon.box(draw.pixels(sprite, side), art)
+  local pixel = draw.px(sprite, 1)
+  draw.pos(sprite, x * pixel, y * pixel)
+  draw.size(sprite, size * pixel, size * pixel)
 end
 
 return zoomicon

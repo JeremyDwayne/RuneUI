@@ -1,5 +1,6 @@
 -- The small marks on the options window's buttons and lists, such as a gear, drawn from boxes and lines.
 local draw = require("src/ui/draw")
+local paint = require("src/ui/paint")
 
 local marks = {}
 
@@ -39,11 +40,15 @@ function marks.draw(parent, name, x, y, rgb)
   local canvas, shape = draw.new(ui.Canvas, parent), SHAPES[name]
   draw.pos(canvas, x, y)
   draw.size(canvas, marks.SIZE, marks.SIZE)
+  -- In whole pixels, so that a mark's sides are as wide as each other at every scale.
+  local function whole(units)
+    return draw.px(canvas, math.max(1, draw.pixels(canvas, units)))
+  end
   for _, box in ipairs(shape.boxes or {}) do
-    canvas:AddRectangle(box[1], box[2], box[3], box[4], draw.opaque(rgb))
+    paint.rect(canvas, box[1], box[2], whole(box[3]), whole(box[4]), draw.opaque(rgb))
   end
   for _, line in ipairs(shape.lines or {}) do
-    pcall(canvas.AddLine, canvas, line[1], line[2], line[3], line[4], line[5], draw.opaque(rgb))
+    paint.line(canvas, line[1], line[2], line[3], line[4], line[5], draw.opaque(rgb))
   end
   return canvas
 end

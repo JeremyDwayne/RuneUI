@@ -13,6 +13,7 @@ local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
 local layout = require("src/lib/layout")
+local paint = require("src/ui/paint")
 local tileicon = require("src/settings/tileicon")
 local timerbars = require("src/settings/timerbars")
 local timerlist = require("src/elements/timerlist")
@@ -21,7 +22,6 @@ local pos = draw.pos
 local rect = draw.rect
 local COLOURS = draw.COLOURS
 local styleFont = hudparts.styleFont
-local screenPos = hudparts.screenPos
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 -- The src/data/buffrows entries by name.
 buffrow.ROWS = {}
@@ -35,7 +35,7 @@ local GAP = 2
 -- Room around the tiles in the row's layer. Saved positions are the layer's, so another margin moves every placed
 -- row.
 local MARGIN = 3
--- With bars on, each tile has a 4px bar 1px below it.
+-- With bars on, each tile has a bar this tall a pixel below it, and the room both take.
 local BAR_H = 4
 local BAR_SPACE = 5
 -- Bar stripes near a buff's end: white and black runs across the bar.
@@ -47,7 +47,7 @@ local TIMED_ALPHA = 0.65
 local DARKEST = 0x50
 
 -- The space between two icons beside each other, and between one and the one under it, which has the first's bar in it
--- when hasBars is true. Borders that reach out pixels outside the icons move them apart.
+-- when hasBars is true. Borders that reach out outside the icons move them apart.
 function buffrow.gaps(out, hasBars)
   local beside = math.max(GAP, 2 * out)
   return beside, beside + (hasBars and BAR_SPACE + out or 0)
@@ -89,10 +89,10 @@ end
 -- Builds one icon, a src/elements/icontile with the bar under it, its labels built by placeLabel.
 local function buffTile(layer, debuffs)
   local parts = icontile.create(layer, debuffs)
-  parts.track = icontile.add(parts, rect(layer, COLOURS.border, 0, 0, 0, BAR_H))
-  parts.fill = icontile.add(parts, rect(layer, COLOURS.dimText, 0, 0, 0, BAR_H - 2))
+  parts.track = icontile.add(parts, rect(layer, COLOURS.border, 0, 0, 0, 0))
+  parts.fill = icontile.add(parts, rect(layer, COLOURS.dimText, 0, 0, 0, 0))
   parts.stripes = icontile.add(parts, draw.new(ui.Canvas, layer))
-  parts.cover = icontile.add(parts, rect(layer, COLOURS.border, 0, 0, 0, BAR_H - 2))
+  parts.cover = icontile.add(parts, rect(layer, COLOURS.border, 0, 0, 0, 0))
   return parts
 end
 
@@ -101,15 +101,27 @@ local function placeLabel(parts, key, r, barred)
   icontile.placeLabel(parts, key, r, barred and r.barred or 0)
 end
 
--- Sizes the bar under an icon size pixels square.
-local function fitTile(parts, size)
-  local inner = size - 2
-  local white = draw.opaque(COLOURS.highlight)
-  draw.width(parts.track, size)
-  draw.size(parts.stripes, inner, BAR_H - 2)
-  parts.stripes:Clear()
-  for x = 0, inner - 1, STRIPE + STRIPE_GAP do
-    parts.stripes:AddRectangle(x, 0, math.min(STRIPE, inner - x), BAR_H - 2, white)
+-- Draws the bar under a placed icon, share of it full.
+local function showBar(parts, share)
+  local pixel, size = draw.px(parts.layer, 1), parts.size
+  local tall, inner = draw.trim(parts.layer, BAR_H), size - 2 * pixel
+  local deep = math.max(pixel, tall - 2 * pixel)
+  local filled = share >= 1 and inner or draw.trim(parts.layer, inner * share)
+  local x, top = parts.x, parts.y + size + parts.out + pixel
+  pos(parts.track, x, top)
+  draw.size(parts.track, size, tall)
+  for _, part in ipairs({ parts.fill, parts.stripes }) do
+    pos(part, x + pixel, top + pixel)
+  end
+  pos(parts.cover, x + pixel + filled, top + pixel)
+  draw.size(parts.fill, filled, deep)
+  draw.size(parts.cover, inner - filled, deep)
+  if draw.stale(parts.stripes, inner, deep) then
+    draw.size(parts.stripes, inner, deep)
+    parts.stripes:Clear()
+    for at = 0, inner - pixel, STRIPE + STRIPE_GAP do
+      paint.rect(parts.stripes, at, 0, math.min(STRIPE, inner - at), deep, draw.opaque(COLOURS.highlight))
+    end
   end
 end
 
@@ -145,7 +157,7 @@ end
 -- that marks it missing, with no time then, or near its end, in the colour its time takes too, or nil. Each label stays
 -- where its setting puts it, over whatever else shows there.
 local function showBuff(parts, model, shown, text, name, typed, edge)
-  local look, size, bars, x, y = shown.look, shown.size, shown.bars, parts.x, parts.y
+  local look, bars = shown.look, shown.bars
   local mark, marked, width = highlight.alert(bufftimes.upkeep(model), edge)
   local ending = marked == "solid" and colours.plain(mark) or nil
   local time = model.text ~= nil and text.time.on
@@ -172,20 +184,12 @@ local function showBuff(parts, model, shown, text, name, typed, edge)
   set(parts.stacks, "content", model.stacks or "")
 
   local barShown = bars and timed
-  local inner = size - 2
-  local filled = barShown and math.floor(inner * model.fill) or 0
   set(parts.track, "hidden", not barShown)
-  set(parts.fill, "hidden", not barShown or striped or filled == 0)
+  set(parts.fill, "hidden", not barShown or striped)
   set(parts.stripes, "hidden", not barShown or not striped)
-  set(parts.cover, "hidden", not barShown or not striped or filled == inner)
+  set(parts.cover, "hidden", not barShown or not striped)
   if barShown then
-    local top = y + size + parts.out + 1
-    pos(parts.track, x, top)
-    pos(parts.fill, x + 1, top + 1)
-    pos(parts.stripes, x + 1, top + 1)
-    pos(parts.cover, x + 1 + filled, top + 1)
-    draw.width(parts.fill, math.max(filled, 1))
-    draw.width(parts.cover, inner - filled)
+    showBar(parts, model.fill)
   end
 end
 
@@ -272,8 +276,7 @@ function buffrow.create(root, def, tooltip, info, colour, art)
       tooltip.hide()
       return
     end
-    local sx, sy = screenPos(layer, x, y)
-    tooltip.show(tooltipOf(model, info(model.sprite), def.kind, isDebuff(model)), sx, sy, h)
+    tooltip.show(tooltipOf(model, info(model.sprite), def.kind, isDebuff(model)), layer, x, y, h)
   end
 
   local function showTooltip(i)
@@ -294,7 +297,6 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     if parts == nil then
       parts = buffTile(layer, debuffs)
       tiles[i] = parts
-      fitTile(parts, shown.size)
       hover.add(parts)
     end
     return parts
@@ -400,10 +402,11 @@ function buffrow.create(root, def, tooltip, info, colour, art)
       barHover.clear()
     end
     local count = math.min(#models, most)
-    local out = icontile.reach(shown.border, shown.size, def.debuff)
+    local out = icontile.reach(layer, shown.border, shown.size, def.debuff)
     local reach = out
     for i = 1, count do
-      reach = math.max(reach, icontile.reach(borderOf(i, artOf(i)), shown.size, isDebuff(models[i])))
+      local border = borderOf(i, artOf(i))
+      reach = math.max(reach, icontile.reach(layer, border, shown.size, isDebuff(models[i])))
     end
     local beside, under = buffrow.gaps(out, bars)
     local foot, grow = under - beside, timers ~= nil and timers.iconGrow or "default"
@@ -451,11 +454,6 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     local settings = {}
     for _, label in ipairs(tileicon.BUFF_LABELS) do
       settings[label.id] = added and added.labels[label.id] or look.labels[def.name .. label.id]
-    end
-    if newSize ~= shown.size then
-      for _, parts in ipairs(tiles) do
-        fitTile(parts, newSize)
-      end
     end
     shown.size, shown.settings = newSize, settings
     shown.text, ownText = resolveText(settings, look, newSize, def.timeRole), setmetatable({}, { __mode = "k" })

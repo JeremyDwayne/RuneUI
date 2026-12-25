@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local draw = require("src/ui/draw")
 local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
@@ -18,12 +19,14 @@ end
 
 -- A nameplate with the middle of the game's panel's foot at client.at, { x, y }, docked to the target while
 -- client.docked, over client.on and client.hides, counting reads of that place. client.covered is the name left out of
--- the names over heads.
-local function create()
+-- the names over heads. scale is the HUD's, 100% for nil.
+local function create(scale)
   local client = { at = { 500, 300 }, docked = true, reads = 0 }
   client.on, client.hides = { targetPlate = true, enemyNames = true }, { targetPanel = true }
   client.saved = settings.load(fakeStore())
-  local plate = targetplate.create(fake.component(), {
+  local root = fake.component()
+  draw.scale(root, scale or 1)
+  local plate = targetplate.create(root, {
     saved = client.saved,
     on = client.on,
     hides = client.hides,
@@ -61,6 +64,17 @@ describe("targetplate", function()
     plate.follow()
     assert.are.same({ 420, 290 }, { box.x, box.y + box.height })
     assert.are.equal("Aviansie", client.covered)
+  end)
+
+  it("keeps the middle of the bar's foot on the panel's at any HUD scale", function()
+    for _, scale in ipairs({ 0.5, 1.5, 2 }) do
+      local plate = create(scale)
+      plate.update(target())
+      plate.follow()
+      local box = label("Aviansie").parent
+      assert.are.same({ 200 * scale, 500, 300 }, { box.width, box.x + box.width / 2, box.y + box.height })
+      fake.reset()
+    end
   end)
 
   it(

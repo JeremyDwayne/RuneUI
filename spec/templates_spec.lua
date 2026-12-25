@@ -71,7 +71,7 @@ describe("templates", function()
   it("puts the damage meter right of the target frame where the game window is wide enough for it", function()
     local function meterX(windowWidth)
       local store = fakeStore()
-      templates.write(store, templates.named("Endgame"), windowWidth)
+      templates.write(store, templates.named("Endgame"), 1041, windowWidth)
       return settings.load(store, 1041, windowWidth).positions().meter.x
     end
     assert.are.same({ 414, 414, 729 }, { meterX(1710), meterX(2001), meterX(2002) })
@@ -80,7 +80,7 @@ describe("templates", function()
   it("starts every part where Reset positions puts it", function()
     local function new()
       local store = fakeStore()
-      templates.write(store, templates.named("Endgame"), 2560)
+      templates.write(store, templates.named("Endgame"), 1041, 2560)
       return settings.load(store, 1041, 2560)
     end
     local s, untouched = new(), new()
@@ -333,6 +333,19 @@ describe("templates.install", function()
     local list = settings.load(store).profiles()
     assert.are.same({ { id = profiles.DEFAULT, name = "Leveling" } }, list.list())
     assert.is_false(templates.install(store))
+  end)
+
+  it("starts a new install at the HUD scale that fits its game window", function()
+    local scales =
+      { { 1710, 1041, 100 }, { 2560, 1400, 135 }, { 1366, 768, 75 }, { 9000, 9000, 200 }, { 400, 300, 50 } }
+    for _, size in ipairs(scales) do
+      local store = fakeStore()
+      templates.install(store, size[2], size[1])
+      local s = settings.load(store, size[2], size[1])
+      assert.are.equal(size[3], s.hudScale())
+      -- The sidebar starts at the left edge of the window.
+      assert.are.equal(-size[1] // 2, math.floor(s.positions().sidebar.x * size[3] / 100))
+    end
   end)
 
   it("leaves an install that has loaded before as it is", function()

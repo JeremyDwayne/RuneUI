@@ -43,6 +43,26 @@ style.FAMILIES = {
   { id = "runescape", label = "RuneScape", sizes = { [11] = "P11_FULL", [12] = "B12_FULL" } },
 }
 
+-- Where to look for each font RuneUI draws with at another size, for src/ui/scaling: { size, lists }, its own size and
+-- the font names by size that go with it, those first in the list before the rest. A Noto Sans font stays one, also
+-- where Museo Sans borrows it.
+style.SIZED = {}
+local function sized(names, ...)
+  for size, name in pairs(names) do
+    style.SIZED[name] = { size = size, lists = { names, ... } }
+  end
+end
+for _, family in ipairs(style.FAMILIES) do
+  sized(family.sizes)
+end
+sized(noto)
+local regular, semibold = { [9] = "NOTOSANS_9" }, {}
+for size in pairs(noto) do
+  regular[size], semibold[size] = "NOTOSANS_" .. size, "NOTOSANS_SEMIBOLD_" .. size
+end
+sized(regular)
+sized(semibold, noto)
+
 style.EDGES = {
   { id = "none", label = "None", outline = false, shadow = false },
   { id = "shadow", label = "Shadow", outline = false, shadow = true },

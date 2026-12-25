@@ -3,15 +3,15 @@
 -- src/elements/icontile paints those of icons with it.
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
-local highlight = require("src/elements/highlight")
+local paint = require("src/ui/paint")
 local tileborder = require("src/settings/tileborder")
 local util = require("src/lib/util")
 
 local boxborder = {}
 
 local SHADE = draw.opaque(draw.COLOURS.border)
--- The least width and height a rounded border fits round, leaving a bar's fill half its height. A smaller box has a
--- square one.
+-- The least width and height in pixels a rounded border fits round, leaving a bar's fill half its height. A smaller box
+-- has a square one.
 boxborder.MIN = 8
 
 -- The widest border that shows whole in a box whose shorter side is side pixels.
@@ -19,10 +19,10 @@ function boxborder.widest(side, rounded)
   return util.whole(clamp(side // 4 - (rounded and 1 or 0), 1, tileborder.WIDTH.max))
 end
 
--- border as a w by h box has it, square where a rounded one does not fit, and how far in from the box's edge what it
--- holds goes: as wide as the border draws, or a pixel with none.
-function boxborder.fit(border, w, h)
-  local side = math.min(w, h)
+-- border as a w by h box on c has it, square where a rounded one does not fit, and how many pixels in from the box's
+-- edge what it holds goes: as wide as the border draws, or one with none.
+function boxborder.fit(c, border, w, h)
+  local side = draw.pixels(c, math.min(w, h))
   if border.rounded and side < boxborder.MIN then
     border = tileborder.shaped(border, false)
   end
@@ -32,28 +32,28 @@ end
 -- Paints border on canvas just inside the w by h box at x, y, edge pixels wide with a rounded one's dark line, and
 -- nothing for one with no width.
 function boxborder.paint(canvas, x, y, w, h, border, edge)
-  local rgba = draw.rgba(border.colour)
+  local rgba, pixel = draw.rgba(border.colour), draw.px(canvas, 1)
   if border.width == 0 then
     return
   elseif not border.rounded then
-    highlight.frame(canvas, x, y, w, h, edge, rgba)
+    paint.frame(canvas, x, y, w, h, edge, rgba)
     return
   end
   for at, line in ipairs({ SHADE, rgba }) do
-    local inset, corner = at - 1, at == 1 and 2 or 1
-    local from, far = at + 1, corner + at - 1
-    canvas:AddRectangle(x + from, y + inset, w - 2 * from, 1, line)
-    canvas:AddRectangle(x + from, y + h - 1 - inset, w - 2 * from, 1, line)
-    canvas:AddRectangle(x + inset, y + from, 1, h - 2 * from, line)
-    canvas:AddRectangle(x + w - 1 - inset, y + from, 1, h - 2 * from, line)
-    for _, left in ipairs({ x + at, x + w - 1 - far }) do
-      for _, top in ipairs({ y + at, y + h - 1 - far }) do
-        canvas:AddRectangle(left, top, corner, corner, line)
+    local near, corner = at * pixel, (at == 1 and 2 or 1) * pixel
+    local inset, from, far = near - pixel, near + pixel, near + corner
+    paint.rect(canvas, x + from, y + inset, w - 2 * from, pixel, line)
+    paint.rect(canvas, x + from, y + h - near, w - 2 * from, pixel, line)
+    paint.rect(canvas, x + inset, y + from, pixel, h - 2 * from, line)
+    paint.rect(canvas, x + w - near, y + from, pixel, h - 2 * from, line)
+    for _, left in ipairs({ x + near, x + w - far }) do
+      for _, top in ipairs({ y + near, y + h - far }) do
+        paint.rect(canvas, left, top, corner, corner, line)
       end
     end
   end
   if edge > 2 then
-    highlight.frame(canvas, x + 2, y + 2, w - 4, h - 4, edge - 2, rgba)
+    paint.frame(canvas, x + 2 * pixel, y + 2 * pixel, w - 4 * pixel, h - 4 * pixel, edge - 2, rgba)
   end
 end
 
@@ -79,17 +79,19 @@ function boxborder.create(layer)
   end
 
   function box.place(x, y, w, h, border)
-    local fitted, edge = boxborder.fit(border, w, h)
+    x, y, w, h = draw.snap(layer, x, y, w, h)
+    local fitted, thickness = boxborder.fit(layer, border, w, h)
+    local edge = draw.px(layer, thickness)
     bordered = fitted.width > 0
     -- Black goes under the line too, but for a see-through one, which would show it in two tones.
-    local inset = colour.opacity(border.colour) < 100 and edge or 1
+    local inset = colour.opacity(border.colour) < 100 and edge or draw.px(layer, 1)
     draw.pos(back, x + inset, y + inset)
     draw.size(back, w - 2 * inset, h - 2 * inset)
     draw.pos(over, x, y)
     draw.size(over, w, h)
     if draw.stale(over, w, h, fitted) then
       over:Clear()
-      boxborder.paint(over, 0, 0, w, h, fitted, edge)
+      boxborder.paint(over, 0, 0, w, h, fitted, thickness)
     end
     box.show(shown)
     return edge

@@ -26,7 +26,7 @@ local savedupgrade = {}
 local tableOr = util.tableOr
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 25
+local VERSION = 26
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -888,6 +888,24 @@ local function gateParts(store)
   store.set("appearance", look)
 end
 
+-- Each place, saved until now from the window's bottom middle, is saved from the edge it is near.
+local function keepEdges(store, windowHeight, windowWidth)
+  local function toEdges(owner, field)
+    owner[field] = savedlayout.toEdge(owner[field], windowHeight, windowWidth)
+  end
+  local places, stacks = tableOr(store.get("layout")), store.get("stackPlaces")
+  for name in pairs(places) do
+    toEdges(places, name)
+  end
+  store.set("layout", places)
+  if type(stacks) == "table" then
+    for _, place in pairs(tableOr(stacks.styles)) do
+      toEdges(tableOr(place), "position")
+    end
+    store.set("stackPlaces", stacks)
+  end
+end
+
 -- Every upgrade in the order they run, each on a profile whose saved version is below its to. The first eight save
 -- what a profile drew at, by which src/settings/barupgrade then places its bars, so they run ahead of their numbers.
 -- The rest run in the order of theirs.
@@ -922,6 +940,7 @@ local STEPS = {
   { to = 25, run = ownFrames },
   { to = 25, run = ownBuffBars },
   { to = 25, run = gateParts },
+  { to = 26, run = keepEdges },
 }
 
 -- Marks the profile store writes to as having had every upgrade, as a profile written in the current layout of keys.

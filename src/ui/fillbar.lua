@@ -1,6 +1,7 @@
 -- The part of a bar that fills: lifepoints, prayer, adrenaline, a cast or a stack bar.
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
+local paint = require("src/ui/paint")
 local style = require("src/settings/style")
 
 local fillbar = {}
@@ -17,6 +18,7 @@ local LIGHTEN, DARKEN = 0.15, 0.35
 -- fill moves one component. A see-through track covers nothing, so there the gradient is drawn again for each new fill,
 -- no further than that.
 function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
+  x, y, width, height = draw.snap(parent, x, y, width, height)
   local solid = draw.rect(parent, rgb, x, y, width, height)
   local canvas = draw.new(ui.Canvas, parent)
   draw.pos(canvas, x, y)
@@ -32,8 +34,8 @@ function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
   -- The width the gradient is drawn to, nil until it is and once it needs another.
   local painted = nil
 
-  -- Draws the first w pixels of the gradient for the texture and colour, unless they are drawn.
-  local function paint(w)
+  -- Draws the gradient w wide for the texture and colour, unless it is.
+  local function paintTo(w)
     if w == painted then
       return
     end
@@ -44,17 +46,17 @@ function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
     end
     local light, dark = style.mix(rgb, 0xffffff, LIGHTEN), style.mix(rgb, 0x000000, DARKEN)
     if texture == "vertical" then
-      canvas:AddGradientV(0, 0, w, height, draw.rgba(light), draw.rgba(dark))
+      paint.down(canvas, 0, 0, w, height, draw.rgba(light), draw.rgba(dark))
     else
       local start, stop = draw.rgba(dark), draw.rgba(style.mix(dark, light, w / width))
-      canvas:AddGradientH(0, 0, w, height, reversed and stop or start, reversed and start or stop)
+      paint.across(canvas, 0, 0, w, height, reversed and stop or start, reversed and start or stop)
     end
   end
 
   local function redraw()
     local gradient = texture ~= "flat"
     local covers = colour.opacity(trackRgb) == 100
-    local filled = fill and math.floor(width * fill)
+    local filled = fill and (fill >= 1 and width or draw.trim(parent, width * fill))
     draw.set(solid, "hidden", gradient or fill == nil)
     draw.set(canvas, "hidden", not gradient or fill == nil)
     draw.set(cover, "hidden", not gradient or fill == nil or filled == width or not covers)
@@ -63,7 +65,7 @@ function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
     end
     local fillX = reversed and x + width - filled or x
     if gradient then
-      paint(covers and width or filled)
+      paintTo(covers and width or filled)
       draw.pos(canvas, covers and x or fillX, y)
       draw.pos(cover, reversed and x or x + filled, y)
       draw.width(cover, width - filled)
@@ -143,6 +145,7 @@ function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
 
   -- Moves and resizes the bar, repainting the gradient at a new size.
   function bar.setBox(newX, newY, w, h)
+    newX, newY, w, h = draw.snap(parent, newX, newY, w, h)
     if newX == x and newY == y and w == width and h == height then
       return
     end

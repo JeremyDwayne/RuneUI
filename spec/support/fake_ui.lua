@@ -37,6 +37,8 @@ local function call(method)
     if method == "SetSize" then
       data.width = a
       data.height = b
+      local wide, high = ...
+      data.shares = wide and { width = wide, height = high }
     end
     if method == "SetWidth" then
       data.width = a
@@ -144,14 +146,23 @@ function fake.live(root)
   return n
 end
 
+-- The width or height of the component d holds the data of, with the share of its parent's that SetSize gave it.
+local function sizeOf(d, size)
+  if d == nil then
+    return 0
+  end
+  local share = d.shares and d.shares[size] or 0
+  return (d[size] or 0) + (share > 0 and share * sizeOf(dataOf[d.parent], size) or 0)
+end
+
 -- c's place on the screen, { x, y }. Each layer it is in adds the share of its size that what is on it is anchored at.
 function fake.place(c)
   local x, y, d = 0, 0, dataOf[c]
   while d ~= nil do
-    local on = dataOf[d.parent] or {}
-    x = x + d.x + (d.anchorX or 0) * (on.width or 0)
-    y = y + d.y + (d.anchorY or 0) * (on.height or 0)
-    d = dataOf[d.parent]
+    local on = dataOf[d.parent]
+    x = x + d.x + (d.anchorX or 0) * sizeOf(on, "width")
+    y = y + d.y + (d.anchorY or 0) * sizeOf(on, "height")
+    d = on
   end
   return { x = x, y = y }
 end
@@ -427,7 +438,20 @@ function fake.fire(name, payload)
   end
 end
 
-local constructor = { new = fake.component }
+-- A kind of component of its own, as the client's are.
+local function constructor()
+  return { new = fake.component }
+end
+-- A game control holds how it writes its text in part, a table of its own, and has no font itself.
+local function control(part)
+  return {
+    new = function(parent)
+      local c = fake.component(parent)
+      dataOf[c][part] = {}
+      return c
+    end,
+  }
+end
 -- A layer clips what it holds to its size, so one never given a size shows nothing.
 local layer = {
   new = function(parent)
@@ -446,17 +470,17 @@ local check = {
 }
 _G.ui = {
   Layer = layer,
-  Rectangle = constructor,
-  Text = constructor,
-  Sprite = constructor,
-  Canvas = constructor,
-  RadialProgressOverlay = constructor,
+  Rectangle = constructor(),
+  Text = constructor(),
+  Sprite = constructor(),
+  Canvas = constructor(),
+  RadialProgressOverlay = constructor(),
   RadialProgressOverlayFlag = { AUTOMATIC = 1, REVERSE = 2, FLIP_HORIZONTAL = 4 },
-  InputField = constructor,
-  Button = constructor,
+  InputField = control("text"),
+  Button = control("text"),
   Check = check,
-  List = constructor,
-  Model = constructor,
+  List = control("entryText"),
+  Model = constructor(),
   ModelType = { PLAYER_MODEL = 5, NPC_MODEL = 6 },
   TextDataConfig = {
     new = function()

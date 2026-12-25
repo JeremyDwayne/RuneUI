@@ -27,9 +27,9 @@ local ROWS_Y = PAD + controls.H + GAP
 local BUTTONS_Y = ROWS_Y + #resetmodules.LIST * controls.TICK_ROW_H + GAP + 2
 local H = popupwindow.TITLE_H + BUTTONS_Y + BUTTON_H + PAD + popupwindow.BORDER
 
--- Opens the dialog on parent. options: { title, cancelLabel, onPick(template, chosen), onCancel }. A template's button
--- runs onPick with chosen, { [module id] = true } for each one ticked, and does nothing with none ticked. The cancel
--- button or the X runs onCancel. Returns { destroy }, as src/ui/popupwindow's confirm does.
+-- Opens the dialog on parent. options: { title, cancelLabel, scale, onPick(template, chosen), onCancel }. A template's
+-- button runs onPick with chosen, { [module id] = true } for each one ticked, and does nothing with none ticked. The
+-- cancel button or the X runs onCancel. Returns { destroy }, as src/ui/popupwindow's confirm does.
 function resetwindow.open(parent, options)
   options.body = "Ticked modules are reset."
   local win, w, _, destroy = popupwindow.dialog(parent, options, W, H, controls.H + 2 * PAD, ui.AlignMode.TOPLEFT)

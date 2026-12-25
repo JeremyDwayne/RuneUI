@@ -4,6 +4,7 @@
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local labels = require("src/settings/labels")
+local paint = require("src/ui/paint")
 local panel = require("src/ui/panel")
 local rowlist = require("src/ui/rowlist")
 local search = require("src/options/search")
@@ -18,6 +19,8 @@ local LIST_Y = controls.H + 2 * PAD
 local GROUPS_W, GROUP_H, COUNT_W = 206, 28, 34
 local ROW_H, ICON, BUTTON_W = 38, 26, 58
 local MOST_TYPED = 30
+-- The opacity of a locked row's icon, under its padlock.
+local LOCKED_ALPHA = 0.45
 
 -- The popup, on parent, which spans the window. closed, optional, runs as it closes. Returns { open(what, under,
 -- typed), type(typed), isOpen(), close(), frame() }. open opens it in the middle of the window. With under, a box
@@ -97,7 +100,7 @@ function finder.create(parent, closed)
 
   local function buildGroup(row, w)
     row.bg = draw.hitArea(draw.rect(row.layer, W.sidebar, 0, 0, w, GROUP_H))
-    row.face = draw.rect(row.layer, W.sidebar, 1, 1, w - 2, GROUP_H - 2)
+    row.face = draw.inside(row.layer, W.sidebar, 0, 0, w, GROUP_H)
     row.nameW = w - COUNT_W - 8
     row.name = draw.windowText(row.layer, draw.FONTS.row, LEFT, ROW_PAD, 0, row.nameW, GROUP_H)
     row.count = draw.windowText(row.layer, draw.FONTS.small, RIGHT, w - COUNT_W - 6, 0, COUNT_W, GROUP_H)
@@ -121,7 +124,9 @@ function finder.create(parent, closed)
     row.icon = draw.new(ui.Sprite, row.layer)
     draw.pos(row.icon, ROW_PAD, (ROW_H - ICON) // 2)
     draw.size(row.icon, ICON, ICON)
-    row.lock = draw.padlock(row.layer, ROW_PAD, (ROW_H - ICON) // 2, ICON)
+    row.lock = draw.new(ui.Canvas, row.layer)
+    local across, down = paint.padlock(row.lock, ICON)
+    draw.pos(row.lock, ROW_PAD + across, (ROW_H - ICON) // 2 + down)
     row.name = draw.windowText(row.layer, draw.FONTS.body, LEFT, 0, 0, 0, 0)
     row.about = draw.windowText(row.layer, draw.FONTS.small, LEFT, 0, 0, 0, 0)
     row.right = w - BUTTON_W
@@ -139,7 +144,7 @@ function finder.create(parent, closed)
     draw.set(row.lock, "hidden", needs == nil)
     if item.sprite ~= nil then
       draw.icon(row.icon, item.sprite)
-      draw.set(row.icon, "alpha", needs and draw.LOCKED_ALPHA or 1)
+      draw.set(row.icon, "alpha", needs and LOCKED_ALPHA or 1)
     end
     local why = refused ~= nil and refused.row == item and refused.why
     local line = why or needs or what.about and what.about(item) or ""

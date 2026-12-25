@@ -4,6 +4,7 @@
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local layout = require("src/lib/layout")
+local paint = require("src/ui/paint")
 local util = require("src/lib/util")
 
 local anchormenu = {}
@@ -63,7 +64,8 @@ function anchormenu.create(root, deps)
   local sketch = draw.new(ui.Canvas, layer)
   draw.pos(sketch, SKETCH_X, SKETCH_Y)
   draw.size(sketch, SKETCH_W, SKETCH_H)
-  draw.dashedBox(sketch, SKETCH_W, SKETCH_H, 1, draw.opaque(COLOURS.dimText))
+  sketch:Clear()
+  paint.dashedBox(sketch, 0, 0, SKETCH_W, SKETCH_H, 1, draw.opaque(COLOURS.dimText))
   local sketchName = text(layer, FONTS.small, ui.AlignMode.CENTRE, SKETCH_X, SKETCH_Y, SKETCH_W, SKETCH_H)
   set(sketchName, "rgb", COLOURS.dimText)
 
@@ -77,7 +79,7 @@ function anchormenu.create(root, deps)
   end
 
   -- Paints the spots: the anchor's teal inside a thick white edge with a dark dot, the hovered one light.
-  local function paint()
+  local function redrawSketch()
     set(dot, "hidden", shown == nil)
     for _, s in ipairs(spots) do
       local chosen, hot = isChosen(s.spot), s.spot == hovered
@@ -94,7 +96,7 @@ function anchormenu.create(root, deps)
 
   local function hover(spot)
     hovered = spot
-    paint()
+    redrawSketch()
     deps.hover(spot)
   end
 
@@ -137,7 +139,7 @@ function anchormenu.create(root, deps)
     menu.h = anchor ~= nil and H or SKETCH_ONLY_H
     set(title, "content", util.cut(name .. " to " .. target, TITLE_MAX))
     set(sketchName, "content", target)
-    paint()
+    redrawSketch()
     set(own, "hidden", anchor == nil)
     if anchor ~= nil then
       for field, stepper in pairs(steppers) do

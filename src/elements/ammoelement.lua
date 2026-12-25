@@ -3,6 +3,7 @@
 -- src/elements/ammotext paint them.
 local draw = require("src/ui/draw")
 local hudparts = require("src/elements/hudparts")
+local paint = require("src/ui/paint")
 
 local ammoelement = {}
 
@@ -13,10 +14,10 @@ ammoelement.BLOCK_W = 9
 
 -- The element on layer. update(model, settings, on, shows) draws model, an ammo.model or nil, by settings, a
 -- src/settings/savedammo display's, while it is on and shows, its show rule passing. Off, it takes no room and edit
--- mode passes it by; with nothing to show it hides in its place. paint(model, settings, look) draws it and returns its
+-- mode passes it by; with nothing to show it hides in its place. show(model, settings, look) draws it and returns its
 -- w and h and how far a border reaches out of those, nil for none, and room(settings, w, h) gives the size to keep
 -- while it hides, from its last one.
-function ammoelement.create(layer, paint, room)
+function ammoelement.create(layer, show, room)
   local bounds, origin = { x = 0, y = 0, w = 0, h = 0 }, { x = 0, y = 0 }
   local element = { layer = layer, bounds = bounds, origin = origin, inUse = false }
   local look = hudparts.DEFAULT_LOOK
@@ -39,7 +40,7 @@ function ammoelement.create(layer, paint, room)
     element.inUse = on
     draw.set(layer, "hidden", model == nil)
     if model ~= nil then
-      return resize(paint(model, settings, look))
+      return resize(show(model, settings, look))
     end
     if not on then
       return resize(0, 0)
@@ -49,7 +50,7 @@ function ammoelement.create(layer, paint, room)
 
   function element.setLook(newLook)
     look = newLook
-    return model ~= nil and resize(paint(model, settings, look))
+    return model ~= nil and resize(show(model, settings, look))
   end
 
   return element
@@ -71,10 +72,9 @@ function ammoelement.blocks(layer)
       return
     end
     canvas:Clear()
-    for i, span in ipairs(hudparts.blockSpans(model.max, w)) do
+    for i, span in ipairs(hudparts.blockSpans(canvas, model.max, w)) do
       local inner = i <= model.count and rgb or draw.COLOURS.emptyBlock
-      canvas:AddRectangle(span.x, 0, span.w, BLOCKS_H, draw.opaque(draw.COLOURS.border))
-      canvas:AddRectangle(span.x + 1, 1, span.w - 2, BLOCKS_H - 2, draw.rgba(inner))
+      paint.box(canvas, span.x, 0, span.w, BLOCKS_H, draw.opaque(draw.COLOURS.border), draw.rgba(inner))
     end
   end
 end

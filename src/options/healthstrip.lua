@@ -6,6 +6,7 @@ local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local grid = require("src/options/grid")
 local healthcolour = require("src/lib/healthcolour")
+local paint = require("src/ui/paint")
 local style = require("src/settings/style")
 local swatch = require("src/ui/swatch")
 
@@ -46,13 +47,13 @@ end
 -- edge.
 local function addMark(canvas, x, y, rgb, edge)
   local foot = y + STRIP_H
-  canvas:AddRectangle(x - 2, y, 4, STRIP_H, draw.opaque(COLOURS.border))
-  canvas:AddRectangle(x - 1, y, 2, STRIP_H, draw.opaque(edge))
+  paint.rect(canvas, x - 2, y, 4, STRIP_H, draw.opaque(COLOURS.border))
+  paint.rect(canvas, x - 1, y, 2, STRIP_H, draw.opaque(edge))
   for step = 0, 2 do
-    canvas:AddRectangle(x - 1 - 2 * step, foot + step, 2 + 4 * step, 1, draw.opaque(edge))
+    paint.rect(canvas, x - 1 - 2 * step, foot + step, 2 + 4 * step, 1, draw.opaque(edge))
   end
-  canvas:AddRectangle(x - REACH, foot + 3, 2 * REACH, POINTER_H - 3, draw.opaque(edge))
-  canvas:AddRectangle(x - REACH + 2, foot + 4, 2 * REACH - 4, POINTER_H - 6, draw.opaque(rgb))
+  paint.rect(canvas, x - REACH, foot + 3, 2 * REACH, POINTER_H - 3, draw.opaque(edge))
+  paint.rect(canvas, x - REACH + 2, foot + 4, 2 * REACH - 4, POINTER_H - 6, draw.opaque(rgb))
 end
 
 -- The strips at x, y on parent for setting, a src/options/colourpicker setting with health, open says whether it is
@@ -148,11 +149,12 @@ function healthstrip.create(parent, x, y, setting, open, hold, rechoose)
 
   -- Draws part's strip in stops and its marks, the one at top last and with its percent, and each other's percent there
   -- is room for. top is the chosen mark, or nil for the part without it.
-  local function paint(part, marks, stops, top)
+  local function paintStrip(part, marks, stops, top)
     local canvas = canvases[part]
     canvas:Clear()
-    canvas:AddRectangle(REACH - 1, 0, W + 2, STRIP_H, draw.opaque(COLOURS.mutedText))
-    draw.addBlend(canvas, REACH, 1, W, STRIP_H - 2, stops)
+    local edge = draw.px(canvas, 1)
+    paint.rect(canvas, REACH - edge, 0, W + 2 * edge, STRIP_H, draw.opaque(COLOURS.mutedText))
+    paint.blend(canvas, REACH, edge, W, STRIP_H - 2 * edge, stops)
     local order, taken = { top }, {}
     for i = 1, #marks do
       if i ~= top then
@@ -174,7 +176,7 @@ function healthstrip.create(parent, x, y, setting, open, hold, rechoose)
         local left = math.floor(clamp(at - PERCENT_W // 2, 0, W + 2 * REACH - PERCENT_W))
         local rgb = i == top and COLOURS.text or COLOURS.mutedText
         local config = draw.textConfig(FONTS.small, ui.AlignMode.CENTRE, rgb)
-        canvas:AddText(left, STRIP_H + POINTER_H, PERCENT_W, PERCENT_H, marks[i].at .. "%", config)
+        paint.text(canvas, left, STRIP_H + POINTER_H, PERCENT_W, PERCENT_H, marks[i].at .. "%", config)
       end
     end
   end
@@ -194,7 +196,7 @@ function healthstrip.create(parent, x, y, setting, open, hold, rechoose)
       local shown = key .. " " .. tostring(top)
       if shown ~= drawn[part.id] then
         drawn[part.id] = shown
-        paint(part.id, value[part.id], look[part.id], top)
+        paintStrip(part.id, value[part.id], look[part.id], top)
       end
     end
   end

@@ -44,23 +44,28 @@ function popup.create(parent, face, edge, closed)
   -- parts from closing it.
   function p.open(shade)
     p.close()
-    screenW, screenH = tonumber(parent.width) or 0, tonumber(parent.height) or 0
+    local w, h = draw.window(parent)
+    screenW, screenH = w or 0, h or 0
     sheet = draw.hitArea(draw.rect(parent, draw.WINDOW.border, 0, 0, screenW, screenH))
     draw.set(sheet, "alpha", shade or 0)
     draw.on(sheet, "ONCLICK", p.close)
     layer = draw.new(ui.Layer, parent)
     rim = draw.hitArea(draw.rect(layer, edge, 0, 0, 0, 0))
-    fill = draw.rect(layer, face, 1, 1, 0, 0)
+    local rimW = draw.px(layer, 1)
+    fill = draw.rect(layer, face, rimW, rimW, 0, 0)
     return layer, rim
   end
 
-  -- Sizes the open popup to w by h and opens it from anchor, as popup.place takes it. Returns its top left on parent.
+  -- Sizes the open popup to w by h and opens it from anchor, as popup.place takes it, or in the middle of the window
+  -- for nil. Returns its top left on parent.
   function p.place(anchor, w, h)
+    anchor = anchor or { x = (screenW - w) // 2, y = (screenH - h) // 2 }
     local x, y = popup.place(anchor, w, h, screenW, screenH)
     draw.pos(layer, x, y)
     draw.size(layer, w, h)
     draw.size(rim, w, h)
-    draw.size(fill, w - 2, h - 2)
+    local rims = draw.px(layer, 2)
+    draw.size(fill, w - rims, h - rims)
     return x, y
   end
 

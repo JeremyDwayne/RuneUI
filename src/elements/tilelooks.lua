@@ -6,12 +6,12 @@ local tileicon = require("src/settings/tileicon")
 
 local tilelooks = {}
 
--- The looks of a bar's icons. artOf(key) gives the src/settings/tileicon record of how the player changed an ability's
--- icon, or nil, and may be left out. Each look is { art, styles, edged, text, unnamed }: that record, the
+-- The looks of the icons of a bar on layer. artOf(key) gives the src/settings/tileicon record of how the player changed
+-- an ability's icon, or nil, and may be left out. Each look is { art, styles, edged, text, unnamed }: that record, the
 -- cooldowntile.styles or ownStyles it draws in and whether they need edge copies, and as a timer bar its
 -- src/elements/timerlist labels, nil for its bar's, and whether its name is off. bar is that of an icon with no
 -- changes.
-function tilelooks.create(artOf)
+function tilelooks.create(layer, artOf)
   local looks = { bar = nil }
   -- What the bar draws by, as restyle takes it, and the looks of the changed icons by their records.
   local shown, changed = nil, {}
@@ -20,7 +20,7 @@ function tilelooks.create(artOf)
   -- icon.
   function looks.restyle(new)
     shown, changed = new, {}
-    local styles, edged = cooldowntile.styles(shown.display, shown.look)
+    local styles, edged = cooldowntile.styles(layer, shown.display, shown.look)
     looks.bar = { styles = styles, edged = edged }
   end
 
@@ -32,7 +32,7 @@ function tilelooks.create(artOf)
     end
     if changed[art] == nil then
       local bar = looks.bar.styles
-      local own, edged = cooldowntile.ownStyles(bar, art, shown.display, shown.look)
+      local own, edged = cooldowntile.ownStyles(layer, bar, art, shown.display, shown.look)
       local id = model.item and "itemName" or "name"
       local name = art.labels and art.labels[id]
       local text = { name = name and own[id] or bar.name, time = own.seconds, stacks = own.count }
@@ -55,7 +55,7 @@ function tilelooks.create(artOf)
   function looks.reach(models, count)
     local out = 0
     for i = 1, count do
-      out = math.max(out, icontile.reach(looks.of(models[i]).styles.border, shown.display.size))
+      out = math.max(out, icontile.reach(layer, looks.of(models[i]).styles.border, shown.display.size))
     end
     return out
   end

@@ -86,9 +86,11 @@ The client API is thinly documented. These facts came from testing in the game. 
 - A layer's `alpha` reads back but does not fade its children. Fade each component instead.
 - A gradient with a transparent end blends over a canvas's earlier elements, so a filled rect, a white-to-clear `AddGradientH` and a clear-to-black `AddGradientV` draw a shade square.
 - A label's shadow colour cannot be set: writing `shadowRGBA` or `shadowColour` raises. `isShadowed` works.
+- A `ui.InputField` and a `ui.Button` hold how they write in `text`, and a `ui.List` in `entryText`. A `font` written on the control itself changes nothing. A text field on `INPUT_DEFAULT` writes from the top of its box, so one taller than 26 units needs `alignVertical`.
 - No game font draws the check mark U+2713; each draws `?`. Mark a chosen option by fill and ring instead.
 - `NOTO_SANS_11PT_BOLD_OUTLINE`, `_13PT_` and `_21PT_` draw white text with a dark outline that reads on white.
 - The global `os` is nil, so there is no `os.clock` for timing. The two root layers report the whole window in UI units, such as 1710 by 1041 on a Retina Mac, and about 2463 by 1388 on a 4K screen at 100% Interface scaling.
+- The game's Interface scaling sizes a plugin's components too, as they are in UI units. A plugin that reads the setting and scales by it as well does so twice.
 - `prl` runs `PluginShutdown` before the reload, so a reload restores what the plugin changed.
 - The client holds an alpha in a byte: 0.01 written reads back as 2/255. Compare an alpha with what was written to it by a margin of 1/255 or more.
 - The client resets an action bar's root alpha on its own while the bar's other components keep theirs, so a fade keeps each component's original alpha until the client sets that component itself.

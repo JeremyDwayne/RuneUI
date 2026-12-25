@@ -2,6 +2,7 @@
 -- the list shows the order that letting go would leave, with an outline round that one.
 local dragdrop = require("src/ui/dragdrop")
 local draw = require("src/ui/draw")
+local paint = require("src/ui/paint")
 local util = require("src/lib/util")
 
 local listdrag = {}
@@ -39,8 +40,9 @@ function listdrag.create(list, w, rowH, drag)
     dots[i] = draw.new(ui.Canvas, row.layer)
     draw.pos(dots[i], DOTS_X, (rowH - DOTS_H) // 2)
     draw.size(dots[i], DOTS_W, DOTS_H)
+    local side = draw.trim(dots[i], DOT)
     for dot = 0, 5 do
-      dots[i]:AddRectangle(dot % 2 * DOT_STEP, dot // 2 * DOT_STEP, DOT, DOT, draw.opaque(W.mutedText))
+      paint.rect(dots[i], dot % 2 * DOT_STEP, dot // 2 * DOT_STEP, side, side, draw.opaque(W.mutedText))
     end
   end
   local outline = draw.outline(list.layer, W.ring, OUTLINE)

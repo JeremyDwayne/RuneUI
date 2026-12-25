@@ -11,6 +11,7 @@ local fights = require("src/track/fights")
 local hudparts = require("src/elements/hudparts")
 local meterhandles = require("src/elements/meterhandles")
 local meterrows = require("src/elements/meterrows")
+local paint = require("src/ui/paint")
 local savedappearance = require("src/settings/savedappearance")
 local tileborder = require("src/settings/tileborder")
 local set = draw.set
@@ -76,27 +77,32 @@ local function fightsButton(layer, onClick)
   on(hit, "ONCLICK", onClick)
   local face = draw.new(ui.Canvas, layer)
   size(face, BUTTON_W, BUTTON_H)
+  local open = false
   local button = {}
+
+  local function paintFace()
+    if not draw.stale(face, open) then
+      return
+    end
+    local edge = open and draw.COLOURS.gold or TILE_EDGE
+    face:Clear()
+    paint.box(face, 0, 0, BUTTON_W, BUTTON_H, opaque(edge), opaque(TRACK), open and 2 or 1)
+    for i = 0, 2 do
+      paint.rect(face, 6, 5 + 4 * i, BUTTON_W - 12, 2, opaque(draw.COLOURS.text))
+    end
+  end
 
   function button.place(x)
     pos(hit, x, PAD - 1)
     pos(face, x, PAD - 1)
+    paintFace()
   end
 
-  function button.setOpen(open)
-    if not draw.stale(face, open) then
-      return
-    end
-    local edged = open and 2 or 1
-    face:Clear()
-    face:AddRectangle(0, 0, BUTTON_W, BUTTON_H, opaque(open and draw.COLOURS.gold or TILE_EDGE))
-    face:AddRectangle(edged, edged, BUTTON_W - 2 * edged, BUTTON_H - 2 * edged, opaque(TRACK))
-    for i = 0, 2 do
-      face:AddRectangle(6, 5 + 4 * i, BUTTON_W - 12, 2, opaque(draw.COLOURS.text))
-    end
+  function button.setOpen(isOpen)
+    open = isOpen
+    paintFace()
   end
 
-  button.setOpen(false)
   return button
 end
 
@@ -129,7 +135,7 @@ function meter.create(root, deps)
   local border = boxborder.create(layer)
   local fill = draw.rect(layer, draw.COLOURS.hudPanel, 1, 1, 0, 0)
   border.cover()
-  local line = draw.rect(layer, LINE, PAD, TOTALS_END + 3, 0, 1)
+  local line = draw.rect(layer, LINE, PAD, TOTALS_END + 3, 0, 0)
   local warnings = draw.new(ui.Canvas, layer)
   local render
   local rows = meterrows.create(layer, function()
@@ -190,12 +196,12 @@ function meter.create(root, deps)
     size(warnings, w, h)
     warnings:Clear()
     if missing ~= nil then
-      draw.dashedBoxAt(warnings, PAD, MISSING_Y, inner, WARNING_H, 1, opaque(WARN))
-      warnings:AddText(PAD, MISSING_Y, inner, WARNING_H, missing, warning)
+      paint.dashedBox(warnings, PAD, MISSING_Y, inner, WARNING_H, 1, opaque(WARN))
+      paint.text(warnings, PAD, MISSING_Y, inner, WARNING_H, missing, warning)
     end
     if preciseY ~= nil then
-      draw.dashedBoxAt(warnings, PAD, preciseY, inner, preciseH, 1, opaque(WARN))
-      warnings:AddText(PAD, preciseY, inner, preciseH, PRECISE_VALUES, warning)
+      paint.dashedBox(warnings, PAD, preciseY, inner, preciseH, 1, opaque(WARN))
+      paint.text(warnings, PAD, preciseY, inner, preciseH, PRECISE_VALUES, warning)
     end
   end
 
@@ -251,7 +257,7 @@ function meter.create(root, deps)
     pos(fill, edge, edge)
     size(fill, w - 2 * edge, h - 2 * edge)
     set(line, "hidden", not listed)
-    size(line, inner, 1)
+    size(line, inner, draw.px(line, 1))
     handles.fit(w, h)
     drawWarnings(w, h, unmeasured and MISSING[model.missing] or nil, preciseY, preciseH)
     rows.show(w, h, rowsY, abilities, fit)

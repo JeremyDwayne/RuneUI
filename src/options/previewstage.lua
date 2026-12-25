@@ -73,11 +73,12 @@ end
 function previewstage.create(parent, w, shown)
   local h, part = previewstage.H, shown.part
   draw.rect(parent, W.line, 0, 0, w, h)
-  local backdrop = draw.rect(parent, W.panel, 1, 1, w - 2, h - 2)
+  local backdrop = draw.inside(parent, W.panel, 0, 0, w, h)
+  local edgeW = draw.px(parent, 1)
   local function inside()
     local layer = draw.new(ui.Layer, parent)
-    draw.pos(layer, 1, 1)
-    draw.size(layer, w - 2, h - 2)
+    draw.pos(layer, edgeW, edgeW)
+    draw.size(layer, w - 2 * edgeW, h - 2 * edgeW)
     return layer
   end
   local layer = inside()

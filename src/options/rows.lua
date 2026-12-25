@@ -5,6 +5,7 @@
 -- kind       control                       takes
 -- tick       a check box
 -- number     - field +                     limits { min, max, step }; fontOf(n), optional, as src/ui/controls' stepper
+-- slider     a slider for a percent        limits
 -- pick       a select list                 choices, { id, label } each
 -- colour     a colour's box and popup      choices, rgbOf(value) and optionally summary, summaries and health, as
 --                                          src/ui/swatch and src/options/colourpicker take them

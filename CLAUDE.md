@@ -52,7 +52,7 @@ Always:
 - The second use of a block moves it to a shared module in the same pull request, in the lowest layer both can require.
 - A module does one job, which its first comment says along with how to use it. Split a function before it passes about 300 lines.
 - Write for a moderator who has never seen the plugin: plain names, short functions, and a comment where the client forces something odd, in game terms.
-- `spec/rules_spec.lua` and `spec/layers_spec.lua` fail on off-limits names, bare ids, components built outside `src/ui/draw`, presses held outside `src/ui/grab`, unused functions, copied blocks, long functions and comments, and a folder that requires one above it. Fix the code, and never raise a limit or add an exception to pass. When a review finds a mistake a spec could catch, add it there.
+- `spec/rules_spec.lua` and `spec/layers_spec.lua` fail on off-limits names, bare ids, components built outside `src/ui/draw`, canvases drawn on outside `src/ui/paint`, presses held outside `src/ui/grab`, unused functions, copied blocks, long functions and comments, and a folder that requires one above it. Fix the code, and never raise a limit or add an exception to pass. When a review finds a mistake a spec could catch, add it there.
 - A bug fix starts with a spec that fails without it, and fixes the same mistake wherever else it is.
 - When the game shows a fault the specs passed, first make `spec/support` behave as the client did, so a spec fails, then fix the code.
 - Agree on the look of a visible change with a mockup before building it.
@@ -68,6 +68,7 @@ Always:
 - Measured rates: Draw about 30 a second, Logic 50 a second, ServerLogic every 0.6 s, var changes in bursts during combat.
 - A steady tick makes zero component writes, and the view, options and edit mode specs assert it. Draw and Logic handlers return before any client call when idle. The few per-frame reads exist because the client rebuilds a hidden interface between ticks, and each is commented where it happens.
 - Every plugin on a root layer shares its 4096 dynamic component ids. The HUD on `TOPLEVEL_V2__GAME_AREA` is built at load, with a cooldown bar made as it is added and destroyed as it is deleted. On `TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP` the options window, the guided setup and edit mode hold nothing while closed, and the cells over the group window and the sidebar stay. Names over heads and the target's nameplate are on `TOPLEVEL_V2__PLUGIN_BUILD_LAYER_BOTTOM`. A create the client refuses gets a stand-in from `draw.new`, so build every component through it, and never pass a constructor straight to `pcall`, which aborts the client.
+- The HUD and the options window are written for 100% and draw at a scale of their own. Every place and size is in units, which `src/ui/draw` and `src/ui/paint` turn into whole pixels by the scale of the layer a component is built on. Give a border or line its width with `draw.px`, and take a game component's or the screen's size through `draw`, in the units of the component it is for.
 - Save to PersistentDB when a value changes, never per tick.
 
 ## Client behaviour

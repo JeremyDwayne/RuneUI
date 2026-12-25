@@ -12,9 +12,9 @@ local rect = draw.rect
 local addPart = icontile.add
 local COLOURS = draw.COLOURS
 
--- How deep a bar is, a stacks bar while any of it holds a whole cast, and a buff's, whose fill is inset 1 px.
+-- How deep a bar is, a stacks bar while any of it holds a whole cast, and a buff's, whose fill is a pixel in from it.
 local DEPTH, LIT, DRAIN = 3, 5, 5
--- The pixels between the bars of two charges, and what shows of a bar where it is not full.
+-- The space between the bars of two charges, and what shows of a bar where it is not full.
 local CHARGE_GAP = 2
 local CHARGE_TRACK = 0x5a5a5a
 
@@ -49,8 +49,8 @@ local function buildDrain(parts)
   }
 end
 
--- Puts part, a piece of a bar deep pixels deep, along the edge parts' bars are on, from pixels along it and long long,
--- off pixels in from it. A bar on the left or right runs up from the bottom.
+-- Puts part, a piece of a bar deep deep, along the edge parts' bars are on, from along it, long long and off in from
+-- it. A bar on the left or right runs up from the bottom.
 local function along(parts, part, from, long, deep, off)
   local edge, side = parts.barEdge, parts.side
   local far = (edge == "bottom" or edge == "right") and side - deep - off or off
@@ -71,12 +71,17 @@ local function chargeSpan(parts, i, count)
   return from, i == count and w - from or each
 end
 
+-- The first share of long, cut to whole pixels.
+local function part(parts, long, share)
+  return share >= 1 and long or draw.trim(parts.edges, long * share)
+end
+
 -- Fills the bar of charge i of charges, a src/track/cooldowns tile's, as far as it is since seconds after the server
 -- tick they were read at.
 local function fillCharge(parts, charges, i, since)
   local from, full = chargeSpan(parts, i, #charges)
   local done = 1 - (charges[i].remaining - since) / charges[i].length
-  along(parts, parts.charges[i].fill, from, math.floor(full * clamp(done, 0, 1)), DEPTH, 0)
+  along(parts, parts.charges[i].fill, from, part(parts, full, clamp(done, 0, 1)), DEPTH, 0)
 end
 
 -- Draws a white bar for each charge of a tile's ability one after another along its edge, full for one ready to use
@@ -130,13 +135,13 @@ function tilebars.stacks(parts, stacks, look)
   set(parts.notch, "hidden", notch == nil)
   along(parts, parts.track, 0, w, h, 0)
   set(parts.fill, "rgb", bardefs.BY_NAME[stacks.key].rgb)
-  along(parts, parts.fill, 0, w * stacks.count // stacks.max, h, 0)
+  along(parts, parts.fill, 0, part(parts, w, stacks.count / stacks.max), h, 0)
   if stacks.gold > 0 then
     set(parts.gold, "rgb", look.highlights.next.rgb)
-    along(parts, parts.gold, 0, w * stacks.gold // stacks.max, h, 0)
+    along(parts, parts.gold, 0, part(parts, w, stacks.gold / stacks.max), h, 0)
   end
   if notch ~= nil then
-    local at = w * notch // stacks.max - 1
+    local at = part(parts, w, notch / stacks.max) - 1
     along(parts, parts.notchEdge, at - 1, 4, h, 0)
     along(parts, parts.notch, at, 2, h, 0)
   end
@@ -157,7 +162,8 @@ function tilebars.drain(parts, share, rgb)
   draw.hideAll(parts.drain, false)
   along(parts, track, 0, parts.side, DRAIN, 0)
   set(fill, "rgb", rgb)
-  along(parts, fill, 1, math.floor((parts.side - 2) * clamp(share, 0, 1)), DRAIN - 2, 1)
+  local pixel = draw.px(parts.edges, 1)
+  along(parts, fill, pixel, part(parts, parts.side - 2 * pixel, clamp(share, 0, 1)), DRAIN - 2 * pixel, pixel)
 end
 
 -- Moves the bars of charges on their way back on to since seconds after the server tick.

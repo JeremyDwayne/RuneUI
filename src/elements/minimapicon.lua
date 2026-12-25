@@ -2,10 +2,11 @@
 -- lettered gold edged tile for either the client will not draw. A click opens the options. It rides the minimap's
 -- border, at a spot the player drags it to, and follows the minimap as it moves. Dropped away from the border it
 -- stays where it was put. src/game/menus adds the ribbon's switches to the game's right click menu over it, one of
--- which hides it.
+-- which hides it. It keeps its size at every HUD scale, as the game's minimap does.
 local draw = require("src/ui/draw")
 local grab = require("src/ui/grab")
 local hudparts = require("src/elements/hudparts")
+local paint = require("src/ui/paint")
 
 local minimapicon = {}
 
@@ -70,7 +71,9 @@ end
 -- backing, or nil for a gold edged tile, open = function run by a click, box = function returning the minimap's { x,
 -- y, w, h }, or nil, moved = function(lock, spot, x, y) saving where a drag left the button }.
 function minimapicon.create(root, deps)
-  local layer = draw.new(ui.Layer, root)
+  local span = draw.span(root)
+  draw.scale(span, 1)
+  local layer = draw.new(ui.Layer, span)
   draw.size(layer, SIZE, SIZE)
   -- The backing: the round image, or a gold edged tile when there is none or the client refuses it as a sprite.
   local handle = draw.hitArea(draw.rect(layer, draw.COLOURS.gold, 0, 0, SIZE, SIZE))
@@ -131,7 +134,7 @@ function minimapicon.create(root, deps)
       x, y = onBorder(settings.minimapSpot)
     else
       -- A free button stays inside the window, which may be smaller than when it was dropped.
-      local screenW, screenH = tonumber(root.width), tonumber(root.height)
+      local screenW, screenH = draw.window(span)
       x, y = settings.minimapX, settings.minimapY
       if screenW ~= nil and screenH ~= nil then
         x, y = clamp(x, 0, screenW - SIZE), clamp(y, 0, screenH - SIZE)
@@ -222,7 +225,7 @@ function minimapicon.create(root, deps)
     if not on then
       return
     end
-    ring = draw.new(ui.Canvas, root)
+    ring = draw.new(ui.Canvas, span)
     draw.hudLayer(ring, true)
     local side = SIZE + 2 * RING
     draw.size(ring, side, side)
@@ -234,7 +237,7 @@ function minimapicon.create(root, deps)
     for i = 1, RING_SIDES do
       local fromX, fromY = point(i - 1)
       local toX, toY = point(i)
-      ring:AddLine(fromX, fromY, toX, toY, RING_LINE, draw.opaque(draw.COLOURS.text))
+      paint.line(ring, fromX, fromY, toX, toY, RING_LINE, draw.opaque(draw.COLOURS.text))
     end
     if drag == nil then
       place()
@@ -244,7 +247,7 @@ function minimapicon.create(root, deps)
   function icon.destroy()
     icon.mark(false)
     hold.destroy()
-    layer:Destroy()
+    span:Destroy()
   end
 
   return icon

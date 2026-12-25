@@ -1,0 +1,96 @@
+-- Saved scale of the HUD and of the options window, each in percent and one for every profile, as they are for the
+-- player's screen. Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
+local fields = require("src/settings/fields")
+
+local savedscale = {}
+
+savedscale.HUD = { min = 50, max = 200, step = 5 }
+savedscale.WINDOW = { min = 75, max = 200, step = 5 }
+
+local KEY = "scale"
+local SCHEMA = { hud = fields.strict(savedscale.HUD, 100), window = fields.strict(savedscale.WINDOW, 100) }
+-- The size of the game window the default HUD is laid out for.
+local LAID_OUT_FOR = { w = 1710, h = 1041 }
+
+-- Loads the scales from store, 100 for one missing or malformed. windowHeight and windowWidth are the size of the game
+-- window in UI units, nil when unknown.
+function savedscale.load(store, windowHeight, windowWidth)
+  local scales = fields.read(SCHEMA, store.get(KEY))
+  -- The HUD scale tried in place of the one saved, or nil.
+  local tried = nil
+
+  local function set(name, percent)
+    scales[name] = SCHEMA[name].check(percent) or scales[name]
+    store.set(KEY, fields.saving(SCHEMA, scales) or {})
+  end
+
+  local s = {}
+
+  function s.hudScale()
+    return tried or scales.hud
+  end
+
+  -- Takes percent when it is on a step. With trying it is not saved, and lasts until keepHudScale.
+  function s.setHudScale(percent, trying)
+    if trying then
+      tried = SCHEMA.hud.check(percent) or tried
+    else
+      set("hud", percent)
+    end
+  end
+
+  -- Saves the scale being tried, if there is one, or with keep false goes back to the saved one.
+  function s.keepHudScale(keep)
+    if tried ~= nil and keep then
+      set("hud", tried)
+    end
+    tried = nil
+  end
+
+  -- The height and width of the game window in UI units, each nil when unknown.
+  function s.window()
+    return windowHeight, windowWidth
+  end
+
+  -- Takes another height and width of the game window, and nothing while either is 0 or nil. Returns whether they
+  -- changed.
+  function s.setWindow(height, width)
+    local known = (height or 0) > 0 and (width or 0) > 0
+    if not known or height == windowHeight and width == windowWidth then
+      return false
+    end
+    windowHeight, windowWidth = height, width
+    return true
+  end
+
+  -- s.window in the units the HUD draws in.
+  function s.hudWindow()
+    local scale = s.hudScale() / 100
+    return windowHeight and windowHeight / scale, windowWidth and windowWidth / scale
+  end
+
+  function s.windowScale()
+    return scales.window
+  end
+
+  function s.setWindowScale(percent)
+    set("window", percent)
+  end
+
+  return s
+end
+
+-- Saves the HUD scale a new install starts at, by which the default HUD takes as much of the game window as of the one
+-- it is laid out for. Returns the window's height and width as s.hudWindow does.
+function savedscale.start(store, windowHeight, windowWidth)
+  local s = savedscale.load(store, windowHeight, windowWidth)
+  if windowHeight ~= nil and windowWidth ~= nil then
+    local fits = math.min(windowWidth / LAID_OUT_FOR.w, windowHeight / LAID_OUT_FOR.h)
+    local limits = savedscale.HUD
+    local step = math.floor(100 * fits / limits.step + 0.5) * limits.step
+    s.setHudScale(clamp(step, limits.min, limits.max))
+  end
+  return s.hudWindow()
+end
+
+return savedscale

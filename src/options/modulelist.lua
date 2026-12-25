@@ -21,7 +21,8 @@ local PAD, ROW_W = modulelist.PAD, modulelist.ROW_W
 -- of the page shown and profile the name of the one in use.
 function modulelist.create(parent, h, groups, openProfiles, pick)
   draw.rect(parent, W.sidebar, 0, 0, modulelist.W, h)
-  draw.rect(parent, W.line, modulelist.W - 1, 0, 1, h)
+  local lineW = draw.px(parent, 1)
+  draw.rect(parent, W.line, modulelist.W - lineW, 0, lineW, h)
   local nameProfile = picklist.box(parent, PAD, tabstrip.Y, ROW_W, controls.H, function()
     openProfiles({ x = PAD, y = tabstrip.Y, w = ROW_W, h = controls.H })
   end)
@@ -31,7 +32,7 @@ function modulelist.create(parent, h, groups, openProfiles, pick)
   local function addPage(page)
     local row = { page = page }
     row.edge = draw.hitArea(draw.rect(parent, W.sidebar, PAD, y, ROW_W, ROW_H))
-    row.face = draw.rect(parent, W.sidebar, PAD + 1, y + 1, ROW_W - 2, ROW_H - 2)
+    row.face = draw.inside(parent, W.sidebar, PAD, y, ROW_W, ROW_H)
     draw.on(row.edge, "ONCLICK", function()
       pick(page.id)
     end)

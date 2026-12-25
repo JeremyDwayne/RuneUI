@@ -1,6 +1,7 @@
 -- The group on the HUD: the party grid, the sidebar of the game's own group buttons, the cells over the game's group
 -- window, and the picker that sets a member's roles.
 local adapter = require("src/game/adapter")
+local draw = require("src/ui/draw")
 local frames = require("src/track/frames")
 local groupplaces = require("src/game/groupplaces")
 local groupwindow = require("src/game/groupwindow")
@@ -15,18 +16,20 @@ local CLOSED = { open = false }
 local NO_ROWS = {}
 local HIDDEN = { hidden = true }
 
--- hud is the layer the party grid draws on and top the one over the game's windows, where the rest goes. tooltip is
--- the party grid's. deps: { saved = src/settings/settings, on and wants = the src/data/modules tables main.lua
--- refills, tracker = a src/track/party tracker, configuring() = whether the options window or edit mode is open,
--- placeAll() placing what is anchored to the sidebar, refresh() redrawing the HUD, openParty() opening the options on
--- the Party frames page }. Returns the functions below, party and sidebar, which edit mode places, and cells, the grid
--- over the group window's rows, which goes where those rows are.
-function grouphud.create(hud, top, tooltip, deps)
+-- hud is the layer the party grid draws on and over the one above the game's windows, where the rest goes, both at the
+-- HUD's scale. tooltip is the party grid's. deps: { saved = src/settings/settings, on and wants = the src/data/modules
+-- tables main.lua refills, tracker = a src/track/party tracker, configuring() = whether the options window or edit
+-- mode is open, placeAll() placing what is anchored to the sidebar, refresh() redrawing the HUD, openParty() opening
+-- the options on the Party frames page }. Returns the functions below, party and sidebar, which edit mode places, and
+-- cells, the grid over the group window's rows, which goes where those rows are.
+function grouphud.create(hud, over, tooltip, deps)
   local saved, on, wants, tracker = deps.saved, deps.on, deps.wants, deps.tracker
   local grid = view.partyGrid(hud, tooltip)
-  local cellTooltip = view.tooltip(top, true)
-  local cells = view.partyGrid(top, cellTooltip)
-  local bar = sidebar.create(top, {
+  local cellTooltip = view.tooltip(over, true)
+  local cells = view.partyGrid(over, cellTooltip)
+  -- These cover rows of the game's, which draws them at its own size.
+  draw.scale(cells.layer, 1)
+  local bar = sidebar.create(over, {
     saved = saved,
     blocked = deps.configuring,
     changed = deps.refresh,
@@ -34,7 +37,7 @@ function grouphud.create(hud, top, tooltip, deps)
     image = adapter.image("ribbon"),
     open = deps.openParty,
   })
-  local picker = rolepicker.create(top, {
+  local picker = rolepicker.create(over, {
     tags = tracker.tags,
     toggleTag = tracker.toggleTag,
     clearTags = tracker.clearTags,
@@ -131,9 +134,10 @@ function grouphud.create(hud, top, tooltip, deps)
       x, y = grid.cornerOf(name)
     end
     if x ~= nil then
-      picker.open(name, x + 4, y)
+      picker.open(name, draw.px(over, x) + 4, draw.px(over, y))
     else
-      picker.open(name, (tonumber(top.width) or 0) // 2, (tonumber(top.height) or 0) // 3)
+      local w, h = draw.window(over)
+      picker.open(name, (w or 0) // 2, (h or 0) // 3)
     end
   end
 

@@ -6,6 +6,7 @@ local boxborder = require("src/elements/boxborder")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local hudparts = require("src/elements/hudparts")
+local paint = require("src/ui/paint")
 local style = require("src/settings/style")
 
 local stackbar = {}
@@ -13,9 +14,9 @@ local stackbar = {}
 local set = draw.set
 local COLOURS = draw.COLOURS
 local NO_MARKS = {}
--- Pixels from one of a cooldown's stripes to the next.
+-- How far one of a cooldown's stripes is from the next.
 local STRIPE = 5
--- The width of the line at each of a row's marks.
+-- The width in pixels of the line at each of a row's marks.
 local MARK = 2
 
 -- The src/settings/bardefs bar called name on root, a src/elements/barshell drawn on one canvas, which is painted
@@ -36,32 +37,33 @@ function stackbar.create(root, name)
   -- Draws a box w wide at x filled with rgb inside its border, over black unless it has none, and returns how wide
   -- that border is. outline draws the border itself, once the box holds everything.
   local function block(x, w, rgb)
-    local border, edge = boxborder.fit(own.border, w, own.height)
+    local border, thickness = boxborder.fit(canvas, own.border, w, own.height)
+    local edge = draw.px(canvas, thickness)
     local h = own.height - 2 * edge
     if border.width > 0 then
-      canvas:AddRectangle(x + edge, edge, w - 2 * edge, h, draw.opaque(COLOURS.border))
+      paint.rect(canvas, x + edge, edge, w - 2 * edge, h, draw.opaque(COLOURS.border))
     end
-    canvas:AddRectangle(x + edge, edge, w - 2 * edge, h, draw.rgba(rgb))
+    paint.rect(canvas, x + edge, edge, w - 2 * edge, h, draw.rgba(rgb))
     return edge
   end
   local function outline(x, w)
-    boxborder.paint(canvas, x, 0, w, own.height, boxborder.fit(own.border, w, own.height))
+    boxborder.paint(canvas, x, 0, w, own.height, boxborder.fit(canvas, own.border, w, own.height))
   end
 
-  -- Diagonal stripes in a darker shade of rgb over the w pixels filled from x, inside edges edge thick.
+  -- Diagonal stripes in a darker shade of rgb over what is filled, w wide from x, inside edges edge thick.
   local function stripe(x, w, rgb, edge)
     local dark = draw.rgba(colour.with(rgb >> 2 & 0x3f3f3f, colour.opacity(rgb)))
     local tall = own.height - 2 * edge
     for left = -tall + STRIPE // 2, w - 1, STRIPE do
       local from, to = math.max(left, 0), math.min(left + tall, w)
       local foot = edge + tall
-      pcall(canvas.AddLine, canvas, x + from, foot - (from - left), x + to, foot - (to - left), 2, dark)
+      paint.line(canvas, x + from, foot - (from - left), x + to, foot - (to - left), 2, dark)
     end
   end
 
   local function drawBlocks(row, filled, gold)
     local per = row.perBlock or 1
-    for i, span in ipairs(hudparts.blockSpans(row.max // per, width)) do
+    for i, span in ipairs(hudparts.blockSpans(canvas, row.max // per, width)) do
       local rgb = COLOURS.emptyBlock
       if i * per <= row.gold then
         rgb = gold
@@ -80,17 +82,18 @@ function stackbar.create(root, name)
     local edge = block(0, width, COLOURS.emptyBlock)
     local inner, h = width - 2 * edge, own.height - 2 * edge
     for _, part in ipairs({ { row.count, filled }, { row.gold, gold } }) do
-      local w = inner * part[1] // row.max
+      local w = draw.trim(canvas, inner * part[1] / row.max)
       if w > 0 then
-        canvas:AddRectangle(edge, edge, w, h, draw.rgba(part[2]))
+        paint.rect(canvas, edge, edge, w, h, draw.rgba(part[2]))
       end
     end
     for _, at in ipairs(row.marks or NO_MARKS) do
       local rgb = row.count >= at and COLOURS.border or COLOURS.highlight
-      canvas:AddRectangle(edge + inner * at // row.max, edge, MARK, h, draw.opaque(rgb))
+      local x = edge + draw.trim(canvas, inner * at / row.max)
+      paint.rect(canvas, x, edge, draw.px(canvas, MARK), h, draw.opaque(rgb))
     end
     if row.timer == "cooldown" then
-      stripe(edge, inner * row.count // row.max, filled, edge)
+      stripe(edge, draw.trim(canvas, inner * row.count / row.max), filled, edge)
     end
     outline(0, width)
   end
@@ -111,8 +114,8 @@ function stackbar.create(root, name)
       return
     end
     canvas:Clear()
-    local paint = (own.shape == "bar" or whole) and drawBar or drawBlocks
-    paint(row, filled, gold)
+    local paintRow = (own.shape == "bar" or whole) and drawBar or drawBlocks
+    paintRow(row, filled, gold)
   end
 
   -- Shows the count where its label's setting puts it, after the row's name when it has one. The row's words, such as

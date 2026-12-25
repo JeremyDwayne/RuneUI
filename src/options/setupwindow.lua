@@ -3,10 +3,13 @@
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local paint = require("src/ui/paint")
 local popupwindow = require("src/ui/popupwindow")
 local profiles = require("src/settings/profiles")
 local savedappearance = require("src/settings/savedappearance")
+local savedscale = require("src/settings/savedscale")
 local setuplooks = require("src/settings/setuplooks")
+local slider = require("src/ui/slider")
 local style = require("src/settings/style")
 local swatch = require("src/ui/swatch")
 local templates = require("src/settings/templates")
@@ -40,7 +43,7 @@ local TIP_H, TIP_STEP = 30, 32
 local SAMPLE = "The HUD below shows a sample fight. A padlock marks what this character has not unlocked, which stays "
   .. "off your HUD until it is."
 local FIGHTING = "You are in a fight, so the HUD below shows your own. A sample fight takes its place once it ends."
-local TOO_BIG = "Part of the HUD is off your screen. Lower Interface scaling in the game's settings."
+local TOO_BIG = "Part of the HUD is off your screen"
 local EASIEST = "Blue and orange are the easiest to tell apart with red-green colour blindness."
 -- What to do, then what it opens or shows.
 local TIPS = {
@@ -59,7 +62,7 @@ end
 
 -- A row w by h at x, y, shaded inside a thin edge. Returns its edge and its face.
 local function row(parent, x, y, w, h)
-  return draw.rect(parent, COLOURS.line, x, y, w, h), draw.rect(parent, COLOURS.row, x + 1, y + 1, w - 2, h - 2)
+  return draw.rect(parent, COLOURS.line, x, y, w, h), draw.inside(parent, COLOURS.row, x, y, w, h)
 end
 
 -- A choice w wide at x, y: a radio button, its name, and a note or nil. onPick runs on a click anywhere on it. Returns
@@ -88,9 +91,8 @@ local function swatches(parent, right, y, colours)
   draw.size(canvas, #colours * step, SWATCH)
   for i, rgb in ipairs(colours) do
     local x = (i - 1) * step
-    canvas:AddRectangle(x, 0, SWATCH, SWATCH, draw.opaque(COLOURS.bronze))
-    canvas:AddRectangle(x + 1, 1, SWATCH - 2, SWATCH - 2, draw.opaque(COLOURS.border))
-    canvas:AddRectangle(x + 2, 2, SWATCH - 4, SWATCH - 4, draw.opaque(rgb))
+    paint.rect(canvas, x, 0, SWATCH, SWATCH, draw.opaque(COLOURS.bronze))
+    paint.box(canvas, x + 1, 1, SWATCH - 2, SWATCH - 2, draw.opaque(COLOURS.border), draw.opaque(rgb))
   end
 end
 
@@ -105,14 +107,14 @@ local function buttons(parent, list)
   end
 end
 
--- What fills the window at each step, on content. Each returns the redraw from picks, and if it has them popup, a
--- src/options/colourpicker, and size, the controls.stepper of the text size. deps is setupwindow.open's.
+-- What fills the window at each step, on content. Each returns the redraw from picks and, if it has them, close(), run
+-- before the window goes, and popup, a src/options/colourpicker. deps is setupwindow.open's.
 local STEPS = {}
 
--- What the HUD shows: a template, or a profile the player already has.
+-- What the HUD shows, a template or a profile the player already has, and how large.
 STEPS[1] = function(content, deps)
-  local picks, list = deps.picks, deps.saved.profiles()
-  text(content, "Choose a preset", PAD, 10, WIDTH, 26, nil, FONTS.seconds)
+  local picks, saved, list = deps.picks, deps.saved, deps.saved.profiles()
+  text(content, "Choose a preset and size", PAD, 10, WIDTH, 26, nil, FONTS.seconds)
   local shows = {}
   local y = 46
   for _, template in ipairs(templates.LIST) do
@@ -136,7 +138,12 @@ STEPS[1] = function(content, deps)
     end
   end
   local about = text(content, SAMPLE, PAD, 260, WIDTH, 36, COLOURS.mutedText)
-  local tooBig = text(content, TOO_BIG, PAD, 300, WIDTH, 24, COLOURS.accent)
+  -- The slider sits under the dropdown, which is as far inside its choice at the right as it is above and below.
+  local inset, sizeY = (CHOICE_H - controls.H) // 2, 299
+  local controlX = RIGHT - inset - slider.W
+  text(content, "HUD scale", PAD, sizeY, 80, slider.H, COLOURS.accent)
+  local tooBig = text(content, TOO_BIG, PAD + 86, sizeY, controlX - PAD - 86, slider.H)
+  local size = slider.withBox(content, controlX, sizeY, savedscale.HUD, deps.pickScale)
   local forward = controls.gameButton(content, "Next", RIGHT - 120, BUTTON_Y, 120, BUTTON_H, function()
     if picks.profile ~= nil then
       deps.useProfile()
@@ -145,8 +152,7 @@ STEPS[1] = function(content, deps)
     end
   end)
   if own then
-    local inset = (CHOICE_H - controls.H) // 2
-    local dropdown = controls.dropdown(content, RIGHT - inset - 216, y + inset, 216, controls.H, function(id)
+    local dropdown = controls.dropdown(content, controlX, y + inset, slider.W, controls.H, function(id)
       named = id
       deps.pickProfile(id)
     end)
@@ -158,8 +164,10 @@ STEPS[1] = function(content, deps)
     end
     draw.set(about, "content", deps.sampling() and SAMPLE or FIGHTING)
     draw.set(tooBig, "hidden", deps.fits())
+    size.show(saved.hudScale())
     draw.set(forward, "label", picks.profile ~= nil and "Use profile" or "Next")
-  end
+  end,
+    size.close
 end
 
 -- How it looks: its colours, font and text size.
@@ -249,7 +257,11 @@ STEPS[2] = function(content, deps)
     fonts.show(saved.appearance().font)
     stepper.show(style.ROLES.body + saved.appearance().textStep)
   end
-  return redraw, popup, stepper
+  local function close()
+    popup.close()
+    stepper.close()
+  end
+  return redraw, close, popup
 end
 
 -- Saving it under a name, and where to find things later.
@@ -305,27 +317,24 @@ end
 -- sampling()                     whether the HUD shows the sample fight
 -- closed()                       run as Not now or the X closes the window
 -- go(step)                       opens another step
--- pickTemplate(template), pickProfile(id), pickLook(id, own), pickText(field, value), useProfile(), save(move)
---                                run by the controls
+-- pickTemplate(template), pickProfile(id), pickScale(percent), pickLook(id, own), pickText(field, value),
+-- useProfile(), save(move)       run by the controls
 --
 -- Returns the functions below with the popupwindow's position.
 function setupwindow.open(parent, step, position, deps)
-  local popup, size
-  -- Lets go of what a click outside it still reports to, before the window goes.
+  local show, close, popup
   local function release()
-    if popup ~= nil then
-      popup.close()
-      size.close()
+    if close ~= nil then
+      close()
     end
   end
   local title = "Set up RuneUI, " .. step .. " of " .. #STEPS
   local win = popupwindow.create(parent, title, setupwindow.W, setupwindow.H, function()
     release()
     deps.closed()
-  end, position)
+  end, { position = position })
   controls.gameButton(win.content, "Not now", PAD, BUTTON_Y, 120, BUTTON_H, win.close)
-  local show
-  show, popup, size = STEPS[step](win.content, deps)
+  show, close, popup = STEPS[step](win.content, deps)
   show()
 
   return {

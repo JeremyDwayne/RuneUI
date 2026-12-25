@@ -2,6 +2,7 @@
 local fake = require("spec/support/fake_ui")
 local draw = require("src/ui/draw")
 local grab = require("src/ui/grab")
+local mouse = require("spec/support/mouse")
 local ribbon = require("src/options/ribbon")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
@@ -300,10 +301,10 @@ describe("options", function()
 
   it("opens on the page asked for, or on the page, tab and part and at the place it closed", function()
     local r = rig.create()
-    -- The hit area over the window's title sits straight on the root.
+    -- The hit area over the window's title, which the X is right of.
     local function title()
       return fake.find(function(c)
-        return fake.parentOf(c) == r.root and fake.hasHook(c, "ONRELEASE")
+        return c.width > 500 and fake.hasHook(c, "ONRELEASE")
       end)
     end
     r.window.open("cooldowns")
@@ -324,12 +325,41 @@ describe("options", function()
     assert.is_false(rig.shows("Enable bar"))
   end)
 
+  it("draws at the size its slider is let go at with its top right corner in place, no larger than the game", function()
+    local r = rig.create()
+    -- The window's scale, and the right and the top of its frame in pixels.
+    local function placed()
+      local c = fake.parentOf(fake.parentOf(samples.label("Window size")))
+      local at = fake.place(c)
+      return { draw.scaleOf(c), at.x + c.width, at.y }
+    end
+    r.window.open("party")
+    local _, right, top = table.unpack(placed())
+    -- From the middle of its handle at 100% to 125%.
+    local name = samples.label("Window size")
+    local at = fake.place(name)
+    local x, y = at.x + name.width + 46, at.y + name.height // 2
+    mouse.drag(x, y, x + 34, y, rig.frame)
+    assert.are.same({ 125, { 1.25, right, top } }, { r.saved.windowScale(), placed() })
+    assert.is_true(samples.chosen(samples.label("Party frames")))
+    -- What opens over it draws at its size too, and it closes with nothing left behind.
+    fake.press("Reset HUD")
+    assert.are.equal(1.25, draw.scaleOf(samples.label("Ticked modules are reset.")))
+    rig.escape()
+    rig.escape()
+    -- One saved on a larger screen draws at the largest that fits, and stays saved.
+    r.saved.setWindowScale(200)
+    r.window.open()
+    assert.are.same({ 200, 1.55 }, { r.saved.windowScale(), placed()[1] })
+    assert.is_true(rig.shows("155%"))
+  end)
+
   it("puts back the modules ticked in Reset HUD, to the template picked", function()
     local r = rig.create()
     local saved = r.saved
     saved.setAppearance("playerWidth", 300)
     saved.setAppearance("textStep", 2)
-    saved.setPosition("player", { x = 10, y = 20, anchorX = 0, anchorY = 0 })
+    saved.setPosition("player", { x = 10, y = -20, anchorX = 0.5, anchorY = 1 })
     r.window.open()
     rig.press("Reset HUD")
     assert.is_true(fake.tickBeside("Positions").value)
@@ -351,7 +381,7 @@ describe("options", function()
 
   it("resets positions once that is confirmed, and drops the question as edit mode closes", function()
     local r = rig.create()
-    r.saved.setPosition("player", { x = 10, y = 20, anchorX = 0, anchorY = 0 })
+    r.saved.setPosition("player", { x = 10, y = -20, anchorX = 0.5, anchorY = 1 })
     r.window.edit()
     fake.press("Reset positions")
     fake.press("Done")
@@ -363,6 +393,22 @@ describe("options", function()
     fake.press("Reset positions")
     fake.press("Reset positions", 2)
     assert.are_not.equal(10, r.saved.positions().player.x)
+  end)
+
+  it("scales the HUD once as a drag of its slider ends, and saves that for every profile", function()
+    local r, seen = told()
+    r.window.open("global")
+    local slider = samples.onRow("HUD scale", function(c)
+      return fake.hasHook(c, "ONCLICK")
+    end)[1]
+    rig.hold(slider, 40, 0)
+    assert.are.same({ 100, 0 }, { r.saved.hudScale(), seen.refreshed })
+    mouse.up()
+    rig.frame()
+    local scale = r.saved.hudScale()
+    assert.are.same({ true, 1 }, { scale > 125, seen.refreshed })
+    r.saved.profiles().add("Bossing")
+    assert.are.equal(scale, r.saved.hudScale())
   end)
 
   it("draws the page again once as the game's state changes, and writes nothing on a steady tick", function()

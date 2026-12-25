@@ -66,7 +66,7 @@ function grab.hold(area, handlers)
       return
     end
     press.lastX, press.lastY = mx, my
-    handlers.move(mx - press.x, my - press.y)
+    handlers.move(draw.px(area, mx - press.x), draw.px(area, my - press.y))
   end
 
   -- Ends a press, returning whether one was held.
@@ -87,9 +87,9 @@ function grab.hold(area, handlers)
       return
     end
     press, draw.held = { x = mx, y = my }, hold
-    local screen = draw.screen(area)
+    local w, h = draw.window(area)
     draw.place(area, 0, 0, 0, 0)
-    draw.size(area, tonumber(screen.width) or 0, tonumber(screen.height) or 0)
+    draw.size(area, w or 0, h or 0)
   end)
   -- The client also sends a release to an area under the pressed one as the cursor leaves it.
   draw.on(area, "ONRELEASE", function()
@@ -115,6 +115,7 @@ end
 -- place(handle), cancel(), destroy() }.
 function grab.over(layer, handlers)
   local over = { area = draw.hitArea(draw.rect(draw.screen(layer), 0, 0, 0, 0, 0)) }
+  draw.scale(over.area, draw.scaleOf(layer))
   -- The hold of each handle's edge, and that of area.
   local near, far = {}, nil
   -- The handle area is over and the one held, each or nil.
@@ -125,7 +126,7 @@ function grab.over(layer, handlers)
     local at = handle and layer.xyGlobal
     last = handle
     if at then
-      far.rest(at.x + handle.box.x, at.y + handle.box.y, handle.box.w, handle.box.h)
+      far.rest(draw.px(layer, at.x) + handle.box.x, draw.px(layer, at.y) + handle.box.y, handle.box.w, handle.box.h)
     end
     set(over.area, "hidden", not at)
     if at then
@@ -142,7 +143,7 @@ function grab.over(layer, handlers)
     if at == nil or box == nil or x == nil then
       return false
     end
-    x, y = x - at.x - box.x, y - at.y - box.y
+    x, y = draw.px(layer, x - at.x) - box.x, draw.px(layer, y - at.y) - box.y
     return x >= 0 and x < box.w and y >= 0 and y < box.h
   end
 

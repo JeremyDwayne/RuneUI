@@ -4,6 +4,7 @@
 local bardefs = require("src/settings/bardefs")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local paint = require("src/ui/paint")
 local util = require("src/lib/util")
 
 local overlappanel = {}
@@ -24,13 +25,13 @@ local BUTTONS_Y = 30
 local BUTTON_H = 28
 local BUTTON_W = 97
 local LIST_Y = BUTTONS_Y + BUTTON_H + 6
--- The most displays listed, and how near in px two count as neighbours.
+-- The most displays listed, and how near in the HUD's units two count as neighbours.
 local ROWS = 14
 local NEAR = 8
 -- The outlines of hidden displays, faint so the ones still shown stand out.
 local HIDDEN_RGBA = (COLOURS.highlight << 8) | 0x99
 
--- The names in rects, a list of { name, x, y, w, h } in list order, that touch or sit within gap px of name's rect
+-- The names in rects, a list of { name, x, y, w, h } in list order, that touch or sit within gap of name's rect
 -- or of one already gathered, in list order.
 function overlappanel.cluster(rects, name, gap)
   local function near(a, b)
@@ -67,7 +68,7 @@ end
 -- holds the names of the displays hidden, and hover that of the row under the mouse. It is a src/editmode/popups popup.
 function overlappanel.create(edit)
   local panel = { hidden = {}, hover = nil, layer = nil, w = W, h = 0 }
-  local outlines = draw.new(ui.Canvas, edit.root)
+  local outlines = draw.new(ui.Canvas, edit.hud)
   set(outlines, "hidden", true)
   -- The stack bars hidden with their group.
   local hiddenBars = {}
@@ -83,7 +84,7 @@ function overlappanel.create(edit)
     for name in pairs(panel.hidden) do
       if edit.resolved[name] ~= nil then
         local r = edit.rectOf(name)
-        draw.dashedBoxAt(outlines, edit.w // 2 + r.x, edit.h + r.y, r.w, r.h, 1, HIDDEN_RGBA)
+        paint.dashedBox(outlines, edit.w // 2 + r.x, edit.h + r.y, r.w, r.h, 1, HIDDEN_RGBA)
       end
     end
   end
@@ -245,7 +246,6 @@ function overlappanel.create(edit)
     for name in pairs(panel.hidden) do
       conceal(name, false)
     end
-    outlines:Destroy()
     if parts ~= nil then
       parts.layer:Destroy()
     end

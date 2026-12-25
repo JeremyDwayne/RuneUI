@@ -40,6 +40,15 @@ local function field(content)
   end)
 end
 
+-- Types percent in the box beside the HUD scale's slider.
+local function scale(percent)
+  local box = fake.find(function(c, d)
+    return tostring(d.content):find("^%d+%%$") ~= nil and fake.hasHook(c, "ONCONTENTCHANGED")
+  end)
+  fake.hook(box, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, tostring(percent))
+  fake.hook(box, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, tostring(percent))
+end
+
 -- The options over a player and target frame and a Major bar on a screen of size, SCREEN when nil, with data saved, a
 -- new install's when nil. login(name) has a character enter the game, and tick() runs a server tick, both as main.lua
 -- does. drawn holds what the HUD was last drawn with, combat whether the player is in a fight, and marked whether the
@@ -48,7 +57,7 @@ local function start(data, size)
   local h = { store = fakeStore(data), combat = false, redraws = 0 }
   local root = fake.component()
   root.width, root.height = (size or SCREEN).w, (size or SCREEN).h
-  templates.install(h.store, root.width)
+  templates.install(h.store, root.height, root.width)
   local saved = settings.load(h.store, root.height, root.width)
   local elements = view.resourceBars(root)
   elements.player, elements.target = view.playerFrame(root), view.targetFrame(root)
@@ -59,7 +68,7 @@ local function start(data, size)
     local appearance = saved.appearance()
     h.redraws = h.redraws + 1
     h.drawn = { colour = appearance.playerColour, font = appearance.font, step = appearance.textStep }
-    h.drawn.meter, h.drawn.sample = appearance.meter, window.sampling()
+    h.drawn.meter, h.drawn.sample, h.drawn.scale = appearance.meter, window.sampling(), saved.hudScale()
   end
   window = options.create(
     root,
@@ -422,23 +431,45 @@ describe("setup", function()
       h.elements.major.update(samples.readyTiles(7))
       h.login("Main")
       h.tick()
-      local window = fake.find(function(c, d)
-        return d.parent == h.root and c.width == setupwindow.W and c.height == setupwindow.H
+      local window = fake.find(function(c)
+        return c.width == setupwindow.W and c.height == setupwindow.H
       end)
       local middle = (size.h - setupwindow.H) // 2
-      local top = size.h + h.saved.positions().major.y
+      local top = size.h + h.saved.positions().major.y * h.saved.hudScale() / 100
       assert.are.equal((size.w - setupwindow.W) // 2, window.x)
       assert.is_true(window.y == middle or window.y + setupwindow.H < top and window.y < middle)
       assert.is_true(window.y + setupwindow.H < top)
     end
   end)
 
-  it("says when part of the HUD is off the screen, and what to lower", function()
-    opened()
-    assert.is_false(says("Interface scaling"))
-    fake.reset()
-    opened(nil, { w = 700, h = 560 })
-    assert.is_true(says("Interface scaling"))
+  it("says when part of the HUD is off the screen at the scale picked", function()
+    opened(nil, { w = 800, h = 1041 })
+    assert.is_false(says("off your screen"))
+    scale(200)
+    assert.is_true(says("off your screen"))
+  end)
+
+  it("draws the sample fight at the scale picked, which Save and Use profile keep and Not now puts back", function()
+    local h = opened()
+    scale(150)
+    assert.are.same({ 150, true, 100 }, { h.drawn.scale, h.drawn.sample, settings.load(h.store).hudScale() })
+    fake.press("Endgame")
+    assert.are.equal(150, h.drawn.scale)
+    fake.press("Not now")
+    assert.are.equal(100, h.drawn.scale)
+    h.window.open()
+    fake.press("Guided setup")
+    scale(75)
+    fake.press("Next")
+    fake.press("Next")
+    fake.press("Save")
+    assert.are.same({ 75, 75 }, { h.drawn.scale, settings.load(h.store).hudScale() })
+    h.window.open()
+    fake.press("Guided setup")
+    scale(125)
+    fake.press("Existing profile")
+    fake.press("Use profile")
+    assert.are.same({ 125, 125 }, { h.drawn.scale, settings.load(h.store).hudScale() })
   end)
 
   it("makes no writes on a steady tick or frame with each step open", function()

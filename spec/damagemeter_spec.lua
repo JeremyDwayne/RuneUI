@@ -33,7 +33,7 @@ describe("damagemeter", function()
       return "12,345", true, true
     end
     adapter.bossName, adapter.preciseValues = none, none
-    local meter = damagemeter.create(root, root, {
+    local meter = damagemeter.create(root, root, root, {
       saved = saved,
       store = fakeStore(),
       character = "c1",
@@ -76,7 +76,7 @@ describe("damagemeter", function()
     root:SetSize(1710, 1041)
     local function none() end
     local saved = settings.load(fakeStore({ appearance = { meter = true } }))
-    local meter = damagemeter.create(root, root, {
+    local meter = damagemeter.create(root, root, root, {
       saved = saved,
       store = fakeStore(),
       character = "c1",
@@ -112,7 +112,7 @@ describe("damagemeter", function()
     local function placeAll()
       view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
     end
-    meter = damagemeter.create(root, root, {
+    meter = damagemeter.create(root, root, root, {
       saved = saved,
       store = fakeStore(),
       placeAll = placeAll,

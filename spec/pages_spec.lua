@@ -66,6 +66,7 @@ for _, path in ipairs({
   "Frames per column",
   "Grow direction",
   "Group with stack bars",
+  "HUD scale",
   "Icons per row",
   "Bars per column",
   "Match width",

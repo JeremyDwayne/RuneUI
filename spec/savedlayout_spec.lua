@@ -139,6 +139,34 @@ describe("savedlayout", function()
     end
   end)
 
+  it("keeps what is at an edge of the window there, and the rest by its bottom middle, as the HUD is scaled", function()
+    local store = fakeStore()
+    local s = savedlayout.load(store, 1000, 1800)
+    local function put(name, x, y)
+      s.setPosition(name, { x = x, y = y, anchorX = 0.5, anchorY = 1 })
+    end
+    put("sidebar", -900, -650)
+    put("player", -300, -400)
+    put("party", 700, -990)
+    local function places(from)
+      local p, out = from.positions(), {}
+      for i, name in ipairs({ "sidebar", "player", "party" }) do
+        assert.are.same({ 0.5, 1 }, { p[name].anchorX, p[name].anchorY })
+        out[i] = { p[name].x, p[name].y }
+      end
+      return out
+    end
+    local start = { { -900, -650 }, { -300, -400 }, { 700, -990 } }
+    assert.are.same(start, places(s))
+    -- At 200% the window is half as large in the HUD's units.
+    s.setWindow(500, 900)
+    local scaled = { { -450, -650 }, { -300, -400 }, { 250, -490 } }
+    assert.are.same(scaled, places(s))
+    assert.are.same(scaled, places(savedlayout.load(store, 500, 900)))
+    s.setWindow(1000, 1800)
+    assert.are.same(start, places(s))
+  end)
+
   it("snaps by default and saves turning it off", function()
     local store = fakeStore()
     assert.is_true(savedlayout.load(store).snap())

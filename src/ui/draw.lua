@@ -2,6 +2,7 @@
 -- component builders and writers that skip unchanged values and log a refused property write once instead of
 -- erroring. src/ui/controls builds the window's buttons and fields on them.
 local colour = require("src/lib/colour")
+local scaling = require("src/ui/scaling")
 local style = require("src/settings/style")
 
 local draw = {}
@@ -72,6 +73,8 @@ local warned = {}
 local written = setmetatable({}, { __mode = "k" })
 -- Each draw.edgedText label's edge: { copies, on, rgb }.
 local edges = setmetatable({}, { __mode = "k" })
+-- The font each label was last given, before its scale picks the size of it that draws.
+local fonts = setmetatable({}, { __mode = "k" })
 -- Label fields its edge copies repeat, and each copy's offset from the label.
 local MIRRORED = { content = true, font = true, hidden = true, alpha = true, isShadowed = true }
 local EDGE_OFFSETS = { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }
@@ -127,6 +130,25 @@ function draw.screen(c)
     c = parents[c]
   end
   return c
+end
+
+-- count pixels in c's units, for what is as wide at every scale, such as a border. See src/ui/scaling.
+draw.px = scaling.px
+-- c's scale, 1 being 100%.
+draw.scaleOf = scaling.of
+-- snap(c, x, y, w, h) puts a box in c on whole pixels, trim(c, units) cuts a length to them, and pixels(c, units)
+-- counts them.
+draw.snap = scaling.snap
+draw.trim = scaling.trim
+draw.pixels = scaling.whole
+-- The font c draws text of font in, both the client's ids.
+draw.fontOn = scaling.font
+
+-- The width and height of the game window in c's units, each nil when it does not read.
+function draw.window(c)
+  local screen = draw.screen(c)
+  local w, h = tonumber(screen.width), tonumber(screen.height)
+  return w and draw.px(c, w), h and draw.px(c, h)
 end
 
 -- The HUD layer obj sits under, or false when it sits under none or under a steady one.
@@ -203,7 +225,10 @@ end
 -- assign to pcall rather than building a closure per write.
 function draw.set(obj, field, value)
   local raw = value
-  if field == "hidden" and hudLayers[obj] ~= nil then
+  if field == "font" then
+    fonts[obj] = value
+    value = scaling.font(obj, value)
+  elseif field == "hidden" and hudLayers[obj] ~= nil then
     hudLayers[obj] = value
     if steady[obj] then
       value = value or allHidden
@@ -275,6 +300,7 @@ function draw.new(kind, parent)
     return standIn()
   end
   parents[c] = parent
+  scaling.inherit(c, parent, kind == ui.Layer or kind == ui.Canvas)
   if fading ~= 1 and rootOf(c) then
     write(c, "alpha", fading, 1)
   elseif next(layerFade) ~= nil then
@@ -305,6 +331,7 @@ function draw.float(layer)
   end
   float = draw.new(ui.Layer, fronts[draw.screen(layer)] or parents[layer])
   floats[layer], parents[float] = float, layer
+  scaling.inherit(float, layer, true)
   local fields = writtenFor(layer)
   write(float, "hidden", fields.hidden == true)
   if fields["place.x"] ~= nil then
@@ -468,19 +495,89 @@ function draw.observe(obj, field, value)
   return changed
 end
 
+-- Gives obj the size it was last given, in the pixels it takes where obj is.
+local function resize(obj, fields)
+  local x, y = fields["SetPos.x"] or 0, fields["SetPos.y"] or 0
+  local w, h = scaling.size(obj, x, y, fields["SetSize.w"], fields["SetSize.h"])
+  if w ~= fields.pixelsW or h ~= fields.pixelsH then
+    obj:SetSize(w, h)
+    fields.pixelsW, fields.pixelsH = w, h
+  end
+end
+
+-- Puts the edge copies of label a pixel off it, diagonally.
+local function placeCopies(label, edge, x, y)
+  for i, copy in ipairs(edge.copies) do
+    draw.pos(copy, x + draw.px(label, EDGE_OFFSETS[i][1]), y + draw.px(label, EDGE_OFFSETS[i][2]))
+  end
+end
+
+-- Puts what obj was last given on the screen again, at the scale obj has now.
+local function redo(obj)
+  local fields = writtenFor(obj)
+  local x, y = fields["SetPos.x"], fields["SetPos.y"]
+  if x ~= nil then
+    obj:SetPos(scaling.whole(obj, x), scaling.whole(obj, y))
+  elseif fields["place.x"] ~= nil then
+    local left, top = scaling.whole(obj, fields["place.x"]), scaling.whole(obj, fields["place.y"])
+    obj:SetPos(left, top, fields["place.anchorX"], fields["place.anchorY"])
+  end
+  if fields["SetSize.w"] ~= nil then
+    resize(obj, fields)
+  end
+  if fonts[obj] ~= nil then
+    write(obj, "font", scaling.font(obj, fonts[obj]), fonts[obj])
+  end
+  local edge = edgeOn(obj)
+  if edge then
+    placeCopies(obj, edge, x, y)
+  end
+end
+
+-- The layers draw.scale gave a scale.
+local scaled = setmetatable({}, { __mode = "k" })
+
+-- Draws layer and all it holds, now and later, at scale, 1 being 100%, but for a layer on it given a scale of its own.
+-- What is measured in draw.px and what is painted on a canvas has to be drawn again after, as draw.stale then says.
+function draw.scale(layer, scale)
+  scaled[layer] = true
+  if scaling.of(layer) == scale then
+    return
+  end
+  local held = { layer }
+  for c in pairs(parents) do
+    local from = c
+    while from ~= nil and not scaled[from] do
+      from = parents[from]
+    end
+    if from == layer and c ~= layer then
+      held[#held + 1] = c
+    end
+  end
+  for _, c in ipairs(held) do
+    scaling.set(c, scale)
+  end
+  for _, c in ipairs(held) do
+    -- One already destroyed raises.
+    pcall(redo, c)
+  end
+end
+
 -- SetPos for components moved on every redraw; skips the call when the position is unchanged.
 function draw.pos(obj, x, y)
   local fields = writtenFor(obj)
   if fields["SetPos.x"] == x and fields["SetPos.y"] == y then
     return
   end
-  obj:SetPos(x, y)
-  fields["SetPos.x"], fields["SetPos.y"] = x, y
+  obj:SetPos(scaling.whole(obj, x), scaling.whole(obj, y))
+  fields["SetPos.x"], fields["SetPos.y"], fields["place.x"] = x, y, nil
+  if fields["SetSize.w"] ~= nil then
+    -- A box in pixels can be one longer in one place than in another.
+    resize(obj, fields)
+  end
   local edge = edgeOn(obj)
   if edge then
-    for i, copy in ipairs(edge.copies) do
-      draw.pos(copy, x + EDGE_OFFSETS[i][1], y + EDGE_OFFSETS[i][2])
-    end
+    placeCopies(obj, edge, x, y)
   end
   if floats[obj] ~= nil then
     draw.pos(floats[obj], x - draw.FLOAT.x, y - draw.FLOAT.y)
@@ -498,8 +595,9 @@ function draw.place(obj, x, y, anchorX, anchorY)
   then
     return
   end
-  obj:SetPos(x, y, anchorX, anchorY)
+  obj:SetPos(scaling.whole(obj, x), scaling.whole(obj, y), anchorX, anchorY)
   fields["place.x"], fields["place.y"], fields["place.anchorX"], fields["place.anchorY"] = x, y, anchorX, anchorY
+  fields["SetPos.x"] = nil
   if floats[obj] ~= nil then
     draw.place(floats[obj], x - draw.FLOAT.x, y - draw.FLOAT.y, anchorX, anchorY)
   end
@@ -511,8 +609,13 @@ function draw.width(obj, width)
   if fields.SetWidth == width then
     return
   end
-  obj:SetWidth(width)
   fields.SetWidth, fields["SetSize.w"] = width, width
+  if scaling.of(obj) == 1 then
+    obj:SetWidth(width)
+    fields.pixelsW = width
+  else
+    resize(obj, fields)
+  end
 end
 
 -- SetSize with the same unchanged-value skip as draw.pos. A draw.edgedText label's edge copies follow it.
@@ -521,8 +624,8 @@ function draw.size(obj, width, height)
   if fields["SetSize.w"] == width and fields["SetSize.h"] == height then
     return
   end
-  obj:SetSize(width, height)
   fields["SetSize.w"], fields["SetSize.h"], fields.SetWidth = width, height, width
+  resize(obj, fields)
   local edge = edgeOn(obj)
   if edge then
     for _, copy in ipairs(edge.copies) do
@@ -550,6 +653,21 @@ function draw.rect(parent, rgb, x, y, width, height)
   draw.pos(r, x, y)
   draw.size(r, width, height)
   return r
+end
+
+-- A draw.rect for the face of a box with an edge, count pixels in from each of the box's sides, 1 for nil, or for the
+-- edge of a face at less than 0.
+function draw.inside(parent, rgb, x, y, width, height, count)
+  local edge = draw.px(parent, count or 1)
+  return draw.rect(parent, rgb, x + edge, y + edge, width - 2 * edge, height - 2 * edge)
+end
+
+-- Repeats the picture of c, a ui.Sprite, along it. The client repeats it at its own size, which fits a box at 100%, and
+-- stretches it across one at another scale.
+function draw.tile(c)
+  if scaling.of(c) == 1 then
+    draw.set(c, "isTiling", true)
+  end
 end
 
 -- A white, shadowed label in font, aligned horizontal and centred vertically.
@@ -582,41 +700,23 @@ end
 -- The ui.AlignMode of each labels.place column: left, centre and right.
 draw.COLUMNS = { [0] = ui.AlignMode.TOPLEFT, ui.AlignMode.CENTRE, ui.AlignMode.BOTTOMRIGHT }
 
--- Canvas text configs by font and colour, each built once: centred in its box and unshadowed.
-local textConfigs = {}
-
-local function plainConfig(font, rgb)
-  local key = tostring(font) .. ":" .. rgb
-  local config = textConfigs[key]
-  if config == nil then
-    config = draw.textConfig(font, ui.AlignMode.CENTRE, rgb)
-    config.isShadowed = false
-    textConfigs[key] = config
-  end
-  return config
-end
-
--- Adds text centred in the w by h box at x, y on canvas, in font and rgb over four copies in edgeRgb offset 1px
--- diagonally, the outline draw.edgedText draws with five components.
-function draw.addEdgedText(canvas, x, y, w, h, text, font, rgb, edgeRgb)
-  local edge = plainConfig(font, edgeRgb)
-  for _, offset in ipairs(EDGE_OFFSETS) do
-    canvas:AddText(x + offset[1], y + offset[2], w, h, text, edge)
-  end
-  canvas:AddText(x, y, w, h, text, plainConfig(font, rgb))
-end
-
 -- A draw.text label with four hidden copies under it, offset 1px diagonally, that draw.setEdge shows as an
 -- outline. Built before the label so they draw beneath it.
 function draw.edgedText(parent, font, horizontal, x, y, width, height)
   local copies = {}
-  for i, offset in ipairs(EDGE_OFFSETS) do
-    copies[i] = draw.text(parent, font, horizontal, x + offset[1], y + offset[2], width, height)
+  for i = 1, #EDGE_OFFSETS do
+    copies[i] = draw.text(parent, font, horizontal, x, y, width, height)
     draw.set(copies[i], "hidden", true)
   end
   local t = draw.text(parent, font, horizontal, x, y, width, height)
   edges[t] = { copies = copies, on = false }
   return t
+end
+
+-- The client's outlined copy of the font called name for text on c, or nil when it has none. It has few sizes, so text
+-- at another scale than 100% takes none.
+function draw.outlineFont(c, name)
+  return scaling.of(c) == 1 and style.outlineFont(name) or nil
 end
 
 -- Whether label came from draw.edgedText, and so can show an outline in any font.
@@ -638,22 +738,24 @@ function draw.setEdge(label, rgb)
     return
   end
   local fields = writtenFor(label)
-  for i, copy in ipairs(edge.copies) do
+  for _, copy in ipairs(edge.copies) do
     draw.set(copy, "rgb", rgb)
     for field in pairs(MIRRORED) do
       -- The label's alpha as its element set it, which draw.set scales again for the copy.
       local value = fields[field]
       if field == "alpha" then
         value = alphas[label] and ownAlpha(label)
+      elseif field == "font" then
+        value = fonts[label]
       end
       if value ~= nil then
         draw.set(copy, field, value)
       end
     end
     draw.set(copy, "hidden", fields.hidden == true)
-    draw.pos(copy, fields["SetPos.x"] + EDGE_OFFSETS[i][1], fields["SetPos.y"] + EDGE_OFFSETS[i][2])
     draw.size(copy, fields["SetSize.w"], fields["SetSize.h"])
   end
+  placeCopies(label, edge, fields["SetPos.x"], fields["SetPos.y"])
 end
 
 -- draw.text in the options window's parchment.
@@ -661,53 +763,6 @@ function draw.windowText(parent, font, horizontal, x, y, width, height)
   local t = draw.text(parent, font, horizontal, x, y, width, height)
   draw.set(t, "rgb", draw.WINDOW.text)
   return t
-end
-
--- Draws a tick 12 by 10 on canvas in rgb.
-function draw.tick(canvas, rgb)
-  pcall(canvas.AddLine, canvas, 1, 5, 4, 8, 2, draw.opaque(rgb))
-  pcall(canvas.AddLine, canvas, 4, 8, 10, 1, 2, draw.opaque(rgb))
-end
-
--- The opacity of an icon with a draw.padlock.
-draw.LOCKED_ALPHA = 0.45
-
--- A white padlock with a black edge, or while open a gold one with its shackle swung out to the left, on parent in the
--- bottom right corner of the icon size px wide at x, y. Returns its canvas, and its offset from the icon's corner.
-function draw.padlock(parent, x, y, size, open)
-  local w = (size + 2) // 6 * 2 + 1
-  local inner = w - 2
-  local thick, inset, bar, body = 2, inner // 5, inner * 4 // 9, inner * 6 // 9
-  local h = bar + body + 2
-  -- How far left of the body an open one's shackle goes, which leaves its right side in the body's left hole.
-  local swing = open and inner // 2 + 1 or 0
-  local offset, down = size - w - swing - 1, size - h - 1
-  local canvas = draw.new(ui.Canvas, parent)
-  draw.pos(canvas, x + offset, y + down)
-  draw.size(canvas, w + swing, h)
-  -- The shackle's top and sides, then the body, each as { x, y, w, h } inside the edge.
-  local parts = {
-    { inset, 0, inner - 2 * inset, thick },
-    { inset, 0, thick, bar },
-    { inner - inset - thick, 0, thick, bar },
-    { swing, bar, inner, body },
-  }
-  local rgba = draw.opaque(open and draw.COLOURS.gold or draw.COLOURS.text)
-  for _, part in ipairs(parts) do
-    canvas:AddRectangle(part[1], part[2], part[3] + 2, part[4] + 2, draw.opaque(draw.COLOURS.border))
-  end
-  for _, part in ipairs(parts) do
-    canvas:AddRectangle(part[1] + 1, part[2] + 1, part[3], part[4], rgba)
-  end
-  local keyW, keyH = inner // 12 * 2 + 1, body // 2
-  canvas:AddRectangle(
-    1 + swing + (inner - keyW) // 2,
-    1 + bar + (body - keyH) // 2,
-    keyW,
-    keyH,
-    draw.opaque(draw.COLOURS.border)
-  )
-  return canvas, offset, down
 end
 
 -- Makes c take clicks and stop them, like a button: plain components start enabled = false and
@@ -722,13 +777,14 @@ end
 -- What the mouse holds, a src/ui/grab hold, or nil. It holds one thing at a time.
 draw.held = nil
 
--- What a click runs in place of fn: one while something is held is another mouse button's, and only puts that back.
+-- What a click runs in place of fn, with where on the component it was in that one's units: one while something is held
+-- is another mouse button's, and only puts that back.
 local function clicked(fn)
-  return function(...)
+  return function(c, x, y)
     if draw.held ~= nil then
       draw.held.cancel()
     else
-      fn(...)
+      fn(c, x and draw.px(c, x), y and draw.px(c, y))
     end
   end
 end
@@ -738,14 +794,15 @@ function draw.on(c, hook, fn)
   c:Subscribe(ui.Hook[hook], hook == "ONCLICK" and clicked(fn) or fn)
 end
 
--- Mouse reports physical pixels, a multiple of UI units on a high-DPI display. pressAt sets the multiple
--- from a press at local x on c, and cursor returns the mouse in UI units, or nil when there is none.
-local scale = 1
+-- Mouse reports the display's own pixels, a multiple of the client's on a high-DPI one. pressAt sets the multiple from
+-- a press at x on c, in c's units, and cursor returns the mouse in the client's pixels, or nil when there is none.
+local density = 1
 
 function draw.pressAt(c, x)
   local g = c.xyGlobal
   local mx = Mouse.GetX()
-  scale = g ~= nil and mx ~= nil and g.x + x > 0 and mx / (g.x + x) or 1
+  local at = g and g.x + x * draw.scaleOf(c)
+  density = at ~= nil and mx ~= nil and at > 0 and mx / at or 1
 end
 
 function draw.cursor()
@@ -754,7 +811,7 @@ function draw.cursor()
   if mx == nil or my == nil then
     return nil
   end
-  return mx / scale, my / scale
+  return mx / density, my / density
 end
 
 function draw.hideAll(components, hidden)
@@ -820,10 +877,13 @@ function draw.iconOrInitials(sprite, label, tile)
   draw.set(label, "content", tile.initials)
 end
 
--- Whether these values differ from those last given for owner, a component or the table of an icon's or a cell's parts.
--- What paints or measures from them returns at once for false, so a redraw with nothing changed does neither.
+-- Whether these values differ from those last given for owner, a component or the table of an icon's parts, or a
+-- component's scale from what it was then. What paints or measures from them returns at once for false, so a redraw
+-- with nothing changed does neither.
 function draw.stale(owner, ...)
-  local last, stale = writtenFor(owner), false
+  local last, scale = writtenFor(owner), scaling.of(owner)
+  local stale = (last.scale or 1) ~= scale
+  last.scale = scale
   for i = 1, select("#", ...) do
     local value = select(i, ...)
     if last[i] ~= value then
@@ -833,7 +893,7 @@ function draw.stale(owner, ...)
   return stale
 end
 
--- Four thin rects forming a box outline; returns them for moving and hiding.
+-- Four thin rects forming a box outline, thickness pixels wide; returns them for moving and hiding.
 function draw.outline(parent, rgb, thickness)
   return {
     draw.rect(parent, rgb, 0, 0, 0, 0),
@@ -846,7 +906,7 @@ end
 
 -- Places an outline around the box at x, y sized w by h, its thickness drawn outside.
 function draw.placeOutline(box, x, y, w, h)
-  local t = box.thickness
+  local t = draw.px(box[1], box.thickness)
   draw.pos(box[1], x - t, y - t)
   draw.size(box[1], w + 2 * t, t)
   draw.pos(box[2], x - t, y + h)
@@ -857,35 +917,33 @@ function draw.placeOutline(box, x, y, w, h)
   draw.size(box[4], t, h)
 end
 
-local DASH = 6
-local DASH_GAP = 4
+-- What each draw.textConfig was made from, and those made of it in other sizes, by font.
+local configs = setmetatable({}, { __mode = "k" })
 
--- Redraws canvas as a w by h box outline of dashes thickness wide, inside its edges. rgba is 0xRRGGBBAA.
-function draw.dashedBox(canvas, w, h, thickness, rgba)
-  canvas:Clear()
-  draw.dashedBoxAt(canvas, 0, 0, w, h, thickness, rgba)
+-- How src/ui/paint writes text on a canvas: in font, a ui.AlignMode across its box and centred down it, in rgb, with a
+-- shadow unless plain is true.
+function draw.textConfig(font, horizontal, rgb, plain)
+  local config = ui.TextDataConfig.new()
+  config.font = font
+  config.alignHorizontal = horizontal
+  config.alignVertical = ui.AlignMode.CENTRE
+  config.rgba = draw.rgba(rgb)
+  config.isShadowed = not plain
+  configs[config] = { font = font, horizontal = horizontal, rgb = rgb, plain = plain, sizes = {} }
+  return config
 end
 
--- Adds a dashed box at x, y to canvas without clearing it, so one canvas can hold several.
-function draw.dashedBoxAt(canvas, x0, y0, w, h, thickness, rgba)
-  for x = 0, w - 1, DASH + DASH_GAP do
-    local length = math.min(DASH, w - x)
-    canvas:AddRectangle(x0 + x, y0, length, thickness, rgba)
-    canvas:AddRectangle(x0 + x, y0 + h - thickness, length, thickness, rgba)
+-- The draw.textConfig that writes on canvas as config does at 100%.
+function draw.configOn(canvas, config)
+  local made = configs[config]
+  local font = scaling.font(canvas, made.font)
+  if font == made.font then
+    return config
   end
-  for y = 0, h - 1, DASH + DASH_GAP do
-    local length = math.min(DASH, h - y)
-    canvas:AddRectangle(x0, y0 + y, thickness, length, rgba)
-    canvas:AddRectangle(x0 + w - thickness, y0 + y, thickness, length, rgba)
+  if made.sizes[font] == nil then
+    made.sizes[font] = draw.textConfig(font, made.horizontal, made.rgb, made.plain)
   end
-end
-
--- Adds rgb to canvas in the w by h box at x, y as a page shows a colour, over draw.checks while it is see-through.
-function draw.addSwatch(canvas, x, y, w, h, rgb)
-  if colour.opacity(rgb) < 100 then
-    draw.checks(canvas, x, y, w, h)
-  end
-  canvas:AddRectangle(x, y, w, h, draw.rgba(rgb))
+  return made.sizes[font]
 end
 
 -- Canvas colours are 0xRRGGBBAA. draw.opaque gives rgb as one, and draw.rgba a colour the player picks, at its opacity.
@@ -894,48 +952,6 @@ function draw.opaque(rgb)
 end
 function draw.rgba(rgb)
   return colour.plain(rgb) << 8 | math.floor(colour.opacity(rgb) * 2.55 + 0.5)
-end
-
--- The side of a draw.checks square, and the two greys.
-local CHECK = 5
-local CHECKS = { draw.opaque(0x5a5a5a), draw.opaque(0xb4b4b4) }
-
--- Adds grey squares to canvas in the w by h box at x, y, for a see-through colour to show over.
-function draw.checks(canvas, x, y, w, h)
-  canvas:AddRectangle(x, y, w, h, CHECKS[1])
-  for row = 0, (h - 1) // CHECK do
-    for column = row % 2, (w - 1) // CHECK, 2 do
-      local dx, dy = column * CHECK, row * CHECK
-      canvas:AddRectangle(x + dx, y + dy, math.min(CHECK, w - dx), math.min(CHECK, h - dy), CHECKS[2])
-    end
-  end
-end
-
--- Adds stops, as src/settings/style healthLook gives them, to canvas as a strip w by h at x, y that runs from no health
--- at its left to full at its right.
-function draw.addBlend(canvas, x, y, w, h, stops)
-  local right, rgb = w, stops[1].rgb
-  for _, stop in ipairs(stops) do
-    local left = w * stop.at // 100
-    if left < right then
-      canvas:AddGradientH(x + left, y, right - left, h, draw.rgba(stop.rgb), draw.rgba(rgb))
-    end
-    right, rgb = left, stop.rgb
-  end
-  if right > 0 then
-    canvas:AddRectangle(x, y, right, h, draw.rgba(rgb))
-  end
-end
-
--- A text config for a canvas's AddText: font, a ui.AlignMode across, centred down, in rgb with a shadow.
-function draw.textConfig(font, horizontal, rgb)
-  local config = ui.TextDataConfig.new()
-  config.font = font
-  config.alignHorizontal = horizontal
-  config.alignVertical = ui.AlignMode.CENTRE
-  config.rgba = draw.rgba(rgb)
-  config.isShadowed = true
-  return config
 end
 
 return draw

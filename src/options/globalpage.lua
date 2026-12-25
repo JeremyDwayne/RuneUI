@@ -5,6 +5,7 @@ local autohide = require("src/settings/autohide")
 local globalpreview = require("src/options/globalpreview")
 local rows = require("src/options/rows")
 local savedappearance = require("src/settings/savedappearance")
+local savedscale = require("src/settings/savedscale")
 local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
 local tilelook = require("src/options/tilelook")
@@ -62,6 +63,17 @@ function globalpage.create(ctx)
     local appearance = saved.appearance()
     local mode = appearance.outOfCombat
     return {
+      layout = {
+        {
+          kind = "slider",
+          label = "HUD scale",
+          limits = savedscale.HUD,
+          get = saved.hudScale,
+          set = ctx.saves("setHudScale"),
+          -- One for every profile, so Reset leaves it alone.
+          raw = false,
+        },
+      },
       visibility = {
         hudRows.pick("Out of combat", "outOfCombat", autohide.MODES),
         rows.when("Out of combat", mode == "fade", {

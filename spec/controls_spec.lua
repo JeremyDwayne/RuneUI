@@ -1,5 +1,6 @@
 local fake = require("spec/support/fake_ui")
 local controls = require("src/ui/controls")
+local draw = require("src/ui/draw")
 
 describe("controls", function()
   it("steps a stepper's shown number by step inside its bounds and saves each", function()
@@ -137,6 +138,20 @@ describe("controls", function()
     fake.hook(x, "ONMOUSEOVER")
     fake.hook(x, "ONCLICK")
     assert.are.same({ true, "RS3_BTN_MODAL_WINDOW_1_CLOSE_NML" }, { closed, x.sprite })
+  end)
+
+  it("writes the text of the game's own controls at their layer's scale, and as the game does at 100%", function()
+    fake.reset()
+    local function written(scale)
+      local parent = fake.component()
+      draw.scale(parent, scale)
+      local field = controls.inputField(parent, 0, 0, 160, 26, 10)
+      local button = controls.gameButton(parent, "+", 0, 0, 26, 26, function() end)
+      local dropdown = controls.dropdown(parent, 0, 0, 160, 26, function() end)
+      return { field.text, button.text, dropdown.list.entryText }
+    end
+    local text = { font = "NOTOSANS_16", alignVertical = ui.AlignMode.CENTRE }
+    assert.are.same({ { {}, {}, {} }, { text, text, text } }, { written(1), written(1.35) })
   end)
 
   it("shows a dropdown's chosen entry and reports a pick by its own id when ids skip", function()
