@@ -89,9 +89,9 @@ To release, set `version` in `plugin.json`, merge, then run this on an up to dat
 tools/release.sh
 ```
 
-It tags main with the version and pushes the tag. The release workflow runs the checks, builds the zip, such as `runeui-010.zip` for 0.1.0, and attaches it to a GitHub release.
+It tags main with the version and pushes the tag. The release workflow runs the checks, builds the zip, such as `runeui-010.zip` for 0.1.0, and attaches it to a GitHub release. It then has Cloudflare build runeui.com again, through the deploy hook in the `SITE_DEPLOY_HOOK` secret, and posts the changelog's headlines to Discord, through the webhook in the `DISCORD_CHANGELOG_WEBHOOK` secret. What a merge adds to `CHANGELOG.md` is posted there too, under the pull request's title, so write both for players.
 
-Upload that zip to mod.io as a new file with the same version, and never delete an earlier file. Moderators review the newest file against the last approved version, so its changelog lists every change since that version. `CHANGELOG.md` holds that text, kept current by each pull request. Paste it in, and start it again once the version is approved.
+Upload that zip to mod.io as a new file with the same version, and never delete an earlier file. Moderators review the newest file against the last approved version, so its changelog lists every change since that version. `CHANGELOG.md` holds that text, kept current by each pull request. Paste it in. Once the version is approved, move the file to `site/src/changelog`, named for its version such as `1.1.0.md`, so the site keeps its notes, and start a new one.
 
 ## Style
 
