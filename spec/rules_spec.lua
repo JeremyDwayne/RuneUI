@@ -38,6 +38,17 @@ local function expectNone(check)
   assert.are.same({}, found)
 end
 
+-- Expects pattern in no file but the one at path, and calls what has it what.
+local function expectOnlyIn(path, pattern, what)
+  expectNone(function(file, report)
+    for i, line in ipairs(file.path ~= path and file.lines or {}) do
+      if line:match(pattern) then
+        report(i, what)
+      end
+    end
+  end)
+end
+
 describe("the code", function()
   it("names nothing to do with purchases, banking or account security", function()
     expectNone(function(file, report)
@@ -76,13 +87,11 @@ describe("the code", function()
   end)
 
   it("builds every component through draw.new", function()
-    expectNone(function(file, report)
-      for i, line in ipairs(file.path ~= "src/ui/draw.lua" and file.lines or {}) do
-        if line:match("ui%.%u%a+%.new") then
-          report(i, "a component built outside src/ui/draw")
-        end
-      end
-    end)
+    expectOnlyIn("src/ui/draw.lua", "ui%.%u%a+%.new", "a component built outside src/ui/draw")
+  end)
+
+  it("holds every press through src/ui/grab, which knows when another mouse button interrupts one", function()
+    expectOnlyIn("src/ui/grab.lua", "ONRELEASE", "a press held outside src/ui/grab")
   end)
 
   it("uses everything a module gives", function()
