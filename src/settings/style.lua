@@ -56,11 +56,11 @@ for _, family in ipairs(style.FAMILIES) do
   sized(family.sizes)
 end
 sized(noto)
-sized({ [9] = "NOTOSANS_9" }, noto)
-local semibold = {}
+local regular, semibold = { [9] = "NOTOSANS_9" }, {}
 for size in pairs(noto) do
-  semibold[size] = "NOTOSANS_SEMIBOLD_" .. size
+  regular[size], semibold[size] = "NOTOSANS_" .. size, "NOTOSANS_SEMIBOLD_" .. size
 end
+sized(regular)
 sized(semibold, noto)
 
 style.EDGES = {

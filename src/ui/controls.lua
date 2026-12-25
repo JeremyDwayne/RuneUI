@@ -24,13 +24,29 @@ local NOTHING = {}
 -- What a list keeps at its right for its arrow.
 local ARROW_W = 30
 
--- Has c, a game control on a layer at another scale, write its text in the size for it. At 100% it keeps the font of
--- its stylesheet, as it does at any scale if the client refuses this one.
-local function sizeText(c)
+-- The font that the stylesheets below give the text of a game control.
+local STYLED_FONT = id.Font.NOTOSANS_12
+
+local function writeText(c, text)
+  text.font = draw.fontOn(c, STYLED_FONT)
+  text.alignVertical = ui.AlignMode.CENTRE
+end
+
+-- Has c, a game control on a layer at another scale, write its text in the size for it and centred down it, where part
+-- names the property that holds how it does. At 100% it writes as its stylesheet has it, as it does at any scale if the
+-- client refuses this.
+local function sizeText(c, part)
   if draw.scaleOf(c) ~= 1 then
-    draw.set(c, "font", draw.FONTS.body)
+    pcall(writeText, c, c[part])
   end
   return c
+end
+
+-- Has the entries of list's open menu, on a layer at another scale, take the height for it.
+local function sizeEntries(list)
+  if draw.scaleOf(list) ~= 1 then
+    list.entryHeight = draw.pixels(list, list.entryHeight)
+  end
 end
 
 -- Button fills: normal and hover colours, dark text for the bright ones, and an edge colour for the edged ones.
@@ -97,7 +113,7 @@ function controls.inputField(parent, x, y, w, h, maxLength, search)
   draw.pos(field, x, y)
   draw.size(field, w, h)
   field:Setup(ui.TextContentVisibilityMode.VISIBLE, ui.InputFieldFilterMode.NONE, maxLength)
-  return sizeText(styled(field, search and "INPUT_SEARCHBOX_24PX" or "INPUT_DEFAULT"))
+  return sizeText(styled(field, search and "INPUT_SEARCHBOX_24PX" or "INPUT_DEFAULT"), "text")
 end
 
 -- Edits to the contents of every text field.
@@ -163,7 +179,8 @@ function controls.dropdown(parent, x, y, w, h, onPick)
   local list = draw.new(ui.List, parent)
   draw.pos(list, x, y)
   draw.size(list, w, h)
-  sizeText(styled(list, "DROPDOWN_DEFAULT"))
+  sizeText(styled(list, "DROPDOWN_DEFAULT"), "entryText")
+  pcall(sizeEntries, list)
   draw.set(list, "dropdownMaxVisibleEntries", 8)
   -- The stylesheet draws the open list see-through, so it takes the solid background.
   pcall(solidEntries, list)
@@ -265,7 +282,7 @@ end
 
 -- The game's own button, w by h at x, y on parent, reading label. onPress runs on each press. Returns the button.
 function controls.gameButton(parent, label, x, y, w, h, onPress)
-  local button = sizeText(styled(draw.new(ui.Button, parent), "BUTTON_DEFAULT"))
+  local button = sizeText(styled(draw.new(ui.Button, parent), "BUTTON_DEFAULT"), "text")
   draw.pos(button, x, y)
   draw.size(button, w, h)
   draw.set(button, "label", label)

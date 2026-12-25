@@ -141,6 +141,8 @@ draw.scaleOf = scaling.of
 draw.snap = scaling.snap
 draw.trim = scaling.trim
 draw.pixels = scaling.whole
+-- The font c draws text of font in, both the client's ids.
+draw.fontOn = scaling.font
 
 -- The width and height of the game window in c's units, each nil when it does not read.
 function draw.window(c)

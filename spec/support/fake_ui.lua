@@ -442,6 +442,16 @@ end
 local function constructor()
   return { new = fake.component }
 end
+-- A game control holds how it writes its text in part, a table of its own, and has no font itself.
+local function control(part)
+  return {
+    new = function(parent)
+      local c = fake.component(parent)
+      dataOf[c][part] = {}
+      return c
+    end,
+  }
+end
 -- A layer clips what it holds to its size, so one never given a size shows nothing.
 local layer = {
   new = function(parent)
@@ -466,10 +476,10 @@ _G.ui = {
   Canvas = constructor(),
   RadialProgressOverlay = constructor(),
   RadialProgressOverlayFlag = { AUTOMATIC = 1, REVERSE = 2, FLIP_HORIZONTAL = 4 },
-  InputField = constructor(),
-  Button = constructor(),
+  InputField = control("text"),
+  Button = control("text"),
   Check = check,
-  List = constructor(),
+  List = control("entryText"),
   Model = constructor(),
   ModelType = { PLAYER_MODEL = 5, NPC_MODEL = 6 },
   TextDataConfig = {
