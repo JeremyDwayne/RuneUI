@@ -242,8 +242,8 @@ export function createFight(random: () => number) {
       return { left: most - used.length, most, next: used[0] ?? null };
     },
 
-    /** Whether anything on the HUD is still counting. */
-    busy: () => timers.length > 0 || [...cooling.keys()].some((id) => spent(id).length > 0),
+    /** Whether a hit, a cooldown or a debuff is still counting. */
+    busy: () => timers.length > 0 || [...state.debuffs.values()].some(running) || [...cooling.keys()].some((id) => spent(id).length > 0),
   };
 }
 export type Fight = ReturnType<typeof createFight>;

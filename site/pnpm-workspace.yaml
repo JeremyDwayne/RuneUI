@@ -1,0 +1,4 @@
+# Neither needs its install script: each ships the program it runs as a package of its own.
+allowBuilds:
+  esbuild: false
+  workerd: false

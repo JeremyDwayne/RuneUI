@@ -2,6 +2,7 @@
   "name": "runeui-site",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@11.29.1",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
