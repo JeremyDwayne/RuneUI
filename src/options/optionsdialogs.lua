@@ -1,5 +1,7 @@
 -- The options window's dialogs, one open at a time: Reset positions, Reset HUD and the ones that ask before something
--- is deleted. They sit over the screen, so edit mode's toolbar can open Reset positions with the window closed.
+-- is deleted. They sit over the screen, so edit mode's toolbar can open Reset positions with the window closed, and
+-- draw at the options window's size.
+local optionswindow = require("src/options/optionswindow")
 local popupwindow = require("src/ui/popupwindow")
 local resetwindow = require("src/options/resetwindow")
 
@@ -21,7 +23,7 @@ function optionsdialogs.create(root, saved, opening, positionsReset, defaultsRes
       open = nil
       run(...)
     end
-    opts.cancelLabel = "Cancel"
+    opts.cancelLabel, opts.scale = "Cancel", optionswindow.percent(root, saved) / 100
     opts.onCancel = function()
       open = nil
     end

@@ -298,7 +298,7 @@ function historywindow.create(parent, deps)
       parts.bar.destroy()
       window = nil
       parts = nil
-    end, lastPosition)
+    end, { position = lastPosition })
     local content = window.content
     parts = { height = 0 }
     parts.count = draw.windowText(content, FONTS.body, ui.AlignMode.TOPLEFT, PAD, 0, 300, HEAD)

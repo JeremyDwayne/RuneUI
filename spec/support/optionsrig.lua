@@ -254,13 +254,15 @@ function rig.mark(name, nth)
   rig.frame()
 end
 
--- What takes the clicks on the icons over a page, in order: each src/ui/grab handle but those of a list and a
--- scrollbar.
+-- What takes the clicks on the icons over a page, in order: each src/ui/grab handle but those of a list, a scrollbar
+-- and the slider for the window's size.
 function rig.icons()
+  local title = fake.parentOf(samples.label("Window size"))
   return rig.all(function(c)
     return fake.hasHook(c, "ONRELEASE")
       and fake.hasHook(c, "ONMOUSEOVER")
       and not fake.hasHook(c, "ONSCROLLWHEEL")
+      and fake.parentOf(c) ~= title
       and c.x > 0
   end)
 end

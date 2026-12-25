@@ -301,10 +301,10 @@ describe("options", function()
 
   it("opens on the page asked for, or on the page, tab and part and at the place it closed", function()
     local r = rig.create()
-    -- The hit area over the window's title sits straight on the root.
+    -- The hit area over the window's title, which the X is right of.
     local function title()
       return fake.find(function(c)
-        return fake.parentOf(c) == r.root and fake.hasHook(c, "ONRELEASE")
+        return c.width > 500 and fake.hasHook(c, "ONRELEASE")
       end)
     end
     r.window.open("cooldowns")
@@ -323,6 +323,35 @@ describe("options", function()
     r.window.open("party")
     assert.is_true(samples.chosen(samples.label("Party frames")))
     assert.is_false(rig.shows("Enable bar"))
+  end)
+
+  it("draws at the size its slider is let go at with its top right corner in place, no larger than the game", function()
+    local r = rig.create()
+    -- The window's scale, and the right and the top of its frame in pixels.
+    local function placed()
+      local c = fake.parentOf(fake.parentOf(samples.label("Window size")))
+      local at = fake.place(c)
+      return { draw.scaleOf(c), at.x + c.width, at.y }
+    end
+    r.window.open("party")
+    local _, right, top = table.unpack(placed())
+    -- From the middle of its handle at 100% to 125%.
+    local name = samples.label("Window size")
+    local at = fake.place(name)
+    local x, y = at.x + name.width + 46, at.y + name.height // 2
+    mouse.drag(x, y, x + 34, y, rig.frame)
+    assert.are.same({ 125, { 1.25, right, top } }, { r.saved.windowScale(), placed() })
+    assert.is_true(samples.chosen(samples.label("Party frames")))
+    -- What opens over it draws at its size too, and it closes with nothing left behind.
+    fake.press("Reset HUD")
+    assert.are.equal(1.25, draw.scaleOf(samples.label("Ticked modules are reset.")))
+    rig.escape()
+    rig.escape()
+    -- One saved on a larger screen draws at the largest that fits, and stays saved.
+    r.saved.setWindowScale(200)
+    r.window.open()
+    assert.are.same({ 200, 1.55 }, { r.saved.windowScale(), placed()[1] })
+    assert.is_true(rig.shows("155%"))
   end)
 
   it("puts back the modules ticked in Reset HUD, to the template picked", function()

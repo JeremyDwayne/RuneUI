@@ -15,7 +15,10 @@ local pageview = require("src/options/pageview")
 local picklist = require("src/ui/picklist")
 local popupwindow = require("src/ui/popupwindow")
 local rowpopups = require("src/options/rowpopups")
+local savedscale = require("src/settings/savedscale")
 local searchbox = require("src/options/searchbox")
+local slider = require("src/ui/slider")
+local util = require("src/lib/util")
 
 local optionswindow = {}
 
@@ -24,10 +27,27 @@ local LIST_W, FOOTER_H = modulelist.W, 36
 local W, H = LIST_W + grid.W + 2 * grid.PAD, 584
 local BODY_H = H - FOOTER_H
 local WIDTH, HEIGHT = W + 2 * popupwindow.BORDER, H + popupwindow.TITLE_H + popupwindow.BORDER
+-- The slider for the window's size in its title bar, between its name and its percent, all SIZE_H high.
+local SIZE_NAME_W, SIZE_W, SIZE_PERCENT_W, SIZE_GAP, SIZE_H = 84, 120, 34, 6, 20
+local ASIDE_W = SIZE_NAME_W + SIZE_W + SIZE_PERCENT_W + 2 * SIZE_GAP
 -- The highest item id the searches read, and how many they read a frame while the window is open.
 local ITEM_LAST, ITEM_BATCH = 100000, 300
 -- The action bar slots an ability is drawn with where only its name and icon show.
 local NO_SLOTS = {}
+
+-- The percents the window's slider goes over on root, up to the largest at which the game window holds it.
+local function sizes(root)
+  local all = savedscale.WINDOW
+  local w, h = draw.window(root)
+  local fits = 100 * math.min((w or math.huge) / WIDTH, (h or math.huge) / HEIGHT)
+  local max = util.whole(clamp(fits // all.step * all.step, all.min, all.max))
+  return { min = all.min, max = max, step = all.step }
+end
+
+-- The percent the window and its dialogs draw at on root: the one saved, or the largest that fits.
+function optionswindow.percent(root, saved)
+  return math.min(saved.windowScale(), sizes(root).max)
+end
 
 -- The window on root, built as it opens and destroyed as it closes, as every plugin on root's layer shares its 4096
 -- dynamic ids. One whose build is refused logs and stays closed. deps: what src/options/context says main.lua and
@@ -41,8 +61,8 @@ local NO_SLOTS = {}
 -- guidedSetup(), resetDefaults()    open the guided setup, and the dialog of Reset HUD
 function optionswindow.create(root, deps)
   local saved = deps.saved
-  -- What the window shows, as src/options/pageview takes it, and where it was as it closed. Both are kept while the
-  -- plugin runs, so that it opens as it closed.
+  -- What the window shows, as src/options/pageview takes it, and where it was as it closed, in pixels. Both are kept
+  -- while the plugin runs, so that it opens as it closed.
   local showing = { page = "global", tabs = {}, parts = {}, lit = false }
   local position = nil
   local items = itemindex.create(deps.readItem, ITEM_LAST)
@@ -53,6 +73,10 @@ function optionswindow.create(root, deps)
   local popups = nil -- the src/options/rowpopups
   local dropList = nil -- the src/ui/picklist
   local dialogs = nil -- finder, copying, naming and search: a src/options/finder, copydialog, namedialog and searchbox
+  local sizer = nil -- the src/ui/slider of its size
+  -- The percent it draws at, and the one its slider was let go at. The next frame builds it at that, as the slider goes
+  -- with the window.
+  local percent, resizedTo = nil, nil
   -- Whether a setting changed since the last frame.
   local changed = false
   -- Whether what is drawn is out of date, and what the game said as it was drawn.
@@ -106,8 +130,12 @@ function optionswindow.create(root, deps)
     popups.redraw()
   end
 
-  -- Forgets the window and all on it. A list's scrollbar and a held colour reach past it, so those are closed first.
+  -- Forgets the window and all on it. A list's scrollbar, a held colour and the slider reach past it, so those are
+  -- closed first.
   local function forget()
+    if sizer ~= nil then
+      sizer.close()
+    end
     if page ~= nil then
       page.close()
       popups.close()
@@ -116,7 +144,7 @@ function optionswindow.create(root, deps)
         dialog.close()
       end
     end
-    window, markSidebar, page, popups, dropList, dialogs = nil, nil, nil, nil, nil, nil
+    window, markSidebar, page, popups, dropList, dialogs, sizer = nil, nil, nil, nil, nil, nil, nil
   end
 
   -- Runs as the window closes, before it is destroyed.
@@ -154,8 +182,27 @@ function optionswindow.create(root, deps)
     return layer
   end
 
+  -- The slider for the window's size on aside, its box in the title bar.
+  local function addSizer(aside)
+    local y, right = (popupwindow.TITLE_H - SIZE_H) // 2, ASIDE_W - SIZE_PERCENT_W
+    local function text(x, width)
+      return draw.windowText(aside, draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, x, y, width, SIZE_H)
+    end
+    draw.set(text(0, SIZE_NAME_W), "content", "Window size")
+    local shown = text(right, SIZE_PERCENT_W)
+    sizer = slider.create(aside, SIZE_NAME_W + SIZE_GAP, y, SIZE_W, SIZE_H, sizes(root), function(n)
+      draw.set(shown, "content", n .. "%")
+    end, function(n)
+      resizedTo = n
+    end)
+    sizer.show(percent)
+  end
+
   local function build()
-    window = popupwindow.create(root, "RuneUI", WIDTH, HEIGHT, closing, position)
+    percent = optionswindow.percent(root, saved)
+    local options = { position = position, scale = percent / 100, aside = ASIDE_W }
+    window = popupwindow.create(root, "RuneUI", WIDTH, HEIGHT, closing, options)
+    addSizer(window.aside)
     local content = window.content
     -- A list that opens over what is under it is built after that, so the footer comes before the page.
     footer(content)
@@ -246,10 +293,24 @@ function optionswindow.create(root, deps)
     end
   end
 
+  -- Builds the window again at the percent its slider was let go at. Its top right corner stays where it was, so the
+  -- slider stays under the cursor.
+  local function resize()
+    local from = percent
+    saved.setWindowScale(resizedTo)
+    resizedTo = nil
+    w.close()
+    position.x = position.x + WIDTH * (from - optionswindow.percent(root, saved)) // 100
+    w.open()
+  end
+
   -- Runs every frame. A change is drawn here, however many settings it was made of.
   function w.frame()
     if window == nil then
       return
+    end
+    if resizedTo ~= nil then
+      resize()
     end
     page.frame()
     popups.frame()

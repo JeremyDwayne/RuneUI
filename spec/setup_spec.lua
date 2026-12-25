@@ -431,8 +431,8 @@ describe("setup", function()
       h.elements.major.update(samples.readyTiles(7))
       h.login("Main")
       h.tick()
-      local window = fake.find(function(c, d)
-        return d.parent == h.root and c.width == setupwindow.W and c.height == setupwindow.H
+      local window = fake.find(function(c)
+        return c.width == setupwindow.W and c.height == setupwindow.H
       end)
       local middle = (size.h - setupwindow.H) // 2
       local top = size.h + h.saved.positions().major.y * h.saved.hudScale() / 100
