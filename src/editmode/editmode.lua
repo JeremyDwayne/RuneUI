@@ -234,6 +234,10 @@ function editmode.create(root, deps)
   -- Places every element and its overlay from the saved positions and anchors, keeping a drag under way at the
   -- cursor. main.lua calls it on a tick where a cooldown row's bounds changed.
   function mode.placeAll()
+    -- What is held is put back as edit mode is built again, for one, once a bar is gone.
+    if mode.stale() then
+      return
+    end
     edit.fitWindow()
     showOverlays()
     edit.resolved, edit.against = deps.view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())

@@ -2,7 +2,7 @@
 -- look. An element is { layer, bounds, setLook(look) } and what draws it, usually update(model). bounds is the box
 -- its shown parts take up, { x, y, w, h } from its origin in the layer, or from the layer's corner with none, and
 -- setLook takes a src/settings/style look and returns whether the bounds changed. One with parts beside its layer has
--- placed(at) too, run as view.place places that.
+-- placed(at) too, run as view.place places that, and areas, the hit areas among them.
 local ammoicon = require("src/elements/ammoicon")
 local ammotext = require("src/elements/ammotext")
 local bardefs = require("src/settings/bardefs")

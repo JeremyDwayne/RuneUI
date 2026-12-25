@@ -1306,6 +1306,23 @@ describe("edit mode", function()
     assert.are.same({ false, false }, { window.editing(), shows("Displays at the click") })
   end)
 
+  it("lets go of a bar deleted while it is held, with the displays it overlaps listed, and leaves cleanly", function()
+    local elements, saved, window, root = enterEditMode()
+    local name = saved.addCooldownBar()
+    elements[name] = group(root, view.tooltip(root), "major")
+    window.placeAll()
+    ctrlShiftClick(elements[name])
+    grab(elements[name])
+    fake.mouse.x = 340
+    frame()
+    elements[name].destroy()
+    elements[name] = nil
+    saved.deleteCooldownBar(name)
+    window.placeAll()
+    fake.press("Done")
+    assert.are.same({ false, false }, { window.editing(), shows("Displays at the click") })
+  end)
+
   it("locks onto an element from a Shift click, which moves nothing, keeping its header over it", function()
     local elements, saved = enterEditMode()
     local x = elements.major.layer.x
