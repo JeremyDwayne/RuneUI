@@ -133,6 +133,29 @@ describe("profiles page", function()
     rig.escape()
     mouse.wheel(10)
     assert.is_true(rig.shows("Boss 20", "Skills"))
+    -- Turned before the mouse moves, while the list still has the profiles.
+    r.window.open("profiles")
+    rig.holdRow("Bossing", 0)
+    mouse.wheel(10)
+    mouse.to(fake.mouse.x, fake.mouse.y + 5 * 28)
+    rig.frame()
+    mouse.up()
+    assert.are.equal("Default [Skills] [Bossing", rows():sub(1, 25))
+  end)
+
+  it("stays scrolled where it was as the wheel turns while a group further down is dragged", function()
+    for i = 1, 4 do
+      list.add("Lone " .. i)
+    end
+    for i = 1, 20 do
+      list.add("Boss " .. i, "Bossing")
+    end
+    r.window.open("profiles")
+    fake.hook(hits("Lone 1")[1], "ONSCROLLWHEEL", 2)
+    assert.is_false(rig.shows("Lone 1"))
+    rig.holdRow("Bossing", 5)
+    mouse.wheel(10)
+    assert.are.same({ false, true }, { rig.shows("Lone 1"), rig.shows("Lone 4", "Bossing", "Skills") })
   end)
 
   it("puts the profile in use in the group picked beside the list", function()

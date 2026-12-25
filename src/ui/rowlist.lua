@@ -32,6 +32,11 @@ function rowlist.create(parent, box, rowH, scrolls, build, fill, drag)
       bar.set(list.first * rowH, #items * rowH)
     end
     local shown = grips ~= nil and grips.order(items) or items
+    if grips ~= nil and list.first >= #shown then
+      -- A group is dragged without what is in it, and the list was scrolled past what that leaves.
+      list.first = math.max(0, #shown - box.rows)
+      shown = grips.order(items)
+    end
     length = #shown
     for i, row in ipairs(list.rows) do
       row.item = shown[list.first + i]
