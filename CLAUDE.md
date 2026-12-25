@@ -17,8 +17,47 @@ Every pull request can go live the day it merges. Jagex's moderators read all of
 - Its whole diff has had a review for bugs, frame cost and the moderation rules below, and what that confirmed is fixed.
 - Everything visible has been seen in the game after `prl runeui`. Specs prove logic and write counts, not what the client draws. An agent cannot do this, so list the open checks in the pull request and leave it unmerged until the owner ticks them.
 - Settings saved by the last release and by main load as they did, unless the change says otherwise. A change to what is saved takes one numbered step in `src/settings/savedupgrade`, with a spec. Settle the format before merging, since each merged one needs a step of its own.
-- `CHANGELOG.md` says what changed for players, and what a moderator would ask about. The README changes only when a feature in its list does, and stays under 600 words. The guide page in `site/src/content/guide` matches what a player now sees and sets.
+- `CHANGELOG.md` says what changed for players, and what a moderator would ask about. A change players notice also has a changelog entry, described below. The README changes only when a feature in its list does, and stays under 600 words. The guide page in `site/src/content/guide` matches what a player now sees and sets.
 - Nothing is left over: no dead code, copied blocks, debug logs, unused settings or half a feature.
+
+## Changelog entries
+
+runeui.com shows each file in `site/src/content/changelog`, and merging a new one posts it to the Discord changelog channel. A pull request that changes something players notice adds one, named for the change. `CHANGELOG.md` is separate: it lists everything since the last approved version, for Jagex's moderators.
+
+```md
+---
+title: Scale the whole HUD with one slider
+date: 2026-12-25
+stage: main
+version: 1.1.0
+---
+
+RuneUI too small on your 4K screen, or too big on your laptop? You no longer have to resize every frame, bar and icon by hand.
+
+### New
+
+**HUD scale**
+- Makes everything RuneUI draws over the game larger or smaller together, from 50% to 200%
+- Find it in Global settings, under Layout
+
+### Fixed
+
+- Parts at the edge of the screen now stay there when you resize the game window
+```
+
+`stage` says how official the change is, and `version` the version it comes out with:
+
+| Stage | Meaning | File | Title | Posted |
+| --- | --- | --- | --- | --- |
+| `main` | Merged, for testing on the beta client. Not a release | `hud-scale.md` | What the player can now do | On merge |
+| `release` | An official release on GitHub, not in the live game | `1.1.0.md` | RuneUI 1.1.0 is out | When `tools/release.sh` has published it |
+| `live` | Published on mod.io, so in the live game's Plugin Hub | `1.1.0-live.md` | RuneUI 1.1.0 is in the live game | On merge |
+
+- The site and the post add the stage, how to get the change, the link and the emoji. Leave them out of the entry, and never write in a `main` entry that the change is released or out.
+- Add a `release` entry only in the pull request for that release, and a `live` one only once the owner says the version is published on mod.io. Each sums up what is new since the last of its stage, with the biggest changes first.
+- Open with one or two sentences on what it solves for a player. Then use New and Fixed, the only headings, with a bold name for each feature and up to five short bullets that say what it does, where to find it and what an earlier setup keeps.
+- The whole post fits in Discord's 2000 characters, which the site's tests check. `node site/scripts/announce.ts <entry> | jq -r .content` shows it.
+- A merged entry is not posted again, so only correct mistakes in it. A later change gets an entry of its own.
 
 ## Moderation rules
 

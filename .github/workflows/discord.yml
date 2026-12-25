@@ -1,11 +1,11 @@
 name: Discord
 
-# Posts what a merge adds to CHANGELOG.md in the Discord changelog channel, under the pull request's title. The release
-# workflow posts each release there.
+# Posts each entry a merge adds to the changelog of runeui.com in the Discord changelog channel. A release's entry waits
+# for the release workflow, which posts it once the download is up. Nothing is sent while the secret is not set.
 on:
   push:
     branches: [main]
-    paths: [CHANGELOG.md]
+    paths: [site/src/content/changelog/*]
 
 permissions:
   contents: read
@@ -21,11 +21,10 @@ jobs:
         env:
           WEBHOOK: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
           BEFORE: ${{ github.event.before }}
-          COMMIT: ${{ github.event.head_commit.message }}
         run: |
-          git show "$BEFORE:CHANGELOG.md" > before.md
-          node site/scripts/announce.ts before.md "$COMMIT" > post.json
-          jq -r .content post.json
-          if [ -n "$WEBHOOK" ] && [ -s post.json ]; then
-            curl -fsS -o /dev/null --json @post.json "$WEBHOOK?wait=true"
-          fi
+          git diff --diff-filter=A --name-only "$BEFORE" -- site/src/content/changelog | while read -r entry; do
+            if grep -qx "stage: release" "$entry"; then continue; fi
+            node site/scripts/announce.ts "$entry" > post.json
+            jq -r .content post.json
+            if [ -n "$WEBHOOK" ]; then curl -fsS -o /dev/null --json @post.json "$WEBHOOK?wait=true"; fi
+          done

@@ -13,3 +13,4 @@
 - [ ] No meaning carried by colour alone
 - [ ] A tick where nothing changed still makes no component writes
 - [ ] `CHANGELOG.md` says what changed for players, and the README still matches
+- [ ] A change players notice has a changelog entry for runeui.com and Discord, as `CLAUDE.md` describes

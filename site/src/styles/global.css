@@ -51,8 +51,17 @@
   clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
 }
 
-/** A guide page's text, which comes from Markdown and so carries no classes. */
+/** The text of a guide page or a changelog entry, which comes from Markdown and so carries no classes. */
 @layer components {
+  .entry {
+    & h3 { margin-top: 1.75rem; font-size: 1.5rem; }
+    & h3 ~ p { margin-top: 1rem; }
+    & ul { margin-top: 0.25rem; list-style: square; padding-left: 1.25rem; }
+    & h3 + ul { margin-top: 0.75rem; }
+    & li { margin-top: 0.25rem; }
+    & li::marker { color: var(--color-teal); font-weight: 700; }
+  }
+
   .guide {
     & h2 { margin-top: 2.5rem; font-size: 1.75rem; }
     & h2 ~ :is(p, ul, ol, pre, table), & > p ~ :is(p, ul, ol, pre, table) { margin-top: 1rem; }

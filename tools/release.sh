@@ -17,6 +17,8 @@ if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
 fi
 
 grep -qF "The next release is ${tag#v}." CHANGELOG.md || { echo "CHANGELOG.md is not about $tag" >&2; exit 1; }
+entry="site/src/content/changelog/${tag#v}.md"
+grep -qsx "stage: release" "$entry" || { echo "$entry does not announce $tag" >&2; exit 1; }
 
 tools/build-zip.sh >/dev/null
 git tag "$tag"

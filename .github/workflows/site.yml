@@ -27,5 +27,5 @@ jobs:
         run: pnpm test
       - name: Build
         run: pnpm build
-      - name: Discord post for the next release
-        run: node scripts/announce.ts | jq .
+      - name: Discord posts
+        run: for entry in src/content/changelog/*.md; do node scripts/announce.ts "$entry" | jq -r .content; done
