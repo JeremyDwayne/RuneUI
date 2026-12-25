@@ -5,6 +5,7 @@ local rows = require("src/options/rows")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
 local textrows = require("src/options/textrows")
+local tilelook = require("src/options/tilelook")
 
 local framespage = {}
 
@@ -31,6 +32,8 @@ local function unit(ctx, name, label)
       end)
     end
     local colour, health = name .. "Colour", name .. "HealthColour"
+    local appearance = saved.appearance()
+    local side = math.min(appearance[name .. "Width"], appearance[name .. "Height"])
     return {
       layout = {
         hudRows.number("Width", name .. "Width", savedappearance.FRAME_WIDTH),
@@ -40,7 +43,7 @@ local function unit(ctx, name, label)
       style = {
         hudRows.healthColour("Lifepoints colour", colour, health, style.BAR_COLOURS, rgbOf(colour)),
         isPlayer and hudRows.colour("Prayer colour", "prayerColour", style.BAR_COLOURS, rgbOf("prayerColour")),
-        hudRows.pick("Border style", name .. "Border", style.FRAME_BORDERS),
+        tilelook.box(hudRows, name .. "Border", appearance.hudBorder, { side = side, game = true }),
         hudRows.tick("Reverse fill", name .. "Reversed"),
       },
       text = {

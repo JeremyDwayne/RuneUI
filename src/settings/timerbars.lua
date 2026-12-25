@@ -81,14 +81,14 @@ function timerbars.saving(record, defaults)
 end
 
 -- The background or border, by field, that a buff row's record, nil for none, gives its icons. Default reads as
--- src/settings/tileicon's, with a square border whatever Global settings picks, or as a debuff's border when debuff is
--- true.
+-- src/settings/tileicon's, with a black square border whatever Global settings picks, or as a debuff's border when
+-- debuff is true.
 function timerbars.tile(record, field, debuff)
   local value = record and record[field] or "default"
   if value ~= "default" then
     return value
   end
-  return debuff and field == "border" and tileborder.DEBUFF or tileicon.default(field, "square")
+  return debuff and field == "border" and tileborder.DEBUFF or tileicon.default(field, tileborder.HUD.square)
 end
 
 -- The rgb of a record's bar colour, Default reading as kind's, "buff" or "cooldown".

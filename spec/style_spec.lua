@@ -3,6 +3,7 @@ local colour = require("src/lib/colour")
 local party = require("src/track/party")
 local samples = require("spec/support/samples")
 local style = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
 
 local DEFAULTS = {
   font = "museo",
@@ -174,16 +175,23 @@ describe("style.look", function()
     end
   )
 
-  it("gives adrenaline, the cast bar and party cells the Style page's border, and other bars a square one", function()
+  it("gives what has no border of its own the HUD's, and the thin bars a square one", function()
     local function borders(changes, bars, tiers)
       local out = samples.look(changes, bars, tiers)
-      return { out.bars.resource.border, out.bars.castbar.border, out.bars.souls.border, out.party.duo.border }
+      local frames = { out.frames.player.border, out.frames.target.border, out.plates.target.border }
+      return {
+        frames,
+        { out.bars.resource.border, out.bars.castbar.border, out.party.duo.border },
+        out.bars.souls.border,
+      }
     end
-    assert.are.same({ "rounded", "rounded", "square", "rounded" }, borders({ hudBorder = "rounded" }))
-    assert.are.same({ "square", "square", "square", "square" }, borders({ hudBorder = "square" }))
-    local bars = { resource = { border = "square" }, souls = { border = "rounded" } }
-    local tiers = samples.withSelf(party.TIER_DEFAULTS, { border = "rounded" })
-    assert.are.same({ "square", "square", "rounded", "rounded" }, borders({ hudBorder = "square" }, bars, tiers))
+    local red, blue = tileborder.new(0xff0000, 3, false, true), tileborder.new(0x0000ff, 2, false)
+    local square = tileborder.HUD.square
+    assert.are.same({ { red, red, red }, { red, red, red }, square }, borders({ hudBorder = red }))
+    local bars = { resource = { border = blue }, souls = { border = blue } }
+    local tiers = samples.withSelf(party.TIER_DEFAULTS, { border = blue })
+    local own = { hudBorder = red, playerBorder = "game", targetPlateBorder = blue }
+    assert.are.same({ { "game", red, blue }, { blue, red, blue }, blue }, borders(own, bars, tiers))
   end)
 
   it("leaves Combat style to each channel on the cast bar, and takes the worn style's on any other bar", function()

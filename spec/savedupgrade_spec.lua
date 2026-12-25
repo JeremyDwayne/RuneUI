@@ -665,9 +665,13 @@ describe("savedupgrade", function()
       local look = settings.load(fakeStore(data)).appearance()
       return { look.hudBorder, look.playerBorder }
     end
-    assert.are.same({ "rounded", "hud" }, borders({}))
-    assert.are.same({ "square", "hud" }, borders({ upgraded = { version = 20 }, appearance = { border = "runeui" } }))
-    assert.are.same({ "square", "game" }, borders({ upgraded = { version = 20 }, appearance = { border = "game" } }))
+    local function earlier(border)
+      return borders({ upgraded = { version = 20 }, appearance = { border = border } })
+    end
+    local rounded, square = tileborder.HUD.rounded, tileborder.HUD.square
+    assert.are.same({ rounded, "hud" }, borders({}))
+    assert.are.same({ square, "hud" }, earlier("runeui"))
+    assert.are.same({ square, "game" }, earlier("game"))
   end)
 
   it("keeps how an earlier profile's debuffs draw, on the HUD, on the nameplate and in the game's bar", function()

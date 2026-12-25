@@ -176,13 +176,6 @@ function style.barRgb(field, saved, equippedStyle)
   return style.colourRgb(saved, default, style.STYLE_COLOURS[equippedStyle] or default)
 end
 
--- The shapes of the HUD's borders, what a part that can have its own picks from, and what a unit frame does.
-style.HUD_BORDERS = { { id = "rounded", label = "Rounded" }, { id = "square", label = "Square" } }
-style.OWN_BORDERS = { HUD, table.unpack(style.HUD_BORDERS) }
-style.FRAME_BORDERS = { table.unpack(style.OWN_BORDERS) }
-table.insert(style.FRAME_BORDERS, { id = "game", label = "Game frame" })
-table.insert(style.FRAME_BORDERS, { id = "none", label = "None" })
-
 -- The entry of list whose id is value, or nil.
 function style.find(list, value)
   for _, entry in ipairs(list) do
@@ -509,6 +502,7 @@ local function plateLooks(appearance)
   target.fonts = roleFonts(target.family, target.step)
   -- The lifepoints text, one of frames.PLATE_LIFEPOINTS.
   target.health = appearance.targetPlateHealth
+  target.border = ownOr(appearance.targetPlateBorder, appearance.hudBorder)
   -- Where the debuffs go, and how big their icons are.
   target.debuffs = {
     size = appearance.targetPlateIcon,
@@ -568,7 +562,7 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     -- Each unit frame's healthLook.
     health = { player = healthLook("player"), target = healthLook("target") },
     texture = appearance.texture,
-    -- The border every part follows, "rounded" or "square". A unit frame's can be "game" and "none" too.
+    -- The src/settings/tileborder that every part follows, and in frames each unit frame's, or "game" for the game's.
     hudBorder = appearance.hudBorder,
     frames = {
       player = {

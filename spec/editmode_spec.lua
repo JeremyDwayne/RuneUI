@@ -6,6 +6,7 @@ local layout = require("src/lib/layout")
 local options = require("src/options/options")
 local overlappanel = require("src/editmode/overlappanel")
 local rig = require("spec/support/optionsrig")
+local savedappearance = require("src/settings/savedappearance")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
 local savedlayout = require("src/settings/savedlayout")
 local settings = require("src/settings/settings")
@@ -90,7 +91,8 @@ end
 -- A damage meter on root with deps, as saved by default but on, with changes to its settings.
 local function meterOn(root, deps, changes)
   local meter = view.meter(root, deps)
-  local shown = { meter = true, meterRate = "dps", meterAbilities = true, meterWidth = 272, meterRows = 5 }
+  local shown = savedappearance.defaults()
+  shown.meter = true
   for key, value in pairs(changes or {}) do
     shown[key] = value
   end
@@ -421,7 +423,7 @@ describe("edit mode", function()
     fake.hook(spotAt("top", "left"), "ONMOUSEOVER")
     -- Not the outline round where it is now.
     local landing = fake.find(function(_, d)
-      return d.rects ~= nil and d.width == player.bounds.w and d.x ~= player.layer.x
+      return d.rects ~= nil and d.width == player.bounds.w and d.x ~= player.layer.x and d.parent == player.layer.parent
     end)
     local shown = { landing.x, landing.y }
     chooseSpot("top", "left")

@@ -7,6 +7,7 @@ local labels = require("src/settings/labels")
 local party = require("src/track/party")
 local styling = require("src/settings/style")
 local tagplaces = require("src/lib/tagplaces")
+local tileborder = require("src/settings/tileborder")
 local util = require("src/lib/util")
 
 local savedparty = {}
@@ -33,7 +34,7 @@ local SCHEMA = {
   grow = fields.option(grows.WAYS),
   colour = fields.colour(styling.BAR_COLOURS),
   healthColour = fields.healthColour(styling.BAR_COLOURS),
-  border = fields.option(styling.OWN_BORDERS),
+  border = tileborder.field("hud"),
   font = fields.option(styling.OWN_FONTS),
   edge = fields.option(styling.OWN_EDGES),
   textColour = fields.colour(styling.OWN_TEXT_COLOURS),

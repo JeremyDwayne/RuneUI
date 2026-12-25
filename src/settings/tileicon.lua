@@ -25,15 +25,15 @@ tileicon.TEXT_MAX = 12
 -- weapons and ammo show on it.
 tileicon.BACKGROUND = 0x8f8674
 -- The background or border, by field, of an icon with none of its own nor of its bar's or row's, while the HUD's
--- borders take shape, a src/settings/savedappearance hudBorder.
-function tileicon.default(field, shape)
-  return field == "border" and tileborder.HUD[shape] or tileicon.BACKGROUND
+-- border is hudBorder.
+function tileicon.default(field, hudBorder)
+  return field == "border" and hudBorder or tileicon.BACKGROUND
 end
 
 -- The background or border, by field, that record, a cooldown bar's or the ammo icon's settings, gives its icons.
-function tileicon.forRecord(record, field, shape)
+function tileicon.forRecord(record, field, hudBorder)
   local value = record[field]
-  return value == "default" and tileicon.default(field, shape) or value
+  return value == "default" and tileicon.default(field, hudBorder) or value
 end
 
 -- The labels a cooldown bar's tiles draw, in the order its page lists them.

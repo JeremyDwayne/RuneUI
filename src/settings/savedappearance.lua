@@ -10,6 +10,7 @@ local frames = require("src/track/frames")
 local labeldefs = require("src/lib/labeldefs")
 local labels = require("src/settings/labels")
 local styling = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
 local util = require("src/lib/util")
 
@@ -55,7 +56,7 @@ savedappearance.RECENT_COLOURS = 5
 savedappearance.FIELDS = {
   style = {
     texture = fields.option(styling.TEXTURES, "vertical"),
-    hudBorder = fields.option(styling.HUD_BORDERS, "rounded"),
+    hudBorder = tileborder.field(tileborder.HUD.rounded),
     font = fields.option(styling.FAMILIES, "museo"),
     textStep = fields.strict(TEXT_STEP, 0),
     edge = fields.option(styling.EDGES, "shadow"),
@@ -90,8 +91,8 @@ savedappearance.FIELDS = {
     -- What each unit frame takes in place of its colour while that changes with health.
     playerHealthColour = fields.healthColour(styling.BAR_COLOURS),
     targetHealthColour = fields.healthColour(styling.BAR_COLOURS),
-    playerBorder = fields.option(styling.FRAME_BORDERS, "hud"),
-    targetBorder = fields.option(styling.FRAME_BORDERS, "hud"),
+    playerBorder = tileborder.field("hud", true),
+    targetBorder = tileborder.field("hud", true),
     playerLifepoints = fields.option(frames.LIFEPOINTS, "short"),
     targetLifepoints = fields.option(frames.LIFEPOINTS, "short"),
     playerWidth = fields.strict(savedappearance.FRAME_WIDTH, 250),
@@ -132,6 +133,7 @@ savedappearance.FIELDS = {
     -- and how big. Six of the size they start at are as wide as the nameplate.
     hideTargetPanel = fields.bool(true),
     targetPlateHealth = fields.option(frames.PLATE_LIFEPOINTS, "percent"),
+    targetPlateBorder = tileborder.field("hud"),
     targetPlateSide = fields.option(savedappearance.PLATE_SIDES, "top"),
     targetPlateAlign = fields.option(labels.ALIGNS, "left"),
     targetPlatePer = fields.strict(savedappearance.PLATE_PER, 6),
@@ -149,10 +151,11 @@ savedappearance.FIELDS = {
     meterOutOfCombat = fields.option(autohide.MODES, "show"),
     meterOpacity = fields.strict(savedappearance.HUD_OPACITY, 50),
     -- Whether a drag moves it only in edit mode, its rate, per second or per minute, whether it lists the abilities
-    -- cast, and its size.
+    -- cast, its border and its size.
     meterLocked = fields.bool(true),
     meterRate = fields.option(styling.METER_RATES, "dpm"),
     meterAbilities = fields.bool(true),
+    meterBorder = tileborder.field(tileborder.METER),
     meterWidth = fields.strict(savedappearance.METER_WIDTH, 272),
     meterRows = fields.strict(savedappearance.METER_ROWS, 5),
   },

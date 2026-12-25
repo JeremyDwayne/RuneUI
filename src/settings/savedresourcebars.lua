@@ -6,6 +6,7 @@ local edits = require("src/settings/edits")
 local fields = require("src/settings/fields")
 local labels = require("src/settings/labels")
 local styling = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
 local util = require("src/lib/util")
 
 local savedresourcebars = {}
@@ -26,7 +27,7 @@ local SCHEMA = {
   changeColour = COLOUR,
   timerColour = COLOUR,
   cooldownColour = COLOUR,
-  border = fields.option(styling.OWN_BORDERS),
+  border = tileborder.field("hud"),
   texture = fields.option(styling.OWN_TEXTURES),
   font = fields.option(styling.OWN_FONTS),
   shape = fields.option(bardefs.SHAPES),

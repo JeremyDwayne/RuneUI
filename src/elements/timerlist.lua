@@ -12,6 +12,7 @@ local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
 local layout = require("src/lib/layout")
+local tileborder = require("src/settings/tileborder")
 local timerbars = require("src/settings/timerbars")
 local util = require("src/lib/util")
 local zoomicon = require("src/elements/zoomicon")
@@ -166,7 +167,7 @@ function timerlist.create(element, hover, debuffs)
 
   -- Entry i to fill in for show, reused between calls: { icon, name, text, stacks, rank }, name nil to show none, with
   -- art the src/settings/tileicon record its icon is drawn by, labels its own text as show takes it, rgb its own fill,
-  -- edge its own icon border, debuff whether that is a debuff's, mark, border and width a src/elements/highlight round
+  -- edge its own border, debuff whether that is a debuff's, mark, border and width a src/elements/highlight round
   -- the icon, and flash the colour it flashes in now or nil. left and full are seconds at the server tick, floor the
   -- least left can be before the next. cooling marks an ability on cooldown, which fills and counts down, and missing
   -- a Keep up buff that is not running.
@@ -205,8 +206,6 @@ function timerlist.create(element, hover, debuffs)
     local textX = thick and barX + PAD or barX
     local timeX = w - (thick and PAD or 0) - TIME_W
     local nameW = timeX - textX
-    -- The bars take the shape of their row's icon borders.
-    local shape = settings.border.rounded and "rounded" or "square"
     moving = 0
     count = n
     for i = 1, n do
@@ -221,10 +220,10 @@ function timerlist.create(element, hover, debuffs)
         end
       end
       local sx, sy = layout.at(g, i)
+      local art = e.art
+      local border = e.edge or art and art.border or settings.border
       if t.icon then
-        local art = e.art
-        local background = art and art.background or settings.background
-        icontile.place(s, sx, sy, h, background, e.edge or art and art.border or settings.border, e.debuff)
+        icontile.place(s, sx, sy, h, art and art.background or settings.background, border, e.debuff)
         set(s.icon, "hidden", e.icon == nil)
         set(s.clip, "hidden", e.icon == nil)
         if e.icon ~= nil then
@@ -241,14 +240,19 @@ function timerlist.create(element, hover, debuffs)
         flash.start(s, e.flash)
         flashing = true
       end
-      local edge = s.border.place(sx + barX, sy + trackY, w - barX, trackH, shape)
-      -- A black line beside an icon is that icon's.
-      local lead = edge == 1 and t.icon and thick and 0 or edge
+      -- The bar has its icon's border, but for the colour every debuff's icon starts with, which marks the icon alone.
+      local around = border == tileborder.DEBUFF and tileborder.HUD.square or border
+      -- Two square borders side by side share the line between them.
+      local lead = 0
+      if t.icon and thick and not around.rounded then
+        lead = select(2, boxborder.fit(around, w - barX, trackH))
+      end
+      local edge = s.border.place(sx + barX - lead, sy + trackY, w - barX + lead, trackH, around)
       set(s.fill, "rgb", e.rgb or settings.rgb)
-      pos(s.fill, sx + barX + lead, sy + trackY + edge)
+      pos(s.fill, sx + barX - lead + edge, sy + trackY + edge)
       s.fillH = trackH - 2 * edge
       s.inner, s.remaining, s.full, s.floor, s.cooling, s.missing =
-        w - barX - lead - edge, e.left, e.full, e.floor or 0, e.cooling, e.missing
+        w - barX + lead - 2 * edge, e.left, e.full, e.floor or 0, e.cooling, e.missing
       if s.remaining ~= nil and s.full ~= nil then
         moving = moving + 1
       end

@@ -6,6 +6,8 @@ local rows = require("src/options/rows")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
 local textrows = require("src/options/textrows")
+local tileborder = require("src/settings/tileborder")
+local tilelook = require("src/options/tilelook")
 
 local meterpage = {}
 
@@ -19,7 +21,10 @@ function meterpage.create(ctx)
         hudRows.number("Width", "meterWidth", savedappearance.METER_WIDTH),
         hudRows.number("Rows", "meterRows", savedappearance.METER_ROWS),
       },
-      style = { hudRows.tick("Ability breakdown", "meterAbilities") },
+      style = {
+        hudRows.tick("Ability breakdown", "meterAbilities"),
+        tilelook.box(hudRows, "meterBorder", nil, { start = tileborder.METER }),
+      },
       text = {
         text.tick("Name text", "meterName"),
         text.tick("Duration text", "meterTime"),

@@ -19,7 +19,7 @@ local set = draw.set
 -- The bar's width, the game panel's own, how much taller than its text it is, and the width of "100%" as a share of its
 -- text size in the widest HUD font.
 targetplate.W = 200
-local TEXT_ROOM = 9
+targetplate.TEXT_ROOM = 9
 local PERCENT_SHARE = 3.2
 -- The space between the bar and the icons.
 local ICON_GAP = 3
@@ -113,9 +113,9 @@ function targetplate.create(root, deps)
     own.fonts, own.family, own.step = text.fonts, text.family, text.step
     own.outline, own.shadow, own.labels = text.outline, text.shadow, hudparts.DEFAULT_LOOK.labels
     points = labels.points(own.labels.targetName, own, "body")
-    height = points + TEXT_ROOM
+    height = points + targetplate.TEXT_ROOM
     local percentW = math.ceil(points * PERCENT_SHARE)
-    own.frames = { target = { width = targetplate.W, height = height, value = percentW, border = "rounded" } }
+    own.frames = { target = { width = targetplate.W, height = height, value = percentW, border = text.border } }
     bar.setLook(own)
     icons.setLook(iconLook)
   end

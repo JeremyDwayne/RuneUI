@@ -7,6 +7,7 @@ local samples = require("spec/support/samples")
 local search = require("src/options/search")
 local sections = require("src/options/sections")
 local settingsearch = require("src/options/settingsearch")
+local tileborder = require("src/settings/tileborder")
 local util = require("src/lib/util")
 
 -- Runs check(row, value, path, at) for each setting of part and each of its others, putting it back after each. Those
@@ -317,7 +318,10 @@ describe("options pages", function()
     saved.setCooldownBarTimer("major", "show", "bars")
     assert.are.equal("Display mode", names("icon size", "major"))
     assert.are.equal("Display mode", names("position", "major"))
-    assert.are.equal("Height", names("border style", "globalbar"))
+    -- A bar too thin for rounded corners has none to set.
+    assert.are.equal("", names("corners", "globalbar"))
+    saved.setResourceBar("globalbar", "height", 8)
+    assert.are.equal("Border", names("corners", "globalbar"))
     assert.are.equal("Ability name", names("custom name", "major"))
     assert.are.equal("Show icon", names("background", "major"))
   end)
@@ -335,6 +339,48 @@ describe("options pages", function()
     assert.are.same({ 0xffffff, 4 }, { saved.buffIcon(101).border.colour, saved.buffIcon(101).border.width })
     border(101).set(border(101).choices[1].id)
     assert.are.equal(border().rgbOf("gold"), border(101).rgbOf(border(101).get()))
+  end)
+
+  it("gives every frame and bar one Border, with its size and corners behind it", function()
+    -- The Border of the part called id, with the size and the corners behind its gear.
+    local function border(id)
+      local row = listed(part(id).sections().style).Border
+      return row, table.unpack(util.flat(row.gear()))
+    end
+    -- The widest it can be set and whether it can be rounded, false for one that waits on another setting.
+    local function room(id)
+      local _, size, corners = border(id)
+      return { not size.idle and size.limits.max, not corners.idle }
+    end
+    local function offers(id)
+      local out = {}
+      for i = 1, 3 do
+        out[i] = border(id).choices[i].label
+      end
+      return out
+    end
+    assert.are.same({ "Inherit (Global)", "None", "Game frame" }, offers("player"))
+    assert.are.same({ "Inherit (Global)", "None", "White" }, offers("souls"))
+    assert.are.same({ "None", "Default", "White" }, offers("meter"))
+    local row, size, corners = border("player")
+    assert.are.same({ 8, true }, room("player"))
+    row.set("red")
+    size.set(5)
+    corners.set(false)
+    local function own()
+      return saved.appearance().playerBorder
+    end
+    assert.are.equal(tileborder.new(row.rgbOf("red"), 5, false), own())
+    row.set("none")
+    assert.are.equal(tileborder.new(row.rgbOf("red"), 0, false), own())
+    row.set("game")
+    assert.are.equal("game", own())
+    assert.are.same({ false, false }, room("player"))
+    row.set("hud")
+    assert.are.equal("hud", own())
+    -- A thin bar has room for a thin square line alone.
+    saved.setResourceBar("souls", "height", 5)
+    assert.are.same({ 1, false }, room("souls"))
   end)
 
   it("says a text's colour comes from Global settings only where it does", function()

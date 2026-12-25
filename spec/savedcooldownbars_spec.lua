@@ -267,7 +267,8 @@ describe("savedcooldownbars", function()
     local s = savedcooldownbars.load(store)
     local function tile(name)
       local bar = s.cooldownBar(name)
-      return { tileicon.forRecord(bar, "background", "square"), tileicon.forRecord(bar, "border", "square") }
+      local square = tileborder.HUD.square
+      return { tileicon.forRecord(bar, "background", square), tileicon.forRecord(bar, "border", square) }
     end
     assert.are.same({ tileicon.BACKGROUND, tileborder.HUD.square }, tile("major"))
     local border = tileborder.new(0x112233, 3, true)

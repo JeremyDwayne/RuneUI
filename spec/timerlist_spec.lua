@@ -73,19 +73,24 @@ describe("timerlist", function()
     assert.are.equal(0, fake.writes)
   end)
 
-  it("rounds its bars with the borders of its icons", function()
+  it("gives each bar its icon's border, a square one sharing the line between the two", function()
     local list = timerlist.create(host())
-    local rounded = settings({ height = 22, width = 200 })
-    local function bars()
-      return fake.find(function(c, d)
-        return d.rects ~= nil and d.width == 178 and fake.shown(c)
+    local own = settings({ height = 22, width = 200 })
+    -- The first bar's border as { x, width, the colour of its outer line }, and where its fill starts.
+    local function first(border)
+      own.border = border
+      list.update(entries(), 3, own)
+      local line = fake.find(function(c, d)
+        return d.rects ~= nil and d.width > 100 and fake.shown(c)
       end)
+      local fill = fake.find(function(c, d)
+        return d.rgb == own.rgb and fake.shown(c)
+      end)
+      return { line.x, line.width, line.rects[1].rgba >> 8 }, fill.x
     end
-    list.update(entries(), 3, rounded)
-    assert.is_nil(bars())
-    rounded.border = tileborder.HUD.rounded
-    list.update(entries(), 3, rounded)
-    assert.is_not_nil(bars())
+    assert.are.same({ { 21, 179, 0x000000 }, 22 }, { first(tileborder.HUD.square) })
+    assert.are.same({ { 19, 181, 0xff0000 }, 22 }, { first(tileborder.new(0xff0000, 3, false)) })
+    assert.are.same({ { 22, 178, 0x000000 }, 26 }, { first(tileborder.new(0xff0000, 3, false, true)) })
   end)
 
   it("backs a bar's icon with the icon's own background, else the bar's, else the default", function()
@@ -217,7 +222,7 @@ describe("timerlist", function()
     end))
     -- The thin bar is 5 pixels under the text, its fill inset by one.
     assert.is_not_nil(fake.find(function(_, d)
-      return d.rgb == draw.COLOURS.border and d.x == 0 and d.y == 15 and d.width == 250 and d.height == 5
+      return d.rects ~= nil and d.x == 0 and d.y == 15 and d.width == 250 and d.height == 5
     end))
     assert.is_not_nil(fake.find(function(_, d)
       return d.rgb == 0x2a5fa8 and d.x == 1 and d.y == 16 and d.width == 173 and d.height == 3

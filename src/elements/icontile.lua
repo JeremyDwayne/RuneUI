@@ -77,15 +77,11 @@ local function paintFrame(tile, border, width, out, lined)
   end
   draw.size(frame, side, side)
   frame:Clear()
-  if border.rounded and width > 0 then
-    boxborder.paint(frame, 0, 0, side, side, draw.rgba(border.colour), width - 1)
-  elseif width > 0 then
-    local line = lined and 1 or 0
-    if lined then
-      highlight.frame(frame, 0, 0, side, side, line, draw.opaque(COLOURS.border))
-    end
-    highlight.frame(frame, line, line, side - 2 * line, side - 2 * line, width - line, draw.rgba(border.colour))
+  local line = lined and width > 0 and 1 or 0
+  if line > 0 then
+    highlight.frame(frame, 0, 0, side, side, line, draw.opaque(COLOURS.border))
   end
+  boxborder.paint(frame, line, line, side - 2 * line, side - 2 * line, border, width - line)
 end
 
 -- Shows tile at x, y in its layer, size pixels square, on background, a src/lib/colour or nil for the default, in

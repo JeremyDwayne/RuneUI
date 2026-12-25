@@ -1,5 +1,6 @@
 local fakeStore = require("spec/support/fake_store")
 local savedappearance = require("src/settings/savedappearance")
+local tileborder = require("src/settings/tileborder")
 
 describe("savedappearance", function()
   it("clamps marker percents to 0 through 100", function()
@@ -58,6 +59,7 @@ describe("savedappearance", function()
       nameplates = true,
       enemyNames = true,
       targetPlate = true,
+      targetPlateBorder = "hud",
       targetPlateHealth = "percent",
       targetPlateSide = "top",
       targetPlateAlign = "left",
@@ -75,6 +77,7 @@ describe("savedappearance", function()
       meterLocked = true,
       meterRate = "dpm",
       meterAbilities = true,
+      meterBorder = tileborder.METER,
       meterWidth = 272,
       runColour = "default",
       runBorder = "light",
@@ -106,7 +109,7 @@ describe("savedappearance", function()
       targetColour = "default",
       playerHealthColour = false,
       targetHealthColour = false,
-      hudBorder = "rounded",
+      hudBorder = tileborder.HUD.rounded,
       playerBorder = "hud",
       targetBorder = "hud",
       playerLifepoints = "short",
@@ -161,7 +164,8 @@ describe("savedappearance", function()
       playerColour = 0x123456,
       targetColour = "style",
       playerBorder = "game",
-      targetBorder = "none",
+      targetBorder = tileborder.new(0x3a8dde, 3, false, true),
+      meterBorder = tileborder.new(0xffffff, 0, false),
       playerLifepoints = "percent",
       targetLifepoints = "percentFirst",
       playerWidth = 4000,
@@ -232,6 +236,15 @@ describe("savedappearance", function()
       a.playerWidth,
       a.targetHeight,
     })
+  end)
+
+  it("reads a border saved as a word as the border it drew", function()
+    local saved = { hudBorder = "square", playerBorder = "rounded", targetBorder = "none" }
+    local a = savedappearance.load(fakeStore({ appearance = saved })).appearance()
+    assert.are.same(
+      { tileborder.HUD.square, tileborder.HUD.rounded, 0 },
+      { a.hudBorder, a.playerBorder, a.targetBorder.width }
+    )
   end)
 
   it("saves the action bar fade settings and reads a bad opacity or flag as its default", function()

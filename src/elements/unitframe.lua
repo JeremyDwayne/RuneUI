@@ -7,6 +7,7 @@ local fillbar = require("src/ui/fillbar")
 local hudparts = require("src/elements/hudparts")
 local labels = require("src/settings/labels")
 local style = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
 local set = draw.set
 local pos = draw.pos
 local rect = draw.rect
@@ -76,9 +77,9 @@ local LABEL_PAD = 6
 local NO_MODEL = {}
 
 -- A unit frame for kind, "player" or "target": a health bar with the name and value on it, the player's over a prayer
--- bar with a label of its own. What a look's frames holds for kind says its size, its border, a src/elements/boxborder,
--- the game's window border or none, and whether its bars empty from the left. Its value is the value label's least
--- width, VALUE_WIDTH when nil.
+-- bar with a label of its own. What a look's frames holds for kind says its size, its border, a src/settings/tileborder
+-- or "game" for the game's window border, and whether its bars empty from the left. Its value is the value label's
+-- least width, VALUE_WIDTH when nil.
 local function unitFrame(root, kind)
   local hasPrayer = kind == "player"
   local layer = draw.new(ui.Layer, root)
@@ -122,6 +123,8 @@ local function unitFrame(root, kind)
     parts[3] = prayerPart
   end
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
+  -- How far in from the frame's sides its bars are.
+  local edge = 1
   local frame = { layer = layer, bounds = bounds }
   -- The look shown.
   local shown = nil
@@ -144,8 +147,9 @@ local function unitFrame(root, kind)
     return moved
   end
 
-  local function resize(w, h, prayerHeight, shape)
-    local edge = border.place(0, 0, w, h, shape)
+  local function resize(w, h, prayerHeight, own)
+    -- The game's border is drawn over a black line.
+    edge = border.place(0, 0, w, h, own == "game" and tileborder.HUD.square or own)
     local inner, room = w - 2 * edge, h - 2 * edge
     -- A line parts the two bars.
     prayerBar.h = hasPrayer and math.min(prayerHeight, math.max(room - 1 - MIN_HEALTH, (room - 1) // 3)) or 0
@@ -190,7 +194,8 @@ local function unitFrame(root, kind)
         local w = labels.width(part.text or "", text.points)
         local right = part.centre and part.centre + w / 2 or part.right
         local left = part.left or right - w
-        local from, to = (left - 1) / (bounds.w - 2), (right - 1) / (bounds.w - 2)
+        local inner = bounds.w - 2 * edge
+        local from, to = (left - edge) / inner, (right - edge) / inner
         if shown.frames[kind].reversed then
           from, to = 1 - to, 1 - from
         end
@@ -304,7 +309,6 @@ local function unitFrame(root, kind)
       prayer.setTexture(look.texture)
       prayer.setReversed(size.reversed == true)
     end
-    border.show(size.border ~= "none")
     draw.hideAll(game.parts, size.border ~= "game")
     placeLabels()
     -- The text size may have changed with the look, and with it what fits.

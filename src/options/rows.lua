@@ -45,8 +45,9 @@ function rows.when(on, shown, list)
   return list
 end
 
--- Makers of rows over saved settings that get(field) reads and set(field, value, unsaved) saves. Each takes a label, a
--- field, what its kind takes and more, any other keys of the row, whose own get and set come before the field's.
+-- Makers of rows over saved settings that get(field) reads and set(field, value, unsaved) saves, with those two. Each
+-- takes a label, a field, what its kind takes and more, any other keys of the row, whose own get and set come before
+-- the field's.
 function rows.over(get, set)
   local function reads(field)
     return {
@@ -66,7 +67,7 @@ function rows.over(get, set)
     end
     return made
   end
-  local over = {}
+  local over = { get = get, set = set }
 
   function over.tick(label, field, more)
     return row("tick", label, field, more)

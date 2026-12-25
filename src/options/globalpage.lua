@@ -6,6 +6,7 @@ local globalpreview = require("src/options/globalpreview")
 local rows = require("src/options/rows")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
 local tilelook = require("src/options/tilelook")
 
 local globalpage = {}
@@ -71,7 +72,7 @@ function globalpage.create(ctx)
       },
       style = {
         hudRows.pick("Bar texture", "texture", style.TEXTURES),
-        hudRows.pick("Border style", "hudBorder", style.HUD_BORDERS),
+        tilelook.box(hudRows, "hudBorder", nil, { start = tileborder.HUD.rounded }),
         { kind = "swatches", label = "Combat style colours", gear = styleColours },
       },
       glows = {

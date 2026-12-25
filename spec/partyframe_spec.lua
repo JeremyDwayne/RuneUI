@@ -62,6 +62,23 @@ local function within(element, d)
   return d.parent ~= nil and d.parent.parent == element.layer
 end
 
+-- The marks shown in element's cells, and the cells' borders by place, "x,y". Both are painted on canvases, a mark's
+-- one a pixel inside its cell's black border.
+local function marksOf(element)
+  local marks, edges = {}, {}
+  for _, c in ipairs(fake.created) do
+    if within(element, c) and fake.shown(c) and c.rects ~= nil then
+      edges[c.x .. "," .. c.y] = c
+    end
+  end
+  for at, c in pairs(edges) do
+    if edges[(c.x - 1) .. "," .. (c.y - 1)] ~= nil then
+      marks[#marks + 1], edges[at] = c, nil
+    end
+  end
+  return marks, edges
+end
+
 describe("partyframe", function()
   before_each(fake.reset)
 
@@ -106,12 +123,9 @@ describe("partyframe", function()
       element.setLook(samples.look({ texture = "flat" }, nil, partyTiers({ healthColour = value })))
       draws(element, tracker, reads(PARTY, { Oakhelm = 0, Brunt = 1000 }))
       local out = {}
-      fake.find(function(c, d)
-        if within(element, d) and fake.shown(c) and d.rects ~= nil then
-          out[#out + 1] = d.rects[1].rgba
-        end
-        return false
-      end)
+      for i, mark in ipairs(marksOf(element)) do
+        out[i] = mark.rects[1].rgba
+      end
       table.sort(out)
       return out
     end
@@ -414,19 +428,11 @@ describe("partyframe", function()
   it("draws a low cell's border and a dead cell's dashes inside the black edge every cell keeps", function()
     local element, tracker = grid()
     draws(element, tracker, reads(PARTY, { Brunt = 0, Oakhelm = 100 }))
-    local edges, marks = {}, {}
-    fake.find(function(c, d)
-      if within(element, d) and fake.shown(c) and d.fill and d.rgb == draw.COLOURS.border and c.height > 13 then
-        edges[c.x .. "," .. c.y] = c
-      elseif within(element, d) and fake.shown(c) and d.rects ~= nil then
-        marks[#marks + 1] = c
-      end
-      return false
-    end)
+    local marks, edges = marksOf(element)
     assert.are.equal(2, #marks)
     for _, mark in ipairs(marks) do
       local edge = edges[(mark.x - 1) .. "," .. (mark.y - 1)]
-      assert.is_not_nil(edge)
+      assert.are.equal(draw.opaque(draw.COLOURS.border), edge.rects[1].rgba)
       assert.are.same({ edge.width - 2, edge.height - 2 }, { mark.width, mark.height })
     end
   end)

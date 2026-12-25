@@ -2,12 +2,12 @@
 -- each a src/settings/bardefs bar.
 local bardefs = require("src/settings/bardefs")
 local barspreview = require("src/options/barspreview")
-local boxborder = require("src/elements/boxborder")
 local rows = require("src/options/rows")
 local savedappearance = require("src/settings/savedappearance")
 local showrules = require("src/track/showrules")
 local style = require("src/settings/style")
 local textrows = require("src/options/textrows")
+local tilelook = require("src/options/tilelook")
 
 local barspage = {}
 
@@ -121,10 +121,7 @@ local function bar(ctx, name)
           marks.number("Ultimate marker", "ultimate", savedappearance.MARKER),
         },
         (fill or cast) and own.pick("Bar texture", "texture", style.OWN_TEXTURES),
-        -- Every border is square round a bar too thin for a rounded one.
-        rows.when("Height", record().height >= boxborder.MIN, {
-          own.pick("Border style", "border", style.OWN_BORDERS),
-        }),
+        tilelook.box(own, "border", appearance.hudBorder, { side = record().height }),
       },
       text = texts(),
       visibility = {

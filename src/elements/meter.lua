@@ -5,12 +5,14 @@
 -- when its precise values setting is off.
 local meter = {}
 
+local boxborder = require("src/elements/boxborder")
 local draw = require("src/ui/draw")
 local fights = require("src/track/fights")
 local hudparts = require("src/elements/hudparts")
 local meterhandles = require("src/elements/meterhandles")
 local meterrows = require("src/elements/meterrows")
 local savedappearance = require("src/settings/savedappearance")
+local tileborder = require("src/settings/tileborder")
 local set = draw.set
 local pos = draw.pos
 local size = draw.size
@@ -37,7 +39,8 @@ local TOTAL_W = 100
 -- The fights button beside the time.
 local BUTTON_W = 24
 local BUTTON_H = 20
-local EDGE = 0x5c6570
+-- The line over the abilities.
+local LINE = tileborder.METER.colour
 local TRACK = 0x2a3238
 -- The edge of the fights button.
 local TILE_EDGE = 0x8a94a0
@@ -123,9 +126,10 @@ function meter.create(root, deps)
   deps = deps or {}
   local panelArea = meterhandles.area(root)
   local layer = draw.new(ui.Layer, root)
-  local edge = draw.rect(layer, EDGE, 0, 0, 0, 0)
+  local border = boxborder.create(layer)
   local fill = draw.rect(layer, draw.COLOURS.hudPanel, 1, 1, 0, 0)
-  local line = draw.rect(layer, EDGE, PAD, TOTALS_END + 3, 0, 1)
+  border.cover()
+  local line = draw.rect(layer, LINE, PAD, TOTALS_END + 3, 0, 1)
   local warnings = draw.new(ui.Canvas, layer)
   local render
   local rows = meterrows.create(layer, function()
@@ -243,8 +247,9 @@ function meter.create(root, deps)
     local abilities = listed and fight and model.abilities or NO_ABILITIES
     local moved = hudparts.setBounds(element, 0, 0, w, h)
     size(layer, w, h)
-    size(edge, w, h)
-    size(fill, w - 2, h - 2)
+    local edge = border.place(0, 0, w, h, settings.meterBorder)
+    pos(fill, edge, edge)
+    size(fill, w - 2 * edge, h - 2 * edge)
     set(line, "hidden", not listed)
     size(line, inner, 1)
     handles.fit(w, h)

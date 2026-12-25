@@ -7,6 +7,7 @@ local savedparty = require("src/settings/savedparty")
 local style = require("src/settings/style")
 local tagplaces = require("src/lib/tagplaces")
 local textrows = require("src/options/textrows")
+local tilelook = require("src/options/tilelook")
 
 local partypage = {}
 
@@ -91,7 +92,7 @@ local function frames(ctx, tier)
       },
       style = {
         own.healthColour("Lifepoints colour", "colour", "healthColour", style.BAR_COLOURS, rgbOf),
-        own.pick("Border style", "border", style.OWN_BORDERS),
+        tilelook.box(own, "border", saved.appearance().hudBorder, { side = math.min(settings().w, settings().h) }),
       },
       text = {
         own.pick("Font", "font", style.OWN_FONTS),

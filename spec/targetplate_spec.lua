@@ -241,6 +241,23 @@ describe("targetplate", function()
     assert.is_false(fake.shown(flash))
   end)
 
+  it("has the border Global settings has until it has its own", function()
+    local plate, client = create()
+    -- The colour of the line its fill starts after, and how far in that is.
+    local function border(field, value)
+      client.saved.setAppearance(field, value)
+      plate.setLook(style.look(client.saved.appearance()))
+      plate.update(target())
+      plate.follow()
+      local canvas = fake.find(function(c, d)
+        return d.rects ~= nil and d.width == targetplate.W and fake.shown(c)
+      end)
+      return canvas.rects[#canvas.rects].rgba >> 8
+    end
+    assert.are.equal(0x3a8dde, border("hudBorder", tileborder.new(0x3a8dde, 2, false)))
+    assert.are.equal(0xffffff, border("targetPlateBorder", tileborder.new(0xffffff, 4, false, true)))
+  end)
+
   it("writes nothing on a steady tick and frame", function()
     local plate, client = create()
     local models = { { sprite = 30098, text = "12", left = 12, fill = 1 } }

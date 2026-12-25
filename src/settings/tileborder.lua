@@ -1,7 +1,7 @@
--- The border round an icon: { colour, width, outside, rounded }, a src/lib/colour number, how many pixels wide it is,
--- whether it goes round the icon or inside it, where the icon shrinks to make room, and whether it has a dark line
--- outside its own and cut corners. Two borders alike are the same table, so == compares them, and none is ever changed.
--- Pure.
+-- The border of an icon, a frame, a bar or the damage meter: { colour, width, outside, rounded }, a src/lib/colour
+-- number, how many pixels wide it is, whether it goes round an icon or inside it, where what it holds shrinks to make
+-- room, and whether it has a dark line outside its own and cut corners. Two borders alike are the same table, so ==
+-- compares them, and none is ever changed. Pure.
 local fields = require("src/settings/fields")
 local util = require("src/lib/util")
 
@@ -23,16 +23,24 @@ function tileborder.new(colour, w, outside, rounded)
   return border
 end
 
--- What an icon has until the player picks another, by the shape the HUD's borders take.
+-- What the HUD's borders are in each shape until the player picks another colour or width.
 tileborder.HUD = {
   rounded = tileborder.new(0xa6a6a6, 1, false, true),
   square = tileborder.new(0x000000, 1, false, false),
 }
 -- What a debuff's icon has until the player picks another. A debuff's border always has the dark line outside it.
 tileborder.DEBUFF = tileborder.new(0xff8a1f, 1, false, false)
+-- What the damage meter has until the player picks another.
+tileborder.METER = tileborder.new(0x5c6570, 1, false, false)
+-- A border saved before one had a colour and a width, by the word it was saved as.
+local WORDS = {
+  rounded = tileborder.HUD.rounded,
+  square = tileborder.HUD.square,
+  none = tileborder.new(0x000000, 0, false, false),
+}
 
--- How wide border draws round an icon size pixels square, with the dark line of a rounded one, or of any for a debuff.
--- No border takes more than a quarter of its icon.
+-- How wide border draws in a box whose shorter side is size pixels, with the dark line of a rounded one, or of any for
+-- a debuff. No border takes more than a quarter of its box.
 function tileborder.drawn(border, size, debuff)
   local line = (border.rounded or debuff) and border.width > 0 and 1 or 0
   return math.min(border.width + line, size // 4)
@@ -46,23 +54,26 @@ function tileborder.shaped(border, rounded)
   return tileborder.new(colour, border.width, border.outside, rounded)
 end
 
--- A border from a stored or chosen value, or nil for one that is not a border. One saved before borders had a width is
--- its colour alone.
+-- A border from a stored or chosen value, or nil for one that is not a border. An icon's saved before borders had a
+-- width is its colour alone.
 function tileborder.check(value)
   if fields.rgb(value) then
     return tileborder.new(value, 1, false)
+  elseif WORDS[value] ~= nil then
+    return WORDS[value]
   end
   value = util.tableOr(value)
   local colour, w = fields.rgb(value.colour), width(value.width)
   return colour and w and tileborder.new(colour, w, value.outside == true, value.rounded == true) or nil
 end
 
--- A field that holds a border or follow, the id of what the icon takes in place of its own.
-function tileborder.field(follow)
+-- A field that holds a border and starts as default: a border, or the id of what the part takes in place of its own.
+-- game says that it can also hold "game", for the game's own frame.
+function tileborder.field(default, game)
   return {
-    default = follow,
+    default = default,
     check = function(value)
-      return value == follow and value or tileborder.check(value)
+      return (value == default or game and value == "game") and value or tileborder.check(value)
     end,
   }
 end

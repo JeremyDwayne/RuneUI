@@ -168,12 +168,12 @@ local function fitTags(p, layer, tags, font)
   end
 end
 
--- Fits the parts of the cell at p to its box, in a border of shape, with its labels' resolved styles name and number,
--- and notes where they sit: the name in the top half and the number in the bottom half, or in a cell of one line the
--- name alone, and the leader's icon at the right of the last line.
-local function fit(p, name, number, shape)
+-- Fits the parts of the cell at p to its box, in border, with its labels' resolved styles name and number, and notes
+-- where they sit: the name in the top half and the number in the bottom half, or in a cell of one line the name alone,
+-- and the leader's icon at the right of the last line.
+local function fit(p, name, number, border)
   local x, y, w, h = p.x, p.y, p.w, p.h
-  local inset = p.border.place(x, y, w, h, shape)
+  local inset = p.border.place(x, y, w, h, border)
   p.innerW, p.innerH = w - 2 * inset, h - 2 * inset
   for _, part in ipairs({ p.track, p.mark }) do
     pos(part, x + inset, y + inset)

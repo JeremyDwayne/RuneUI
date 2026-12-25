@@ -4,9 +4,11 @@ local mouse = require("spec/support/mouse")
 local samples = require("spec/support/samples")
 local draw = require("src/ui/draw")
 local grab = require("src/ui/grab")
+local savedappearance = require("src/settings/savedappearance")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
 local view = require("src/elements/view")
 
 local readyTiles = samples.readyTiles
@@ -162,14 +164,8 @@ end
 
 -- The damage meter's settings as saved by default, turned on, with changes.
 local function meterSettings(changes)
-  local shown = {
-    meter = true,
-    meterLocked = true,
-    meterRate = "dps",
-    meterAbilities = true,
-    meterWidth = 272,
-    meterRows = 5,
-  }
+  local shown = savedappearance.defaults()
+  shown.meter, shown.meterRate = true, "dps"
   for key, value in pairs(changes or {}) do
     shown[key] = value
   end
@@ -231,6 +227,20 @@ describe("view.meter", function()
     meter.update(meterSettings({ meter = false }), fightModel(), true)
     assert.is_false(fake.shown(meter.layer))
     assert.is_false(meter.inUse)
+  end)
+
+  it("draws the border it is given round its panel, and none with no width", function()
+    local meter = placedMeter()
+    local function drawn(border)
+      meter.update(meterSettings({ meterBorder = border }), fightModel(9), true)
+      local line = fake.find(function(_, d)
+        return d.parent == meter.layer and d.rects ~= nil and d.rects[1].w == 272
+      end)
+      return line and { line.x, line.y, line.rects[1].h, line.rects[1].rgba >> 8 } or "none"
+    end
+    assert.are.same({ 0, 0, 1, tileborder.METER.colour }, drawn())
+    assert.are.same({ 0, 0, 4, 0xffffff }, drawn(tileborder.new(0xffffff, 4, false)))
+    assert.are.equal("none", drawn(tileborder.new(0xffffff, 0, false)))
   end)
 
   it("hides while it is put away and stays in use", function()

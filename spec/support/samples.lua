@@ -11,6 +11,7 @@ local presets = require("src/data/presets")
 local savedappearance = require("src/settings/savedappearance")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
 local style = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
 local view = require("src/elements/view")
 
 local samples = {}
@@ -141,7 +142,7 @@ function samples.appearance()
   for k, v in pairs(savedappearance.defaults()) do
     out[k] = v
   end
-  out.hudBorder = "square"
+  out.hudBorder = tileborder.HUD.square
   return out
 end
 

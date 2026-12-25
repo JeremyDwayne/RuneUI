@@ -6,6 +6,8 @@ local platespreview = require("src/options/platespreview")
 local rows = require("src/options/rows")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
+local targetplate = require("src/hud/targetplate")
+local tilelook = require("src/options/tilelook")
 
 local platespage = {}
 
@@ -89,13 +91,15 @@ local function target(ctx)
     end,
     preview = platespreview.create,
     sections = function()
-      local docked = ctx.targetDocked()
+      local docked, appearance = ctx.targetDocked(), saved.appearance()
+      local side = appearance.targetPlateTextSize + targetplate.TEXT_ROOM
       return {
         layout = {
           debuffPosition(ctx),
           hudRows.number("Debuffs per row", "targetPlatePer", savedappearance.PLATE_PER),
           hudRows.number("Debuff icon size", "targetPlateIcon", savedappearance.BUFF_ICON),
         },
+        style = { tilelook.box(hudRows, "targetPlateBorder", appearance.hudBorder, { side = side }) },
         text = {
           textRows(ctx, "target"),
           hudRows.pick("Lifepoints text", "targetPlateHealth", frames.PLATE_LIFEPOINTS),
@@ -103,7 +107,7 @@ local function target(ctx)
         visibility = {
           hudRows.tick("Hide game target panel", "hideTargetPanel"),
           -- The panel's padlock hides with it while there is no nameplate to put over the target.
-          saved.appearance().targetPlate
+          appearance.targetPlate
             and {
               { kind = "note", label = "Game target panel", text = docked and "Docked" or "Undocked" },
               { kind = "help", label = docked and UNDOCK or DOCK },

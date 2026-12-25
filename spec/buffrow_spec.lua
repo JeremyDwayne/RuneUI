@@ -12,10 +12,10 @@ local view = require("src/elements/view")
 local buffRow = samples.buffRow
 local incite = samples.incite
 
--- The shown canvas an outline round one of row's icons is painted on, or nil.
+-- The shown canvas an outline round one of row's icons is painted on, or nil. That of a timer bar's border is wider.
 local function outlineOf(row)
   return fake.find(function(_, d)
-    return d.parent == row.layer and d.rects ~= nil and d.height > 2
+    return d.parent == row.layer and d.rects ~= nil and d.height > 2 and d.width == d.height
   end)
 end
 
