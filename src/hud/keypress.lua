@@ -6,7 +6,8 @@ local keypress = {}
 -- key let go stops showing, so a quick tap is seen.
 keypress.DELAY = 0.04
 keypress.SHOWN = 0.2
--- Seconds after a press in which a change to typedLength means the key was typed.
+-- Seconds after a press in which a change to typedLength means the key was typed. While the player is likely typing, a
+-- press waits as long before it shows.
 local TYPING = 0.1
 
 -- The label of each key a keybind can use, by GameKey.
@@ -59,6 +60,8 @@ function keypress.tracker(typedLength)
   local keysDown = {}
   local age = 0
   local length = typedLength()
+  -- Whether the next press is likely typed too, as after one that was and after Enter, which opens the chat line.
+  local typing = false
   -- Seconds left to watch typedLength after the last press.
   local watching = 0
   local tracker = {}
@@ -69,6 +72,7 @@ function keypress.tracker(typedLength)
     end
     watching = TYPING
     keysDown[gameKey] = true
+    typing = typing or gameKey == GameKey.ENTER
     local name = NAMES[gameKey]
     if name == nil then
       return
@@ -99,20 +103,21 @@ function keypress.tracker(typedLength)
       watching = watching - seconds
       local now = typedLength()
       if now ~= length then
-        length, label = now, nil
+        length, label, typing = now, nil, true
       end
     end
     if label == nil then
       return
     end
     age = age + seconds
+    typing = typing and age < TYPING
     if not held and age >= keypress.SHOWN then
       label = nil
     end
   end
 
   function tracker.shown()
-    return age >= keypress.DELAY and label or nil
+    return not typing and age >= keypress.DELAY and label or nil
   end
 
   return tracker

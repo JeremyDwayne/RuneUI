@@ -515,6 +515,7 @@ _G.GameKey = {
   L = 58,
   SHIFT = 81,
   CONTROL = 82,
+  ENTER = 84,
   ALT = 86,
   LEFT = 96,
   RIGHT = 97,
