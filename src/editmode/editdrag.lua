@@ -9,10 +9,10 @@ local editdrag = {}
 
 local set = draw.set
 
--- Pixels within which a drag snaps to another element, and the spacing of the grid it falls back to.
+-- Pixels within which a drag snaps to another element, and the spacing in the HUD's units of the grid it falls back to.
 local SNAP_RANGE = 6
 editdrag.GRID = 16
--- UI units a press may wander on each axis and still count as a click.
+-- Pixels a press may wander on each axis and still count as a click.
 local CLICK_SLOP = 3
 -- How far a press or key repeat of each nudge key moves the locked element: left, down, up and right.
 local NUDGES = {
@@ -33,8 +33,8 @@ function editdrag.create(edit, typed)
   local shift, ctrl = false, false
 
   -- A guide line across the window on each axis a move snapped.
-  local guideX = draw.rect(edit.root, draw.COLOURS.accent, 0, 0, 1, 0)
-  local guideY = draw.rect(edit.root, draw.COLOURS.accent, 0, 0, 0, 1)
+  local guideX = draw.rect(edit.hud, draw.COLOURS.accent, 0, 0, 0, 0)
+  local guideY = draw.rect(edit.hud, draw.COLOURS.accent, 0, 0, 0, 0)
 
   -- Shows the guides at x and y from the window's bottom center, hiding each that is nil.
   local function showGuides(x, y)
@@ -42,11 +42,11 @@ function editdrag.create(edit, typed)
     set(guideY, "hidden", y == nil)
     if x ~= nil then
       draw.place(guideX, x, -edit.h, 0.5, 1)
-      draw.size(guideX, 1, edit.h)
+      draw.size(guideX, edit.px(1), edit.h)
     end
     if y ~= nil then
       draw.place(guideY, -edit.w // 2, y, 0.5, 1)
-      draw.size(guideY, edit.w, 1)
+      draw.size(guideY, edit.w, edit.px(1))
     end
   end
   showGuides(nil, nil)
@@ -83,18 +83,18 @@ function editdrag.create(edit, typed)
     }
   end
 
-  -- Places the moved element with its chain for a cursor dx, dy from the press, in whole UI units, snapping unless
+  -- Places the moved element with its chain for a cursor dx, dy from the press, in whole units, snapping unless
   -- snapping is off or Shift is held.
   local function moveBy(dx, dy)
     move.dx, move.dy = dx, dy
-    move.strayed = move.strayed or math.abs(dx) > CLICK_SLOP or math.abs(dy) > CLICK_SLOP
+    move.strayed = move.strayed or math.max(math.abs(dx), math.abs(dy)) > edit.px(CLICK_SLOP)
     local from = move.from
     local x, y = math.floor(from.x + dx + 0.5), math.floor(from.y + dy + 0.5)
     local lineX, lineY = nil, nil
     if saved.snap() and not shift then
       local b = move.bounds[move.name]
       local box = { x = x + b.x, y = y + b.y, w = b.w, h = b.h }
-      local snapped = layout.snap(box, move.targets, SNAP_RANGE, editdrag.GRID)
+      local snapped = layout.snap(box, move.targets, edit.px(SNAP_RANGE), editdrag.GRID)
       x, y = snapped.x - b.x, snapped.y - b.y
       lineX, lineY = snapped.guideX, snapped.guideY
     end
@@ -228,8 +228,6 @@ function editdrag.create(edit, typed)
 
   function drag.destroy()
     grab.cancel()
-    guideX:Destroy()
-    guideY:Destroy()
     Event.KeyDown.Unsubscribe("runeuiEditModeKeys")
     Event.KeyUp.Unsubscribe("runeuiEditModeKeys")
     Event.WindowFocusChanged.Unsubscribe("runeuiEditModeKeys")

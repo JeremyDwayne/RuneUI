@@ -13,6 +13,11 @@ function popups.create(edit)
   local open = {}
   local self = {}
 
+  -- popup's size in the HUD's units, which everything here but where it is put is in.
+  local function sizeOf(popup)
+    return edit.px(popup.w), edit.px(popup.h)
+  end
+
   local function find(popup)
     for i, entry in ipairs(open) do
       if entry.popup == popup then
@@ -27,10 +32,11 @@ function popups.create(edit)
     local own = edit.overlays.box(entry.name)
     local fixed = {}
     local bar = edittoolbar.BOX
-    fixed[1] = { x = bar.x, y = bar.y - edit.h, w = bar.w, h = bar.h }
+    fixed[1] = { x = edit.px(bar.x), y = edit.px(bar.y) - edit.h, w = edit.px(bar.w), h = edit.px(bar.h) }
     for _, other in ipairs(open) do
       if other ~= entry then
-        fixed[#fixed + 1] = { x = other.x, y = other.y, w = other.popup.w, h = other.popup.h }
+        local w, h = sizeOf(other.popup)
+        fixed[#fixed + 1] = { x = other.x, y = other.y, w = w, h = h }
       end
     end
     local every = { own, table.unpack(fixed) }
@@ -49,7 +55,7 @@ function popups.create(edit)
 
   -- Puts entry's popup as near to at, a point from the window's bottom center, as it goes.
   local function place(entry, at)
-    local w, h = entry.popup.w, entry.popup.h
+    local w, h = sizeOf(entry.popup)
     local area = { x = -edit.w // 2, y = -edit.h, w = edit.w, h = edit.h }
     local x, y = nil, nil
     for _, avoid in ipairs(avoids(entry)) do
@@ -58,7 +64,7 @@ function popups.create(edit)
       end
     end
     entry.x, entry.y, entry.w, entry.h = x or area.x, y or area.y, w, h
-    draw.place(entry.popup.layer, entry.x, entry.y, 0.5, 1)
+    draw.place(entry.popup.layer, edit.pixels(entry.x), edit.pixels(entry.y), 0.5, 1)
   end
 
   -- Puts popup, which works on the part called name, beside the cursor, or leaves it where it is when it is open
@@ -75,7 +81,7 @@ function popups.create(edit)
     local own = edit.overlays.box(name)
     local at = { x = own.x + own.w // 2, y = own.y + own.h // 2 }
     if mx ~= nil then
-      at.x, at.y = mx - edit.w // 2, my - edit.h
+      at.x, at.y = edit.px(mx) - edit.w // 2, edit.px(my) - edit.h
     end
     place(entry, at)
     open[#open + 1] = entry
@@ -84,7 +90,7 @@ function popups.create(edit)
   -- Whether entry's popup covers its part or reaches past the window, or covers anything else in having grown since the
   -- last call.
   local function misplaced(entry)
-    local x, y, w, h = entry.x, entry.y, entry.popup.w, entry.popup.h
+    local x, y, w, h = entry.x, entry.y, sizeOf(entry.popup)
     if x < -edit.w // 2 or y < -edit.h or x + w > edit.w // 2 or y + h > 0 then
       return true
     end
@@ -102,7 +108,8 @@ function popups.create(edit)
   function self.settle()
     for _, entry in ipairs(open) do
       if misplaced(entry) then
-        place(entry, { x = entry.x + entry.popup.w // 2, y = entry.y + entry.popup.h // 2 })
+        local w, h = sizeOf(entry.popup)
+        place(entry, { x = entry.x + w // 2, y = entry.y + h // 2 })
       end
     end
   end

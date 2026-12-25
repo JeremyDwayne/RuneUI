@@ -28,9 +28,9 @@ end
 local MEASURE = { ends = 16, w = 48, h = 18, least = 4, inset = 80 }
 local measureText = nil
 
--- Draws on canvas the gap between r and t, rects anchored to one another on side: a line across it with an end on
--- each, and its size in pixels. Hides it for a gap too small to hold one.
-local function measure(canvas, r, t, side, gap)
+-- Draws on canvas the gap between r and t, rects in pixels anchored to one another on side: a line across it with an
+-- end on each, and saved, its size at 100%. Hides it for a gap too small to hold one.
+local function measure(canvas, r, t, side, gap, saved)
   local m = MEASURE
   set(canvas, "hidden", gap < m.least)
   if gap < m.least then
@@ -55,7 +55,7 @@ local function measure(canvas, r, t, side, gap)
     paint.rect(canvas, x + gap - 2, 0, 2, m.ends, WHITE)
     paint.rect(canvas, x, m.ends // 2 - 1, gap, 2, WHITE)
     paint.rect(canvas, (w - m.w) // 2, m.ends + 2, m.w, m.h, BLACK)
-    paint.text(canvas, (w - m.w) // 2, m.ends + 2, m.w, m.h, gap .. " px", measureText)
+    paint.text(canvas, (w - m.w) // 2, m.ends + 2, m.w, m.h, saved .. " px", measureText)
     return
   end
   local h = math.max(gap, m.h)
@@ -67,7 +67,7 @@ local function measure(canvas, r, t, side, gap)
   paint.rect(canvas, 0, y + gap - 2, m.ends, 2, WHITE)
   paint.rect(canvas, m.ends // 2 - 1, y, 2, gap, WHITE)
   paint.rect(canvas, m.ends + 2, (h - m.h) // 2, m.w, m.h, BLACK)
-  paint.text(canvas, m.ends + 2, (h - m.h) // 2, m.w, m.h, gap .. " px", measureText)
+  paint.text(canvas, m.ends + 2, (h - m.h) // 2, m.w, m.h, saved .. " px", measureText)
 end
 
 -- edit is what src/editmode/editmode shares with its parts. Returns the pick: name is the element choosing its target,
@@ -77,10 +77,17 @@ function anchorpick.create(edit)
   local saved = edit.saved
   local pick = { name = nil, hover = nil, target = nil, editing = nil }
   -- Dashed outlines over the picking element, and where the hovered spot would put it, and the open anchor's measure.
-  local outline = draw.new(ui.Canvas, edit.root)
-  local landing = draw.new(ui.Canvas, edit.root)
-  local gauge = draw.new(ui.Canvas, edit.root)
+  local outline = draw.new(ui.Canvas, edit.hud)
+  local landing = draw.new(ui.Canvas, edit.hud)
+  local gauge = draw.new(ui.Canvas, edit.hud)
+  draw.scale(gauge, 1)
   draw.hideAll({ outline, landing, gauge }, true)
+
+  -- r, a rect of the HUD's, in pixels.
+  local function inPixels(r)
+    local x, y = edit.pixels(r.x), edit.pixels(r.y)
+    return { x = x, y = y, w = edit.pixels(r.x + r.w) - x, h = edit.pixels(r.y + r.h) - y }
+  end
 
   -- The element the popup is open for, or picks for.
   local function subject()
@@ -154,7 +161,8 @@ function anchorpick.create(edit)
     end
     edit.menu.show(edit.label(name), edit.label(anchor.target), anchor)
     local r = layout.rect(edit.resolved[name], layout.placedPart(edit.elements[name].bounds))
-    measure(gauge, r, edit.against[name] or edit.rectOf(anchor.target), anchor.side, anchor.gap)
+    local target = edit.against[name] or edit.rectOf(anchor.target)
+    measure(gauge, inPixels(r), inPixels(target), anchor.side, edit.pixels(anchor.gap), anchor.gap)
   end
 
   -- Has name pick another element to anchor to.
@@ -288,12 +296,6 @@ function anchorpick.create(edit)
       pick.cancel()
     end
     set(gauge, "hidden", true)
-  end
-
-  function pick.destroy()
-    for _, canvas in ipairs({ outline, landing, gauge }) do
-      canvas:Destroy()
-    end
   end
 
   return pick
