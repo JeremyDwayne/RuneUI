@@ -21,6 +21,7 @@ function globalbar.create(root)
   for i = 1, TICKS do
     borders[i] = boxborder.create(layer)
     fills[i] = rect(layer, draw.COLOURS.border, 0, 0, 0, 0)
+    borders[i].cover()
     inner[i] = 0
   end
   -- Seconds left at the last server tick and the length of the global cooldown shown, or nil.

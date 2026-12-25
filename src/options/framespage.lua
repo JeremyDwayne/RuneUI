@@ -1,118 +1,85 @@
--- The options window's Player and target page: a preview of the two frames over two tabs, Settings, with whether each
--- shows, its colour and size, the prayer bar and what both share, and Labels, with the table of their labels.
-local form = require("src/ui/form")
+-- The Unit frames page: a tab for the player's frame and one for the target's.
 local frames = require("src/track/frames")
-local labeltable = require("src/options/labeltable")
-local previewstrip = require("src/options/previewstrip")
+local framespreview = require("src/options/framespreview")
+local rows = require("src/options/rows")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
-local tabs = require("src/ui/tabs")
+local textrows = require("src/options/textrows")
+local tilelook = require("src/options/tilelook")
 
 local framespage = {}
 
-local STRIP_H = 148
-local MARGIN = 14
-local TABS_Y = STRIP_H + 10
-local TAB_W = 140
-local TABS = { { id = "settings", label = "Settings" }, { id = "labels", label = "Labels" } }
-local ROWS_Y = TABS_Y + 36
-local ROW_H = 34
--- The space between the preview's frames.
-local GAP = 30
+-- A frame's part. name, "player" or "target", starts the names of its fields.
+local function unit(ctx, name, label)
+  local saved, hudRows = ctx.saved, ctx.hudRows
+  local isPlayer = name == "player"
 
--- Where the preview's frames start in a strip w wide: in the middle, under the backdrop's buttons when they reach them.
-local function previewAt(w, appearance)
-  local across = appearance.playerWidth + GAP + appearance.targetWidth
-  local x = (w - across) // 2
-  local top = x < previewstrip.PICK_W and previewstrip.PICK_H or 0
-  return x, top + (STRIP_H - top - math.max(appearance.playerHeight, appearance.targetHeight)) // 2
+  local function rgbOf(field)
+    return function(value)
+      return style.barRgb(field, value, ctx.style())
+    end
+  end
+
+  local function sections()
+    local texts = textrows.element(ctx, { playerPrayer = "small" })
+    -- The row of a text that has formats. choices lists them, and the appearance setting called field keeps the one
+    -- picked.
+    local function format(title, id, field, choices)
+      return texts.pick(title, id, choices, function()
+        return saved.appearance()[field]
+      end, function(value)
+        ctx.saves("setAppearance")(field, value)
+      end)
+    end
+    local colour, health = name .. "Colour", name .. "HealthColour"
+    local appearance = saved.appearance()
+    local side = math.min(appearance[name .. "Width"], appearance[name .. "Height"])
+    return {
+      layout = {
+        hudRows.number("Width", name .. "Width", savedappearance.FRAME_WIDTH),
+        hudRows.number("Height", name .. "Height", savedappearance.FRAME_HEIGHT),
+        isPlayer and hudRows.number("Prayer bar height", "prayerHeight", savedappearance.PRAYER_HEIGHT),
+      },
+      style = {
+        hudRows.healthColour("Lifepoints colour", colour, health, style.BAR_COLOURS, rgbOf(colour)),
+        isPlayer and hudRows.colour("Prayer colour", "prayerColour", style.BAR_COLOURS, rgbOf("prayerColour")),
+        tilelook.box(hudRows, name .. "Border", appearance.hudBorder, { side = side, game = true }),
+        hudRows.tick("Reverse fill", name .. "Reversed"),
+      },
+      text = {
+        texts.tick("Name text", name .. "Name"),
+        format("Lifepoints text", name .. "Value", name .. "Lifepoints", frames.LIFEPOINTS),
+        isPlayer and format("Prayer text", "playerPrayer", "prayerText", frames.PRAYER),
+      },
+      visibility = { rows.onGlobal(ctx, "Out of combat") },
+    }
+  end
+
+  return {
+    id = name,
+    label = label,
+    group = "unit frames",
+    element = name,
+    enable = ctx.switch("Enable frame", name .. "Frame"),
+    fades = true,
+    waits = function(state)
+      return not isPlayer and not state.hasTarget and "no target" or nil
+    end,
+    preview = framespreview.create,
+    sections = sections,
+  }
 end
 
--- A src/options/pageset page. deps: { saved = src/settings/settings, view = src/elements/view, tracker =
--- src/track/cooldowns tracker, refresh() redrawing the HUD }. state keeps the tab chosen.
-function framespage.create(page, width, height, deps, state)
-  return previewstrip.page(page, width, height, STRIP_H, deps, function(b)
-    local saved, popup, field = deps.saved, b.popup, b.field
-    local showFrames = previewstrip.frames(b.layer, deps.view)
-
-    -- A bar's colour, which healthField, when given, lets change with health.
-    local function colour(label, name, healthField)
-      return field("colour", label, name, {
-        choices = style.BAR_COLOURS,
-        rgbOf = function(value)
-          return style.barRgb(name, value, deps.tracker.style())
-        end,
-        health = healthField and field(nil, nil, healthField),
-      })
-    end
-    -- Whether what each frame's lifepoints text shows can have a percent beside the lifepoints. A target's most is not
-    -- always known, and its percent stands in.
-    local BESIDE = { player = { short = true }, target = { short = true, full = true, max = true } }
-
-    -- The rows every frame has. frame starts the names of its fields, "player" or "target".
-    local function frameRows(frame)
-      return {
-        field("check", "Show", frame .. "Frame"),
-        colour("Colour", frame .. "Colour", frame .. "HealthColour"),
-        field("stepper", "Width", frame .. "Width", { limits = savedappearance.FRAME_WIDTH }),
-        field("stepper", "Height", frame .. "Height", { limits = savedappearance.FRAME_HEIGHT }),
-        field("check", "Drain left to right", frame .. "Reversed"),
-        field("check", "Percent first", frame .. "PercentFirst", {
-          faded = function()
-            return not BESIDE[frame][saved.appearance().lifepoints]
-          end,
-        }),
-      }
-    end
-
-    local BUILD = {}
-
-    function BUILD.settings(layer)
-      local box = { x = MARGIN, y = ROWS_Y, w = width - 2 * MARGIN, rowH = ROW_H }
-      return form.columns(layer, box, popup, {
-        { kind = "heading", label = "Player frame" },
-        frameRows("player"),
-        colour("Prayer colour", "prayerColour"),
-        field("stepper", "Prayer bar height", "prayerHeight", { limits = savedappearance.PRAYER_HEIGHT }),
-        field("dropdown", "Prayer text", "prayerText", { choices = frames.PRAYER }),
-      }, {
-        { kind = "heading", label = "Target frame" },
-        frameRows("target"),
-        { kind = "heading", label = "Both frames" },
-        field("dropdown", "Frame border", "border", { choices = style.FRAME_BORDERS }),
-        field("dropdown", "Lifepoints text", "lifepoints", { choices = frames.LIFEPOINTS }),
-      }).show
-    end
-
-    function BUILD.labels(layer)
-      return labeltable.element(layer, MARGIN, ROWS_Y, width - 2 * MARGIN, savedappearance.LABEL_GROUPS.frames, {
-        popup = popup,
-        saved = saved,
-        changed = b.changed,
-        roles = { playerPrayer = "small" },
-      })
-    end
-
-    local showTab = tabs.create(
-      page,
-      { x = MARGIN, y = TABS_Y, w = TAB_W },
-      width,
-      height,
-      TABS,
-      state,
-      BUILD,
-      function()
-        popup.close()
-        b.redraw()
-      end
-    )
-
-    return function(look, appearance)
-      local x, y = previewAt(width, appearance)
-      showFrames(look, appearance, x, y, GAP)
-      showTab()
-    end
-  end)
+function framespage.create(ctx)
+  return {
+    id = "frames",
+    label = "Unit frames",
+    switch = ctx.switch("Unit frames", "unitFrames"),
+    tabs = {
+      { id = "player", label = "Player", parts = { unit(ctx, "player", "Player") } },
+      { id = "target", label = "Target", parts = { unit(ctx, "target", "Target") } },
+    },
+  }
 end
 
 return framespage

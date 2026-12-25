@@ -1,40 +1,31 @@
--- Pure rules for the options window's cooldown editor: where a dragged tile lands.
+-- Where an icon dragged along a bar in the options window lands. Pure.
 local util = require("src/lib/util")
 
 local editor = {}
 
--- Dropping within this fraction of a tile's width either side of its centre swaps instead of inserting.
+-- Dropping within this share of an icon's width either side of its centre swaps the two instead of inserting.
 local SWAP_ZONE = 0.1
 
--- row: { count, step, size, offset } in the row's own pixels; x: cursor x in the same space.
--- Returns { kind = "swap", index } over a tile's middle, else { kind = "insert", index } before that slot.
-function editor.dropTarget(row, x)
-  local index = 1
-  for i = 1, row.count do
-    local centre = row.offset + (i - 1) * row.step + row.size / 2
-    if math.abs(x - centre) <= row.size * SWAP_ZONE then
-      return { kind = "swap", index = i }
+-- boxes holds the box of each icon in order, { x, y, w, h }, in lines from the top that each start at the left, and x,
+-- y is the cursor. In the line under y, or the last one below them all, returns { kind = "swap", index } over an icon's
+-- middle, else { kind = "insert", index } before the icon at index.
+function editor.dropTarget(boxes, x, y)
+  local index, line = 1, nil
+  for i, box in ipairs(boxes) do
+    if line == nil and (y < box.y + box.h or box.y == boxes[#boxes].y) then
+      index, line = i, box.y
     end
-    if x > centre then
-      index = i + 1
+    if box.y == line then
+      local centre = box.x + box.w / 2
+      if math.abs(x - centre) <= box.w * SWAP_ZONE then
+        return { kind = "swap", index = i }
+      elseif x > centre then
+        index = i + 1
+      end
     end
   end
   return { kind = "insert", index = index }
 end
-
--- grid: { count, step, size, perRow } in the grid's own pixels, filling rows of perRow from the top-left;
--- x, y: the cursor in the same space. Returns dropTarget's result for the row under y, with the index
--- counted across rows.
-function editor.gridDropTarget(grid, x, y)
-  local rows = math.max(1, math.ceil(grid.count / grid.perRow))
-  local row = util.whole(clamp(y // grid.step, 0, rows - 1))
-  local first = row * grid.perRow
-  local inRow = util.whole(clamp(grid.count - first, 0, grid.perRow))
-  local target = editor.dropTarget({ count = inRow, step = grid.step, size = grid.size, offset = 0 }, x)
-  return { kind = target.kind, index = first + target.index }
-end
-
-local indexOf = util.indexOf
 
 -- The settings edit for dropping key, which list holds, on target: { op = "swap", other } or
 -- { op = "move", index }, or nil for no change. The index is for src/settings/settings move, which takes the key out
@@ -48,7 +39,7 @@ function editor.dropAction(list, key, target)
     return { op = "swap", other = other }
   end
   local index = target.index
-  local from = indexOf(list, key)
+  local from = util.indexOf(list, key)
   if from ~= nil and from < index then
     index = index - 1
   end

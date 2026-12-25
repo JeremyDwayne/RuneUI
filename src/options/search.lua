@@ -1,13 +1,14 @@
--- Finds buffs, debuffs, abilities and items by name for the src/options/aurasearch popup: the sources that list a
--- query's matches, and the rows a source lists. A row is one of src/data/catalog, src/track/abilitybook or
--- src/options/itemindex. A query also finds what a nickname, or a g before an ability's name, stands for. Each call
--- takes a row's kind, "buff", "debuff", "target" or "ability", or nil for every kind. Pure.
+-- Finds abilities, buffs, debuffs, items, pictures, windows and settings by name, for src/options/finder. A row is {
+-- name, source, key or sprite }: source is the group that lists it, and key or sprite what picking it picks. Its cause,
+-- subtitle and info, when it has them, are searched too. A query also finds what a nickname, or a g before an ability's
+-- name, stands for. Pure.
 local util = require("src/lib/util")
 
 local search = {}
 
--- The Buffs page's sources before the bosses, in column order after All: the groups of effects on you, then the
--- styles of those you inflict.
+-- The group that lists every row.
+search.ALL = "All"
+-- The groups of buffs and debuffs, before the bosses.
 search.GROUPS = {
   "General",
   "Prayers",
@@ -22,7 +23,7 @@ search.GROUPS = {
   "Items",
 }
 -- The short names players use, each with the name it stands for.
-search.NICKNAMES = {
+local NICKNAMES = {
   ags = "armadyl godsword",
   bgs = "bandos godsword",
   bolg = "bow of the last guardian",
@@ -35,42 +36,28 @@ search.NICKNAMES = {
   zgs = "zamorak godsword",
 }
 -- Fewest characters a query needs before rows marked findOnly, such as every wearable item, match.
-local FIND_ONLY = 3
+search.FIND_ONLY = 3
 
--- Whether text, which can be nil, holds query, a lowercase string.
-local function holds(text, query)
-  return text ~= nil and text:lower():find(query, 1, true) ~= nil
-end
-
--- Whether row's effect, source, cause, subtitle or own line holds query, or query is "". A findOnly row needs
--- FIND_ONLY characters.
-local function matches(row, query)
-  if row.findOnly and #query < FIND_ONLY then
-    return false
-  end
-  return query == ""
-    or holds(row.name, query)
-    or holds(row.source, query)
-    or holds(row.cause, query)
-    or holds(row.subtitle, query)
-    or holds(row.info, query)
-end
-
--- What else query, in lower case, stands for: a nickname's full name, or for g and a word, the greater ability,
--- such as gconc for Greater Concentrated Blast. nil for neither.
-local function alias(query)
+-- The name query, in lower case, stands for: a nickname's, or for g and a word the greater ability's, such as gconc for
+-- Greater Concentrated Blast. Any other query stands for itself.
+function search.meaning(query)
   local greater = #query >= 4 and query:sub(1, 1) == "g" and query:sub(1, 7) ~= "greater"
-  return search.NICKNAMES[query] or greater and "greater " .. query:sub(2) or nil
+  return NICKNAMES[query] or greater and "greater " .. query:sub(2) or query
 end
 
--- Whether row matches query or what it stands for, also given.
-local function found(row, query, also)
-  return matches(row, query) or also ~= nil and matches(row, also)
-end
-
--- Whether a list of kind, or of every kind for nil, holds row.
-local function ofKind(row, kind)
-  return kind == nil or row.kind == kind
+-- Whether each of parts, in lower case, is somewhere in what row says.
+local function says(row, parts)
+  local said = {}
+  for _, field in ipairs({ "name", "source", "cause", "subtitle", "info" }) do
+    said[#said + 1] = row[field]
+  end
+  local all = table.concat(said, "\n"):lower()
+  for _, part in ipairs(parts) do
+    if all:find(part, 1, true) == nil then
+      return false
+    end
+  end
+  return true
 end
 
 -- What a list shows once: an ability or an icon under one name, since picking any row of an icon picks the icon.
@@ -78,92 +65,87 @@ local function identity(row)
   return (row.key or row.sprite) .. ":" .. row.name:lower()
 end
 
--- The catalog with each seen sprite it lacks for kind added to General, or to Any style for a debuff you
--- inflict, as name(sprite) names it with its line, leaving out a sprite with no name.
-function search.withSeen(catalog, kind, seen, name)
-  local listed = {}
-  for _, row in ipairs(catalog) do
-    if row.kind == kind then
-      listed[row.sprite] = true
+-- The rows that say each word of query, or the name it stands for, ignoring case. Each is there once for every source
+-- it has: those whose name starts with the query first, then by name.
+function search.find(rows, query)
+  query = query:lower()
+  local words, meaning, found, ids, starts = {}, { search.meaning(query) }, {}, {}, {}
+  for word in query:gmatch("%S+") do
+    words[#words + 1] = word
+  end
+  for _, row in ipairs(rows) do
+    local id = row.name .. "\n" .. identity(row) .. "\n" .. row.source
+    local long = not row.findOnly or #query >= search.FIND_ONLY
+    if long and starts[id] == nil and (says(row, words) or says(row, meaning)) then
+      found[#found + 1] = row
+      ids[row], starts[id] = id, row.name:lower():sub(1, #query) == query
     end
   end
-  local rows = { table.unpack(catalog) }
-  local source = kind == "target" and "Any style" or "General"
-  for _, sprite in ipairs(seen) do
-    local named, info = name(sprite)
-    if not listed[sprite] and named ~= nil and named ~= "" then
-      listed[sprite] = true
-      rows[#rows + 1] = { sprite = sprite, name = named, info = info, source = source, kind = kind }
+  table.sort(found, function(a, b)
+    a, b = ids[a], ids[b]
+    if starts[a] ~= starts[b] then
+      return starts[a]
+    end
+    return a < b
+  end)
+  return found
+end
+
+-- The rows of found, as search.find gives them, that group lists, each once.
+function search.inGroup(found, group)
+  local rows, listed = {}, {}
+  for _, row in ipairs(found) do
+    local id = identity(row)
+    if (group == search.ALL or group == row.source) and not listed[id] then
+      listed[id] = true
+      rows[#rows + 1] = row
     end
   end
   return rows
 end
 
--- { name, count } for All, then each source with a row of kind matching query, ignoring case, in column order:
--- those order lists, then the rest by name.
-function search.sources(rows, kind, query, order)
-  query = query:lower()
-  local also = alias(query)
-  local counts = {}
-  local all = 0
-  local listed = {}
-  for _, row in ipairs(rows) do
-    local id = identity(row)
-    if ofKind(row, kind) and found(row, query, also) then
-      local inSource = row.source .. "\n" .. id
-      if not listed[inSource] then
-        listed[inSource] = true
-        counts[row.source] = (counts[row.source] or 0) + 1
-      end
-      if not listed[id] then
-        listed[id] = true
-        all = all + 1
-      end
+-- The groups that list any of found, as { name, count }: All, then those of order, then the rest by name.
+function search.groups(found, order)
+  local names, listed = {}, {}
+  for _, row in ipairs(found) do
+    if not listed[row.source] then
+      listed[row.source] = true
+      names[#names + 1] = row.source
     end
   end
-  local out = {}
-  for source, count in pairs(counts) do
-    out[#out + 1] = { name = source, count = count }
-  end
-  table.sort(out, function(a, b)
-    local ra = util.indexOf(order, a.name) or #order + 1
-    local rb = util.indexOf(order, b.name) or #order + 1
-    if ra ~= rb then
-      return ra < rb
+  table.sort(names, function(a, b)
+    local first, second = util.indexOf(order, a) or #order + 1, util.indexOf(order, b) or #order + 1
+    if first ~= second then
+      return first < second
     end
-    return a.name < b.name
+    return a < b
   end)
-  table.insert(out, 1, { name = "All", count = all })
-  return out
+  table.insert(names, 1, search.ALL)
+  local groups = {}
+  for i, name in ipairs(names) do
+    groups[i] = { name = name, count = #search.inGroup(found, name) }
+  end
+  return groups
 end
 
--- The rows of kind that source lists and that match query, ignoring case, sorted by name, each a copy with
--- tracked set to isTracked(row). "All" lists every source.
-function search.rows(rows, kind, source, query, isTracked)
-  query = query:lower()
-  local also = alias(query)
-  local out = {}
-  local listed = {}
-  for _, row in ipairs(rows) do
-    local id = identity(row)
-    local shown = not listed[id] and (source == "All" or row.source == source)
-    if ofKind(row, kind) and shown and found(row, query, also) then
-      listed[id] = true
-      local copy = {}
-      for field, value in pairs(row) do
-        copy[field] = value
-      end
-      copy.tracked = isTracked(row) == true
-      out[#out + 1] = copy
+-- The rows of kind in catalog, with one for each sprite of seen they lack, under General, or Any style for a debuff you
+-- inflict. info(sprite) names it with its line, and one with no name is left out.
+function search.withSeen(catalog, kind, seen, info)
+  local rows, listed = {}, {}
+  for _, row in ipairs(catalog) do
+    if row.kind == kind then
+      listed[row.sprite] = true
+      rows[#rows + 1] = row
     end
   end
-  table.sort(out, function(a, b)
-    if a.name ~= b.name then
-      return a.name < b.name
+  local source = kind == "target" and "Any style" or "General"
+  for _, sprite in ipairs(seen) do
+    local about = info(sprite)
+    if not listed[sprite] and about.name ~= nil and about.name ~= "" then
+      rows[#rows + 1] = { sprite = sprite, name = about.name, info = about.info, source = source, kind = kind }
     end
-    return identity(a) < identity(b)
-  end)
-  return out
+  end
+  return rows
 end
 
 return search

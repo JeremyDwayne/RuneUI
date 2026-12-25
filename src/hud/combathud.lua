@@ -3,15 +3,13 @@
 -- a var they show changes, and count down between server ticks. While the guided setup shows its sample fight, the
 -- client is read as ever and src/track/samplefight, which stands still, is drawn in place of what it says.
 local adapter = require("src/game/adapter")
-local ammo = require("src/track/ammo")
+local ammouse = require("src/hud/ammouse")
 local bartips = require("src/hud/bartips")
 local channel = require("src/track/channel")
 local cooldownbars = require("src/hud/cooldownbars")
 local frames = require("src/track/frames")
 local resourcebars = require("src/hud/resourcebars")
 local samplefight = require("src/track/samplefight")
-local savedammo = require("src/settings/savedammo")
-local showrules = require("src/track/showrules")
 local view = require("src/elements/view")
 
 local combathud = {}
@@ -31,7 +29,7 @@ local NO_RESOURCES = { byAbility = {} }
 
 -- hud is the layer cooldown bars are added on. deps: { saved = src/settings/settings, on and wants = the
 -- src/data/modules tables main.lua refills, elements = the HUD's elements by name, tooltip = src/ui/tooltip,
--- abilities = src/hud/abilities, buffs = a src/track/auras tracker, effects = a src/track/targeteffects tracker,
+-- abilities = src/hud/abilities, buffs = a src/track/bufftimes tracker, effects = a src/track/targeteffects tracker,
 -- plate = src/hud/targetplate, state = main.lua's { hasTarget, sample }, whose hasTarget this sets, rules() = what
 -- src/track/showrules checks against, adopt(element) readying one made after load, look() = the src/settings/style
 -- look }.
@@ -42,24 +40,32 @@ function combathud.create(hud, deps)
   local bars = cooldownbars.create({
     elements = elements,
     saved = saved,
+    on = on,
     tracker = tracker,
     book = deps.abilities.book,
     create = function()
       -- The icon is looked up on each call, as a profile switch replaces it.
-      return deps.adopt(view.cooldownGroup(hud, deps.tooltip, function(model)
+      return deps.adopt(view.cooldownBar(hud, deps.tooltip, function(model)
         return adapter.abilityInfo(tracker.structOf(model.acting or model.key, model.icon))
       end, function(key)
         return saved.tileIcon(key)
       end))
     end,
   })
-  local resources = resourcebars.create({ elements = elements, saved = saved })
+  local resources = resourcebars.create({ elements = elements, saved = saved, on = on })
+  local ammo = ammouse.create({
+    elements = elements,
+    saved = saved,
+    on = on,
+    tracker = tracker,
+    buffs = buffs,
+    holdsAmmo = bars.holdsAmmo,
+    state = state,
+  })
   -- Logic ticks since the last server tick, and the action bar slots and stacks read on it.
   local logicTicks = 0
   local slots = {}
   local stacks = nil
-  -- The src/track/ammo model last read, which the Ammo in use tile shows.
-  local ammoInUse = nil
   -- The debuffs on the target from the last redraw, and whether they are sure to be its own.
   local onTarget = NONE
   local settled = false
@@ -77,50 +83,18 @@ function combathud.create(hud, deps)
   effects.seed(adapter.playerVar)
   -- A varbit's change arrives under its base var's name.
   frames.watch(adapter.varbit)
-  -- The vars that change the ammo or spell in use with no change of worn items: the quiver's active slot, the last
-  -- spell cast and the spell selected.
-  local ammoVars = { QUIVER_ACTIVE_AMMO = true, COMBATV2_LAST_MAGIC_SPELL = true }
-  local selected = adapter.varbit("AUTOCAST_SPELL")
-  if selected ~= nil then
-    ammoVars[selected.base] = true
-  end
 
   local tips = bartips.create({
     elements = elements,
     tooltip = deps.tooltip,
     model = function(name)
       if name == "ammoIcon" or name == "ammoText" then
-        return ammoInUse
+        return ammo.model
       end
       return drawn[name] or drawn.bars[name]
     end,
     look = deps.look,
   })
-
-  -- Whether an ammo's stacks bar is on, which reads the game's buff and debuff bars whatever ammo is in use.
-  local function ammoBarOn()
-    return on.resourceBars and (saved.bars().ammoStacks.on or saved.bars().wenStacks.on)
-  end
-
-  -- Whether the ammo icon or the ammo text is on, or a cooldown bar holds the Ammo in use tile.
-  local function ammoShown()
-    local shown = saved.ammo()
-    return shown.icon.on or shown.text.on or on.cooldownBars and bars.holdsAmmo(tracker.style(), adapter.hands())
-  end
-
-  -- The src/track/ammo model of the ammo or spell in use for the worn weapon's style, or nil with none or while
-  -- nothing shows it, which then reads nothing.
-  local function readAmmo()
-    if not (ammoShown() or ammoBarOn()) then
-      return nil
-    end
-    local style = tracker.style()
-    if state.sample then
-      return (style == "ranged" or style == "magic") and ammo.sample(style) or nil
-    end
-    local reads = style == "ranged" and adapter.ammo() or style == "magic" and adapter.spell() or nil
-    return ammo.model(reads, buffs.buff, buffs.debuff)
-  end
 
   -- Draws the sample fight's channel, or the player's own, on the cast bar.
   local function showCast()
@@ -132,27 +106,31 @@ function combathud.create(hud, deps)
     elements.castbar.update(drawn.castbar)
   end
 
-  local s = { stackAway = resources.away, hidden = bars.hidden }
+  -- readsBuffs is whether something here shows what the game's buff and debuff bars hold.
+  local s = { hidden = bars.hidden, readsBuffs = ammo.shown }
 
-  -- What the player still needs for the ability with key, as src/track/unlocks says it, or nil once it is unlocked or
-  -- while an action bar holds it. The action bars are read only while the cooldown bars are on.
-  function s.missing(key)
-    return not tracker.onBar(key, slots) and deps.abilities.unlocks.missing(key) or nil
+  -- Whether the resource bar called name had nothing to show at the last redraw, as the cast bar has between casts.
+  function s.barAway(name)
+    if name == "castbar" then
+      return drawn.castbar == nil
+    end
+    return resources.away(name)
   end
 
-  -- The src/track/auras model of the debuff sprite on the target, or nil, which a cooldown icon and a buff group
-  -- show.
+  -- What the player still needs for the ability with key, as src/track/unlocks says it, or nil once it is unlocked or
+  -- while an action bar holds it. The action bars are read only while a cooldown bar is on.
+  function s.needsFor(key)
+    return not tracker.onBar(key, slots) and deps.abilities.unlocks.needsFor(key) or nil
+  end
+
+  -- The src/track/bufftimes model of the debuff sprite on the target, or nil, which a cooldown icon and an added buff
+  -- row show.
   function s.targetDebuff(sprite)
     return buffs.targetDebuff(sprite, onTarget, effects.timers(), effects.debuffs().stacks)
   end
 
   function s.onTarget()
     return onTarget
-  end
-
-  -- Whether something here shows what the game's buff and debuff bars hold.
-  function s.readsBuffs()
-    return ammoShown() or ammoBarOn()
   end
 
   -- Whether a bar's show rule asks whether the player is in combat.
@@ -177,47 +155,46 @@ function combathud.create(hud, deps)
   function s.updateCooldowns()
     local running = globalCooldown()
     barReads.since = logicTicks * combathud.LOGIC_SECONDS
-    barReads.slots, barReads.stacks, barReads.ammo = slots, stacks, ammoInUse
+    barReads.slots, barReads.stacks, barReads.ammo = slots, stacks, ammo.model
     barReads.queued = adapter.slotSprite(tracker.queued())
     barReads.global = running
     barReads.debuffs = settled and s.targetDebuff or nil
-    barReads.sample = state.sample and s.missing or nil
+    barReads.sample = state.sample and s.needsFor or nil
     elements.globalbar.setGlobal(barReads.since, running and running.remaining, running and running.length)
     return bars.update(deps.rules(), barReads)
   end
 
   -- Redraws the player frame, target frame, resource bars and ammo from the client, the target with a
-  -- src/track/targeteffects debuffs() result, reading only what the modules on want. Returns the player and target
-  -- reads, the target model and whether an element's bounds changed or the player frame went off or on, which moves
-  -- the upkeep buffs.
+  -- src/track/targeteffects debuffs() result, reading only what the modules on want. Returns whether an element's
+  -- bounds changed or the player frame went off or on, which moves the upkeep buffs, then the player and target reads
+  -- and the target model.
   local function updateBars(debuffs)
     local appearance = saved.appearance()
     local playerReads = wants.player and adapter.playerReads() or NO_PLAYER
     local playerShown = state.sample and samplefight.PLAYER or playerReads
     local moved = elements.player.inUse ~= on.playerFrame
     elements.player.inUse = on.playerFrame
-    drawn.player = on.playerFrame
-        and frames.player(playerShown, appearance.lifepoints, appearance.prayerText, appearance.playerPercentFirst)
+    drawn.player = on.playerFrame and frames.player(playerShown, appearance.playerLifepoints, appearance.prayerText)
       or NO_FRAME
     elements.player.update(drawn.player)
     local targetReads = adapter.targetReads(wants.effects and debuffs or NO_DEBUFFS, not wants.target)
-    local target = frames.target(targetReads, appearance.lifepoints, fullHealth, appearance.targetPercentFirst)
+    local target = frames.target(targetReads, appearance.targetLifepoints, fullHealth)
     elements.target.inUse = on.targetFrame
     local targetShown = target
     if state.sample then
-      targetShown = frames.target(samplefight.TARGET, appearance.lifepoints, nil, appearance.targetPercentFirst)
+      targetShown = frames.target(samplefight.TARGET, appearance.targetLifepoints)
     end
     drawn.target = on.targetFrame and targetShown or NO_FRAME
     elements.target.update(drawn.target)
     deps.plate.update(target)
     state.hasTarget = not target.hidden
-    ammoInUse = readAmmo()
+    ammo.read()
     local models = NO_RESOURCES
     if wants.resources then
       local reads = samplefight.HUD_RESOURCES
       if not state.sample then
         reads = adapter.resourceReads(frames.SPENDERS)
-        reads.ammo = ammoBarOn() and ammo.rows(buffs.buff, buffs.debuff, ammoInUse and ammoInUse.bar) or nil
+        reads.ammo = ammo.rows()
       end
       models = frames.resources(reads, saved.markers())
     end
@@ -225,12 +202,8 @@ function combathud.create(hud, deps)
     drawn.bars = models
     local rules = deps.rules()
     moved = resources.update(models, rules) or moved
-    for _, def in ipairs(savedammo.ELEMENTS) do
-      local element = saved.ammo()[def.id]
-      local shows = rules.configuring or showrules.passes(element.rule, rules)
-      moved = elements[def.element].update(ammoInUse, element, shows, saved.tileColours()) or moved
-    end
-    return playerReads, targetReads, target, moved
+    moved = ammo.draw(rules) or moved
+    return moved, playerReads, targetReads, target
   end
 
   function s.onVar(name, old, new)
@@ -242,11 +215,8 @@ function combathud.create(hud, deps)
       adapter.gearChanged()
       barsChanged, iconsChanged = true, true
     end
-    if ammoVars[name] and old ~= new then
-      adapter.ammoChanged()
-      if s.readsBuffs() then
-        barsChanged, iconsChanged = true, true
-      end
+    if old ~= new and ammo.onVar(name) and s.readsBuffs() then
+      barsChanged, iconsChanged = true, true
     end
     cast.onVar(name, old, new)
     effects.onVar(name, old, new)
@@ -268,7 +238,7 @@ function combathud.create(hud, deps)
   -- whether an element's bounds changed.
   function s.update()
     barsChanged = false
-    local playerReads, targetReads, target, moved = updateBars(effects.debuffs())
+    local moved, playerReads, targetReads, target = updateBars(effects.debuffs())
     if wants.effects then
       effects.observe(targetReads.target, target.debuffs or NONE)
     end
@@ -329,7 +299,7 @@ function combathud.create(hud, deps)
     end
     barsChanged = false
     local had = state.hasTarget
-    local _, _, _, moved = updateBars(NO_DEBUFFS)
+    local moved = updateBars(NO_DEBUFFS)
     -- A cooldown bar can show only with a target.
     local stale = iconsChanged or state.hasTarget ~= had
     iconsChanged = false

@@ -1,5 +1,5 @@
--- One tooltip for every HUD icon, bar and frame and the options window's icons: a dark panel above the hovered item,
--- below it when there is no room, kept inside the side edges, with a white outline on the item.
+-- One tooltip for every icon, bar and frame of the HUD: a dark panel above the hovered item, below it when there is no
+-- room, kept inside the side edges, with a white outline on the item.
 local tooltip = {}
 
 local draw = require("src/ui/draw")

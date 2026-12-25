@@ -11,7 +11,6 @@ showrules.SHOWS = {
   { id = "always", label = "Always" },
   { id = "combat", label = "In combat" },
   { id = "target", label = "With a target" },
-  { id = "never", label = "Never" },
 }
 showrules.HANDS = {
   { id = "any", label = "Any" },
@@ -19,10 +18,11 @@ showrules.HANDS = {
   { id = "dual", label = "Dual wield" },
 }
 
-local function idIn(list, value)
+-- field of the entry of list whose id is value, or nil.
+local function fieldOf(list, value, field)
   for _, entry in ipairs(list) do
     if entry.id == value then
-      return value
+      return entry[field]
     end
   end
 end
@@ -46,9 +46,9 @@ end
 function showrules.read(saved)
   saved = util.tableOr(saved)
   return {
-    show = idIn(showrules.SHOWS, saved.show) or "always",
+    show = fieldOf(showrules.SHOWS, saved.show, "id") or "always",
     styles = readStyles(saved.styles),
-    hands = idIn(showrules.HANDS, saved.hands) or "any",
+    hands = fieldOf(showrules.HANDS, saved.hands, "id") or "any",
   }
 end
 
@@ -79,36 +79,6 @@ function showrules.with(rule, field, value)
   return showrules.read(changed)
 end
 
-local function labelOf(list, value)
-  for _, entry in ipairs(list) do
-    if entry.id == value then
-      return entry.label
-    end
-  end
-end
-
--- The styles rule ticks by name, such as "Magic, Melee", or nil with every style ticked.
-local function styleNames(rule)
-  if rule.styles == nil then
-    return nil
-  end
-  local names = {}
-  for _, style in ipairs(showrules.STYLES) do
-    if rule.styles[style] then
-      names[#names + 1] = showrules.STYLE_LABELS[style]
-    end
-  end
-  return #names == 0 and "No style" or #names == 1 and names[1] .. " only" or table.concat(names, ", ")
-end
-
--- A few words on when rule shows, such as "In combat" or "Magic only", or nil when it always does.
-function showrules.summary(rule)
-  if rule.show ~= "always" then
-    return labelOf(showrules.SHOWS, rule.show)
-  end
-  return styleNames(rule) or rule.hands ~= "any" and labelOf(showrules.HANDS, rule.hands) or nil
-end
-
 -- Whether two rules show at the same times.
 function showrules.same(a, b)
   if a.show ~= b.show or a.hands ~= b.hands then
@@ -132,11 +102,8 @@ function showrules.weaponPasses(rule, state)
 end
 
 -- Whether rule shows now. state adds { inCombat, hasTarget, configuring } to the weapon: inCombat is nil until
--- known, which passes, and while configuring, with the options window or edit mode open, all but a never rule show.
+-- known, which passes, and while configuring, with the options window or edit mode open, every rule does.
 function showrules.passes(rule, state)
-  if rule.show == "never" then
-    return false
-  end
   if state.configuring then
     return true
   end
@@ -144,6 +111,26 @@ function showrules.passes(rule, state)
     return false
   end
   return showrules.weaponPasses(rule, state)
+end
+
+-- Why rule does not show in state, such as "not using magic", or nil while it does.
+function showrules.reason(rule, state)
+  if showrules.passes(rule, state) then
+    return nil
+  elseif rule.show == "combat" and state.inCombat == false then
+    return "not in combat"
+  elseif rule.show == "target" and not state.hasTarget then
+    return "no target"
+  elseif state.style == nil or showrules.hasStyle(rule, state.style) then
+    return rule.hands == "two" and "no two-handed weapon" or "not dual wielding"
+  end
+  local names = {}
+  for _, style in ipairs(showrules.STYLES) do
+    if rule.styles[style] then
+      names[#names + 1] = showrules.STYLE_LABELS[style]:lower()
+    end
+  end
+  return #names > 0 and "not using " .. table.concat(names, " or ") or "no combat style ticked"
 end
 
 return showrules

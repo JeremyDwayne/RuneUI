@@ -108,6 +108,11 @@ describe("adapter.targetReads", function()
     assert.are.same({ 30097, 30098 }, adapter.targetReads(INCOMPLETE).debuffs)
   end)
 
+  it("takes a target it cannot read, as before login, for no target", function()
+    _G.var = { VarPlayer = {} }
+    assert.are.same({ target = -1 }, adapter.targetReads(INCOMPLETE))
+  end)
+
   it("reads a slot that shows an item, as Abyssal Parasite's does, as minus the item id", function()
     targetPanel(25126, {
       [38] = { spriteID = -1, associatedObjectID = 52931, visibleGlobal = true },
@@ -192,7 +197,7 @@ describe("adapter.spriteName", function()
   end)
 end)
 
-describe("adapter.auraReads", function()
+describe("adapter.buffReads", function()
   it(
     "reads shown icons with their labels past the game's gaps, skipping hidden slots and slots past a long run",
     function()
@@ -228,7 +233,7 @@ describe("adapter.auraReads", function()
           { sprite = 27432, label = "9" },
         },
         debuffs = {},
-      }, adapter.auraReads())
+      }, adapter.buffReads())
     end
   )
 end)
@@ -452,7 +457,7 @@ describe("adapter.iconStruct", function()
   end)
 end)
 
-describe("adapter.auraReads", function()
+describe("adapter.buffReads", function()
   it("reads a buff slot that shows an item, such as an overload, as minus the item id", function()
     local slots = {
       [19] = { icon = { spriteID = 30099 }, label = { content = "" } },
@@ -468,7 +473,7 @@ describe("adapter.auraReads", function()
         end,
       },
     }
-    assert.are.same({ { sprite = 30099 }, { sprite = -49039, label = "5m" } }, adapter.auraReads().buffs)
+    assert.are.same({ { sprite = 30099 }, { sprite = -49039, label = "5m" } }, adapter.buffReads().buffs)
   end)
 end)
 
@@ -565,15 +570,19 @@ describe("adapter.quest", function()
 end)
 
 describe("adapter.itemName", function()
-  it("names an item by id", function()
-    local salve = { name = "Elder overload salve (6)" }
-    _G.config =
-      { Obj = {
+  it("names an item by id, and gives nil for one the game has no name for", function()
+    local items = { [49039] = { name = "Elder overload salve (6)" }, [2] = { name = "null" }, [3] = { name = "" } }
+    _G.config = {
+      Obj = {
         FromID = function(objID)
-          return objID == 49039 and salve or nil
+          return items[objID]
         end,
-      } }
-    assert.are.same({ "Elder overload salve (6)", nil }, { adapter.itemName(49039), adapter.itemName(1) })
+      },
+    }
+    assert.are.equal("Elder overload salve (6)", adapter.itemName(49039))
+    for _, unnamed in ipairs({ 1, 2, 3 }) do
+      assert.is_nil(adapter.itemName(unnamed))
+    end
   end)
 end)
 
@@ -769,6 +778,11 @@ describe("adapter.groupRowBoxes", function()
   end)
 end)
 
+-- Holds no entity, as at load.
+local function none()
+  return false
+end
+
 describe("adapter.nearbyPlayers", function()
   it("lists every player in view with its name and uid, and gives a player entity event's player", function()
     local oakhelm, unnamed = { displayName = "Oakhelm", uid = 7 }, { uid = 8 }
@@ -779,16 +793,23 @@ describe("adapter.nearbyPlayers", function()
     }
     assert.are.same(
       { { entity = oakhelm, name = "Oakhelm", uid = 7 }, { entity = unnamed, uid = 8 } },
-      adapter.nearbyPlayers()
+      adapter.nearbyPlayers(none)
     )
     local brunt = { displayName = "Brunt", uid = 9 }
     assert.are.same({ entity = brunt, name = "Brunt", uid = 9 }, adapter.entityPlayer({ playerEntity = brunt }))
     _G.PlayerList = nil
-    assert.are.same({}, adapter.nearbyPlayers())
+    assert.are.same({}, adapter.nearbyPlayers(none))
   end)
 end)
 
 describe("adapter.nearbyNpcs", function()
+  it("does not count an NPC as attackable while the game leaves it out of the right click menu", function()
+    local hidden = { displayName = "Skeleton", uid = 6, config = { attackOpIndex = 2, isActive = false } }
+    assert.is_false(adapter.entityNpc({ npcEntity = hidden }).attackable)
+    hidden.config.isActive = true
+    assert.is_true(adapter.entityNpc({ npcEntity = hidden }).attackable)
+  end)
+
   it("lists every NPC in view, attackable when its type has an attack option, and places an entity", function()
     local spider = { displayName = "Mirrorback spider", uid = 3, config = { attackOpIndex = 2, overlayHeight = 640 } }
     local banker = { displayName = "Banker", uid = 4, config = { attackOpIndex = -1, overlayHeight = -1 } }
@@ -800,17 +821,17 @@ describe("adapter.nearbyNpcs", function()
     assert.are.same({
       { entity = spider, name = "Mirrorback spider", uid = 3, attackable = true, overlay = 640 },
       { entity = banker, name = "Banker", uid = 4, attackable = false, overlay = -1 },
-    }, adapter.nearbyNpcs())
+    }, adapter.nearbyNpcs(none))
     assert.is_false(adapter.entityNpc({ npcEntity = { uid = 5 } }).attackable)
     spider.coordGrid = { x = 3200, z = 3100 }
     assert.are.same({ 3200, 3100 }, { adapter.place(spider) })
     assert.is_nil(adapter.place(banker))
-    local unknown = adapter.nearbyNpcs(function(uid)
-      return uid == 3
+    local unknown = adapter.nearbyNpcs(function(kind, uid)
+      return kind == "npc" and uid == 3
     end)
     assert.are.same({ "Banker" }, { unknown[1].name, unknown[2] })
     _G.NPCList = nil
-    assert.are.same({}, adapter.nearbyNpcs())
+    assert.are.same({}, adapter.nearbyNpcs(none))
   end)
 end)
 
@@ -939,13 +960,15 @@ describe("adapter.chatColours", function()
 end)
 
 describe("adapter.relationNames", function()
-  it("reads each game list's names without their tags, and an unloaded list as empty", function()
-    local function list(...)
+  it("reads a list as it opens, each open one again when asked, and with all every list that has names", function()
+    -- A list whose window shows or not, holding a row for each name after that.
+    local function list(shows, ...)
       local children = {}
       for i, content in ipairs({ ... }) do
         children[i] = { content = content }
       end
       return {
+        visibleGlobal = shows,
         IterateDynamicComponents = function(_, fn)
           for _, child in ipairs(children) do
             fn(child)
@@ -954,10 +977,11 @@ describe("adapter.relationNames", function()
       }
     end
     local lists = {
-      ["550:7"] = list("Oakhelm", "<img=3><col=ffffff>Iron Oak", ""),
-      ["1110:83"] = list("Brunt"),
-      ["1110:38"] = list("Ysolde"),
+      ["550:7"] = list(true, "Oakhelm", "<img=3><col=ffffff>Iron Oak", ""),
+      ["1110:83"] = list(false, "Brunt"),
+      ["1110:38"] = list(true),
     }
+    local friends = { "Oakhelm", "Iron Oak" }
     _G.ui = {
       Interfaces = {
         GetComponent = function(_, interfaceID, staticID)
@@ -965,12 +989,18 @@ describe("adapter.relationNames", function()
         end,
       },
     }
-    assert.are.same({
-      friend = { "Oakhelm", "Iron Oak" },
-      friendsChat = {},
-      clan = { "Brunt" },
-      guest = { "Ysolde" },
-    }, adapter.relationNames())
+    assert.are.same({ friend = friends, guest = {} }, adapter.relationNames())
+    -- One that opened with no names is read again, for a client that has yet to fill it.
+    assert.are.same({ guest = {} }, adapter.relationNames())
+    assert.are.same({ friend = friends, guest = {} }, adapter.relationNames(true))
+    assert.are.same({ friend = friends, clan = { "Brunt" }, guest = {} }, adapter.relationNames(false, true))
+    lists["550:7"].visibleGlobal = false
+    assert.are.same({ guest = {} }, adapter.relationNames())
+    lists["550:7"].visibleGlobal = true
+    assert.are.same({ friend = friends, guest = {} }, adapter.relationNames())
+    -- A closed window with no names says nothing of who is on its list.
+    lists["1110:83"] = list(false)
+    assert.are.same({ friend = friends, guest = {} }, adapter.relationNames(false, true))
   end)
 end)
 
@@ -985,18 +1015,18 @@ describe("adapter.playerVar", function()
 end)
 
 describe("adapter.typedLength", function()
-  it("counts the characters in the game's chat lines and dialogs, and those it cannot read as none", function()
-    _G.var =
-      { VarClient = { CHATINPUT = { value = "gz" }, CHATINPUT2 = { value = "" }, MESLAYERINPUT = { value = "100" } } }
+  it("counts the characters in the game's chat lines, and those it cannot read as none", function()
+    _G.var = { VarClient = { CHATINPUT = { value = "gz" }, CHATINPUT2 = { value = "wow" }, CHATINPUT3 = {} } }
     assert.are.equal(5, adapter.typedLength())
   end)
 end)
 
 describe("adapter.ignoredNames", function()
-  it("reads as many names as the ignore list counts, since a removed name stays in its row", function()
+  it("reads as many names as the ignore list counts, or nil while the client has not filled its rows", function()
+    local rows = { "Grudge", "Forgiven" }
     local box = {
       IterateDynamicComponents = function(_, fn)
-        for _, name in ipairs({ "Grudge", "Forgiven" }) do
+        for _, name in ipairs(rows) do
           fn({ content = name })
         end
       end,
@@ -1009,11 +1039,16 @@ describe("adapter.ignoredNames", function()
         end,
       },
     }
+    -- A name taken off the list stays in its row.
     assert.are.same({ "Grudge" }, adapter.ignoredNames())
     parts["550:88"].content = "0/400"
     assert.are.same({}, adapter.ignoredNames())
     parts["550:88"], parts["550:89"] = nil, { content = "Ignore List<br><col=ffffff>2/400</col>" }
     assert.are.same({ "Grudge", "Forgiven" }, adapter.ignoredNames())
+    rows = {}
+    assert.is_nil(adapter.ignoredNames())
+    parts["550:89"].content = ""
+    assert.is_nil(adapter.ignoredNames())
     parts = {}
     assert.is_nil(adapter.ignoredNames())
   end)

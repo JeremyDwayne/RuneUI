@@ -12,12 +12,12 @@ function matchparent.bars(saved, name)
   local bars = name == bardefs.GROUP and saved.groupedStacks() or bardefs.BY_NAME[name] and { name } or nil
   if bars ~= nil then
     return bars, "parent", function(bar)
-      return saved.bars()[bar]
-    end, saved.setBar
+      return saved.resourceBars()[bar]
+    end, saved.setResourceBar
   end
-  local timers = saved.auraTimers(name)
+  local timers = saved.buffTimers(name)
   if timers ~= nil and timers.show == "bars" then
-    return { name }, true, saved.auraTimers, saved.setAuraTimer
+    return { name }, true, saved.buffTimers, saved.setBuffTimer
   end
 end
 

@@ -4,6 +4,8 @@
 -- and labels = { [id] = setting }, a src/settings/labels setting for each label that no longer follows its bar's. All
 -- but zoom, x and y are nil until set. A buff's or debuff's icon has one for its background, border, text and labels,
 -- and for its alertBorder and alertFlash, which src/settings/alerts describes. Pure.
+--
+-- The on of such a label is true, false, or "bar" to show or not as its bar's does.
 local alerts = require("src/settings/alerts")
 local fields = require("src/settings/fields")
 local ids = require("src/data/ids")
@@ -23,42 +25,53 @@ tileicon.TEXT_MAX = 12
 -- weapons and ammo show on it.
 tileicon.BACKGROUND = 0x8f8674
 -- The background or border, by field, of an icon with none of its own nor of its bar's or row's, while the HUD's
--- borders take shape, a src/settings/savedappearance hudBorder.
-function tileicon.default(field, shape)
-  return field == "border" and tileborder.HUD[shape] or tileicon.BACKGROUND
+-- border is hudBorder.
+function tileicon.default(field, hudBorder)
+  return field == "border" and hudBorder or tileicon.BACKGROUND
 end
 
--- The labels a cooldown bar's tiles draw, in the order its Labels tab lists them.
+-- The background or border, by field, that record, a cooldown bar's or the ammo icon's settings, gives its icons.
+function tileicon.forRecord(record, field, hudBorder)
+  local value = record[field]
+  return value == "default" and tileicon.default(field, hudBorder) or value
+end
+
+-- The labels a cooldown bar's tiles draw, in the order its page lists them.
 tileicon.LABELS = {
-  labeldefs.new("buff", "Buff time", 5),
-  labeldefs.new("seconds", "Cooldown", 5),
-  labeldefs.new("keybind", "Keybind", 7),
-  labeldefs.new("count", "Charges and stacks", 3),
-  labeldefs.new("name", "Ability name", 2, false),
-  labeldefs.new("itemName", "Item name", 2),
+  labeldefs.new("buff", 5),
+  labeldefs.new("seconds", 5),
+  labeldefs.new("keybind", 7),
+  labeldefs.new("count", 3),
+  labeldefs.new("name", 2, false),
+  labeldefs.new("itemName", 2),
 }
 
--- The labels the icon of a buff or debuff draws, in the order the Buffs page lists them.
-tileicon.AURA_LABELS = {
-  labeldefs.new("Time", "Time left", 5),
-  labeldefs.new("Stacks", "Stacks", 3),
-  labeldefs.new("Name", "Name on icon", 8, false),
+-- The labels the icon of a buff or debuff draws, in the order the Buffs and debuffs page lists them.
+tileicon.BUFF_LABELS = {
+  labeldefs.new("Time", 5),
+  labeldefs.new("Stacks", 3),
+  labeldefs.new("Name", 8, false),
 }
 -- Every label an icon can have settings of its own for.
 local ALL_LABELS = { table.unpack(tileicon.LABELS) }
-table.move(tileicon.AURA_LABELS, 1, #tileicon.AURA_LABELS, #ALL_LABELS + 1, ALL_LABELS)
+table.move(tileicon.BUFF_LABELS, 1, #tileicon.BUFF_LABELS, #ALL_LABELS + 1, ALL_LABELS)
 
 -- The settings of the labels in saved, a stored table, or nil with none.
 local function ownLabels(saved)
   local own = {}
   for _, def in ipairs(ALL_LABELS) do
-    local setting = util.tableOr(saved)[def.id]
-    own[def.id] = type(setting) == "table" and labels.setting(setting, def.default) or nil
+    local from = util.tableOr(saved)[def.id]
+    if type(from) == "table" then
+      local setting = labels.setting(from, def.default)
+      own[def.id] = from.on == "bar" and labels.with(setting, "on", "bar") or setting
+    end
   end
   return next(own) ~= nil and own or nil
 end
 
-local DEFAULT = { zoom = 100, x = 0, y = 0 }
+-- The record of an icon the player has not changed.
+tileicon.DEFAULT = { zoom = 100, x = 0, y = 0 }
+local DEFAULT = tileicon.DEFAULT
 local FIELDS = {
   icon = {
     check = function(value)
@@ -66,9 +79,9 @@ local FIELDS = {
       return value ~= 0 and value or nil
     end,
   },
-  zoom = fields.rounded(tileicon.ZOOM, DEFAULT.zoom),
-  x = fields.rounded(tileicon.NUDGE, DEFAULT.x),
-  y = fields.rounded(tileicon.NUDGE, DEFAULT.y),
+  zoom = fields.number(tileicon.ZOOM, DEFAULT.zoom),
+  x = fields.number(tileicon.NUDGE, DEFAULT.x),
+  y = fields.number(tileicon.NUDGE, DEFAULT.y),
   background = { check = fields.rgb },
   border = { check = tileborder.check },
   alertBorder = { check = tileborder.check },
@@ -105,8 +118,8 @@ tileicon.START = {
 -- An icon that starts with changes and has none left, as it is saved, so it does not start with them again.
 tileicon.UNCHANGED = { zoom = DEFAULT.zoom }
 
--- art as it is saved, only what it changes. A label's setting always says whether it shows, so one that matches the
--- label's default is still the icon's own.
+-- art as it is saved, only what it changes. A label's setting always holds its on, so one that matches the label's
+-- default is still the icon's own.
 function tileicon.saving(art)
   local out = fields.saving(FIELDS, art)
   if art.labels ~= nil then
@@ -125,10 +138,7 @@ end
 
 -- A copy of map, a table or nil, with value under key.
 local function set(map, key, value)
-  local copy = {}
-  for name, held in pairs(util.tableOr(map)) do
-    copy[name] = held
-  end
+  local copy = util.copy(map)
   copy[key] = value
   return copy
 end
@@ -142,6 +152,16 @@ end
 -- changed.
 function tileicon.withLabel(art, id, setting)
   return tileicon.with(art, "labels", set(art and art.labels, id, setting))
+end
+
+-- What label id of an icon drawn by art, a record or nil, draws by: setting, its bar's, or its own, with the bar's on
+-- where that is "bar".
+function tileicon.label(art, id, setting)
+  local own = art and art.labels and art.labels[id]
+  if own == nil then
+    return setting
+  end
+  return own.on == "bar" and labels.with(own, "on", setting.on) or own
 end
 
 -- Whether art, a record or nil, draws its icon at another size or place than the whole tile, which needs a clip.

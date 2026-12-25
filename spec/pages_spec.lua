@@ -1,0 +1,487 @@
+-- Every setting of src/options/pages, found by walking the rows its parts give.
+local fake = require("spec/support/fake_ui")
+local form = require("src/ui/form")
+local pages = require("src/options/pages")
+local rig = require("spec/support/optionsrig")
+local samples = require("spec/support/samples")
+local search = require("src/options/search")
+local sections = require("src/options/sections")
+local settingsearch = require("src/options/settingsearch")
+local tileborder = require("src/settings/tileborder")
+local util = require("src/lib/util")
+
+-- Runs check(row, value, path, at) for each setting of part and each of its others, putting it back after each. Those
+-- behind a gear come after the one that has it, turned on, and their path starts with its own. at is { mode, icon,
+-- section, shown }: a part with icons goes twice, in mode "icons" and then "bars", both times with the settings of its
+-- first icon after its own, and shown is false for what the page leaves out, as it would change nothing.
+local function try(part, check)
+  local function visit(row, ...)
+    local by = row.raw or row
+    local was = by.get()
+    for _, value in ipairs(rig.others(row)) do
+      check(row, value, ...)
+      by.set(was)
+    end
+  end
+  local function all(list, under, at)
+    for _, row in ipairs(util.flat(list)) do
+      local was, path = row.get and row.get(), under .. row.label
+      local here = setmetatable({ shown = at.shown and not row.idle }, { __index = at })
+      if row.get ~= nil then
+        visit(row, path, here)
+      end
+      if row.health ~= nil then
+        visit({ kind = "health", label = row.label, get = row.health.get, set = row.health.set }, path, here)
+      end
+      if row.gear ~= nil then
+        if was == false or was == "off" or row.kind == "pick" and was == "bar" then
+          row.set(row.kind == "tick" or row.choices[2].id)
+        end
+        all(row.gear(), path .. ": ", here)
+        if row.get ~= nil and row.get() ~= was then
+          row.set(was)
+        end
+      end
+    end
+  end
+  for _, mode in ipairs(part.icons and { "icons", "bars" } or { "" }) do
+    if part.icons then
+      part.sections().layout[1].set(mode)
+    end
+    for _, icon in ipairs({ false, part.icons and part.icons.list()[1] }) do
+      for _, section in ipairs(sections.LIST) do
+        local at = { mode = mode, icon = icon or nil, section = section.id, shown = true }
+        all(part.sections(at.icon)[section.id] or {}, "", at)
+      end
+    end
+  end
+end
+
+-- The paths of the settings whose change a preview does not show, besides those for when a part shows: flashes, where
+-- things go on the HUD, and what the samples have no case of.
+local UNSEEN = {}
+for _, path in ipairs({
+  "Expiring flash",
+  "Ready flash",
+  "Frames per column",
+  "Grow direction",
+  "Group with stack bars",
+  "Icons per row",
+  "Bars per column",
+  "Match width",
+  "Rows",
+  "Sort by time",
+  "Wrap",
+  "Text align",
+  "Colour by",
+  "Colour by value: Colour",
+  "Target debuff duration",
+  "Combat style colours: Necromancy",
+  "Combat style colours: Ranged",
+  "Combat style colours: Magic",
+  "Combat style colours: Melee",
+  "Combat style colours: Defensive",
+}) do
+  UNSEEN[path] = true
+end
+
+describe("options pages", function()
+  local r, saved, parts, ctx
+
+  before_each(function()
+    fake.reset()
+    r = rig.create({
+      state = function()
+        return { style = "necromancy", hands = "one", inCombat = false, hasTarget = false }
+      end,
+      buffInfo = function()
+        return { name = "Haunted" }
+      end,
+    })
+    saved = r.saved
+    local added = saved.addBuffRow()
+    for i, sprite in ipairs({ 101, 102, 103, 104 }) do
+      saved.seeBuff(sprite)
+      saved.setBuffCategory(sprite, i % 2 == 0 and "upkeep" or "combat")
+      saved.setInBuffRow(added, sprite, true)
+    end
+    parts, ctx = rig.open(r)
+  end)
+
+  -- The part called id.
+  local function part(id)
+    for _, at in ipairs(parts) do
+      if at.part.id == id then
+        return at.part
+      end
+    end
+  end
+
+  -- The rows of list the player sees, by label, and their labels in order.
+  local function listed(list)
+    local byLabel, names = {}, {}
+    for i, row in ipairs(form.live(list)) do
+      byLabel[row.label], names[i] = row, row.label
+    end
+    return byLabel, names
+  end
+
+  it("keeps each value a setting is given", function()
+    for _, at in ipairs(parts) do
+      try(at.part, function(row, value)
+        row.set(value)
+        local where = at.page.id .. " " .. at.part.id .. " " .. row.label
+        if row.kind == "colour" then
+          assert.are.equal(row.rgbOf(value), row.rgbOf(row.get()), where)
+        else
+          -- A width the HUD has yet to draw is read as it is saved.
+          assert.are.same(value, (row.kind == "number" and row.raw or row).get(), where)
+        end
+      end)
+    end
+  end)
+
+  it("has a setting for all that is saved, but for what the HUD, a list or an icon strip sets", function()
+    local appearance, bars, left = saved.appearance(), saved.resourceBars(), {}
+    -- What saves a setting, which of its arguments names it, and tables with every setting it saves.
+    for name, saves in pairs({
+      setAppearance = { 1, appearance },
+      setElementLabel = { 1, appearance.labels },
+      setCooldownBar = { 2, saved.cooldownBar("major") },
+      setCooldownBarLabel = { 2, saved.cooldownBar("major").labels },
+      setCooldownBarTimer = { 2, saved.cooldownBar("major").timers },
+      setBuffTimer = { 2, saved.buffTimers("combatBuffs") },
+      setBuffRow = { 2, saved.addedBuffRow("buffs1") },
+      setResourceBar = { 2, bars.resource, bars.souls, bars.ammoStacks, bars.castbar },
+      setPartyTier = { 2, saved.partyTiers().duo },
+      setPartyLabel = { 2, saved.partyTiers().duo.labels },
+      setAmmo = { 2, saved.ammo().icon, saved.ammo().text },
+    }) do
+      for i = 2, #saves do
+        for field in pairs(saves[i]) do
+          left[name .. " " .. field] = true
+        end
+      end
+      local save = saved[name]
+      saved[name] = function(...)
+        left[name .. " " .. tostring((select(saves[1], ...)))] = nil
+        return save(...)
+      end
+    end
+    for _, at in ipairs(parts) do
+      try(at.part, function(row, value)
+        row.set(value)
+      end)
+      for _, switch in ipairs({ at.page.switch or at.part.enable, at.part.enable }) do
+        switch.set(not switch.get())
+      end
+    end
+    local expected = {
+      setAppearance = {
+        "labels",
+        "meterLocked",
+        "minimapLock",
+        "minimapSpot",
+        "minimapX",
+        "minimapY",
+        "outOfCombatPick",
+      },
+      setCooldownBar = { "keys", "labels", "shared", "styles", "timers", "title" },
+      -- What only the timer bars of buffs and debuffs have.
+      setCooldownBarTimer = {
+        "background",
+        "border",
+        "colourBy",
+        "iconBar",
+        "iconGrow",
+        "iconsPer",
+        "match",
+        "shown",
+      },
+      setBuffRow = { "labels", "name", "sprites", "timers", "title" },
+      setResourceBar = { "labels" },
+      setPartyTier = { "columns", "labels" },
+      setAmmo = { "labels" },
+    }
+    for name, fields in pairs(expected) do
+      for _, field in ipairs(fields) do
+        assert.is_true(left[name .. " " .. field], name .. " " .. field)
+        left[name .. " " .. field] = nil
+      end
+    end
+    assert.are.same({}, left)
+  end)
+
+  it("has a setting of one name in one section on every page", function()
+    local homes = {}
+    for _, at in ipairs(parts) do
+      for _, icon in ipairs({ false, at.part.icons and at.part.icons.list()[1] }) do
+        for section, list in pairs(at.part.sections(icon or nil)) do
+          for _, row in ipairs(util.flat(list)) do
+            homes[row.label] = homes[row.label] or section
+            assert.are.equal(homes[row.label], section, at.part.id .. " " .. row.label)
+          end
+        end
+      end
+    end
+  end)
+
+  it("lists only what changes something as the others stand", function()
+    local function names(section)
+      local _, out = listed(part("major").sections()[section])
+      return out
+    end
+    local layout = { "Display mode", "Icon size", "Icon spacing", "Grow direction", "Wrap", "Icons per row" }
+    assert.are.same(layout, names("layout"))
+    saved.setCooldownBarTimer("major", "show", "bars")
+    assert.are.same({ "Display mode", "Width", "Height", "Grow direction", "Wrap", "Sort by time" }, names("layout"))
+    assert.are.same({}, names("glows"))
+  end)
+
+  it("finds every setting by its name, those that wait on a choice or are for one icon too", function()
+    local rows, names, lost = settingsearch.finder(pages.create(ctx), function() end).rows, {}, {}
+    local function look(list)
+      for _, row in ipairs(util.flat(list)) do
+        if (row.get or row.gear or row.press) and not row.link then
+          names[row.label] = true
+          look(row.gear and row.gear() or {})
+        end
+      end
+    end
+    for _, at in ipairs(parts) do
+      for _, icon in ipairs({ false, table.unpack(at.part.icons and at.part.icons.list() or {}) }) do
+        for _, list in pairs(at.part.sections(icon or nil)) do
+          look(list)
+        end
+      end
+    end
+    for name in pairs(names) do
+      lost[name] = #search.find(rows, name) == 0 or nil
+    end
+    -- What puts back an enemy hidden or a picture changed is not there until the player has done that.
+    assert.are.same({ ["Hidden enemies"] = true, ["Original icon"] = true }, lost)
+  end)
+
+  it("says which setting to change first for each one not listed", function()
+    -- The rows of a part, by their ids, or their labels with none.
+    local function byID(of)
+      local out = {}
+      for _, list in pairs(of.sections()) do
+        for _, row in ipairs(util.flat(list)) do
+          out[row.id or row.label] = row
+        end
+      end
+      return out
+    end
+    for _, mode in ipairs({ "icons", "bars" }) do
+      for _, at in ipairs(parts) do
+        if at.part.icons ~= nil then
+          at.part.sections().layout[1].set(mode)
+        end
+        for key, row in pairs(byID(at.part)) do
+          -- No row brings an enemy hidden from the right click menu.
+          if row.idle and row.label ~= "Hidden enemies" then
+            local on, brings = nil, false
+            for _, each in pairs(byID(at.part)) do
+              on = each.label == row.idle and not each.idle and each or on
+            end
+            local was = on.get()
+            for _, value in ipairs(rig.others(on)) do
+              on.set(value)
+              brings = brings or byID(at.part)[key].idle ~= row.idle
+            end
+            on.set(was)
+            assert.is_true(brings, at.part.id .. " " .. row.label)
+          end
+        end
+      end
+    end
+  end)
+
+  it("finds a setting that waits on another as that one, those of an icon too", function()
+    for _, field in ipairs({ "icon", "name" }) do
+      saved.setCooldownBarTimer("major", field, false)
+    end
+    -- What query lists of the part called id.
+    local function names(query, id)
+      local out, rows = {}, settingsearch.finder(pages.create(ctx), function() end).rows
+      for _, row in ipairs(search.find(rows, query)) do
+        if row.key:find("/" .. id .. "/", 1, true) then
+          out[#out + 1] = row.name
+        end
+      end
+      return table.concat(out, ", ")
+    end
+    -- One that is there already is not found as another, though timer bars have one of the same name.
+    assert.are.equal("Grow direction", names("grow direction", "major"))
+    assert.is_nil(names("position", "major"):find("Display mode"))
+    saved.setCooldownBarTimer("major", "show", "bars")
+    assert.are.equal("Display mode", names("icon size", "major"))
+    assert.are.equal("Display mode", names("position", "major"))
+    -- A bar too thin for rounded corners has none to set.
+    assert.are.equal("", names("corners", "globalbar"))
+    saved.setResourceBar("globalbar", "height", 8)
+    assert.are.equal("Border", names("corners", "globalbar"))
+    assert.are.equal("Ability name", names("custom name", "major"))
+    assert.are.equal("Show icon", names("background", "major"))
+  end)
+
+  it("follows what it inherits until it has its own, and again once Inherit is picked", function()
+    local function border(icon)
+      return (listed(part("combatBuffs").sections(icon).style)).Border
+    end
+    border().set("red")
+    local red = border().rgbOf("red")
+    assert.are.equal(red, border(101).rgbOf(border(101).get()))
+    border(101).gear()[1].set(4)
+    border(101).set("white")
+    border().set("gold")
+    assert.are.same({ 0xffffff, 4 }, { saved.buffIcon(101).border.colour, saved.buffIcon(101).border.width })
+    border(101).set(border(101).choices[1].id)
+    assert.are.equal(border().rgbOf("gold"), border(101).rgbOf(border(101).get()))
+  end)
+
+  it("gives every frame and bar one Border, with its size and corners behind it", function()
+    -- The Border of the part called id, with the size and the corners behind its gear.
+    local function border(id)
+      local row = listed(part(id).sections().style).Border
+      return row, table.unpack(util.flat(row.gear()))
+    end
+    -- The widest it can be set and whether it can be rounded, false for one that waits on another setting.
+    local function room(id)
+      local _, size, corners = border(id)
+      return { not size.idle and size.limits.max, not corners.idle }
+    end
+    local function offers(id)
+      local out = {}
+      for i = 1, 3 do
+        out[i] = border(id).choices[i].label
+      end
+      return out
+    end
+    assert.are.same({ "Inherit (Global)", "None", "Game frame" }, offers("player"))
+    assert.are.same({ "Inherit (Global)", "None", "White" }, offers("souls"))
+    assert.are.same({ "None", "Default", "White" }, offers("meter"))
+    local row, size, corners = border("player")
+    assert.are.same({ 8, true }, room("player"))
+    row.set("red")
+    size.set(5)
+    corners.set(false)
+    local function own()
+      return saved.appearance().playerBorder
+    end
+    assert.are.equal(tileborder.new(row.rgbOf("red"), 5, false), own())
+    assert.are.equal("red", row.get())
+    row.set("none")
+    assert.are.equal(tileborder.new(row.rgbOf("red"), 0, false), own())
+    row.set("game")
+    assert.are.same({ "game", "game" }, { own(), row.get() })
+    assert.are.same({ false, false }, room("player"))
+    row.set("hud")
+    assert.are.equal("hud", own())
+    -- One wider than fits says how wide it draws, and keeps its width for a larger frame.
+    row, size = border("player")
+    row.set("red")
+    size.set(8)
+    saved.setAppearance("playerHeight", 20)
+    row, size = border("player")
+    row.set("blue")
+    assert.are.same({ 4, 8 }, { size.get(), own().width })
+    -- A thin bar has room for a thin square line alone.
+    saved.setResourceBar("souls", "height", 5)
+    assert.are.same({ 1, false }, room("souls"))
+  end)
+
+  it("has Default give the line its shape starts with, the shape changed in the same popup too", function()
+    local row = listed(part("global").sections().style).Border
+    util.flat(row.gear())[2].set(false)
+    row.set("red")
+    row.set("default")
+    assert.are.equal(tileborder.HUD.square, saved.appearance().hudBorder)
+    assert.are.equal("default", row.get())
+  end)
+
+  it("says a text's colour comes from Global settings only where it does", function()
+    -- The first choice of a text's colour, and the colour it stands for.
+    local function follows(id, label)
+      local colour = listed(listed(part(id).sections().text)[label].gear())["Text colour"]
+      return { colour.choices[1].label, colour.rgbOf(colour.choices[1].id) }
+    end
+    saved.setAppearance("textColour", "yellow")
+    assert.are.same({ "Inherit (Global)", 0xffea00 }, follows("major", "Cooldown text"))
+    assert.are.same({ "Default", ctx.hudLook().highlights.run.rgb }, follows("major", "Duration text"))
+    assert.are.same({ "Default", 0xffffff }, follows("meter", "Name text"))
+    assert.are.same({ "Default", 0xffd24a }, follows("meter", "Rate text"))
+    assert.are.same({ "Inherit (Global)", 0xffea00 }, follows("duo", "Name text"))
+    saved.setPartyTier("duo", "textColour", "white")
+    assert.are.same({ "Default", 0xffffff }, follows("duo", "Name text"))
+  end)
+
+  it("shows each change in the preview, or is one of the few it cannot", function()
+    local wrong, seen, groups = {}, {}, {}
+    for _, at in ipairs(parts) do
+      local id, group = at.part.id, at.part.group or at.part.id
+      if not groups[group] then
+        groups[group] = true
+        local picture = at.part.preview(fake.component(), {
+          w = 866,
+          h = 102,
+          ctx = ctx,
+          part = at.part,
+          say = function() end,
+          over = fake.component(),
+        })
+        local function writes(icon)
+          fake.writes = 0
+          picture.show(icon)
+          return fake.writes
+        end
+        try(at.part, function(row, value, path, where)
+          local name = table.concat({ id, where.mode, where.icon and "icon" or "bar", path }, " ")
+          -- Trying Text size before it left the text with Global's size as its own.
+          local tried = seen[name] or row.label == "Inherit size from Global"
+          if where.section ~= "visibility" and where.shown and not tried then
+            writes(where.icon)
+            local steady = writes(where.icon)
+            row.set(value)
+            seen[name] = writes(where.icon) ~= steady
+            wrong[name] = seen[name] == (UNSEEN[path] or false) or nil
+          end
+        end)
+      end
+    end
+    assert.are.same({}, wrong)
+  end)
+
+  it("has each section at one place across, on every page", function()
+    local across = {}
+    for _, at in ipairs(parts) do
+      ctx.open(at.page.id, at.tab.id, at.part.id)
+      rig.frame()
+      for _, section in ipairs(sections.LIST) do
+        if #form.live(at.part.sections()[section.id] or {}) > 0 then
+          local x = samples.label(section.label).x
+          across[section.id] = across[section.id] or x
+          assert.are.equal(across[section.id], x, at.part.id .. " " .. section.id)
+        end
+      end
+    end
+  end)
+
+  it("builds no more than 1,200 components for a page, and writes nothing while nothing changes", function()
+    r.window.shutdown()
+    local hud = fake.live(r.root)
+    r = rig.create()
+    parts, ctx = rig.open(r)
+    for _, at in ipairs(parts) do
+      ctx.open(at.page.id, at.tab.id, at.part.id)
+      rig.frame()
+      assert.is_true(fake.live(r.root) - hud <= 1200, at.part.id)
+      fake.writes = 0
+      rig.frame()
+      r.window.checkPage()
+      rig.frame()
+      assert.are.equal(0, fake.writes, at.part.id)
+    end
+  end)
+end)

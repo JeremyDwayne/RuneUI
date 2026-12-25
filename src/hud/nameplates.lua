@@ -5,12 +5,10 @@
 local nameplates = {}
 
 local bossnames = require("src/track/bossnames")
-local draw = require("src/ui/draw")
 local hudparts = require("src/elements/hudparts")
 local party = require("src/track/party")
-local plateView = require("src/elements/plate")
-
-local set = draw.set
+local platepool = require("src/hud/platepool")
+local plateroster = require("src/hud/plateroster")
 
 -- The relations a name can show, first match first, and each one's colour when the game's own does not read.
 nameplates.KINDS = { "friend", "clan", "friendsChat", "guest" }
@@ -37,84 +35,52 @@ nameplates.COVER = { x = 100, y = 160 }
 nameplates.BOSS_SCALE = 1.25
 nameplates.ADD_SCALE = 0.85
 
--- Entries by uid, in a list for drawing order, each { uid, index, entity, name, x, y, view, styled }, and an NPC's
--- label, the name its plate shows. x and y are where its name goes this frame, nil for one that does not show.
-local function roster()
-  return { list = {}, byUID = {} }
-end
-
-local function addTo(r, uid, max)
-  local entry = r.byUID[uid]
-  if entry == nil then
-    if #r.list >= max then
-      return nil
+-- The entry in list called name that is nearest x, y and within COVER of it, or nil.
+local function nearestNamed(list, name, x, y)
+  local reach = nameplates.COVER
+  local nearest, least = nil, math.huge
+  for _, entry in ipairs(list) do
+    if entry.x ~= nil and entry.name == name then
+      local dx, dy = math.abs(entry.x - x), math.abs(entry.y - y)
+      if dx <= reach.x and dy <= reach.y and dx + dy < least then
+        nearest, least = entry, dx + dy
+      end
     end
-    entry = { uid = uid, index = #r.list + 1 }
-    r.list[entry.index] = entry
-    r.byUID[uid] = entry
   end
-  return entry
+  return nearest
 end
 
-local function removeFrom(r, uid)
-  local entry = uid ~= nil and r.byUID[uid]
-  if not entry then
-    return nil
+-- Has the plate of everyone in r draw its name, colour and size again.
+local function restyle(r)
+  for _, entry in ipairs(r.list) do
+    entry.styled = false
   end
-  r.byUID[uid] = nil
-  local last = table.remove(r.list)
-  if last ~= entry then
-    r.list[entry.index] = last
-    last.index = entry.index
-  end
-  return entry
 end
 
 -- The names on root, hidden until setShown. deps: { position = src/game/adapter's headPosition, valid = its
 -- entityValid, place = its place, tileWidth = its tileWidth, npcHidden(name) = whether the player hid that NPC's
--- plates }. A plate is built the first time its player or NPC is on screen and reused once they leave.
+-- plates }.
 function nameplates.create(root, deps)
-  local layer = draw.new(ui.Layer, root)
-  local width, height
-  -- Sizes the layer to root, which follows the game window.
-  local function fit()
-    width, height = tonumber(root.width) or 4096, tonumber(root.height) or 4096
-    draw.size(layer, width, height)
-  end
-  fit()
-  set(layer, "hidden", true)
-
-  local n = {}
-  local players = roster()
-  local npcs = roster()
-  local spare = {}
-  -- The relation of each listed name, by party.key.
-  local kinds = {}
+  local plates = platepool.create(root)
+  -- A src/settings/style look's plates.
+  local look = hudparts.DEFAULT_LOOK.plates
+  -- Each entry holds entity, name, where its name goes this frame as x and y, nil for one that does not show, and what
+  -- plates.draw reads. An NPC's also holds label, the name its plate shows.
+  local players = plateroster.new(nameplates.MAX, deps.valid, plates.free)
+  local npcs = plateroster.new(nameplates.MAX_NPCS, deps.valid, plates.free)
+  local rosters = { player = players, npc = npcs }
+  -- The names last read for each relation, and the relation of each of them, by party.key.
+  local related, kinds = {}, {}
   -- The players with no plate, by party.key: those on the game's ignore list, and those hidden this session.
   local ignored = {}
   local hiddenPlayers = {}
   local colours = nameplates.COLOURS
   local selfKey = nil
   local showPlayers, showNpcs = false, false
-  local look = hudparts.DEFAULT_LOOK.plates
-  local zoom = 1
   -- The target's name and where its nameplate stands, or nil with none.
-  local covered, coverX, coverY = nil, 0, 0
+  local targetName, targetX, targetY = nil, 0, 0
 
-  local function retire(entry)
-    if entry ~= nil and entry.view ~= nil then
-      entry.view.hide()
-      spare[#spare + 1] = entry.view
-      entry.view = nil
-    end
-    return entry
-  end
-
-  local function restyle(r)
-    for _, entry in ipairs(r.list) do
-      entry.styled = false
-    end
-  end
+  local n = {}
 
   -- The name an NPC named name shows: its short name while the look asks for short boss names.
   local function npcLabel(name)
@@ -127,8 +93,8 @@ function nameplates.create(root, deps)
     if player.name == nil or player.name == "" or player.uid == nil then
       return false
     end
-    local new = players.byUID[player.uid] == nil
-    local entry = addTo(players, player.uid, nameplates.MAX)
+    local new = players.get(player.uid) == nil
+    local entry = players.add(player.uid)
     if entry ~= nil then
       -- A player the client adds again comes as a new entity.
       entry.entity, entry.name, entry.key, entry.styled = player.entity, player.name, party.key(player.name), false
@@ -136,10 +102,20 @@ function nameplates.create(root, deps)
     return new and entry ~= nil
   end
 
-  -- Drops the player with uid. Returns their name, or nil when none has it.
-  function n.remove(uid)
-    local entry = retire(removeFrom(players, uid))
-    return entry and entry.name
+  -- Drops the "player" or "npc" with uid. Returns its name, or nil when none has it.
+  function n.remove(kind, uid)
+    return rosters[kind].remove(uid)
+  end
+
+  -- Drops every "player" or "npc" whose entity has gone, for one leaving whose uid did not read. Returns their names.
+  function n.prune(kind)
+    return rosters[kind].prune()
+  end
+
+  -- Whether the "player" or "npc" with uid is tracked by an entity still in the world.
+  function n.holds(kind, uid)
+    local entry = rosters[kind].get(uid)
+    return entry ~= nil and deps.valid(entry.entity)
   end
 
   -- Tracks an attackable NPC entering view, src/game/adapter's { entity, name, uid, attackable, overlay }.
@@ -147,42 +123,11 @@ function nameplates.create(root, deps)
     if not npc.attackable or npc.name == nil or npc.uid == nil then
       return
     end
-    local entry = addTo(npcs, npc.uid, nameplates.MAX_NPCS)
+    local entry = npcs.add(npc.uid)
     if entry ~= nil then
       entry.entity, entry.name, entry.overlay, entry.label = npc.entity, npc.name, npc.overlay, npcLabel(npc.name)
       entry.styled, entry.near = false, false
     end
-  end
-
-  function n.removeNpc(uid)
-    retire(removeFrom(npcs, uid))
-  end
-
-  function n.pruneNpcs()
-    for i = #npcs.list, 1, -1 do
-      local entry = npcs.list[i]
-      if not deps.valid(entry.entity) then
-        n.removeNpc(entry.uid)
-      end
-    end
-  end
-
-  -- Drops every player whose entity has gone, for one leaving whose uid did not read. Returns their names.
-  function n.prune()
-    local gone = {}
-    for i = #players.list, 1, -1 do
-      local entry = players.list[i]
-      if not deps.valid(entry.entity) then
-        gone[#gone + 1] = n.remove(entry.uid)
-      end
-    end
-    return gone
-  end
-
-  -- Whether the "player" or "npc" with uid is tracked by an entity still in the world.
-  function n.holds(kind, uid)
-    local entry = uid ~= nil and (kind == "npc" and npcs or players).byUID[uid]
-    return entry ~= nil and entry ~= false and deps.valid(entry.entity)
   end
 
   -- Tracks src/game/adapter's lists of the players and NPCs not held yet and drops the gone. Returns the names of the
@@ -197,8 +142,8 @@ function nameplates.create(root, deps)
     for _, npc in ipairs(seenNpcs) do
       n.addNpc(npc)
     end
-    n.pruneNpcs()
-    return entered, n.prune()
+    npcs.prune()
+    return entered, players.prune()
   end
 
   local bossName = nil
@@ -223,8 +168,8 @@ function nameplates.create(root, deps)
       return
     end
     local wanted = clamp(tile / nameplates.TILE_WIDTH, nameplates.ZOOM.min, nameplates.ZOOM.max)
-    if math.abs(wanted - zoom) > zoom * nameplates.ZOOM_STEP then
-      zoom = wanted
+    if math.abs(wanted - plates.zoom) > plates.zoom * nameplates.ZOOM_STEP then
+      plates.zoom = wanted
       restyle(players)
       restyle(npcs)
     end
@@ -234,7 +179,7 @@ function nameplates.create(root, deps)
   -- the camera's zoom, and marks the NPCs within ENEMY_RANGE.
   function n.tick(selfX, selfZ)
     if showPlayers or showNpcs then
-      fit()
+      plates.fit()
       readZoom()
     end
     for _, entry in ipairs(npcs.list) do
@@ -257,13 +202,22 @@ function nameplates.create(root, deps)
     end
   end
 
-  -- Takes src/game/adapter's relationNames and chatColours.
+  -- Takes src/game/adapter's relationNames and chatColours. A relation missing from names keeps those it had, as the
+  -- colours do when they are nil. Lists that read as they did change nothing.
   function n.setRelations(names, chatColours)
-    colours = chatColours or nameplates.COLOURS
+    local changed = chatColours ~= nil
+    for kind, list in pairs(names) do
+      changed = changed or table.concat(list, "\n") ~= table.concat(related[kind] or {}, "\n")
+      related[kind] = list
+    end
+    if not changed then
+      return
+    end
+    colours = chatColours or colours
     kinds = {}
     for i = #nameplates.KINDS, 1, -1 do
       local kind = nameplates.KINDS[i]
-      for _, name in ipairs(names[kind] or {}) do
+      for _, name in ipairs(related[kind] or {}) do
         kinds[party.key(name)] = kind
       end
     end
@@ -278,19 +232,25 @@ function nameplates.create(root, deps)
     end
   end
 
+  -- Forgets the names taken from the game's lists.
+  function n.forgetLists()
+    related, kinds, ignored = {}, {}, {}
+    restyle(players)
+  end
+
   -- The name of the "npc" or "player" with uid and whether its plate is hidden, or nil for one with no plate to hide.
   function n.find(kind, uid)
     if uid == nil then
       return nil
     end
     if kind == "npc" then
-      local entry = showNpcs and npcs.byUID[uid]
+      local entry = showNpcs and npcs.get(uid)
       if entry then
         return entry.name, deps.npcHidden(entry.name)
       end
       return nil
     end
-    local entry = showPlayers and players.byUID[uid]
+    local entry = showPlayers and players.get(uid)
     if entry and entry.key ~= selfKey and not ignored[entry.key] then
       return entry.name, hiddenPlayers[entry.key] == true
     end
@@ -307,51 +267,31 @@ function nameplates.create(root, deps)
     selfKey = name and party.key(name)
   end
 
-  function n.setLook(plateLook)
-    local relabel = plateLook.shortNames ~= look.shortNames
-    look = plateLook
-    if relabel then
-      for _, entry in ipairs(npcs.list) do
-        entry.label = npcLabel(entry.name)
-      end
+  -- Takes a src/settings/style look's plates.
+  function n.setLook(newLook)
+    look = newLook
+    for _, entry in ipairs(npcs.list) do
+      entry.label = npcLabel(entry.name)
     end
-    for _, view in ipairs(spare) do
-      view.setLook(look)
-    end
-    for _, r in ipairs({ players, npcs }) do
-      for _, entry in ipairs(r.list) do
-        if entry.view ~= nil then
-          entry.view.setLook(look)
-        end
-      end
-      restyle(r)
-    end
-  end
-
-  local function hideAll(r)
-    for _, entry in ipairs(r.list) do
-      if entry.view ~= nil then
-        entry.view.hide()
-        entry.styled = false
-      end
-    end
+    restyle(players)
+    restyle(npcs)
   end
 
   function n.setShown(onPlayers, onNpcs)
     if showPlayers and not onPlayers then
-      hideAll(players)
+      plates.clear(players.list)
     end
     if showNpcs and not onNpcs then
-      hideAll(npcs)
+      plates.clear(npcs.list)
     end
     showPlayers, showNpcs = onPlayers, onNpcs
-    set(layer, "hidden", not (onPlayers or onNpcs))
+    plates.hide(not (onPlayers or onNpcs))
   end
 
   -- Leaves out the target's own name, that of the NPC called name nearest x, y, where its nameplate stands. nil for no
   -- target.
-  function n.cover(name, x, y)
-    covered, coverX, coverY = name, x, y
+  function n.leaveOut(name, x, y)
+    targetName, targetX, targetY = name, x, y
   end
 
   -- Finds where entry's name goes, over its head when wanted.
@@ -364,52 +304,6 @@ function nameplates.create(root, deps)
     entry.y = x and math.floor(y + 0.5) - nameplates.CLEARANCE
   end
 
-  -- Drops the place of the name the target's nameplate shows.
-  local function leaveOutTarget()
-    local reach = nameplates.COVER
-    local nearest, least = nil, math.huge
-    for _, entry in ipairs(npcs.list) do
-      if entry.x ~= nil and entry.name == covered then
-        local dx, dy = math.abs(entry.x - coverX), math.abs(entry.y - coverY)
-        if dx <= reach.x and dy <= reach.y and dx + dy < least then
-          nearest, least = entry, dx + dy
-        end
-      end
-    end
-    if nearest ~= nil then
-      nearest.x = nil
-    end
-  end
-
-  -- Shows entry's plate where locate put it while that is on screen, building or reusing one, and hides it otherwise.
-  local function drawEntry(entry, rgb)
-    local x, y = entry.x, entry.y
-    local visible = x ~= nil and x >= 0 and x <= width and y >= 0 and y <= height
-    local view = entry.view
-    if visible and view == nil then
-      view = table.remove(spare)
-      if view == nil then
-        view = plateView.create(layer)
-        view.setLook(look)
-      end
-      entry.view = view
-      entry.styled = false
-    end
-    if view == nil then
-      return
-    end
-    if not visible then
-      view.hide()
-      entry.styled = false
-      return
-    end
-    if not entry.styled then
-      entry.styled = true
-      view.show(entry.label or entry.name, rgb, zoom * (entry.scale or 1))
-    end
-    view.place(x, y)
-  end
-
   -- Moves the plates, on every rendered frame. Reads nothing while hidden.
   function n.frame()
     if showPlayers then
@@ -417,25 +311,24 @@ function nameplates.create(root, deps)
         local kind = kinds[entry.key]
         local wanted = entry.key ~= selfKey and not ignored[entry.key] and not hiddenPlayers[entry.key]
         locate(entry, wanted)
-        drawEntry(entry, kind and (colours[kind] or nameplates.COLOURS[kind]) or nil)
+        plates.draw(entry, look.player, kind and (colours[kind] or nameplates.COLOURS[kind]) or nil)
       end
     end
     if showNpcs then
       for _, entry in ipairs(npcs.list) do
         locate(entry, (entry.near or entry.tier == "boss") and not deps.npcHidden(entry.name))
       end
-      if covered ~= nil then
-        leaveOutTarget()
+      local target = targetName ~= nil and nearestNamed(npcs.list, targetName, targetX, targetY)
+      if target then
+        target.x = nil
       end
       for _, entry in ipairs(npcs.list) do
-        drawEntry(entry, look[entry.tier])
+        plates.draw(entry, look[entry.tier])
       end
     end
   end
 
-  function n.destroy()
-    layer:Destroy()
-  end
+  n.destroy = plates.destroy
 
   return n
 end

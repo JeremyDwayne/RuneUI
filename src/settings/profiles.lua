@@ -1,13 +1,14 @@
--- Saved profiles: named sets of settings, the one in use, and the profile each character last used, all in the
--- "profiles" key, in the order the player lists them. store(id) maps the saved parts' keys onto a profile's own, and
--- profile 1, Default, keeps the bare keys and cannot be deleted. A character is known by a hash of its display name, so
--- no name is saved, and is new until it has a profile here. Pure: the store has get(key), set(key, table) and, to drop
--- a deleted profile's keys, delete(key).
+-- Saved profiles: named sets of settings in the order the player lists them, among the groups they are sorted into, the
+-- one in use and the profile each character last used, all in the "profiles" key. store(id) maps the saved parts'
+-- keys onto a profile's own, and profile 1, Default, keeps the bare keys and cannot be deleted. A character is known by
+-- a hash of its display name, so no name is saved, and is new until it has a profile here. Pure: the store has
+-- get(key), set(key, table) and, to drop a deleted profile's keys, delete(key).
 local bardefs = require("src/settings/bardefs")
+local profilegroups = require("src/settings/profilegroups")
 local profilestring = require("src/settings/profilestring")
 local resetmodules = require("src/settings/resetmodules")
 local savedappearance = require("src/settings/savedappearance")
-local savedgroups = require("src/settings/savedgroups")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 local util = require("src/lib/util")
 
 local profiles = {}
@@ -25,21 +26,27 @@ local PER_PROFILE = {}
 for _, key in ipairs(profiles.KEYS) do
   PER_PROFILE[key] = true
 end
+-- All a profile holds, as src/settings/resetmodules' keysIn and copyKeys take a module.
+local WHOLE = { keys = profiles.KEYS, bars = true }
 
--- Whether key is a cooldown bar's, such as "bar/major" or "bar/custom7".
-local function isBar(key)
+-- Whether each profile holds its own copy of key: one of KEYS, or a cooldown bar's, such as "bar/major" or
+-- "bar/custom7".
+local function isOwn(key)
+  if PER_PROFILE[key] then
+    return true
+  end
   local name = type(key) == "string"
-    and key:sub(1, #savedgroups.PREFIX) == savedgroups.PREFIX
-    and key:sub(#savedgroups.PREFIX + 1)
+    and key:sub(1, #savedcooldownbars.PREFIX) == savedcooldownbars.PREFIX
+    and key:sub(#savedcooldownbars.PREFIX + 1)
   if not name then
     return false
   end
-  for _, group in ipairs(savedgroups.GROUPS) do
-    if group.name == name then
+  for _, bar in ipairs(savedcooldownbars.BUILT_IN) do
+    if bar.name == name then
       return true
     end
   end
-  return savedgroups.customNumber(name) ~= nil
+  return savedcooldownbars.customNumber(name) ~= nil
 end
 
 -- Whether a and b hold the same values, comparing tables by their contents.
@@ -76,13 +83,40 @@ end
 local KEEP_LOOK = { restyleWindows = true }
 local KEEP_NONE = {}
 
--- Every key a profile's store holds settings under: KEYS, then its bars'.
-local function keysIn(store)
-  local keys = { table.unpack(profiles.KEYS) }
-  for _, name in ipairs(savedgroups.saved(store)) do
-    keys[#keys + 1] = savedgroups.PREFIX .. name
+-- What a profile's store holds, by key, as a src/settings/profilestring string carries it: without debuffs only seen
+-- with no choice made, the bars as an earlier version saved them and the look and resource bar fields at their
+-- defaults.
+local function toShare(from)
+  local data = {}
+  for _, key in ipairs(resetmodules.keysIn(WHOLE, from)) do
+    data[key] = from.get(key)
   end
-  return keys
+  if data[savedcooldownbars.INDEX] ~= nil then
+    data.cooldownGroups = nil
+  end
+  if type(data.appearance) == "table" then
+    data.appearance = differences(data.appearance, savedappearance.defaults(), KEEP_LOOK)
+  end
+  if type(data.resourceBars) == "table" then
+    local bars = {}
+    for name, bar in pairs(data.resourceBars) do
+      local known = type(bar) == "table" and bardefs.BY_NAME[name] ~= nil
+      bars[name] = known and differences(bar, bardefs.defaults(name), KEEP_NONE) or bar
+    end
+    data.resourceBars = bars
+  end
+  for _, key in ipairs({ "trackedTarget", "trackedPlayer" }) do
+    if type(data[key]) == "table" then
+      local chosen = {}
+      for sprite, choice in pairs(data[key]) do
+        if choice ~= "seen" then
+          chosen[sprite] = choice
+        end
+      end
+      data[key] = chosen
+    end
+  end
+  return data
 end
 
 profiles.DEFAULT = 1
@@ -104,16 +138,24 @@ function profiles.characterKey(name)
   return string.format("c%08x", hash)
 end
 
--- Reads the index in its saved order, dropping malformed entries and putting Default first when it is not among them.
+-- Reads the index in its saved order, dropping malformed entries and putting Default first when it is not among them. A
+-- profile whose group is not over it brings that back.
 local function readIndex(saved)
   saved = util.tableOr(saved)
   local list, known, taken = {}, {}, {}
   local nextId = 2
   for _, entry in ipairs(util.tableOr(saved.list)) do
     entry = util.tableOr(entry)
-    local id, name = math.tointeger(entry.id), cleanName(entry.name)
-    if id and id >= profiles.DEFAULT and not known[id] and name and not taken[name:lower()] then
-      list[#list + 1] = { id = id, name = name }
+    local id, name, group = math.tointeger(entry.id), cleanName(entry.name), cleanName(entry.group)
+    if entry.id == nil and name then
+      profilegroups.add(list, name, entry.closed)
+    elseif id and id >= profiles.DEFAULT and not known[id] and name and not taken[name:lower()] then
+      local profile = { id = id, name = name }
+      if group then
+        profilegroups.put(list, profile, profilegroups.add(list, group).name)
+      else
+        list[#list + 1] = profile
+      end
       known[id] = true
       taken[name:lower()] = true
       nextId = math.max(nextId, id + 1)
@@ -142,21 +184,54 @@ local function readIndex(saved)
   }
 end
 
--- Makes the profile settings store to holds the same as from's.
-local function copyKeys(from, to)
-  for _, key in ipairs(keysIn(to)) do
-    to.delete(key)
-  end
-  for _, key in ipairs(keysIn(from)) do
-    local value = from.get(key)
-    if value ~= nil then
-      to.set(key, value)
+-- Whether store holds a profile's setting, which a profile new to RuneUI does not.
+function profiles.used(store)
+  for _, key in ipairs(profiles.KEYS) do
+    if store.get(key) ~= nil then
+      return true
     end
   end
+  return false
 end
 
--- Loads the profiles from store. Returns { list, version, active, name, store, trial, add, copy, untouched, keep,
--- rename, move, delete, use, countCharacters, setCharacter, isNew, markSeen, export, import }.
+-- A store that keeps what it is given in memory, and its table of values by key.
+function profiles.memory()
+  local data = {}
+  return {
+    get = function(key)
+      return data[key]
+    end,
+    set = function(key, value)
+      data[key] = value
+    end,
+    delete = function(key)
+      data[key] = nil
+    end,
+  },
+    data
+end
+
+-- A store that passes each call on: to(key) returns the store that holds key and the key it has there.
+local function routed(to)
+  return {
+    get = function(key)
+      local store, at = to(key)
+      return store.get(at)
+    end,
+    set = function(key, value)
+      local store, at = to(key)
+      store.set(at, value)
+    end,
+    delete = function(key)
+      local store, at = to(key)
+      store.delete(at)
+    end,
+  }
+end
+
+-- Loads the profiles from store. Returns { groups, list, entry, version, active, name, store, trial, add, copy,
+-- untouched, keep, rename, delete, use, countCharacters, setCharacter, isNew, markSeen, export, import }, groups being
+-- src/settings/profilegroups over them.
 function profiles.load(store)
   local index = readIndex(store.get(INDEX))
   local character = nil
@@ -173,20 +248,25 @@ function profiles.load(store)
     })
   end
 
-  local function prefix(id)
-    return id == profiles.DEFAULT and "" or ("p" .. id .. "/")
+  -- Every profile, without the groups.
+  local function all()
+    local list = {}
+    for _, e in ipairs(index.list) do
+      list[#list + 1] = e.id ~= nil and e or nil
+    end
+    return list
   end
 
   local function entry(id)
-    for i, e in ipairs(index.list) do
+    for _, e in ipairs(all()) do
       if e.id == id then
-        return e, i
+        return e
       end
     end
   end
 
   local function taken(name, except)
-    for _, e in ipairs(index.list) do
+    for _, e in ipairs(all()) do
       if e.id ~= except and e.name:lower() == name:lower() then
         return true
       end
@@ -206,12 +286,11 @@ function profiles.load(store)
     return candidate
   end
 
-  local p = {}
+  local p = { groups = profilegroups.create(index, cleanName, save) }
 
-  -- Every profile as { id, name }, in the player's order. Read-only.
-  function p.list()
-    return index.list
-  end
+  -- Every profile as { id, name, group }, in the player's order, group being the name of the one it is in or nil, and
+  -- the one with an id. Both are read-only.
+  p.list, p.entry = all, entry
 
   -- A number that changes with every change to the list, the profile in use or a character's profile.
   function p.version()
@@ -231,83 +310,41 @@ function profiles.load(store)
 
   -- A store of profile id's settings: its own keys for those in KEYS, the shared ones for the rest.
   function p.store(id)
-    local at = prefix(id)
-    local function keyOf(key)
-      return (PER_PROFILE[key] or isBar(key)) and at .. key or key
-    end
-    return {
-      get = function(key)
-        return store.get(keyOf(key))
-      end,
-      set = function(key, value)
-        store.set(keyOf(key), value)
-      end,
-      delete = function(key)
-        store.delete(keyOf(key))
-      end,
-    }
+    local prefix = id == profiles.DEFAULT and "" or "p" .. id .. "/"
+    return routed(function(key)
+      return store, isOwn(key) and prefix .. key or key
+    end)
   end
 
   -- A store like a profile's that keeps its own settings in memory, a copy of profile id's or empty with no id, and
   -- saves only what every profile shares. keep saves it.
   function p.trial(id)
-    local data = {}
-    local function at(key)
-      return (PER_PROFILE[key] or isBar(key)) and data or nil
-    end
-    local trial = {
-      get = function(key)
-        local own = at(key)
-        if own == nil then
-          return store.get(key)
-        end
-        return own[key]
-      end,
-      set = function(key, value)
-        local own = at(key)
-        if own == nil then
-          store.set(key, value)
-        else
-          own[key] = value
-        end
-      end,
-      delete = function(key)
-        local own = at(key)
-        if own == nil then
-          store.delete(key)
-        else
-          own[key] = nil
-        end
-      end,
-    }
+    local own = profiles.memory()
+    local trial = routed(function(key)
+      return isOwn(key) and own or store, key
+    end)
     if id ~= nil then
-      copyKeys(p.store(id), trial)
+      resetmodules.copyKeys(WHOLE, p.store(id), trial)
     end
     return trial
   end
 
-  -- Adds an empty profile, which loads as the defaults, named name or the next free Profile n. Returns its id.
-  function p.add(name)
-    name = cleanName(name)
-    if name == nil then
-      local n = #index.list + 1
-      while taken("Profile " .. n) do
-        n = n + 1
-      end
-      name = "Profile " .. n
-    end
+  -- Adds an empty profile, which loads as the defaults, named name, in the group called group or in none for nil.
+  -- Returns its id.
+  function p.add(name, group)
     local id = index.nextId
     index.nextId = id + 1
-    index.list[#index.list + 1] = { id = id, name = unique(name) }
+    profilegroups.put(index.list, { id = id, name = unique(cleanName(name)) }, group)
     index.known[id] = true
     save()
     return id
   end
 
-  -- Adds a profile named the next free Profile n holding a copy of profile id's settings. Returns its id.
+  -- Adds a profile holding a copy of profile id's settings, in the group that is in. Returns its id.
   function p.copy(id)
-    local copy = p.add()
-    copyKeys(p.store(id), p.store(copy))
+    local from = entry(id)
+    local copy = p.add(util.copyTitle(from.name, profiles.NAME_MAX), from.group)
+    resetmodules.copyKeys(WHOLE, p.store(id), p.store(copy))
     return copy
   end
 
@@ -325,7 +362,7 @@ function profiles.load(store)
     else
       id = p.add(name)
     end
-    copyKeys(trial, p.store(id))
+    resetmodules.copyKeys(WHOLE, trial, p.store(id))
     return id
   end
 
@@ -343,30 +380,18 @@ function profiles.load(store)
     return true
   end
 
-  -- Moves profile id to place to in the list, from 1. Returns whether it moved.
-  function p.move(id, to)
-    local e, from = entry(id)
-    if e == nil or to == from then
-      return false
-    end
-    table.remove(index.list, from)
-    table.insert(index.list, to, e)
-    save()
-    return true
-  end
-
   -- Deletes profile id and its settings, and Default takes over where it was in use. Default cannot be deleted.
   -- Returns whether it was deleted.
   function p.delete(id)
-    local e, at = entry(id)
+    local e = entry(id)
     if e == nil or id == profiles.DEFAULT then
       return false
     end
     local from = p.store(id)
-    for _, key in ipairs(keysIn(from)) do
+    for _, key in ipairs(resetmodules.keysIn(WHOLE, from)) do
       from.delete(key)
     end
-    table.remove(index.list, at)
+    table.remove(index.list, util.indexOf(index.list, e))
     index.known[id] = nil
     for key, used in pairs(index.characters) do
       if used == id then
@@ -425,60 +450,26 @@ function profiles.load(store)
     end
   end
 
-  -- Profile id as a src/settings/profilestring string, leaving out debuffs only seen with no choice made, the bars as
-  -- an earlier version saved them and the look and resource bar fields at their defaults, or nil and "long" when it
-  -- is longer than a text field holds.
+  -- Profile id as a src/settings/profilestring string, or nil and "long" when it is longer than a text field holds.
   function p.export(id)
-    local data = {}
-    local from = p.store(id)
-    for _, key in ipairs(keysIn(from)) do
-      data[key] = from.get(key)
-    end
-    if data[savedgroups.INDEX] ~= nil then
-      data.cooldownGroups = nil
-    end
-    if type(data.appearance) == "table" then
-      data.appearance = differences(data.appearance, savedappearance.defaults(), KEEP_LOOK)
-    end
-    if type(data.resourceBars) == "table" then
-      local bars = {}
-      for name, bar in pairs(data.resourceBars) do
-        local known = type(bar) == "table" and bardefs.BY_NAME[name] ~= nil
-        bars[name] = known and differences(bar, bardefs.defaults(name), KEEP_NONE) or bar
-      end
-      data.resourceBars = bars
-    end
-    for _, key in ipairs({ "trackedTarget", "trackedPlayer" }) do
-      local tracked = data[key]
-      if type(tracked) == "table" then
-        local chosen = {}
-        for sprite, choice in pairs(tracked) do
-          if choice ~= "seen" then
-            chosen[sprite] = choice
-          end
-        end
-        data[key] = chosen
-      end
-    end
-    local text = profilestring.write(p.name(id) or "Profile", data)
+    local text = profilestring.write(p.name(id) or "Profile", toShare(p.store(id)))
     if #text > profilestring.MAX then
       return nil, "long"
     end
     return text
   end
 
-  -- Adds the profile a src/settings/profilestring string holds, keeping only the tables under KEYS and its bars',
-  -- named name or, when name is empty, the name in the string. Returns its id, or nil and
-  -- src/settings/profilestring's reason.
-  function p.import(text, name)
+  -- Adds the profile a src/settings/profilestring string holds under the name it has there, keeping only the tables
+  -- under KEYS and its bars'. Returns its id, or nil and src/settings/profilestring's reason.
+  function p.import(text)
     local named, data = profilestring.read(text)
     if named == nil then
       return nil, data
     end
-    local id = p.add(cleanName(name) or cleanName(named) or "Imported")
+    local id = p.add(cleanName(named) or "Imported")
     local to = p.store(id)
     for key, value in pairs(data) do
-      if type(value) == "table" and (PER_PROFILE[key] or isBar(key)) then
+      if type(value) == "table" and isOwn(key) then
         to.set(key, value)
       end
     end

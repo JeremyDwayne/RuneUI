@@ -1,5 +1,8 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
+local mouse = require("spec/support/mouse")
+local samples = require("spec/support/samples")
+local grab = require("src/ui/grab")
 local settings = require("src/settings/settings")
 local stackpanel = require("src/editmode/stackpanel")
 
@@ -9,7 +12,9 @@ local function open(store)
   local h = { saved = settings.load(store or fakeStore()), changes = 0, style = "necromancy" }
   h.saved.seeBar("sparks")
   h.saved.seeBar("reave")
-  h.panel = stackpanel.create(fake.component(), {
+  local root = fake.component()
+  root:SetSize(1710, 1041)
+  h.panel = stackpanel.create(root, {
     saved = h.saved,
     style = function()
       return h.style
@@ -40,13 +45,10 @@ local function rows()
       ticks[#ticks + 1] = c
     end
   end
-  table.sort(ticks, function(a, b)
-    return a.y < b.y
-  end)
   for i, tick in ipairs(ticks) do
     local words = {}
     for _, c in ipairs(fake.created) do
-      if fake.shown(c) and c.content ~= nil and c.content ~= "" and math.abs(c.y - tick.y) == 3 then
+      if fake.shown(c) and fake.parentOf(c) == fake.parentOf(tick) and c.content ~= nil and c.content ~= "" then
         words[#words + 1] = c.content
       end
     end
@@ -55,21 +57,10 @@ local function rows()
   return out, ticks
 end
 
--- Drags the grip of the row at from by down rows, dropping it unless held is true.
-local function drag(h, from, down, held)
-  local grips = {}
-  for _, c in ipairs(fake.created) do
-    if fake.shown(c) and fake.hasHook(c, "ONRELEASE") then
-      grips[#grips + 1] = c
-    end
-  end
-  fake.mouse.x, fake.mouse.y = 300, 300
-  fake.hook(grips[from], "ONCLICK")
-  fake.mouse.y = 300 + down * 26 + (down > 0 and 6 or -6)
-  h.panel.follow()
-  if not held then
-    fake.hook(grips[from], "ONRELEASE")
-  end
+-- Presses the dots of the row reading name and moves the mouse down by down rows.
+local function hold(name, down)
+  local at = fake.place(fake.parentOf(samples.label(name)))
+  mouse.pull(at.x + 14, at.y + 13, at.x + 14, at.y + 13 + down * 26, grab.follow)
 end
 
 describe("stackpanel", function()
@@ -95,14 +86,23 @@ describe("stackpanel", function()
     local function order(saved)
       return { table.unpack(saved.groupedStacks(), 1, 4) }
     end
-    drag(h, 3, -2, true)
+    hold("Death Spark", -2)
     assert.are.same({ "sparks", "souls", "necrosis", "reave" }, order(h.saved))
-    assert.is_true(h.panel.cancel())
+    assert.are.same({ "Death Spark", "Residual souls", "Necrosis", "Soul Reave, not worn" }, (rows()))
+    assert.is_true(grab.cancel())
     assert.are.same({ "souls", "necrosis", "sparks", "reave" }, order(h.saved))
-    assert.is_false(h.panel.cancel())
-    drag(h, 3, -2)
+    assert.are.same(order(h.saved), order(settings.load(store)))
+    assert.are.same({ "Residual souls", "Necrosis", "Death Spark", "Soul Reave, not worn" }, (rows()))
+    assert.is_false(grab.cancel())
+    mouse.up()
+    hold("Death Spark", -2)
+    mouse.up()
     assert.are.same({ "sparks", "souls", "necrosis", "reave" }, order(settings.load(store)))
     assert.are.same({ "Death Spark", "Residual souls", "Necrosis", "Soul Reave, not worn" }, (rows()))
+    -- Closing it puts a held row back too.
+    hold("Residual souls", -1)
+    h.panel.close()
+    assert.are.same({ "sparks", "souls", "necrosis", "reave" }, order(h.saved))
   end)
 
   it("takes a bar out and puts it back from its tick, and every bar from Put all back", function()

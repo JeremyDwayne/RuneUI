@@ -1,6 +1,6 @@
 -- Data kept by hand: the game's combat buffs and debuffs that have an icon, by the boss, combat style or ability
--- behind each, for the Buffs page search and for tooltips. Sprites are named through id.Sprite, items through id.Obj
--- and structs by their config name. An entry whose sprite or item the client lacks is left out.
+-- behind each, for the Buffs and debuffs page search and for tooltips. Sprites are named through id.Sprite, items
+-- through id.Obj and structs by their config name. An entry whose sprite or item the client lacks is left out.
 
 local item = require("src/data/ids").item
 
@@ -523,8 +523,8 @@ local rows = {
   { sprite = id.Sprite.SWORLDS_ICON_01_EXPLOSIVE_72PX, name = "Soulfire", struct = "COMBATV2_ABILITY_WEAPON_SOULFIRE_DOT_HIT", source = "Weapons and items", kind = "target", cause = "Roar of Awakening" },
 }
 
--- Names a tooltip gives an icon that no row does, or in place of its row's. info is RuneUI's line for an item the game gives none, and the
--- others show their struct's description.
+-- Names a tooltip gives an icon that no row does, or in place of its row's. info is RuneUI's line for an item the game
+-- gives none, and the others show their struct's description.
 local extra = {
   { sprite = item(id.Obj.ABYSSALS_ABYSSAL_WHIP_NEW), name = "Abyssal Parasite", info = "A bleed that deals more with each stack" },
   { sprite = item(id.Obj.NECRO_RASIAL_ARMGUARD_T95), name = "Death Essence", info = "The Omni guard's special: Touch of Death, Finger of Death and Death Skulls also ready Death Spark" },

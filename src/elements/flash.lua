@@ -1,6 +1,7 @@
--- A flash over an icon: a colour over all of it inside its border, stepping down to nothing.
--- Cooldown bars and buff rows start one on a tile's parts, which hold its rectangle and the seconds it has left, and
--- step it on the Logic tick.
+-- A flash over an icon: a colour over all of it inside its border, stepping down to nothing. A cooldown icon's bars and
+-- labels, on layers over its picture, draw over it.
+-- Cooldown bars, buff rows and timer bars start one on an icon's parts, which hold its rectangle and the seconds it has
+-- left, and step it on the Logic tick.
 local draw = require("src/ui/draw")
 
 local flash = {}
@@ -24,6 +25,7 @@ end
 function flash.start(parts, rgb)
   if parts.flash == nil then
     parts.flash = draw.rect(parts.layer, rgb, 0, 0, 0, 0)
+    parts.all[#parts.all + 1] = parts.flash
   end
   set(parts.flash, "rgb", rgb)
   draw.pos(parts.flash, parts.left, parts.top)
@@ -54,7 +56,7 @@ function flash.stop(parts)
   end
 end
 
--- Whether an effect needs a flash now that its src/track/auras upkeep state is state: as it nears its end,
+-- Whether an effect needs a flash now that its src/track/bufftimes upkeep state is state: as it nears its end,
 -- and as it then goes. states holds the state last given for each key, and one first seen, or seen again after nil,
 -- flashes none.
 function flash.due(states, key, state)
@@ -67,11 +69,11 @@ end
 -- comes back counts as first seen.
 function flash.forget(states, models, count, field)
   for key in pairs(states) do
-    local held = false
+    local shown = false
     for i = 1, count do
-      held = held or models[i][field] == key
+      shown = shown or models[i][field] == key
     end
-    if not held then
+    if not shown then
       states[key] = nil
     end
   end

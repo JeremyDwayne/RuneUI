@@ -2,6 +2,7 @@
 -- bar is anchored above or below. One with no parent matches adrenaline, and adrenaline itself has its own width. A
 -- row of buffs or debuffs shown as timer bars can match its parent too, and keeps its own width with none.
 local bardefs = require("src/settings/bardefs")
+local util = require("src/lib/util")
 
 local barfit = {}
 
@@ -14,7 +15,7 @@ local GROUP = bardefs.GROUP
 --
 -- What hangs from the group takes the width of what the group's home hangs from, so it stays put as the group moves
 -- away or its bars go, unless its anchor follows the group.
-function barfit.widths(bars, anchors, homes, grouped, roomOf)
+local function widthsOf(bars, anchors, homes, grouped, roomOf)
   local inGroup, visiting = {}, {}
   for _, name in ipairs(grouped) do
     inGroup[name] = true
@@ -76,10 +77,7 @@ function barfit.fit(elements, anchors, homes)
   if not look then
     return
   end
-  local bars = {}
-  for name, bar in pairs(look.bars) do
-    bars[name] = bar
-  end
+  local bars = util.copy(look.bars)
   for name, element in pairs(elements) do
     local own = element.matching ~= nil and element.matching()
     if own then
@@ -87,7 +85,7 @@ function barfit.fit(elements, anchors, homes)
     end
   end
   local group = elements[GROUP]
-  local widths = barfit.widths(bars, anchors, homes, group ~= nil and group.names() or {}, function(name)
+  local widths = widthsOf(bars, anchors, homes, group ~= nil and group.names() or {}, function(name)
     return elements[name] ~= nil and elements[name].bounds.w or 0
   end)
   for name, width in pairs(widths) do

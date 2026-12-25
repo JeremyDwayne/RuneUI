@@ -30,19 +30,10 @@ describe("frames.player", function()
 
   it("writes lifepoints in each frames.LIFEPOINTS format", function()
     local texts = {}
-    for _, format in ipairs({ "short", "full", "amount", "percent" }) do
+    for _, format in ipairs({ "short", "percentFirst", "full", "amount", "percent" }) do
       texts[#texts + 1] = frames.player(reads, format).valueText
     end
-    assert.are.same({ "13.1K | 78%", "13,158 / 16,845", "13.1K", "78%" }, texts)
-  end)
-
-  it("writes the percent first where asked, for the player and the target", function()
-    assert.are.equal("78% | 13.1K", frames.player(reads, "short", nil, true).valueText)
-    assert.are.equal("13,158 / 16,845", frames.player(reads, "full", nil, true).valueText)
-    local target = { target = 1, lifepointsLabel = "12,242", healthPercent = 58 }
-    assert.are.equal("58% | 12.2K", frames.target(target, "short", nil, true).valueText)
-    assert.are.equal("58% | 12,242", frames.target(target, "full", nil, true).valueText)
-    assert.are.equal("12.2K", frames.target(target, "amount", nil, true).valueText)
+    assert.are.same({ "13.1K | 78%", "78% | 13.1K", "13,158 / 16,845", "13.1K", "78%" }, texts)
   end)
 
   it("shows only current lifepoints when the max label is missing", function()

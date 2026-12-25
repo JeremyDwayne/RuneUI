@@ -6,7 +6,8 @@ local keypress = {}
 -- key let go stops showing, so a quick tap is seen.
 keypress.DELAY = 0.04
 keypress.SHOWN = 0.2
--- Seconds after a press in which a change to typedLength means the key was typed.
+-- Seconds after a press in which a change to typedLength means the key was typed. While the player is likely typing, a
+-- press waits as long before it shows.
 local TYPING = 0.1
 
 -- The label of each key a keybind can use, by GameKey.
@@ -59,6 +60,9 @@ function keypress.tracker(typedLength)
   local keysDown = {}
   local age = 0
   local length = typedLength()
+  -- Whether a press is likely typed too, as after one that was and after Enter, which opens the chat line, and how long
+  -- typedLength has stayed the same since the first press after that, nil before one.
+  local typing, unchanged = false, nil
   -- Seconds left to watch typedLength after the last press.
   local watching = 0
   local tracker = {}
@@ -69,6 +73,9 @@ function keypress.tracker(typedLength)
     end
     watching = TYPING
     keysDown[gameKey] = true
+    if gameKey == GameKey.ENTER then
+      typing, unchanged = true, nil
+    end
     local name = NAMES[gameKey]
     if name == nil then
       return
@@ -80,6 +87,7 @@ function keypress.tracker(typedLength)
       end
     end
     key, label, held, age = gameKey, prefix .. name, true, 0
+    unchanged = unchanged or 0
   end
 
   function tracker.up(gameKey)
@@ -99,20 +107,24 @@ function keypress.tracker(typedLength)
       watching = watching - seconds
       local now = typedLength()
       if now ~= length then
-        length, label = now, nil
+        length, label, typing, unchanged = now, nil, true, nil
       end
     end
     if label == nil then
       return
     end
     age = age + seconds
+    if typing and unchanged ~= nil then
+      unchanged = unchanged + seconds
+      typing = unchanged < TYPING
+    end
     if not held and age >= keypress.SHOWN then
       label = nil
     end
   end
 
   function tracker.shown()
-    return age >= keypress.DELAY and label or nil
+    return not typing and age >= keypress.DELAY and label or nil
   end
 
   return tracker

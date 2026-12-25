@@ -1,0 +1,66 @@
+-- What each icon of a cooldown bar draws by: its bar's settings, or its own where the player changed it, each worked
+-- out once for the look shown.
+local cooldowntile = require("src/elements/cooldowntile")
+local icontile = require("src/elements/icontile")
+local tileicon = require("src/settings/tileicon")
+
+local tilelooks = {}
+
+-- The looks of a bar's icons. artOf(key) gives the src/settings/tileicon record of how the player changed an ability's
+-- icon, or nil, and may be left out. Each look is { art, styles, edged, text, unnamed }: that record, the
+-- cooldowntile.styles or ownStyles it draws in and whether they need edge copies, and as a timer bar its
+-- src/elements/timerlist labels, nil for its bar's, and whether its name is off. bar is that of an icon with no
+-- changes.
+function tilelooks.create(artOf)
+  local looks = { bar = nil }
+  -- What the bar draws by, as restyle takes it, and the looks of the changed icons by their records.
+  local shown, changed = nil, {}
+
+  -- Starts again for new, the { display, look } cooldowntile.show takes. Runs again after a change to either or to an
+  -- icon.
+  function looks.restyle(new)
+    shown, changed = new, {}
+    local styles, edged = cooldowntile.styles(shown.display, shown.look)
+    looks.bar = { styles = styles, edged = edged }
+  end
+
+  -- The look of the icon that shows model, a src/track/cooldowns tile's.
+  function looks.of(model)
+    local art = artOf and artOf(model.key)
+    if art == nil then
+      return looks.bar
+    end
+    if changed[art] == nil then
+      local bar = looks.bar.styles
+      local own, edged = cooldowntile.ownStyles(bar, art, shown.display, shown.look)
+      local id = model.item and "itemName" or "name"
+      local name = art.labels and art.labels[id]
+      local text = { name = name and own[id] or bar.name, time = own.seconds, stacks = own.count }
+      changed[art] = { art = art, styles = own, edged = edged, text = text, unnamed = name and not name.on }
+    end
+    return changed[art]
+  end
+
+  -- Whether the icons of models need edge copies, and whether one among them can zoom.
+  function looks.needs(models)
+    local edged, clipped = looks.bar.edged, false
+    for _, model in ipairs(models) do
+      local by = looks.of(model)
+      edged, clipped = edged or by.edged, clipped or tileicon.clips(by.art)
+    end
+    return edged, clipped
+  end
+
+  -- How far the borders of the first count of models reach past their icons.
+  function looks.reach(models, count)
+    local out = 0
+    for i = 1, count do
+      out = math.max(out, icontile.reach(looks.of(models[i]).styles.border, shown.display.size))
+    end
+    return out
+  end
+
+  return looks
+end
+
+return tilelooks

@@ -1,14 +1,14 @@
--- The parts of the HUD a profile turns on or off from the Manage profiles page. Each module is a setting the
--- profile already has, such as the damage meter's, or a switch of its own in the appearance. A module that is off
--- draws nothing, and main.lua reads from the client only what the modules on need, as reads says, and holds a game
--- interface transparent only while the module that stands in for it is on, as hides says. Pure.
+-- The switches of the HUD's modules and of the parts under them, each a setting the profile in use has. A part shows
+-- while its own switch and that of the module it is under are both on, so turning a module off leaves its parts'
+-- switches as they were. What is off draws nothing, and main.lua reads from the client only what is on needs, as reads
+-- says, and holds a game interface transparent only while what stands in for it is on, as hides says. Pure.
 local modules = {}
 
--- A module kept in an appearance field.
-local function appearance(id, label)
+-- A switch kept in an appearance field, under module, or a module's own for nil.
+local function appearance(id, under)
   return {
     id = id,
-    label = label,
+    under = under,
     get = function(saved)
       return saved.appearance()[id]
     end,
@@ -18,13 +18,13 @@ local function appearance(id, label)
   }
 end
 
--- Each module in the order the page lists it, { id, label, get(saved), set(saved, on) }.
+-- Each switch as { id, under, get(saved), set(saved, on) }, a module before the parts under it.
 modules.LIST = {
-  appearance("playerFrame", "Player frame"),
-  appearance("targetFrame", "Target frame"),
+  appearance("unitFrames"),
+  appearance("playerFrame", "unitFrames"),
+  appearance("targetFrame", "unitFrames"),
   {
     id = "party",
-    label = "Party frames",
     get = function(saved)
       return saved.sidebar().on
     end,
@@ -32,47 +32,36 @@ modules.LIST = {
       saved.setSidebar("on", on)
     end,
   },
-  appearance("cooldownBars", "Cooldown bars"),
-  appearance("resourceBars", "Resource bars"),
+  appearance("cooldownBars"),
+  appearance("resourceBars"),
   {
     id = "castBar",
-    label = "Cast bar",
+    under = "resourceBars",
     get = function(saved)
-      return saved.bars().castbar.on
+      return saved.resourceBars().castbar.on
     end,
     set = function(saved, on)
-      saved.setBar("castbar", "on", on)
+      saved.setResourceBar("castbar", "on", on)
     end,
   },
-  -- On while either the ammo icon or the ammo text is, and a press turns both on or off.
-  {
-    id = "ammo",
-    label = "Ammo icon and text",
-    get = function(saved)
-      local ammo = saved.ammo()
-      return ammo.icon.on or ammo.text.on
-    end,
-    set = function(saved, on)
-      saved.setAmmo("icon", "on", on)
-      saved.setAmmo("text", "on", on)
-    end,
-  },
-  appearance("buffRows", "Buff rows"),
-  appearance("playerDebuffs", "Player debuffs"),
-  appearance("targetDebuffs", "Target debuffs"),
-  appearance("missingBuffs", "Missing buffs"),
-  appearance("meter", "Damage meter"),
-  appearance("nameplates", "Player names"),
-  appearance("enemyNames", "Enemy names"),
-  appearance("targetPlate", "Target nameplate"),
-  appearance("minimapButton", "Minimap button"),
+  appearance("buffRows"),
+  appearance("combatBuffs", "buffRows"),
+  appearance("upkeepBuffs", "buffRows"),
+  appearance("playerDebuffs", "buffRows"),
+  appearance("targetDebuffs", "buffRows"),
+  appearance("plates"),
+  appearance("nameplates", "plates"),
+  appearance("enemyNames", "plates"),
+  appearance("targetPlate", "plates"),
+  appearance("meter"),
+  appearance("minimapButton"),
 }
 modules.BY_ID = {}
 for _, module in ipairs(modules.LIST) do
   modules.BY_ID[module.id] = module
 end
 
--- Turns module id on or off for the profile in use, saving only a change.
+-- Turns the switch called id on or off for the profile in use, saving only a change.
 function modules.set(saved, id, on)
   local module = modules.BY_ID[id]
   if module.get(saved) ~= on then
@@ -80,35 +69,48 @@ function modules.set(saved, id, on)
   end
 end
 
--- Fills on, a table the caller keeps, with whether each module is on by id, and returns it.
+-- Whether what the switch called id turns on shows: it and the module it is under are on.
+function modules.shows(saved, id)
+  local module = modules.BY_ID[id]
+  return module.get(saved) == true and (module.under == nil or modules.BY_ID[module.under].get(saved) == true)
+end
+
+-- Fills on, a table the caller keeps, with whether each switch's part shows by id, and returns it. The rest it holds:
+--
+-- runningBuffs                  whether a built-in row shows the buffs of its kind as they run, in place of the game's
+--                               own buff bar: Combat, or Upkeep unless it shows only missing buffs
+-- anyCooldownBar, anyAddedRow   whether one of the bars or rows the player can add is on, with its module
+-- anyResourceBar                whether a resource bar other than the cast bar is
 function modules.state(saved, on)
   for _, module in ipairs(modules.LIST) do
-    on[module.id] = module.get(saved) == true
+    on[module.id] = modules.shows(saved, module.id)
   end
+  on.runningBuffs = on.combatBuffs or on.upkeepBuffs and saved.buffTimers("upkeepBuffs").shown ~= "missing"
+  on.anyCooldownBar = on.cooldownBars and saved.anyCooldownBar()
+  on.anyAddedRow = on.buffRows and saved.anyAddedBuffRow()
+  on.anyResourceBar = on.resourceBars and saved.anyResourceBar()
   return on
 end
 
--- Fills into with what the client is read for, from on, a modules.state result, and returns it. groupTarget is
--- whether a custom buff group holds a debuff on the target, and barTarget whether a cooldown bar shows one's time.
-function modules.reads(on, into, groupTarget, barTarget)
-  local held = on.buffRows and groupTarget or on.cooldownBars and barTarget
-  -- The target's nameplate shows only while the target frame has the game's panel hidden.
-  local plate = on.targetPlate and on.targetFrame
+-- Fills into with what the client is read for, from on, a modules.state result, and returns it. rowTarget is whether a
+-- buff row the player added holds a debuff on the target, and barTarget whether a cooldown bar shows one's time.
+function modules.reads(on, into, rowTarget, barTarget)
+  local iconShowsIt = on.buffRows and rowTarget or on.cooldownBars and barTarget
   -- Lifepoints, prayer and name, which the party grid's own cell and the names over heads use too.
   into.player = on.playerFrame or on.party or on.nameplates
   -- The target's name, which the names over heads leave out while its panel shows it, lifepoints and panel. Whether
   -- there is a target is always read.
-  into.target = on.targetFrame or on.targetDebuffs or on.meter or on.enemyNames or held
+  into.target = on.targetFrame or on.targetPlate or on.targetDebuffs or on.meter or on.enemyNames or iconShowsIt
   -- The target's debuffs and their timers.
-  into.effects = on.targetDebuffs or plate or held
+  into.effects = on.targetDebuffs or on.targetPlate or iconShowsIt
   -- Adrenaline, stacks and the familiar. Cooldown icons count stacks too.
-  into.resources = on.resourceBars or on.cooldownBars
+  into.resources = on.anyResourceBar or on.anyCooldownBar
   -- The action bars' slots, and the ability being channelled.
-  into.slots = on.cooldownBars
+  into.slots = on.anyCooldownBar
   into.channel = on.castBar
   into.group = on.party
   -- The game's buff bars, which a cooldown icon shows a buff's time from.
-  into.auras = on.buffRows or on.playerDebuffs or on.missingBuffs or on.cooldownBars
+  into.buffs = on.combatBuffs or on.upkeepBuffs or on.playerDebuffs or on.anyAddedRow or on.anyCooldownBar
   -- The players in view, whom the party grid dims members out of.
   into.players = on.party or on.nameplates
   return into
@@ -116,13 +118,14 @@ end
 
 -- Fills into with which game interfaces src/game/gameui holds transparent, from on, a modules.state result, and the
 -- appearance's settings for hiding them, look, and returns it: { targetPanel, targetLock, castBar, buffs, debuffs }.
--- Each is held only while the module that stands in for it is on. targetLock is the target panel's padlock, which stays
--- in sight beside RuneUI's nameplate while the panel is not docked to the target, so the player can dock it.
+-- Each is held only while what stands in for it is on, for the target's panel its frame or its nameplate. targetLock is
+-- the panel's padlock, which stays in sight beside RuneUI's nameplate while the panel is not docked to the target, so
+-- the player can dock it.
 function modules.hides(on, look, into, docked)
-  into.targetPanel = look.hideTargetPanel and on.targetFrame
+  into.targetPanel = look.hideTargetPanel and (on.targetFrame or on.targetPlate)
   into.targetLock = docked ~= false or not on.targetPlate
   into.castBar = look.hideCastBar and on.castBar
-  into.buffs = look.hideBuffBars and on.buffRows
+  into.buffs = look.hideBuffBars and on.runningBuffs
   into.debuffs = look.hideDebuffBars and on.playerDebuffs
   return into
 end

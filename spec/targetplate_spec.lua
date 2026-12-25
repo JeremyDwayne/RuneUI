@@ -36,7 +36,7 @@ local function create()
         return client.at[1] - 100, client.at[2] - 67, 200, 67, client.docked
       end
     end,
-    cover = function(name)
+    leaveOutName = function(name)
       client.covered = name
     end,
   })
@@ -67,8 +67,8 @@ describe("targetplate", function()
     "runs the debuffs from the chosen end or side of the bar, always as icons, with each new row further from it",
     function()
       local plate, client = create()
-      client.saved.setAuraTimer("targetDebuffs", "show", "bars")
-      local timers = client.saved.auraTimers("targetDebuffs")
+      client.saved.setBuffTimer("targetDebuffs", "show", "bars")
+      local timers = client.saved.buffTimers("targetDebuffs")
       local models = {}
       for i, sprite in ipairs({ 30098, 30212, 30100 }) do
         models[i] = { sprite = sprite, text = "9", left = 9, fill = 1 }
@@ -81,7 +81,7 @@ describe("targetplate", function()
         client.saved.setAppearance("targetPlateAlign", align or "left")
         plate.setLook(style.look(client.saved.appearance()))
         plate.update(target())
-        plate.debuffs(models, false, timers)
+        plate.debuffs(models, timers)
         plate.follow()
         local out = {}
         for i, model in ipairs(models) do
@@ -111,8 +111,8 @@ describe("targetplate", function()
       client.saved.setAppearance("targetDebuffsIcon", 50)
       assert.are.same({ { 400, 303 }, { 422, 303 }, { 400, 325 } }, icons("bottom", "left"))
       -- A border outside the icons keeps clear of the bar.
-      client.saved.setAuraTimer("targetDebuffs", "border", tileborder.new(0xffffff, 4, true))
-      timers = client.saved.auraTimers("targetDebuffs")
+      client.saved.setBuffTimer("targetDebuffs", "border", tileborder.new(0xffffff, 4, true))
+      timers = client.saved.buffTimers("targetDebuffs")
       assert.is_true(icons("bottom", "left")[1][2] >= 300 + 4)
     end
   )
@@ -192,8 +192,8 @@ describe("targetplate", function()
 
   it("leaves the percent room for 100% at every text size, and the name what is left", function()
     local plate = create()
-    for step, room in pairs({ [0] = 42, [6] = 61 }) do
-      plate.setLook(samples.look({ textStep = step }))
+    for size, room in pairs({ [13] = 42, [19] = 61 }) do
+      plate.setLook(samples.look({ targetPlateTextSize = size }))
       plate.update(target({ percent = "100%" }))
       plate.follow()
       local name, health = label("Aviansie"), label("100%")
@@ -222,13 +222,13 @@ describe("targetplate", function()
 
   it("marks a debuff running out as the Target debuffs row does, its flash ending", function()
     local plate, client = create()
-    client.saved.setAuraTimer("targetDebuffs", "alertBorder", tileborder.new(0x5fd3ff, 3, false))
-    client.saved.setAuraTimer("targetDebuffs", "alertFlash", 0x3a8dde)
-    local timers = client.saved.auraTimers("targetDebuffs")
+    client.saved.setBuffTimer("targetDebuffs", "alertBorder", tileborder.new(0x5fd3ff, 3, false))
+    client.saved.setBuffTimer("targetDebuffs", "alertFlash", 0x3a8dde)
+    local timers = client.saved.buffTimers("targetDebuffs")
     plate.update(target())
     plate.follow()
-    plate.debuffs({ { sprite = 30098, text = "12", left = 12, fill = 1, highlight = false } }, true, timers)
-    plate.debuffs({ { sprite = 30098, text = "2", left = 2, fill = 0.1, highlight = true } }, true, timers)
+    plate.debuffs({ { sprite = 30098, text = "12", left = 12, fill = 1, highlight = false } }, timers)
+    plate.debuffs({ { sprite = 30098, text = "2", left = 2, fill = 0.1, highlight = true } }, timers)
     local flash = fake.find(function(_, d)
       return d.fill and d.rgb == 0x3a8dde
     end)
@@ -241,13 +241,30 @@ describe("targetplate", function()
     assert.is_false(fake.shown(flash))
   end)
 
+  it("has the border Global settings has until it has its own", function()
+    local plate, client = create()
+    -- The colour of the line its fill starts after, and how far in that is.
+    local function border(field, value)
+      client.saved.setAppearance(field, value)
+      plate.setLook(style.look(client.saved.appearance()))
+      plate.update(target())
+      plate.follow()
+      local canvas = fake.find(function(c, d)
+        return d.rects ~= nil and d.width == targetplate.W and fake.shown(c)
+      end)
+      return canvas.rects[#canvas.rects].rgba >> 8
+    end
+    assert.are.equal(0x3a8dde, border("hudBorder", tileborder.new(0x3a8dde, 2, false)))
+    assert.are.equal(0xffffff, border("targetPlateBorder", tileborder.new(0xffffff, 4, false, true)))
+  end)
+
   it("writes nothing on a steady tick and frame", function()
     local plate, client = create()
     local models = { { sprite = 30098, text = "12", left = 12, fill = 1 } }
-    local timers = client.saved.auraTimers("targetDebuffs")
+    local timers = client.saved.buffTimers("targetDebuffs")
     local function tick()
       plate.update(target())
-      plate.debuffs(models, true, timers)
+      plate.debuffs(models, timers)
       plate.step(0.02, 0.02)
       plate.follow()
     end

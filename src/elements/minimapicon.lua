@@ -4,8 +4,8 @@
 -- stays where it was put. src/game/menus adds the ribbon's switches to the game's right click menu over it, one of
 -- which hides it.
 local draw = require("src/ui/draw")
-local hudparts = require("src/elements/hudparts")
 local grab = require("src/ui/grab")
+local hudparts = require("src/elements/hudparts")
 
 local minimapicon = {}
 
@@ -15,9 +15,9 @@ minimapicon.SIZE = 32
 -- The icon's side inside the round backing.
 local ICON = 20
 -- A dropped button within this many pixels of the minimap's border locks to it.
-minimapicon.SNAP = 18
+local SNAP = 18
 -- A minimapSpot of this is once round the border.
-minimapicon.ROUND = 1000
+local ROUND = 1000
 -- Pixels the cursor travels before a press counts as a drag and not a click.
 local DRAG_START = 3
 -- Redraws, one each server tick, between reads of the minimap's box while the button rides its border.
@@ -68,9 +68,7 @@ end
 
 -- A button on root. deps: { image = the plugin's icon resource, or nil for a letter, ring = that of the round
 -- backing, or nil for a gold edged tile, open = function run by a click, box = function returning the minimap's { x,
--- y, w, h }, or nil, moved = function(lock, spot, x, y) saving where a drag left the button, menuOpen = function
--- saying whether the game's right click menu is open, since a right click presses the button too and its press is
--- then let go }.
+-- y, w, h }, or nil, moved = function(lock, spot, x, y) saving where a drag left the button }.
 function minimapicon.create(root, deps)
   local layer = draw.new(ui.Layer, root)
   draw.size(layer, SIZE, SIZE)
@@ -113,7 +111,7 @@ function minimapicon.create(root, deps)
 
   -- The button's top left for a spot on box's border.
   local function onBorder(spot)
-    local px, py = minimapicon.point(box, spot / minimapicon.ROUND)
+    local px, py = minimapicon.point(box, spot / ROUND)
     return math.floor(px - SIZE / 2 + 0.5), math.floor(py - SIZE / 2 + 0.5)
   end
 
@@ -125,9 +123,10 @@ function minimapicon.create(root, deps)
     end
     if not shown then
       icon.hovered = false
-      hold.drop()
+      hold.cancel()
       return
     end
+    local wasX, wasY = x, y
     if settings.minimapLock then
       x, y = onBorder(settings.minimapSpot)
     else
@@ -138,12 +137,16 @@ function minimapicon.create(root, deps)
         x, y = clamp(x, 0, screenW - SIZE), clamp(y, 0, screenH - SIZE)
       end
     end
+    if x ~= wasX or y ~= wasY then
+      -- It goes from under the mouse, as when another profile comes in use.
+      hold.cancel()
+    end
     moveTo(x, y)
   end
 
-  hold = grab.over(handle, draw.rect(root, 0, 0, 0, SIZE, SIZE), SIZE, SIZE, {
+  hold = grab.over(layer, {
     hover = function(over)
-      icon.hovered = over
+      icon.hovered = over ~= nil
     end,
     press = function()
       drag = { x = x, y = y, dragging = false }
@@ -159,9 +162,9 @@ function minimapicon.create(root, deps)
       drag.lock = false
       if box ~= nil then
         local t, distance = minimapicon.nearest(box, toX + SIZE / 2, toY + SIZE / 2)
-        if distance <= minimapicon.SNAP then
+        if distance <= SNAP then
           drag.lock = true
-          drag.spot = math.floor(t * minimapicon.ROUND + 0.5) % minimapicon.ROUND
+          drag.spot = math.floor(t * ROUND + 0.5) % ROUND
           toX, toY = onBorder(drag.spot)
         end
       end
@@ -172,17 +175,20 @@ function minimapicon.create(root, deps)
       local d = drag
       drag = nil
       if d.dragging then
-        deps.moved(d.lock, d.spot, d.toX, d.toY)
-      elseif not deps.menuOpen() then
+        x, y = d.toX, d.toY
+        deps.moved(d.lock, d.spot, x, y)
+      else
         deps.open()
+        -- The options can open over the button, which the mouse is then no longer on though it has not moved.
+        hold.cancel()
       end
     end,
     cancel = function()
       drag = nil
       place()
     end,
-    lost = deps.menuOpen,
   })
+  hold.add({ edge = handle, box = { x = 0, y = 0, w = SIZE, h = SIZE } })
 
   -- Shows the button for the appearance's minimapButton, minimapLock, minimapSpot, minimapX and minimapY: on the
   -- border of newBox while locked, and hidden while locked without one.
@@ -217,7 +223,7 @@ function minimapicon.create(root, deps)
       return
     end
     ring = draw.new(ui.Canvas, root)
-    draw.holdable(ring, true)
+    draw.hudLayer(ring, true)
     local side = SIZE + 2 * RING
     draw.size(ring, side, side)
     local middle, radius = side / 2, side / 2 - RING_LINE
@@ -234,10 +240,6 @@ function minimapicon.create(root, deps)
       place()
     end
   end
-
-  -- follow moves a held button, run every frame, and cancel puts one back, returning whether one was held.
-  icon.follow = hold.follow
-  icon.cancel = hold.cancel
 
   function icon.destroy()
     icon.mark(false)

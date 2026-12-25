@@ -29,26 +29,23 @@ function stackbar.create(root, name)
   local layer = draw.new(ui.Layer, root)
   local canvas = draw.new(ui.Canvas, layer)
   local label = nil
-  -- The look shown, the same look with its text outlined, for a name or time over light blocks, the bar's own part,
-  -- its width and its label's resolved style.
-  local shown, outlined, own, width, textStyle = nil, nil, nil, 0, nil
+  -- The look shown, the bar's own part of it, its width and its label's resolved style.
+  local shown, own, width, textStyle = nil, nil, 0, nil
   local last = nil
-  -- What the canvas was last drawn from.
-  local drawn = {}
 
-  -- Draws a black box w wide at x filled with rgb inside its edges, and returns how thick those are. outline draws the
-  -- border over them once the box holds everything.
+  -- Draws a box w wide at x filled with rgb inside its border, over black unless it has none, and returns how wide
+  -- that border is. outline draws the border itself, once the box holds everything.
   local function block(x, w, rgb)
-    local edge = boxborder.rounds(w, own.height, own.border) and 2 or 1
+    local border, edge = boxborder.fit(own.border, w, own.height)
     local h = own.height - 2 * edge
-    canvas:AddRectangle(x + edge - 1, edge - 1, w - 2 * edge + 2, h + 2, draw.opaque(COLOURS.border))
+    if border.width > 0 then
+      canvas:AddRectangle(x + edge, edge, w - 2 * edge, h, draw.opaque(COLOURS.border))
+    end
     canvas:AddRectangle(x + edge, edge, w - 2 * edge, h, draw.rgba(rgb))
     return edge
   end
   local function outline(x, w)
-    if boxborder.rounds(w, own.height, own.border) then
-      boxborder.paint(canvas, x, 0, w, own.height)
-    end
+    boxborder.paint(canvas, x, 0, w, own.height, boxborder.fit(own.border, w, own.height))
   end
 
   -- Diagonal stripes in a darker shade of rgb over the w pixels filled from x, inside edges edge thick.
@@ -109,16 +106,10 @@ function stackbar.create(root, name)
     local filled = row.timer and own.timer[row.timer] or style.barColourAt(own, row.count)
     local gold = filled == own.rgb and own.gold or filled
     local whole = merged(row)
-    local now = { row.count, row.gold, row.max, width, own.height, own.shape, filled, gold, whole, row.timer or false }
-    now[#now + 1] = own.border
-    local same = true
-    for i, value in ipairs(now) do
-      same = same and drawn[i] == value
-    end
-    if same then
+    local count, h, shape, border = row.count, own.height, own.shape, own.border
+    if not draw.stale(canvas, count, row.gold, row.max, width, h, shape, filled, gold, whole, row.timer, border) then
       return
     end
-    drawn = now
     canvas:Clear()
     local paint = (own.shape == "bar" or whole) and drawBar or drawBlocks
     paint(row, filled, gold)
@@ -151,14 +142,14 @@ function stackbar.create(root, name)
       content = content .. ", " .. words
     end
     set(label, "content", text or content)
-    hudparts.styleFont(label, textStyle.font, (named or text) and outlined or shown, false, textStyle.rgb)
+    -- A name or a time is always outlined, as it runs over light blocks.
+    hudparts.styleFont(label, textStyle.font, shown, false, textStyle.rgb, named ~= nil or text ~= nil)
     return pad
   end
 
   local bar = barshell.create(layer, name, function(newOwn, look, w)
     shown, own, width = look, newOwn, w
     textStyle = hudparts.resolve(own.labels.value, look, role, own.family)
-    outlined = setmetatable({ outline = true }, { __index = look })
     draw.size(canvas, w, own.height)
     if last ~= nil then
       redraw()

@@ -1,11 +1,11 @@
 local ammo = require("src/track/ammo")
-local auras = require("src/track/auras")
+local bufftimes = require("src/track/bufftimes")
 
 local DEATHSPORE = id.Obj.EGWD_BIK_CRITICAL_ARROW
 local CHILL = id.Sprite.BUFF_ICON_WEN_ICY_CHILL
 local SPORE_BUFF = -id.Obj.EGWD_BIK_CRITICAL_ARROW_5
 
--- A buff lookup over the src/track/auras models given by sprite.
+-- A buff lookup over the src/track/bufftimes models given by sprite.
 local function bar(models)
   return function(sprite)
     return models[sprite]
@@ -23,7 +23,7 @@ describe("ammo", function()
 
   it("reads Deathspore's count, free cast and cooldown from the game's buff and debuff bar labels", function()
     local reads = { item = DEATHSPORE, name = "Deathspore arrows" }
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     local function tick(buffs, debuffs)
       tracker.onTick({ buffs = buffs, debuffs = debuffs })
       return ammo.model(reads, tracker.buff, tracker.debuff)
@@ -88,7 +88,7 @@ describe("ammo", function()
   end)
 
   it("drains Deathspore's free cast over its own 9 s, though its 30 s stacks showed on the same icon", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     local function count(label)
       tracker.onTick({ buffs = { { sprite = SPORE_BUFF, label = label } }, debuffs = {} })
       return ammo.rows(tracker.buff, tracker.debuff).ammoStacks.count

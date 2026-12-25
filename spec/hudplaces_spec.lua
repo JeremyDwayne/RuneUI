@@ -3,12 +3,14 @@
 -- they show, 10 px lower than version 1.0 moved it. The default save holds nothing, as a new install does, so it
 -- draws at the current default sizes and places.
 local fake = require("spec/support/fake_ui")
+local bardefs = require("src/settings/bardefs")
 local fakeStore = require("spec/support/fake_store")
 local frames = require("src/track/frames")
+local modules = require("src/data/modules")
 local presets = require("src/data/presets")
 local resourcebars = require("src/hud/resourcebars")
 local samples = require("spec/support/samples")
-local savedgroups = require("src/settings/savedgroups")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
 local view = require("src/elements/view")
@@ -133,8 +135,8 @@ end
 -- The ready tiles name's bar shows with combat in the settings s.
 local function tilesOf(s, name, combat)
   local count = 0
-  for _, key in ipairs(s.keys(name, combat)) do
-    local needs = s.group(name).shared and presets.NEEDS_STYLE[key] or combat
+  for _, key in ipairs(s.barAbilities(name, combat)) do
+    local needs = s.cooldownBar(name).shared and presets.NEEDS_STYLE[key] or combat
     count = count + (needs == combat and 1 or 0)
   end
   return samples.readyTiles(count)
@@ -148,7 +150,7 @@ local function build(s)
   local elements = {
     player = view.playerFrame(root),
     target = view.targetFrame(root),
-    upkeepBuffs = view.auraRow(root, view.AURA_STYLES.upkeepBuffs, tooltip, function()
+    upkeepBuffs = view.buffRow(root, view.BUFF_ROWS.upkeepBuffs, tooltip, function()
       return {}
     end),
   }
@@ -156,15 +158,15 @@ local function build(s)
     elements[name] = bar
   end
   elements.stacks = view.stackGroup(root, s.groupedStacks)
-  for _, name in ipairs(s.groupNames()) do
-    local group = view.cooldownGroup(root, tooltip)
-    group.configure(s.group(name))
+  for _, name in ipairs(s.cooldownBarNames()) do
+    local group = view.cooldownBar(root, tooltip)
+    group.configure(s.cooldownBar(name))
     group.update(tilesOf(s, name, "necromancy"), 0)
     elements[name] = group
   end
-  view.setLook(elements, style.look(s.appearance(), "necromancy", s.bars()))
+  view.setLook(elements, style.look(s.appearance(), "necromancy", s.resourceBars()))
   resourcebars
-    .create({ elements = elements, saved = s })
+    .create({ elements = elements, saved = s, on = { resourceBars = true } })
     .update(frames.resources(READS, s.markers()), { style = "necromancy" })
   view.arrange(elements, s.positions(), s.anchors(), s.homes())
   return elements
@@ -190,9 +192,9 @@ describe("the HUD's places", function()
   it("moves the frames on a weapon swap only by half the icon melee's Rotation is shorter", function()
     local s = settings.load(fakeStore())
     local elements = build(s)
-    local before, group = bounds(elements.target), s.group("rotation")
+    local before, group = bounds(elements.target), s.cooldownBar("rotation")
     local left = before[1]
-    for _, combat in ipairs(savedgroups.STYLES) do
+    for _, combat in ipairs(savedcooldownbars.STYLES) do
       for _, name in ipairs({ "major", "rotation" }) do
         elements[name].update(tilesOf(s, name, combat), 0)
       end
@@ -217,13 +219,17 @@ describe("the HUD's places", function()
       end
       local middle = castbar()
       local out = {}
-      s.setAppearance("cooldownBars", false)
-      for _, name in ipairs(s.groupNames()) do
+      modules.set(s, "cooldownBars", false)
+      for _, name in ipairs(s.cooldownBarNames()) do
         elements[name].conceal(nil)
       end
       out[1] = castbar()
-      s.setAppearance("resourceBars", false)
-      resourcebars.create({ elements = elements, saved = s }).update({}, { style = "necromancy" })
+      -- The other resource bars hide, as each does with its own switch.
+      for _, def in ipairs(bardefs.BARS) do
+        s.setResourceBar(def.name, "on", def.name == "castbar")
+      end
+      local on = { resourceBars = true }
+      resourcebars.create({ elements = elements, saved = s, on = on }).update({}, { style = "necromancy" })
       out[2] = castbar()
       assert.are.same({ middle, middle }, out, dragged)
       assert.are.equal(dragged == "none", middle == 0)

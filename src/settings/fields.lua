@@ -32,18 +32,8 @@ function fields.option(choices, default)
   }
 end
 
--- A number, clamped to limits, { min, max }.
-function fields.number(limits, default)
-  return {
-    default = default,
-    check = function(value)
-      return type(value) == "number" and util.whole(clamp(value, limits.min, limits.max)) or nil
-    end,
-  }
-end
-
 -- A number, clamped to limits, { min, max }, and rounded.
-function fields.rounded(limits, default)
+function fields.number(limits, default)
   return {
     default = default,
     check = function(value)
@@ -85,18 +75,17 @@ function fields.healthColour(choices)
   return {
     default = false,
     check = function(value)
-      return healthcolour.read(value, check)
+      return value ~= false and healthcolour.read(value, check)
     end,
   }
 end
 
--- A src/track/showrules rule. One that never shows is refused.
+-- A src/track/showrules rule.
 function fields.rule()
   return {
     default = showrules.read(nil),
     check = function(value)
-      local rule = type(value) == "table" and showrules.read(value)
-      return rule and rule.show ~= "never" and rule or nil
+      return type(value) == "table" and showrules.read(value) or nil
     end,
   }
 end

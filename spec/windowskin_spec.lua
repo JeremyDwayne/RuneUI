@@ -33,7 +33,7 @@ local SPRITES = {
   bareBorder = { { -1, 0 }, { 18025, 0 }, { 18032, 4 } },
   bareTabbedBorder = { { -1, 0 }, { 20456, 0 }, { 18032, 32 } },
   strip = { { 18027, 0 }, { 18028, 0 }, { 18038, 24 } },
-  tabs = { { interfaces.TAB_SELECTED, 0 }, { 18772, 3 }, { interfaces.TAB_UNSELECTED, 0 } },
+  tabs = { { id.Sprite.RS3_CHILD_TAB_SELECTED, 0 }, { 18772, 3 }, { id.Sprite.RS3_CHILD_TAB_UNSELECTED, 0 } },
 }
 -- The sprites of an action bar's frame and of a small window's, which have no title bar.
 local SKINS = {

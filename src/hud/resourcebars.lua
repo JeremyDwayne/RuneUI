@@ -22,12 +22,13 @@ local function blank(name)
   return blanks[name] or def.kind == "stacks" and { key = name, count = 0, max = def.max, gold = 0 } or nil
 end
 
--- deps: { elements = the HUD's elements, each bar under its name, saved = src/settings/settings }. Returns { update,
--- away, usesCombat }.
+-- deps: { elements = the HUD's elements, each bar under its name, saved = src/settings/settings, on = the
+-- src/data/modules table main.lua refills }. Returns { update, away, usesCombat }.
 function resourcebars.create(deps)
-  local elements, saved = deps.elements, deps.saved
+  local elements, saved, on = deps.elements, deps.saved, deps.on
   local bars = {}
-  -- The stack bars whose weapon or ammo was not in use at the last update, by name.
+  -- The bars that had nothing to show at the last update, by name: for a stack bar no weapon or ammo in use, though
+  -- it may keep the stacks of the last.
   local away = {}
   -- The group's bars at the last update, a new list each time they or their order change.
   local packed = saved.groupedStacks()
@@ -45,7 +46,7 @@ function resourcebars.create(deps)
       if bar.hideEmpty and model.count == 0 and not state.configuring then
         return false
       end
-    elseif def.kind == "fill" and def.needs ~= nil and model == nil then
+    elseif def.kind == "fill" and def.absent ~= nil and model == nil then
       return false
     end
     if state.configuring then
@@ -57,12 +58,6 @@ function resourcebars.create(deps)
   -- What def's bar draws in place of nothing: blank, but for a weapon the player has never worn nil.
   local function standIn(def)
     return (not def.untilWorn or saved.seenBars()[def.name]) and blank(def.name) or nil
-  end
-
-  -- Whether def's bar is on: its own setting, and the Resource bars module for every bar but the cast bar, which is
-  -- a module of its own.
-  local function on(def, bar)
-    return bar.on and (def.kind == "cast" or saved.appearance().resourceBars)
   end
 
   -- Redraws every bar from models, a src/track/frames resources result, for state, a src/track/showrules state, whose
@@ -78,42 +73,41 @@ function resourcebars.create(deps)
     packed = saved.groupedStacks()
     local grouped = false
     for _, def in ipairs(bardefs.BARS) do
-      local bar, element, model = saved.bars()[def.name], elements[def.name], models[def.name]
-      local shows = state
+      local bar, element, model = saved.resourceBars()[def.name], elements[def.name], models[def.name]
+      local ruleState = state
       local alone = def.kind ~= "stacks" or saved.stackAlone(def.name)
+      away[def.name] = model == nil or model.kept == true
       if def.kind == "stacks" then
-        away[def.name] = model == nil or model.kept == true
         -- Stacks held say the weapon was worn, as much as wearing it does.
         if def.untilWorn and model ~= nil then
           saved.seeBar(def.name)
         end
         if other then
-          shows, model = edited, standIn(def)
+          ruleState, model = edited, standIn(def)
         end
       end
       if state.configuring and alone and def.kind ~= "cast" and (model == nil or model.kept) then
         model = standIn(def)
       end
-      local here = on(def, bar) and present(def, bar, model, shows)
+      local here = on.resourceBars and bar.on and present(def, bar, model, ruleState)
       element.inUse = here and alone
       grouped = grouped or here and not alone
+      local passes = (model ~= nil or def.kind ~= "fill") and showrules.passes(bar.rule, ruleState)
       local changed
-      if not here then
-        changed = element.conceal(false)
-      elseif model == nil and def.kind == "fill" or not showrules.passes(bar.rule, shows) then
-        changed = element.conceal(true)
-      else
+      if here and passes then
         changed = element.show(model)
+      else
+        changed = element.conceal(here)
       end
       moved = changed or moved
     end
     local group = elements[bardefs.GROUP]
-    local reserve = not grouped and state.configuring == true and saved.appearance().resourceBars
+    local reserve = not grouped and state.configuring == true and on.resourceBars
     group.inUse = grouped or reserve
     return group.reserve(reserve) or moved
   end
 
-  -- Whether stack bar name's weapon or ammo was not in use at the last update.
+  -- Whether bar name had nothing to show at the last update.
   function bars.away(name)
     return away[name] == true
   end
@@ -121,8 +115,8 @@ function resourcebars.create(deps)
   -- Whether a bar shows only in combat, so the caller reads whether the player is.
   function bars.usesCombat()
     for _, def in ipairs(bardefs.BARS) do
-      local bar = saved.bars()[def.name]
-      if on(def, bar) and bar.rule.show == "combat" then
+      local bar = saved.resourceBars()[def.name]
+      if on.resourceBars and bar.on and bar.rule.show == "combat" then
         return true
       end
     end

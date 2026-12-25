@@ -1,6 +1,6 @@
 local cooldowns = require("src/track/cooldowns")
 local presets = require("src/data/presets")
-local savedgroups = require("src/settings/savedgroups")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 
 describe("presets", function()
   it(
@@ -12,7 +12,7 @@ describe("presets", function()
         CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET = true,
       }
       local rows = {}
-      for _, bar in ipairs(savedgroups.GROUPS) do
+      for _, bar in ipairs(savedcooldownbars.BUILT_IN) do
         rows[bar.name] = bar.perRow
       end
       for style, lists in pairs(presets.STYLES) do

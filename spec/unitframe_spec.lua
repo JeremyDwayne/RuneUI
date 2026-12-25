@@ -2,10 +2,12 @@ local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local draw = require("src/ui/draw")
 local style = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
 local view = require("src/elements/view")
 
 local look = samples.look
 local label = samples.label
+local THICK = tileborder.new(0xffffff, 8, false, true)
 
 -- The player and target frames on one root, styled with the default look and showing a name and value each.
 local function frames()
@@ -58,8 +60,8 @@ describe("unitframe", function()
   it("draws in any size a frame can be set to", function()
     local elements = frames()
     for _, size in ipairs({ { 10, 4 }, { 10, 8 }, { 10, 2000 }, { 90, 14 }, { 4000, 4 }, { 4000, 2000 } }) do
-      for prayer, border in pairs({ [1] = "game", [6] = "rounded", [2000] = "rounded" }) do
-        local sizes = { playerWidth = size[1], playerHeight = size[2], prayerHeight = prayer, border = border }
+      for prayer, border in pairs({ [1] = "game", [6] = THICK, [2000] = tileborder.HUD.rounded }) do
+        local sizes = { playerWidth = size[1], playerHeight = size[2], prayerHeight = prayer, playerBorder = border }
         view.setLook(elements, look(sizes))
         for _, c in ipairs(fake.created) do
           assert.is_true((c.width or 0) >= 0 and (c.height or 0) >= 0, table.concat(size, " by "))
@@ -324,9 +326,10 @@ describe("unitframe", function()
       end) ~= nil
     end
     assert.are.same({ 0, true }, { shownSprites(elements.player), edgeShown(elements.player) })
-    view.setLook(elements, look({ border = "game" }))
+    view.setLook(elements, look({ playerBorder = "game", targetBorder = "game" }))
     assert.are.same({ 8, 8 }, { shownSprites(elements.player), shownSprites(elements.target) })
-    view.setLook(elements, look({ border = "none" }))
+    view.setLook(elements, look({ playerBorder = "game", targetBorder = tileborder.new(0xffffff, 0, false) }))
+    assert.are.equal(8, shownSprites(elements.player))
     assert.are.same({ 0, false }, { shownSprites(elements.target), edgeShown(elements.target) })
   end)
 end)

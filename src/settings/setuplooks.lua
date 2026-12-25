@@ -1,5 +1,6 @@
 -- The colours the guided setup offers the HUD: the game's own, blue for the player's side against orange for the
--- target, the combat style's, or one of the player's own on their frame. Pure: it saves through src/settings/settings.
+-- target, or on the player's frame alone, the combat style's or one they pick. Pure: it saves through
+-- src/settings/settings.
 local party = require("src/track/party")
 local style = require("src/settings/style")
 
@@ -32,9 +33,8 @@ setuplooks.LIST = {
     swatches = { STYLES.magic, STYLES.melee, STYLES.ranged, STYLES.necromancy },
     player = "style",
     prayer = PALE,
-    party = "style",
   },
-  { id = "own", label = "Your own", swatches = {} },
+  { id = "own", label = "Custom", swatches = {} },
 }
 
 -- Gives saved, src/settings/settings, the look id, with own as the player frame's colour under "own".

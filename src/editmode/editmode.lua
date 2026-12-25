@@ -5,8 +5,8 @@
 -- src/editmode/edittoolbar the toolbar.
 local anchormenu = require("src/editmode/anchormenu")
 local anchorpick = require("src/editmode/anchorpick")
-local aurarows = require("src/data/aurarows")
 local bardefs = require("src/settings/bardefs")
+local buffrows = require("src/data/buffrows")
 local draw = require("src/ui/draw")
 local editdrag = require("src/editmode/editdrag")
 local editoverlays = require("src/editmode/editoverlays")
@@ -24,7 +24,7 @@ local set = draw.set
 local COLOURS = draw.COLOURS
 
 -- HUD elements in stacking order, later ones on top, with the cooldown bars in use between BELOW and ABOVE and the
--- custom buff groups last. A cooldown bar or buff group takes its label from deps.label.
+-- added buff rows last. A cooldown bar or an added buff row takes its label from deps.label.
 local BELOW = {
   { name = "player", label = "Player" },
   { name = "target", label = "Target" },
@@ -35,7 +35,7 @@ for _, def in ipairs(bardefs.BARS) do
   end
   BELOW[#BELOW + 1] = { name = def.name, label = def.label }
 end
-local ABOVE = { table.unpack(aurarows) }
+local ABOVE = { table.unpack(buffrows) }
 for _, entry in ipairs({
   { name = "party", label = "Party" },
   { name = "meter", label = "Damage meter" },
@@ -85,13 +85,13 @@ local function elementNames(saved)
   for _, entry in ipairs(BELOW) do
     add(entry.name)
   end
-  for _, name in ipairs(saved.groupNames()) do
+  for _, name in ipairs(saved.cooldownBarNames()) do
     add(name)
   end
   for _, entry in ipairs(ABOVE) do
     add(entry.name)
   end
-  for _, name in ipairs(saved.buffGroupNames()) do
+  for _, name in ipairs(saved.addedBuffRowNames()) do
     add(name)
   end
   return names
@@ -103,11 +103,11 @@ local function isStack(name)
 end
 
 -- deps: { saved = src/settings/settings, elements = src/elements/view elements by name, view = src/elements/view,
--- label = function returning a cooldown group's title by element name, reset = function asking to reset positions,
--- done = function run by the toolbar's Done, changed = function run as edit mode opens or closes, typed = as
--- src/editmode/editdrag takes it, style = the combat style in hand, stackAway = src/hud/resourcebars' away, refresh =
--- function redrawing the HUD }. src/options/options builds edit mode as it opens, since every plugin shares the
--- plugin layer's dynamic ids, and leaving destroys it.
+-- label = function returning a cooldown bar's or an added buff row's title by element name, reset = function asking to
+-- reset positions, done = function run by the toolbar's Done, changed = function run as edit mode opens or closes,
+-- typed = as src/editmode/editdrag takes it, style = the combat style in hand, barAway = src/hud/combathud's barAway,
+-- refresh = function redrawing the HUD }. src/options/options builds edit mode as it opens, since every plugin shares
+-- the plugin layer's dynamic ids, and leaving destroys it.
 function editmode.create(root, deps)
   local saved = deps.saved
   local elements = deps.elements
@@ -160,7 +160,7 @@ function editmode.create(root, deps)
       or stackpanel.create(root, {
         saved = saved,
         style = deps.style,
-        away = deps.stackAway,
+        away = deps.barAway,
         changed = function()
           deps.refresh()
           mode.placeAll()
@@ -205,18 +205,25 @@ function editmode.create(root, deps)
     edit.panel.open(name)
   end
 
-  -- Shows the overlay of each element in use that the overlap panel does not hide, and lets go of one gone out of
-  -- use, such as a stack bar after a weapon swap, whose lock passes to its group.
+  -- The overlay to pick the element called name by: its own, or for a stack bar that is not out on its own its group's.
+  -- Nil while that is not in use.
+  local function pickedBy(name)
+    local byName = edit.overlays.byName
+    local own, group = byName[name], byName[bardefs.GROUP]
+    if own ~= nil and own.element.inUse ~= false then
+      return own
+    end
+    return isStack(name) and group.element.inUse ~= false and group or nil
+  end
+
+  -- Shows the overlay of each element in use that the overlap panel does not hide. One dragged as its overlay hides
+  -- goes back. The lock of one gone out of use, such as a stack bar after a weapon swap, passes to its group.
   local function showOverlays()
     for name, o in pairs(edit.overlays.byName) do
       local gone = o.element.inUse == false
       edit.overlays.show(o, not gone and not edit.panel.hidden[name])
-      if gone then
-        edit.drag.cancel(o)
-      end
       if gone and edit.locked == o then
-        local group = edit.overlays.byName[bardefs.GROUP]
-        edit.lock(isStack(name) and o ~= group and group.element.inUse ~= false and group or nil)
+        edit.lock(pickedBy(name))
       end
     end
   end
@@ -224,6 +231,10 @@ function editmode.create(root, deps)
   -- Places every element and its overlay from the saved positions and anchors, keeping a drag under way at the
   -- cursor. main.lua calls it on a tick where a cooldown row's bounds changed.
   function mode.placeAll()
+    -- What is held is put back as edit mode is built again, for one, once a bar is gone.
+    if mode.stale() then
+      return
+    end
     edit.fitWindow()
     showOverlays()
     edit.resolved, edit.against = deps.view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
@@ -241,9 +252,6 @@ function editmode.create(root, deps)
   -- Leaves edit mode, which puts back a drag under way and destroys everything built here.
   local function leave()
     edit.pick.cancel()
-    if edit.drag.cancel() then
-      mode.placeAll()
-    end
     mode.destroy()
     deps.changed()
   end
@@ -280,14 +288,19 @@ function editmode.create(root, deps)
     close = edit.pick.cancel,
   })
 
-  -- Shows edit mode, once built.
-  function mode.open()
+  local editing = true
+
+  -- Shows edit mode, once built, with the element called name picked when it is given and in use.
+  function mode.open(name)
     mode.placeAll()
     edit.toolbar.show()
     deps.changed()
+    local o = editing and pickedBy(name)
+    if o then
+      edit.lock(o)
+    end
   end
 
-  local editing = true
   function mode.editing()
     return editing
   end
@@ -297,7 +310,7 @@ function editmode.create(root, deps)
     return stackPanel ~= nil and stackPanel.style() or nil
   end
 
-  -- Whether the bars and buff groups in use are no longer the ones outlined, so edit mode has to be built again.
+  -- Whether the bars and buff rows in use are no longer the ones outlined, so edit mode has to be built again.
   function mode.stale()
     local built = edit.overlays.byName
     for name, o in pairs(built) do
@@ -313,12 +326,10 @@ function editmode.create(root, deps)
     return false
   end
 
-  -- Esc puts back a dragged element, or a row held in the stack bars panel, or cancels a pick or closes the anchor
-  -- popup, or closes the overlap panel, or unlocks a locked element, or else leaves edit mode.
+  -- Esc, with nothing held, cancels a pick or closes the anchor popup, or closes the overlap panel, or unlocks a locked
+  -- element, or else leaves edit mode.
   function mode.escape()
-    if edit.drag.cancel() then
-      mode.placeAll()
-    elseif (stackPanel ~= nil and stackPanel.cancel()) or edit.pick.cancel() or edit.panel.close() then
+    if edit.pick.cancel() or edit.panel.close() then
       return
     elseif edit.locked ~= nil then
       edit.lock(nil)
@@ -327,15 +338,7 @@ function editmode.create(root, deps)
     end
   end
 
-  -- Moves a drag with the cursor on every rendered frame. Each returns before reading the mouse unless one is held.
-  Event.Draw.Subscribe("runeuiEditMode", function()
-    if stackPanel ~= nil then
-      stackPanel.follow()
-    end
-    edit.drag.follow()
-  end)
-
-  -- Destroys every component edit mode built and drops its handlers, once. Leaving edit mode runs it.
+  -- Destroys every component edit mode built, once, with the handlers of its parts. Leaving edit mode runs it.
   function mode.destroy()
     if not editing then
       return
@@ -348,7 +351,6 @@ function editmode.create(root, deps)
       c:Destroy()
     end
     stackPanel = nil
-    Event.Draw.Unsubscribe("runeuiEditMode")
   end
 
   return mode

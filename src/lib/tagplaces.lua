@@ -15,34 +15,25 @@ local LABEL_ROOM = 48
 local ICON_ROOM = 15
 local LABEL_H = 13
 
--- Every place as { id, side, col, row, label }: side nil inside the cell, or the side of it the tags are on, and col
--- and row from 0 to 2 across and down the cell.
+-- Every place as { id, side, col, row }: side nil inside the cell, or the side of it the tags are on, and col and row
+-- from 0 to 2 across and down the cell.
 tagplaces.PLACES = {}
 local byID = {}
 
-local function add(id, side, col, row, label)
-  local place = { id = id, side = side, col = col, row = row, label = label }
+local function add(id, side, col, row)
+  local place = { id = id, side = side, col = col, row = row }
   tagplaces.PLACES[#tagplaces.PLACES + 1] = place
   byID[id] = place
 end
 
-local ACROSS = { "on the left", "in the middle", "on the right" }
-local DOWN = { "at the top", "in the middle", "at the bottom" }
 for i = 0, 8 do
-  local col, row = i % 3, i // 3
-  local where = i == 4 and "in the middle" or DOWN[row + 1] .. ", " .. ACROSS[col + 1]
-  add("in" .. i + 1, nil, col, row, "Inside, " .. where)
+  add("in" .. i + 1, nil, i % 3, i // 3)
 end
 for i = 0, 2 do
-  add("top" .. i + 1, "top", i, 0, "Above the cell, " .. ACROSS[i + 1])
-  add("bottom" .. i + 1, "bottom", i, 2, "Below the cell, " .. ACROSS[i + 1])
-  add("left" .. i + 1, "left", 0, i, "Left of the cell, " .. DOWN[i + 1])
-  add("right" .. i + 1, "right", 2, i, "Right of the cell, " .. DOWN[i + 1])
-end
-
--- The place with id, or nil.
-function tagplaces.find(id)
-  return byID[id]
+  add("top" .. i + 1, "top", i, 0)
+  add("bottom" .. i + 1, "bottom", i, 2)
+  add("left" .. i + 1, "left", 0, i)
+  add("right" .. i + 1, "right", 2, i)
 end
 
 -- The id of the place inside a cell nearest to the one with id.
@@ -59,13 +50,13 @@ local function ways(place)
   return across or ({ "right", "both", "left" })[place.col + 1], down or ({ "down", "both", "up" })[place.row + 1]
 end
 
-local ACROSS_LABELS = { right = "Right", left = "Left", both = "Left and right" }
-local DOWN_LABELS = { down = "Down", up = "Up", both = "Up and down" }
+local WAY_LABELS =
+  { { right = "Right", left = "Left", both = "Centre" }, { down = "Down", up = "Up", both = "Middle" } }
 
--- The labels of the two ways tags grow from the place with id: as a row, then as a column.
-function tagplaces.growLabels(id)
+-- The two ways tags grow from the place with id, as choices of tagGrow.
+function tagplaces.grows(id)
   local across, down = ways(byID[id])
-  return ACROSS_LABELS[across], DOWN_LABELS[down]
+  return { { id = "row", label = WAY_LABELS[1][across] }, { id = "column", label = WAY_LABELS[2][down] } }
 end
 
 -- The part of tag a w wide cell has room for inside it: as many characters as fit in half its width, and no fewer
@@ -116,9 +107,8 @@ end
 -- Lays tags, a member's list in order, on a w by h cell from the place with id. settings holds tagGrow, "row" or
 -- "column", tagLine, the tags in a line, tagMost, how many show, and tagSize, their text size. labels says what else
 -- the cell shows: "both" a name and a number, "name" a name, "beside" a name on the tags' own line. Tags inside a
--- cell leave room for them. Returns { x, y, w, h, place, lines, <each tag> }: the set's box from the cell's top left,
--- how many tags tall it is, and each tag as { text, tag, x, y, w, h }, where one without tag counts those left out,
--- such as "+2".
+-- cell leave room for them. Returns { x, y, w, h, <each tag> }: the set's box from the cell's top left, and each tag as
+-- { text, tag, x, y, w, h }, where one without tag counts those left out, such as "+2".
 function tagplaces.arrange(tags, settings, id, w, h, labels)
   local place = byID[id]
   local inside = place.side == nil
@@ -173,7 +163,7 @@ function tagplaces.arrange(tags, settings, id, w, h, labels)
     x = 1 + (w - 2 - setW) * place.col // 2
     y = 1 + (h - 2 - setH) * place.row // 2
   end
-  local laid = { x = x, y = y, w = setW, h = setH, place = place, tall = asRow and #lines or lines[1].to }
+  local laid = { x = x, y = y, w = setW, h = setH }
   local past = 0
   for _, line in ipairs(lines) do
     local before = 0

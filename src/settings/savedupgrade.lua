@@ -3,18 +3,18 @@
 -- Choices a player made stay. Pure: reads and writes go through a store with get(key) and set(key, table), so specs
 -- use a fake.
 local alerts = require("src/settings/alerts")
-local aurarows = require("src/data/aurarows")
 local bardefs = require("src/settings/bardefs")
 local barupgrade = require("src/settings/barupgrade")
+local buffrows = require("src/data/buffrows")
 local fields = require("src/settings/fields")
 local ids = require("src/data/ids")
 local party = require("src/track/party")
 local profiles = require("src/settings/profiles")
-local savedauras = require("src/settings/savedauras")
-local savedbars = require("src/settings/savedbars")
 local savedammo = require("src/settings/savedammo")
-local savedgroups = require("src/settings/savedgroups")
+local savedbuffs = require("src/settings/savedbuffs")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 local savedlayout = require("src/settings/savedlayout")
+local savedresourcebars = require("src/settings/savedresourcebars")
 local savedstacks = require("src/settings/savedstacks")
 local showrules = require("src/track/showrules")
 local styling = require("src/settings/style")
@@ -26,7 +26,7 @@ local savedupgrade = {}
 local tableOr = util.tableOr
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 24
+local VERSION = 25
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -163,33 +163,33 @@ local function refreshLists(store)
     upgradeGroups(saved.groups)
     store.set("cooldownGroups", saved)
   end
-  local auras = store.get("auras")
-  if type(auras) == "table" and auras[BONE_SHIELD] == "combat" then
-    auras[BONE_SHIELD] = "upkeep"
-    store.set("auras", auras)
+  local categories = store.get("auras")
+  if type(categories) == "table" and categories[BONE_SHIELD] == "combat" then
+    categories[BONE_SHIELD] = "upkeep"
+    store.set("auras", categories)
   end
 end
 
 -- Gives each bar in "cooldownGroups" a key of its own, unless bars are saved that way already. The old value stays.
 local function splitBars(store)
   local saved = tableOr(store.get("cooldownGroups")).groups
-  if type(saved) ~= "table" or type(store.get(savedgroups.INDEX)) == "table" then
+  if type(saved) ~= "table" or type(store.get(savedcooldownbars.INDEX)) == "table" then
     return
   end
   local added = {}
   for name, group in pairs(saved) do
     if type(group) == "table" then
-      local number = savedgroups.customNumber(name)
+      local number = savedcooldownbars.customNumber(name)
       if number ~= nil then
         added[#added + 1] = name
       end
-      store.set(savedgroups.PREFIX .. name, group)
+      store.set(savedcooldownbars.PREFIX .. name, group)
     end
   end
   table.sort(added, function(a, b)
-    return savedgroups.customNumber(a) < savedgroups.customNumber(b)
+    return savedcooldownbars.customNumber(a) < savedcooldownbars.customNumber(b)
   end)
-  store.set(savedgroups.INDEX, { names = added })
+  store.set(savedcooldownbars.INDEX, { names = added })
 end
 
 -- The special attack tile, saved under Instability's key, takes a key of its own, as Instability has its own tile.
@@ -202,14 +202,14 @@ local function renameSpecial(store)
     end
     return list
   end
-  for _, name in ipairs(savedgroups.saved(store)) do
-    local group = store.get(savedgroups.PREFIX .. name)
+  for _, name in ipairs(savedcooldownbars.names(store)) do
+    local group = store.get(savedcooldownbars.PREFIX .. name)
     if type(group) == "table" then
       renamed(group.keys)
       for _, list in pairs(tableOr(group.styles)) do
         renamed(list)
       end
-      store.set(savedgroups.PREFIX .. name, group)
+      store.set(savedcooldownbars.PREFIX .. name, group)
     end
   end
 end
@@ -217,7 +217,7 @@ end
 -- The ammo stacks bar becomes Deathspore's and Wen's, which starts with its settings. Both take the default height,
 -- which their names fit, unless the player chose one.
 local function splitAmmo(store)
-  local bars = tableOr(store.get(savedbars.KEY))
+  local bars = tableOr(store.get(savedresourcebars.KEY))
   local spore = bars.ammoStacks
   if type(spore) ~= "table" then
     return
@@ -225,19 +225,9 @@ local function splitAmmo(store)
   if spore.height == 6 or spore.height == 8 then
     spore.height = nil
   end
-  bars.wenStacks = {}
-  for field, value in pairs(spore) do
-    bars.wenStacks[field] = value
-  end
-  store.set(savedbars.KEY, bars)
+  bars.wenStacks = util.copy(spore)
+  store.set(savedresourcebars.KEY, bars)
 end
-
--- The sizes keepSizes keeps, from before the thinner defaults: the appearance fields', and each resource bar's
--- height.
-local OLD_LOOK = { frameHeight = 45, combatBuffsIcon = 36, upkeepBuffsIcon = 26, playerDebuffsIcon = 26 }
-OLD_LOOK.targetDebuffsIcon = 26
-local OLD_BARS = { globalbar = 5, resource = 20, souls = 8, necrosis = 8, bloodlust = 8, bow = 8, ammoStacks = 8 }
-OLD_BARS.familiarLife, OLD_BARS.familiarPoints, OLD_BARS.castbar = 14, 14, 22
 
 -- The saved appearance, or a new one to save. One saved without the window recolour switch reads it as on, so a new one
 -- has it off, as it read.
@@ -246,24 +236,54 @@ local function lookOf(store)
   return type(stored) == "table" and stored or { restyleWindows = false }
 end
 
--- Saves each size the profile drew at an old default.
+-- Gives saved, a stored table, each field of old it has none of, or where old's is a number, no number. Returns saved.
+local function keep(saved, old)
+  for field, value in pairs(old) do
+    local held = saved[field]
+    if held == nil or type(value) == "number" and type(held) ~= "number" then
+      saved[field] = value
+    end
+  end
+  return saved
+end
+
+-- Gives each resource bar of old, { [name] = fields }, those of its fields the profile has not saved.
+local function keepBarFields(store, old)
+  local bars = tableOr(store.get(savedresourcebars.KEY))
+  for name, own in pairs(old) do
+    bars[name] = keep(tableOr(bars[name]), own)
+  end
+  store.set(savedresourcebars.KEY, bars)
+end
+
+-- Gives each element of old, { [name] = anchor }, that the profile neither anchored nor placed that anchor.
+local function keepAnchors(store, old)
+  local anchors, places = tableOr(store.get("anchors")), tableOr(store.get("layout"))
+  for name, anchor in pairs(old) do
+    if anchors[name] == nil and places[name] == nil then
+      anchors[name] = anchor
+    end
+  end
+  store.set("anchors", anchors)
+end
+
+-- Saves each size the profile drew at, from before the thinner defaults.
 local function keepSizes(store)
-  local look = lookOf(store)
-  for field, size in pairs(OLD_LOOK) do
-    if type(look[field]) ~= "number" then
-      look[field] = size
-    end
-  end
-  store.set("appearance", look)
-  local bars = tableOr(store.get(savedbars.KEY))
-  for name, height in pairs(OLD_BARS) do
-    local bar = tableOr(bars[name])
-    if type(bar.height) ~= "number" then
-      bar.height = height
-    end
-    bars[name] = bar
-  end
-  store.set(savedbars.KEY, bars)
+  local look = { frameHeight = 45, combatBuffsIcon = 36, upkeepBuffsIcon = 26 }
+  look.playerDebuffsIcon, look.targetDebuffsIcon = 26, 26
+  store.set("appearance", keep(lookOf(store), look))
+  keepBarFields(store, {
+    globalbar = { height = 5 },
+    resource = { height = 20 },
+    souls = { height = 8 },
+    necrosis = { height = 8 },
+    bloodlust = { height = 8 },
+    bow = { height = 8 },
+    ammoStacks = { height = 8 },
+    familiarLife = { height = 14 },
+    familiarPoints = { height = 14 },
+    castbar = { height = 22 },
+  })
 end
 
 -- The label setting of adrenaline's percent in bars, the saved resource bars, making each table it lacks.
@@ -276,26 +296,24 @@ end
 
 -- Keeps adrenaline's percent at the HUD's text size, unless the profile saved a size for it.
 local function keepAdrenalineText(store)
-  local bars = tableOr(store.get(savedbars.KEY))
+  local bars = tableOr(store.get(savedresourcebars.KEY))
   local value = percentLabel(bars)
   if value.size == nil and bars.resource.textSize == nil then
     value.size = "hud"
-    store.set(savedbars.KEY, bars)
+    store.set(savedresourcebars.KEY, bars)
   end
 end
 
--- Keeps the buffs of each cooldown bar in the buff rows too, unless the bar saved whether they show there.
+-- Keeps the buffs of each cooldown bar in the buff rows too, unless the bar saved whether they show there. Every
+-- profile has saved its bars by now, as keepStart does.
 local function keepBuffRow(store)
-  local bars = savedgroups.load(store)
-  local unset = {}
-  for _, name in ipairs(bars.groupNames()) do
-    local saved = store.get(savedgroups.PREFIX .. name)
-    if type(saved) ~= "table" or type(saved.buffRow) ~= "boolean" then
-      unset[#unset + 1] = name
+  for _, name in ipairs(savedcooldownbars.names(store)) do
+    local key = savedcooldownbars.PREFIX .. name
+    local bar = tableOr(store.get(key))
+    if type(bar.buffRow) ~= "boolean" then
+      bar.buffRow = true
+      store.set(key, bar)
     end
-  end
-  for _, name in ipairs(unset) do
-    bars.setGroup(name, "buffRow", true)
   end
 end
 
@@ -314,36 +332,14 @@ local function splitFrames(store)
   store.set("appearance", look)
 end
 
--- What keepPlaces keeps: the anchors a profile drew with, its global cooldown's height and its percent's size.
-local function oldAnchors()
-  return {
-    globalbar = { target = "rotation", side = "bottom", align = "center", gap = 2, offset = 0 },
-    resource = { target = "globalbar", side = "bottom", align = "center", gap = 2, offset = 0 },
-    party = { target = "player", side = "left", align = "top", gap = 24, offset = 0 },
-  }
-end
-local OLD_GLOBAL_HEIGHT = 4
-local OLD_PERCENT_SIZE = 12
-
--- Gives each element of old, { [name] = anchor }, that the profile neither anchored nor placed that anchor.
-local function keepAnchors(store, old)
-  local anchors, places = tableOr(store.get("anchors")), tableOr(store.get("layout"))
-  for name, anchor in pairs(old) do
-    if anchors[name] == nil and places[name] == nil then
-      anchors[name] = anchor
-    end
-  end
-  store.set("anchors", anchors)
-end
-
 -- A profile that never saved its cooldown bars keeps the ones it started with, and one that did, the sizes its
 -- built-in ones left out. Adrenaline keeps its own width, and the buff and debuff rows, the bars added after
 -- Defensives and an ammo icon or text turned on their places.
 local function keepStart(store, windowHeight, windowWidth)
-  local saved = type(store.get(savedgroups.INDEX)) == "table"
+  local saved = type(store.get(savedcooldownbars.INDEX)) == "table"
   for name, old in pairs(STARTED_BARS) do
-    if not saved or savedgroups.customNumber(name) == nil then
-      local key = savedgroups.PREFIX .. name
+    if not saved or savedcooldownbars.customNumber(name) == nil then
+      local key = savedcooldownbars.PREFIX .. name
       local bar = tableOr(store.get(key))
       if not saved then
         bar = { keys = split(STARTED_KEYS[name] or ""), styles = {} }
@@ -351,23 +347,13 @@ local function keepStart(store, windowHeight, windowWidth)
           bar.styles[style] = split(lists[name] or "")
         end
       end
-      for field, value in pairs(old) do
-        if type(bar[field]) ~= type(value) then
-          bar[field] = value
-        end
-      end
-      store.set(key, bar)
+      store.set(key, keep(bar, old))
     end
   end
   if not saved then
-    store.set(savedgroups.INDEX, { names = { "custom1" } })
+    store.set(savedcooldownbars.INDEX, { names = { "custom1" } })
   end
-  local bars = tableOr(store.get(savedbars.KEY))
-  bars.resource = tableOr(bars.resource)
-  if bars.resource.match == nil then
-    bars.resource.match = false
-  end
-  store.set(savedbars.KEY, bars)
+  keepBarFields(store, { resource = { match = false } })
   keepAnchors(store, {
     upkeepBuffs = { target = "player", side = "bottom", align = "left", gap = 2, offset = 0 },
     playerDebuffs = { target = "player", side = "top", align = "left", gap = 4, offset = 0 },
@@ -389,18 +375,19 @@ end
 -- Keeps the global cooldown between Rotation and adrenaline at its height, the party grid beside the player frame,
 -- and adrenaline's percent on the bar's middle at its size.
 local function keepPlaces(store)
-  keepAnchors(store, oldAnchors())
-  local bars = tableOr(store.get(savedbars.KEY))
-  bars.globalbar = tableOr(bars.globalbar)
-  if type(bars.globalbar.height) ~= "number" then
-    bars.globalbar.height = OLD_GLOBAL_HEIGHT
-  end
+  keepAnchors(store, {
+    globalbar = { target = "rotation", side = "bottom", align = "center", gap = 2, offset = 0 },
+    resource = { target = "globalbar", side = "bottom", align = "center", gap = 2, offset = 0 },
+    party = { target = "player", side = "left", align = "top", gap = 24, offset = 0 },
+  })
+  keepBarFields(store, { globalbar = { height = 4 } })
+  local bars = tableOr(store.get(savedresourcebars.KEY))
   local value = percentLabel(bars)
   if value.size == nil and bars.resource.textSize == nil then
-    value.size = OLD_PERCENT_SIZE
+    value.size = 12
   end
   value.y = value.y or 0
-  store.set(savedbars.KEY, bars)
+  store.set(savedresourcebars.KEY, bars)
 end
 
 -- How a duo's and a party's cells drew before they started in one column with their tags left of them.
@@ -472,8 +459,8 @@ local function renewBuffLook(store)
     look.runBorder = nil
     store.set("appearance", look)
   end
-  for _, name in ipairs(savedgroups.saved(store)) do
-    local key = savedgroups.PREFIX .. name
+  for _, name in ipairs(savedcooldownbars.names(store)) do
+    local key = savedcooldownbars.PREFIX .. name
     local bar = tableOr(store.get(key))
     local time = tableOr(tableOr(bar.labels).buff)
     if bar.buffStyle == "bar" and time.place == 7 then
@@ -481,12 +468,12 @@ local function renewBuffLook(store)
       store.set(key, bar)
     end
   end
-  savedauras.load(store).trackArmy()
+  savedbuffs.load(store).trackArmy()
 end
 
 -- A stack bar saved showing with every style, which each started as, shows with its own alone.
 local function ownStyles(store)
-  local bars = tableOr(store.get(savedbars.KEY))
+  local bars = tableOr(store.get(savedresourcebars.KEY))
   for name, bar in pairs(bars) do
     local def = bardefs.BY_NAME[name]
     if def ~= nil and def.style ~= nil and type(bar) == "table" and type(bar.rule) == "table" then
@@ -495,7 +482,7 @@ local function ownStyles(store)
       end
     end
   end
-  store.set(savedbars.KEY, bars)
+  store.set(savedresourcebars.KEY, bars)
 end
 
 -- The bar each stack bar hung under by default before they were a group.
@@ -572,30 +559,18 @@ local function groupStacks(store)
   store.set("layout", places)
 end
 
--- The height keepBars keeps for the global cooldown and for each of these stack bars.
-local THIN_GLOBAL, THIN_STACK = 3, 6
-local THIN = { "souls", "necrosis", "sparks", "reave", "bloodlust", "ice", "bow", "corruption" }
-
 -- Keeps the thinner global cooldown and stack bars, adrenaline as close to Rotation, and every bar but adrenaline at
 -- adrenaline's width.
 local function keepBars(store)
-  local bars = tableOr(store.get(savedbars.KEY))
-  local function keep(name, field, value)
-    bars[name] = tableOr(bars[name])
-    if bars[name][field] == nil then
-      bars[name][field] = value
-    end
-  end
+  local old = {}
   for _, def in ipairs(bardefs.BARS) do
-    if def.name ~= "resource" then
-      keep(def.name, "match", true)
-    end
+    old[def.name] = def.name ~= "resource" and { match = true } or nil
   end
-  keep("globalbar", "height", THIN_GLOBAL)
-  for _, name in ipairs(THIN) do
-    keep(name, "height", THIN_STACK)
+  old.globalbar.height = 3
+  for _, name in ipairs({ "souls", "necrosis", "sparks", "reave", "bloodlust", "ice", "bow", "corruption" }) do
+    old[name].height = 6
   end
-  store.set(savedbars.KEY, bars)
+  keepBarFields(store, old)
   keepAnchors(store, {
     resource = { target = "rotation", side = "bottom", align = "center", gap = 5, offset = 0 },
   })
@@ -603,33 +578,21 @@ end
 
 -- Keeps the damage meter's rate per second, and each action bar showing on its own hover alone.
 local function keepLook(store)
-  local look = lookOf(store)
-  look.meterRate = look.meterRate or "dps"
-  look.hoverAllBars = look.hoverAllBars == true
-  store.set("appearance", look)
-end
-
--- The heights and places keepLowBars keeps.
-local LOW_BARS = { castbar = 18, familiarLife = 12, familiarPoints = 12 }
-local function lowAnchors()
-  return {
-    familiarLife = { target = "stacks", side = "bottom", align = "center", gap = 2, offset = 0 },
-    castbar = { target = "familiarPoints", side = "bottom", align = "center", gap = 0, offset = 0 },
-    custom3 = { target = "custom1", side = "bottom", align = "center", gap = 6, offset = 0 },
-  }
+  store.set("appearance", keep(lookOf(store), { meterRate = "dps", hoverAllBars = false }))
 end
 
 -- Keeps the cast bar and the familiar's bars at their heights, with the familiar's between the stack bars and it.
 local function keepLowBars(store)
-  local bars = tableOr(store.get(savedbars.KEY))
-  for name, height in pairs(LOW_BARS) do
-    bars[name] = tableOr(bars[name])
-    if type(bars[name].height) ~= "number" then
-      bars[name].height = height
-    end
-  end
-  store.set(savedbars.KEY, bars)
-  keepAnchors(store, lowAnchors())
+  keepBarFields(store, {
+    castbar = { height = 18 },
+    familiarLife = { height = 12 },
+    familiarPoints = { height = 12 },
+  })
+  keepAnchors(store, {
+    familiarLife = { target = "stacks", side = "bottom", align = "center", gap = 2, offset = 0 },
+    castbar = { target = "familiarPoints", side = "bottom", align = "center", gap = 0, offset = 0 },
+    custom3 = { target = "custom1", side = "bottom", align = "center", gap = 6, offset = 0 },
+  })
 end
 
 -- A cooldown bar's rows grew down or up, and its columns left or right, each centred on the bar's middle.
@@ -637,8 +600,8 @@ local CENTRED = { down = "centerdown", up = "centerup", right = "middleright", l
 
 -- Names the centred way each cooldown bar grows, as a bar's lines can also start at one end.
 local function centreBars(store)
-  for _, name in ipairs(savedgroups.saved(store)) do
-    local key = savedgroups.PREFIX .. name
+  for _, name in ipairs(savedcooldownbars.names(store)) do
+    local key = savedcooldownbars.PREFIX .. name
     local bar = store.get(key)
     if type(bar) == "table" and CENTRED[bar.grow] then
       bar.grow = CENTRED[bar.grow]
@@ -678,11 +641,11 @@ local TILE_PLACES = { keybind = 3, count = 7, name = 8, itemName = 8 }
 -- Keeps every cooldown icon's labels where they sat, and its bars along the bottom, the labels an icon has of its own
 -- among them.
 local function keepTiles(store)
-  if type(store.get(savedgroups.INDEX)) ~= "table" then
-    savedgroups.load(store).setGroup("major", "indicators", "bottom")
+  if type(store.get(savedcooldownbars.INDEX)) ~= "table" then
+    savedcooldownbars.load(store).setCooldownBar("major", "indicators", "bottom")
   end
-  for _, name in ipairs(savedgroups.saved(store)) do
-    local key = savedgroups.PREFIX .. name
+  for _, name in ipairs(savedcooldownbars.names(store)) do
+    local key = savedcooldownbars.PREFIX .. name
     local bar = tableOr(store.get(key))
     bar.indicators, bar.labels = "bottom", tableOr(bar.labels)
     for id, place in pairs(TILE_PLACES) do
@@ -691,7 +654,7 @@ local function keepTiles(store)
     end
     store.set(key, bar)
   end
-  local index = tableOr(store.get(savedgroups.INDEX))
+  local index = tableOr(store.get(savedcooldownbars.INDEX))
   index.icons = tableOr(index.icons)
   index.icons[ids.AMMO_KEY] = index.icons[ids.AMMO_KEY] or { labels = { itemName = { place = 2 } } }
   for _, art in pairs(index.icons) do
@@ -701,7 +664,7 @@ local function keepTiles(store)
       end
     end
   end
-  store.set(savedgroups.INDEX, index)
+  store.set(savedcooldownbars.INDEX, index)
 end
 
 -- Keeps the square borders a profile saved before rounded ones drew with, on its unit frames too.
@@ -751,7 +714,7 @@ local function ownAmmoBorder(store)
   end
 end
 
--- Keeps how a profile's icons said a buff or debuff was missing or running out. The Style page turned a border in the
+-- Keeps how a profile's icons said a buff or debuff was missing or running out. Global settings turned a border in the
 -- running buff highlight's colour on for every icon, timer bars' only for what was kept up, and a flash on for the
 -- icons of what was kept up, not timer bars, and each cooldown bar could leave out both.
 local function ownAlerts(store)
@@ -773,7 +736,7 @@ local function ownAlerts(store)
     bars.alertFlash = kept and asBars and alerts.OFF.alertFlash or nil
     return bars
   end
-  for _, row in ipairs(aurarows) do
+  for _, row in ipairs(buffrows) do
     timers[row.name] = mark(timers[row.name], row.kept, not row.kept)
   end
   for _, group in ipairs(groups) do
@@ -786,31 +749,159 @@ local function ownAlerts(store)
   look.alertFlash = look.endFlash == false and alerts.OFF.alertFlash or nil
   look.upkeepBorder, look.endFlash = nil, nil
   store.set("appearance", look)
-  for _, name in ipairs(savedgroups.saved(store)) do
-    local bar = tableOr(store.get(savedgroups.PREFIX .. name))
+  for _, name in ipairs(savedcooldownbars.names(store)) do
+    local bar = tableOr(store.get(savedcooldownbars.PREFIX .. name))
     if bar.warn == false then
       bar.timers = tableOr(bar.timers)
       bar.timers.alertBorder, bar.timers.alertFlash = alerts.OFF.alertBorder, alerts.OFF.alertFlash
       bar.warn = nil
-      store.set(savedgroups.PREFIX .. name, bar)
+      store.set(savedcooldownbars.PREFIX .. name, bar)
     end
   end
 end
 
--- Every upgrade in the order they run, each on a profile whose saved version is below its to, and on one that never
--- saved anything only when marked new. The sizes and lists a profile drew with are saved before
--- src/settings/barupgrade, which places bars by them.
+-- Each cooldown bar gets what all of them shared: its icons' background and border, which the ammo icon followed too,
+-- and the global cooldown's wipe. A bar that never showed is off, and shows always once it is on.
+local function ownCooldowns(store)
+  local look, index, old = lookOf(store), tableOr(store.get(savedcooldownbars.INDEX)), {}
+  for _, name in ipairs(savedcooldownbars.names(store)) do
+    old[name] = tableOr(store.get(savedcooldownbars.PREFIX .. name))
+  end
+  -- What every icon shared for field, unless held is one of its own.
+  local function shared(field, held)
+    return (held == nil or held == "all") and index[field] or held
+  end
+  local bars = savedcooldownbars.load(store)
+  for _, name in ipairs(bars.cooldownBarNames()) do
+    local bar = tableOr(old[name])
+    bars.setCooldownBar(name, "on", tableOr(bar.rule).show ~= "never")
+    bars.setCooldownBar(name, "swipe", look.globalSwipe)
+    bars.setCooldownBar(name, "swipeOpacity", look.swipeOpacity)
+    bars.setCooldownBar(name, "background", shared("background", bar.background))
+    bars.setCooldownBar(name, "border", shared("border", bar.border))
+  end
+  local ammo = tableOr(store.get(savedammo.KEY))
+  local icon = tableOr(ammo.icon)
+  icon.background, icon.border = shared("background", icon.background), shared("border", icon.border)
+  -- Its name and its stacks each had two ways to be off, of which the label's own stays. Blocks took no notice of it.
+  icon.labels = tableOr(icon.labels)
+  for id, off in pairs({ name = "none", stacks = "off" }) do
+    if icon[id] == off or icon[id] == "blocks" then
+      icon.labels[id] = tableOr(icon.labels[id])
+      icon.labels[id].on = icon[id] == "blocks"
+      icon[id] = icon[id] == "blocks" and "blocks" or nil
+    end
+  end
+  ammo.icon = icon
+  store.set(savedammo.KEY, ammo)
+  look.globalSwipe, look.swipeOpacity = nil, nil
+  store.set("appearance", look)
+end
+
+-- Each unit frame gets the border and lifepoints text both shared, the percent first being a format of its own, and
+-- each kind of name over a head the font, size and outline all shared. The target's nameplate keeps the HUD's.
+local function ownFrames(store)
+  local look = lookOf(store)
+  for _, frame in ipairs({ "player", "target" }) do
+    look[frame .. "Border"], look[frame .. "Lifepoints"] = look.border, look.lifepoints
+    if look[frame .. "PercentFirst"] == true and (look.lifepoints or "short") == "short" then
+      look[frame .. "Lifepoints"] = "percentFirst"
+    end
+    look[frame .. "PercentFirst"] = nil
+  end
+  for _, kind in ipairs({ "player", "enemy" }) do
+    look[kind .. "PlateFont"], look[kind .. "PlateEdge"] = look.plateFont, look.plateEdge
+    look[kind .. "PlateTextSize"] = look.plateTextSize
+  end
+  look.targetPlateFont, look.targetPlateEdge = look.font, look.edge
+  look.targetPlateTextSize = styling.ROLES.body + (math.tointeger(look.textStep) or 0)
+  look.border, look.lifepoints, look.plateFont, look.plateEdge, look.plateTextSize = nil, nil, nil, nil, nil
+  store.set("appearance", look)
+end
+
+-- Each bar of buffs and debuffs gets the bar under its icons that all of them shared, and Upkeep and the player's own
+-- whether they show what is missing.
+local function ownBuffBars(store)
+  local look, timers, groups = lookOf(store), tableOr(store.get("auraTimers")), tableOr(store.get("buffGroups"))
+  local function own(record)
+    record = tableOr(record)
+    record.iconBar = look.auraBars
+    record.shown = look.missingBuffs == false and "active" or nil
+    return record
+  end
+  for _, row in ipairs(buffrows) do
+    timers[row.name] = own(timers[row.name])
+  end
+  for _, group in ipairs(groups) do
+    group = tableOr(group)
+    group.timers = own(group.timers)
+  end
+  store.set("auraTimers", timers)
+  store.set("buffGroups", groups)
+  look.auraBars = nil
+  store.set("appearance", look)
+end
+
+-- Whether a buff that was kept up would show its tile while missing.
+local function keepsBuffs(store)
+  return next(tableOr(store.get("keepUp"))) ~= nil or #tableOr(tableOr(store.get("missingBuffs")).families) > 0
+end
+
+-- Turning a module off hides all its parts, some of which showed on their own before: the ammo with no cooldown bars,
+-- the cast bar with no other resource bars, and the debuffs or what is missing with no buffs. A profile that had one of
+-- those keeps it, with the module on and its other parts off.
+local function gateParts(store)
+  local look = lookOf(store)
+  local ammo, bars = tableOr(store.get(savedammo.KEY)), tableOr(store.get(savedresourcebars.KEY))
+  if look.cooldownBars == false and (tableOr(ammo.icon).on == true or tableOr(ammo.text).on == true) then
+    look.cooldownBars = true
+    local cooldownBars = savedcooldownbars.load(store)
+    for _, name in ipairs(cooldownBars.cooldownBarNames()) do
+      cooldownBars.setCooldownBar(name, "on", false)
+    end
+  end
+  if look.resourceBars == false and tableOr(bars.castbar).on ~= false then
+    look.resourceBars = true
+    for _, def in ipairs(bardefs.BARS) do
+      if def.kind ~= "cast" then
+        bars[def.name] = tableOr(bars[def.name])
+        bars[def.name].on = false
+      end
+    end
+    store.set(savedresourcebars.KEY, bars)
+  end
+  local missing = look.missingBuffs ~= false and keepsBuffs(store)
+  if look.buffRows == false and (look.playerDebuffs ~= false or look.targetDebuffs ~= false or missing) then
+    look.buffRows, look.combatBuffs, look.upkeepBuffs = true, false, missing
+    if missing then
+      local timers = tableOr(store.get("auraTimers"))
+      timers.upkeepBuffs.shown = "missing"
+      store.set("auraTimers", timers)
+    end
+    local groups = tableOr(store.get("buffGroups"))
+    for _, group in ipairs(groups) do
+      tableOr(group).on = false
+    end
+    store.set("buffGroups", groups)
+  end
+  look.missingBuffs = nil
+  store.set("appearance", look)
+end
+
+-- Every upgrade in the order they run, each on a profile whose saved version is below its to. The first eight save
+-- what a profile drew at, by which src/settings/barupgrade then places its bars, so they run ahead of their numbers.
+-- The rest run in the order of theirs.
 local STEPS = {
   { to = 6, run = keepSizes },
   { to = 7, run = keepAdrenalineText },
-  { to = 9, run = splitFrames, new = true },
-  { to = 1, run = refreshLists, new = true },
-  { to = 2, run = splitBars, new = true },
+  { to = 9, run = splitFrames },
+  { to = 1, run = refreshLists },
+  { to = 2, run = splitBars },
   { to = 17, run = keepStart },
   { to = 20, run = centreBars },
   { to = 20, run = keepTiles },
-  { to = 3, run = barupgrade.run, new = true },
-  { to = 4, run = renameSpecial, new = true },
+  { to = 3, run = barupgrade.run },
+  { to = 4, run = renameSpecial },
   { to = 8, run = keepBuffRow },
   { to = 9, run = keepPlaces },
   { to = 10, run = splitAmmo },
@@ -827,17 +918,11 @@ local STEPS = {
   { to = 22, run = keepDebuffs },
   { to = 23, run = ownAmmoBorder },
   { to = 24, run = ownAlerts },
+  { to = 25, run = ownCooldowns },
+  { to = 25, run = ownFrames },
+  { to = 25, run = ownBuffBars },
+  { to = 25, run = gateParts },
 }
-
--- Whether store holds a profile's setting, which a profile new to RuneUI does not.
-local function used(store)
-  for _, key in ipairs(profiles.KEYS) do
-    if store.get(key) ~= nil then
-      return true
-    end
-  end
-  return false
-end
 
 -- Marks the profile store writes to as having had every upgrade, as a profile written in the current layout of keys.
 function savedupgrade.markCurrent(store)
@@ -852,9 +937,9 @@ function savedupgrade.run(store, windowHeight, windowWidth)
   if version >= VERSION then
     return
   end
-  local earlier = used(store)
-  for _, step in ipairs(STEPS) do
-    if version < step.to and (earlier or step.new) then
+  -- A profile that saved nothing has nothing to upgrade.
+  for _, step in ipairs(profiles.used(store) and STEPS or {}) do
+    if version < step.to then
       step.run(store, windowHeight, windowWidth)
     end
   end

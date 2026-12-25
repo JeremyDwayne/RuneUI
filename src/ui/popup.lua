@@ -3,18 +3,20 @@ local draw = require("src/ui/draw")
 
 local popup = {}
 
--- The top left of a w by h box that opens at at and stays inside a screenW by screenH screen. at is a point, { x, y
--- }, or a box, { x, y, h }, which it opens under, or over when there is only room there.
-function popup.place(at, w, h, screenW, screenH)
-  local y = at.y + (at.h or 0)
-  if at.h ~= nil and y + h > screenH and at.y >= h then
-    y = at.y - h
+-- Where the top left of a w by h box goes, x then y, for it to open from anchor inside a screenW by screenH screen.
+-- anchor is a point, { x, y }, or a box, { x, y, h }, which it opens under, or over when there is only room there. One
+-- larger than the screen can go past its top or left, no further than shows the other end.
+function popup.place(anchor, w, h, screenW, screenH)
+  local y = anchor.y + (anchor.h or 0)
+  if anchor.h ~= nil and y + h > screenH and anchor.y >= h then
+    y = anchor.y - h
   end
-  return clamp(at.x, 0, math.max(0, screenW - w)), clamp(y, 0, math.max(0, screenH - h))
+  local right, bottom = screenW - w, screenH - h
+  return clamp(anchor.x, math.min(0, right), math.max(0, right)), clamp(y, math.min(0, bottom), math.max(0, bottom))
 end
 
 -- A popup on parent, a layer that spans the window, in face with an edge of edge. It is built as it opens and
--- destroyed as it closes, so it holds nothing while closed. closed, optional, runs as it closes.
+-- destroyed as it closes, so it holds nothing while closed. closed, optional, runs as it closes, before its layer goes.
 function popup.create(parent, face, edge, closed)
   local p = {}
   local layer, sheet, rim, fill = nil, nil, nil, nil
@@ -28,22 +30,23 @@ function popup.create(parent, face, edge, closed)
     if layer == nil then
       return
     end
-    layer:Destroy()
-    sheet:Destroy()
+    local going, under = layer, sheet
     layer = nil
     if closed ~= nil then
       closed()
     end
+    going:Destroy()
+    under:Destroy()
   end
 
-  -- Builds an empty popup, for place to show. Returns its layer, and the hit area that fills it and stops a click
-  -- between its parts from closing it.
-  function p.open()
+  -- Builds an empty popup, for place to show, over a black sheet at shade, clear when nil, that spans the window and
+  -- takes the click that closes it. Returns its layer, and the hit area that fills it and stops a click between its
+  -- parts from closing it.
+  function p.open(shade)
     p.close()
     screenW, screenH = tonumber(parent.width) or 0, tonumber(parent.height) or 0
-    -- A clear sheet over the window, under the popup, takes the click that closes it.
-    sheet = draw.hitArea(draw.rect(parent, face, 0, 0, screenW, screenH))
-    draw.set(sheet, "alpha", 0)
+    sheet = draw.hitArea(draw.rect(parent, draw.WINDOW.border, 0, 0, screenW, screenH))
+    draw.set(sheet, "alpha", shade or 0)
     draw.on(sheet, "ONCLICK", p.close)
     layer = draw.new(ui.Layer, parent)
     rim = draw.hitArea(draw.rect(layer, edge, 0, 0, 0, 0))
@@ -51,12 +54,14 @@ function popup.create(parent, face, edge, closed)
     return layer, rim
   end
 
-  -- Sizes the open popup to w by h and puts it at at, as popup.place does.
-  function p.place(at, w, h)
-    draw.pos(layer, popup.place(at, w, h, screenW, screenH))
+  -- Sizes the open popup to w by h and opens it from anchor, as popup.place takes it. Returns its top left on parent.
+  function p.place(anchor, w, h)
+    local x, y = popup.place(anchor, w, h, screenW, screenH)
+    draw.pos(layer, x, y)
     draw.size(layer, w, h)
     draw.size(rim, w, h)
     draw.size(fill, w - 2, h - 2)
+    return x, y
   end
 
   return p

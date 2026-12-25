@@ -50,7 +50,7 @@ function adapter.playerVar(name)
   return value
 end
 
--- The text the player is typing in each chat window, and in a dialog such as an amount to withdraw.
+-- The text the player is typing in each chat window.
 local TYPED = {
   "CHATINPUT",
   "CHATINPUT2",
@@ -61,7 +61,6 @@ local TYPED = {
   "CHATINPUT8",
   "CHATINPUT_GROUP_IRONMAN",
   "CHATINPUT_TWITCH",
-  "MESLAYERINPUT",
 }
 
 -- How many characters the player has typed and not sent. Only the count is used, to tell typing from a keybind.
@@ -72,6 +71,12 @@ function adapter.typedLength()
     length = length + (type(text) == "string" and #text or 0)
   end
   return length
+end
+
+-- Whether a game window takes the keyboard, as a number prompt and a message box do, so that no key reaches the action
+-- bars. The game's keyboard manager lists there what else is listening, and reads 0 for nothing.
+function adapter.keysTaken()
+  return (varValue("VarClient", "KEYBOARD_MANAGER_SECONDARY_SYSTEMS_1") or 0) > 0
 end
 
 -- The VarPlayer varbit name as { base, mask }: its base var's name and the bits it covers, or nil when the
@@ -191,7 +196,7 @@ local function readAmmo()
     return false
   end
   local name = adapter.itemName(item)
-  if type(name) ~= "string" or name == "" or name:lower():find("quiver", 1, true) then
+  if name == nil or name:lower():find("quiver", 1, true) then
     return false
   end
   return { item = item, name = name }
@@ -425,14 +430,15 @@ end
 -- The most lifepoints of the boss the boss bar names.
 local BOSS_MAX = "ACTIVITY_PROGRESS_BAR_ACTIVE_MAX_PROGRESS"
 
--- What src/track/frames builds the target frame from. With no target, returns { target } alone and skips the panel's
--- components, and with bare true for whether there is one alone, { target, lifepointsLabel }, the label telling a
--- target that has none. effects is the src/track/targeteffects debuffs() result, which the debuffs come from,
--- followed while it is not complete by those in the panel's debuff slots that it does not know.
+-- What src/track/frames builds the target frame from, or { target = -1 } alone with no target. The debuffs come from
+-- effects, the src/track/targeteffects debuffs() result, followed while it is not complete by those in the panel's
+-- debuff slots that it does not know. With bare true, reads only what tells whether there is a target: its id, and the
+-- lifepoints label, which says N/A for one that has none.
 function adapter.targetReads(effects, bare)
-  local target = varValue("VarPlayer", "NPCTARGET")
-  if target == nil or target == -1 then
-    return { target = target }
+  -- The var cannot be read before login.
+  local target = varValue("VarPlayer", "NPCTARGET") or -1
+  if target == -1 then
+    return { target = -1 }
   end
   if bare then
     return { target = target, lifepointsLabel = label(TARGET_PANEL, interfaces.TARGET_LIFEPOINTS) }
@@ -517,10 +523,9 @@ end
 -- Each member row's cell box on the screen, reused between calls, for groupRowBoxes.
 local rowBoxes, rowBoxPool = {}, {}
 
--- The screen box a cell covering each of rows, the group window's member rows as groupReads lists them, takes, as
--- { x, y, w, h }:
--- from the row's portrait's right edge to its click area's, 2 px inside the click area's height, so the status
--- icon and portrait stay in view. A row that does not read, or does not sit wholly in the list's visible area,
+-- The screen box, { x, y, w, h }, of a cell over each of rows, the group window's member rows as groupReads lists
+-- them. It runs from the right of the row's portrait to the right of its click area, 2 px inside that area's height, so
+-- the status icon and portrait stay in view. A row that does not read, or is not wholly in the list's visible area,
 -- gets false. The list and its boxes are reused between calls.
 function adapter.groupRowBoxes(rows)
   local count = #rows
@@ -552,8 +557,7 @@ end
 -- Counts a window tab among a frame's tab strip children, for groupFrame.
 local tabCount = 0
 local function countTab(child)
-  local sprite = read(child, "spriteID")
-  if sprite ~= nil and (sprite == interfaces.TAB_SELECTED or sprite == interfaces.TAB_UNSELECTED) then
+  if interfaces.TAB_SPRITES[read(child, "spriteID")] then
     tabCount = tabCount + 1
   end
   return false
@@ -618,6 +622,8 @@ function adapter.groupButtons()
   return buttons
 end
 
+-- The right click menu --------------------------------------------------------------------------------------
+
 -- The member row whose Set team entry an Event.MiniMenuEntryAdded payload carries, or nil for any other entry.
 function adapter.groupRowEntry(e)
   local data = read(read(e, "entry"), "componentData")
@@ -661,6 +667,8 @@ function adapter.addMenuEntry(e, text, action, arg)
   end
 end
 
+-- Players and NPCs in view ----------------------------------------------------------------------------------
+
 local function allPlayers()
   return PlayerList.All()
 end
@@ -670,13 +678,13 @@ local function playerOf(entity)
   return { entity = entity, name = read(entity, "displayName"), uid = read(entity, "uid") }
 end
 
--- Each entity all lists as describe gives it, but for those whose uid known(uid) holds, which cost one read.
-local function nearby(all, describe, known)
+-- Each entity all lists as describe gives it, but for those known(kind, uid) holds, which cost one read.
+local function nearby(all, describe, kind, known)
   local out = {}
   local ok, entities = pcall(all)
   if ok and type(entities) == "table" then
     for _, entity in ipairs(entities) do
-      if known == nil or not known(read(entity, "uid")) then
+      if not known(kind, read(entity, "uid")) then
         out[#out + 1] = describe(entity)
       end
     end
@@ -684,10 +692,10 @@ local function nearby(all, describe, known)
   return out
 end
 
--- Every player in view as { entity, name, uid }, but for those known(uid) holds when given. Read at load, then
--- every few ticks for what Event.PlayerEntityAdded and PlayerEntityRemoved missed, as a teleport can.
+-- Every player in view as { entity, name, uid }, but for those known("player", uid) holds. Read at load, then every
+-- few ticks for what Event.PlayerEntityAdded and PlayerEntityRemoved missed, as a teleport can.
 function adapter.nearbyPlayers(known)
-  return nearby(allPlayers, playerOf, known)
+  return nearby(allPlayers, playerOf, "player", known)
 end
 
 -- The player in an Event.PlayerEntityAdded or PlayerEntityRemoved payload, as { entity, name, uid }.
@@ -699,24 +707,30 @@ local function allNpcs()
   return NPCList.All()
 end
 
--- { entity, name, uid, attackable, overlay } for an NPCEntity, attackable when its NPCType has an attack option,
--- and overlay its type's overlayHeight, the height over its feet the game draws its health bar at, or -1 for the
--- top of its model. name, uid or overlay is nil when it does not read.
+-- Whether an NPC of npcType can be attacked: its type has an attack option, and is active. The game leaves an inactive
+-- one off the minimap and out of the right click menu, so the player cannot know its name.
+local function canAttack(npcType)
+  local option = read(npcType, "attackOpIndex")
+  return option ~= nil and option ~= -1 and read(npcType, "isActive") ~= false
+end
+
+-- { entity, name, uid, attackable, overlay } for an NPCEntity, overlay being its type's overlayHeight, the height over
+-- its feet the game draws its health bar at, or -1 for the top of its model. name, uid or overlay is nil when it does
+-- not read.
 local function npcOf(entity)
   local npcType = read(entity, "config")
-  local attackOp = npcType and read(npcType, "attackOpIndex")
   return {
     entity = entity,
     name = read(entity, "displayName"),
     uid = read(entity, "uid"),
-    attackable = attackOp ~= nil and attackOp ~= -1,
+    attackable = npcType ~= nil and canAttack(npcType),
     overlay = npcType and read(npcType, "overlayHeight"),
   }
 end
 
--- Every NPC in view as npcOf gives it, but for those known(uid) holds when given, read as nearbyPlayers is.
+-- Every NPC in view as npcOf gives it, but for those known("npc", uid) holds, read as nearbyPlayers is.
 function adapter.nearbyNpcs(known)
-  return nearby(allNpcs, npcOf, known)
+  return nearby(allNpcs, npcOf, "npc", known)
 end
 
 -- The NPC in an Event.NPCEntityAdded or NPCEntityRemoved payload, as npcOf gives it.
@@ -724,7 +738,7 @@ function adapter.entityNpc(e)
   return npcOf(e.npcEntity)
 end
 
--- Nameplates ------------------------------------------------------------------------------------------------
+-- Nameplates, the target's panel and the rest of the screen -------------------------------------------------
 
 -- The x and z of the tile a player or NPC entity stands on, or nil once it is gone. Runs for every tracked NPC each
 -- server tick while NPC names are shown.
@@ -884,12 +898,6 @@ adapter.image = guarded(function(name)
   return image ~= nil and image.loaded and image or nil
 end)
 
--- Whether the game's right click menu is open.
-function adapter.menuOpen()
-  local ok, open = pcall(MiniMenu.IsOpen)
-  return ok and open == true
-end
-
 -- The time on the game's clock, such as "22:43", or nil while its label holds none.
 function adapter.clockText()
   local text = label(interfaces.MINIMAP, interfaces.CLOCK_TEXT)
@@ -970,23 +978,33 @@ local function addNames(c, names)
   end)
 end
 
--- The names the game's own lists hold, as { friend, friendsChat, clan, guest }, each a list. A list the client
--- has not loaded reads empty.
-function adapter.relationNames()
+-- Whether the list of each relation showed with names on it when adapter.relationNames last looked.
+local listOpen = {}
+
+-- The names on each of the game's lists that has opened since the last call, with again on every open one, or with all
+-- on every one, as { friend, friendsChat, clan, guest }, each a list of names. The client fills a list only while its
+-- window shows, so one that is empty in a closed window is left out.
+function adapter.relationNames(again, all)
   local out = {}
   for _, list in ipairs(interfaces.RELATION_LISTS) do
-    local names = {}
+    local kind = list.kind
     local c = component(list.id, list.static)
-    if c ~= nil then
+    local shows = c ~= nil and read(c, "visibleGlobal") == true
+    if c ~= nil and (all or shows and (again or not listOpen[kind])) then
+      local names = {}
       pcall(addNames, c, names)
+      out[kind] = (shows or #names > 0) and names or nil
+      listOpen[kind] = shows and #names > 0
+    else
+      listOpen[kind] = listOpen[kind] and shows
     end
-    out[list.kind] = names
   end
   return out
 end
 
--- The names on the game's ignore list, or nil while its window is not loaded. A name taken off the list stays in
--- its row, so only as many rows as the list counts are kept, or all of them when the count does not read.
+-- The names on the game's ignore list, or nil while its window is not loaded or its rows hold fewer names than it
+-- counts, as those of a closed window can. A name taken off the list stays in its row, so only as many as it counts are
+-- kept, or all of them when the count does not read.
 function adapter.ignoredNames()
   local list = interfaces.IGNORE_LIST
   local rows = component(list.id, list.rows)
@@ -1000,10 +1018,10 @@ function adapter.ignoredNames()
     local text = counter and read(counter, "content")
     local count = type(text) == "string" and tonumber(text:match("(%d+)%s*/%s*%d+"))
     if count then
-      return table.move(names, 1, math.min(count, #names), 1, {})
+      return count <= #names and table.move(names, 1, count, 1, {}) or nil
     end
   end
-  return names
+  return #names > 0 and names or nil
 end
 
 -- Buff bars -------------------------------------------------------------------------------------------------
@@ -1039,9 +1057,9 @@ local function barReads(bar)
   return list
 end
 
--- The game's buff and debuff bars as src/track/auras reads them: { buffs, debuffs }, each a list of { sprite, label
+-- The game's buff and debuff bars as src/track/bufftimes reads them: { buffs, debuffs }, each a list of { sprite, label
 -- }.
-function adapter.auraReads()
+function adapter.buffReads()
   return { buffs = barReads(BUFF_BARS.buffs), debuffs = barReads(BUFF_BARS.debuffs) }
 end
 
@@ -1264,8 +1282,14 @@ function adapter.abilityInfo(key)
   return abilityInfo[key] or nil
 end
 
+-- The name of obj, an item's config, or nil for an item with none, which the game can call "null".
+local function nameOf(obj)
+  local name = obj.name
+  return name ~= "" and name ~= "null" and name or nil
+end
+
 local function readItemName(objID)
-  return config.Obj.FromID(objID).name
+  return nameOf(config.Obj.FromID(objID))
 end
 
 -- An item's options that mean it can be worn or wielded.
@@ -1275,8 +1299,8 @@ local WEAR_OPS = { Wear = true, Wield = true }
 -- that is neither worn nor sold on the Grand Exchange, which leaves out items the game holds and players cannot get.
 adapter.readItem = guarded(function(objID)
   local obj = config.Obj.FromID(objID)
-  local name = obj.name
-  if type(name) ~= "string" or name == "" or name == "null" then
+  local name = nameOf(obj)
+  if name == nil then
     return nil
   end
   for _, op in pairs(obj.interfaceOpNames) do

@@ -6,7 +6,7 @@ local util = require("src/lib/util")
 
 local layout = {}
 
--- The tiles a cooldown group's box fits before it grows, which fixes where its edges sit.
+-- The tiles a cooldown bar's box fits before it grows, which fixes where its edges sit.
 layout.BASE_TILES = 20
 
 -- Alignments each side offers, in the order edit mode lists them.
@@ -22,10 +22,10 @@ function layout.rect(pos, bounds)
   return { x = pos.x + bounds.x, y = pos.y + bounds.y, w = bounds.w, h = bounds.h }
 end
 
--- The part of an element's bounds that its position or anchor places: hold, for a line of icons that grows from one of
--- them, else the whole.
-function layout.held(bounds)
-  return bounds.hold or bounds
+-- The part of an element's bounds that its position or anchor places: first, the box of its first icon, for a line that
+-- grows from there, else the whole.
+function layout.placedPart(bounds)
+  return bounds.first or bounds
 end
 
 -- Start of a span of length size aligned to the span from start to start + length, before the offset.
@@ -66,16 +66,18 @@ local function edgeOf(target, anchor)
 end
 
 -- Positions for every element in bounds, each one's shown rect inside its layer by name: anchored ones placed against
--- their targets' resolved rects, the rest at their entry in positions. homes, by name, are anchors of elements that
--- leave a place behind. Also returns the rect each anchored element was placed against, for capturing its gap and
--- offset back.
+-- their targets' resolved rects, the rest at their entry in positions. Also returns the rect each anchored element was
+-- placed against, for capturing its gap and offset back.
+--
+-- homes gives, by name, the anchor an element last had. While the element is away from there or shows nothing, what is
+-- anchored to it is placed against the home's own target, which closes the gap it left.
 function layout.resolve(positions, anchors, bounds, homes)
   local out = {}
   local rects = {}
   local against = {}
   local visiting = {}
 
-  -- name's bounds, or none for an element placed or anchored but not built, such as an empty buff group.
+  -- name's bounds, or none for an element placed or anchored but not built, such as an empty buff row.
   local function boundsOf(name)
     return bounds[name] or (positions[name] ~= nil or anchors[name] ~= nil) and NO_BOUNDS or nil
   end
@@ -90,7 +92,7 @@ function layout.resolve(positions, anchors, bounds, homes)
   -- What an element anchored by anchor to target, a rect, is placed against: target, or once target has gone more
   -- than REACH from where its home puts it, or has no depth there, its home target's edge. An anchor on another side
   -- of target, or one that says follow, keeps to target.
-  local function hung(anchor, target)
+  local function placedAgainst(anchor, target)
     local home = homes ~= nil and homes[anchor.target] or nil
     if home == nil or anchor.follow or home.side ~= anchor.side or boundsOf(home.target) == nil then
       return target
@@ -99,8 +101,8 @@ function layout.resolve(positions, anchors, bounds, homes)
       return target
     end
     local base = rectOf(home.target, resolveOne(home.target))
-    local hold = boundsOf(anchor.target).hold
-    local at = hold and layout.rect(out[anchor.target], hold) or target
+    local first = boundsOf(anchor.target).first
+    local at = first and layout.rect(out[anchor.target], first) or target
     local x, y = layout.place(home, base, at.w, at.h)
     local near = math.abs(at.x - x) <= REACH and math.abs(at.y - y) <= REACH
     if near and (target.h > 0 or math.abs(home.gap) > REACH) then
@@ -120,9 +122,9 @@ function layout.resolve(positions, anchors, bounds, homes)
     end
     visiting[name] = true
     local position = resolveOne(anchor.target)
-    local target = hung(anchor, rectOf(anchor.target, position))
+    local target = placedAgainst(anchor, rectOf(anchor.target, position))
     against[name] = target
-    local b = layout.held(boundsOf(name))
+    local b = layout.placedPart(boundsOf(name))
     local x, y
     -- One with no size takes no gap either, so what is anchored to it meets its target's edge.
     if b.w == 0 and b.h == 0 then
@@ -174,13 +176,18 @@ local function span(g, n, lines)
   return { x = g.x + x, y = g.y + y, w = (across - 1) * g.stepX + g.w, h = (down - 1) * g.stepY + g.h }
 end
 
--- Lays out g and returns it: count cells of at most max, each w by h and stepX and stepY from the next, that grow the
--- way of grow, a src/lib/grows id, with up to per in a line where it stacks lines. They start in the room for room
--- cells by lines lines at x, y from the element's place, at the end they grow from. margin is the space the layer
--- keeps round every cell, and least the cells a shorter line's bounds are as long as.
+-- Lays out g and returns it. g holds:
+--   count, max             the cells to lay out, and the most there can be
+--   grow, per              the way they grow, a src/lib/grows id, and the most in a line where that stacks lines
+--   w, h, stepX, stepY     a cell's size, and how far the next one is
+--   x, y, room, lines      where they start from the element's place, and the cells and lines of room there, which they
+--                          fill from the end they grow from
+--   margin, least          the space the layer keeps round every cell, and the least cells the bounds of a line span
 --
--- Adds the layer's size, layerW and layerH, the place's point in it, originX and originY, still at any count, and
--- bounds, the box round the cells shown from the place, at least one.
+-- This adds, all but bounds the same at any count:
+--   layerW, layerH         the layer's size
+--   originX, originY       the point in the layer that the element's place is
+--   bounds                 the box round the cells shown, at least one, from the place
 function layout.cells(g)
   g.way = grows.BY_ID[g.grow]
   g.per = g.way.stacks and g.per or g.max
@@ -236,7 +243,7 @@ end
 
 -- The layout.cells of count icons of up to max, each size square over foot pixels of its own, gap apart in a layer
 -- with a margin, and spread more, nil for none, about the place a line gap apart has. They grow the way of grow, in
--- lines of up to per, from where one alone sits at align, or gather in one line at align for "default". hold is the
+-- lines of up to per, from where one alone sits at align, or gather in one line at align for "default". first is the
 -- box of the icon they grow from, nil for "default".
 function layout.line(count, max, size, foot, gap, margin, align, grow, spread, per)
   spread = spread or 0
@@ -255,7 +262,7 @@ function layout.line(count, max, size, foot, gap, margin, align, grow, spread, p
     g.x = first(g.count)
     g.bounds.x = g.x
   else
-    g.hold = span(g, 1, 1)
+    g.first = span(g, 1, 1)
   end
   return g
 end

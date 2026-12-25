@@ -1,8 +1,9 @@
--- The dialog Reset defaults opens: a row for each src/settings/resetmodules module saying what it covers, with a tick
+-- The dialog Reset HUD opens: a row for each src/settings/resetmodules module saying what it covers, with a tick
 -- that starts on, buttons that tick or untick every one, and a button for each src/settings/templates template the
 -- ticked modules can go back to.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local grid = require("src/options/grid")
 local popupwindow = require("src/ui/popupwindow")
 local resetmodules = require("src/settings/resetmodules")
 local templates = require("src/settings/templates")
@@ -13,28 +14,25 @@ local FONTS = draw.FONTS
 local COLOURS = draw.WINDOW
 
 local W = 600
-local PAD = 12
-local GAP = 8
-local TOP_H = 26
-local TOP_W = 104
+local PAD, GAP = grid.PAD, grid.GAP
 -- Where a row says what its module covers, and the space its tick takes at the right.
-local COVERS_X = 164
-local TICK_W = 36
+local COVERS_X = 160
+local TICK_W = 32
 local BUTTON_H = 28
 local BUTTON_W = 92
 local CANCEL_W = 80
 -- The width of the words before the templates' buttons.
 local RESET_TO_W = 72
-local ROWS_Y = PAD + TOP_H + GAP
+local ROWS_Y = PAD + controls.H + GAP
 local BUTTONS_Y = ROWS_Y + #resetmodules.LIST * controls.TICK_ROW_H + GAP + 2
 local H = popupwindow.TITLE_H + BUTTONS_Y + BUTTON_H + PAD + popupwindow.BORDER
 
 -- Opens the dialog on parent. options: { title, cancelLabel, onPick(template, chosen), onCancel }. A template's button
 -- runs onPick with chosen, { [module id] = true } for each one ticked, and does nothing with none ticked. The cancel
--- button or the X runs onCancel. Returns { destroy, follow, cancel }, as src/ui/popupwindow's confirm does.
+-- button or the X runs onCancel. Returns { destroy }, as src/ui/popupwindow's confirm does.
 function resetwindow.open(parent, options)
   options.body = "Ticked modules are reset."
-  local win, w, _, destroy = popupwindow.dialog(parent, options, W, H, TOP_H + 2 * PAD, ui.AlignMode.TOPLEFT)
+  local win, w, _, destroy = popupwindow.dialog(parent, options, W, H, controls.H + 2 * PAD, ui.AlignMode.TOPLEFT)
   local content, right = win.content, w - PAD
   local chosen, checks, buttons = {}, {}, {}
 
@@ -48,30 +46,27 @@ function resetwindow.open(parent, options)
     chosen[id] = on or nil
     showButtons()
   end
+  -- What ticks every module, or unticks them.
   local function tickAll(on)
-    for i, module in ipairs(resetmodules.LIST) do
-      checks[i].show(on)
-      tick(module.id, on)
+    return function()
+      for i, module in ipairs(resetmodules.LIST) do
+        checks[i].show(on)
+        tick(module.id, on)
+      end
     end
   end
+  local none = { label = "Deselect all", press = tickAll(false) }
+  controls.buttonLine(content, right, PAD, { none, { label = "Select all", press = tickAll(true) } })
 
-  local deselectX = right - TOP_W
-  controls.button(content, "Select all", deselectX - GAP - TOP_W, PAD, TOP_W, TOP_H, "dark", function()
-    tickAll(true)
-  end)
-  controls.button(content, "Deselect all", deselectX, PAD, TOP_W, TOP_H, "dark", function()
-    tickAll(false)
-  end)
-
-  local rows = draw.new(ui.Layer, content)
+  local rows, rowW = draw.new(ui.Layer, content), w - 2 * PAD
   draw.pos(rows, PAD, ROWS_Y)
-  draw.size(rows, w - 2 * PAD, #resetmodules.LIST * controls.TICK_ROW_H)
+  draw.size(rows, rowW, #resetmodules.LIST * controls.TICK_ROW_H)
   for i, module in ipairs(resetmodules.LIST) do
     local y = (i - 1) * controls.TICK_ROW_H
-    checks[i] = controls.tickRow(rows, module.label, y, w - 2 * PAD, function(ticked)
+    checks[i] = controls.tickRow(rows, module.label, y, rowW, function(ticked)
       tick(module.id, ticked)
     end)
-    local coversW = w - 2 * PAD - COVERS_X - TICK_W
+    local coversW = rowW - COVERS_X - TICK_W
     local covers = draw.windowText(rows, FONTS.small, ui.AlignMode.TOPLEFT, COVERS_X, y, coversW, controls.TICK_ROW_H)
     draw.set(covers, "content", module.covers)
     draw.set(covers, "rgb", COLOURS.mutedText)
@@ -90,8 +85,8 @@ function resetwindow.open(parent, options)
     end)
   end
   controls.gameButton(content, options.cancelLabel, right - CANCEL_W, BUTTONS_Y, CANCEL_W, BUTTON_H, win.close)
-  tickAll(true)
-  return { follow = win.follow, cancel = win.cancel, destroy = destroy }
+  tickAll(true)()
+  return { destroy = destroy }
 end
 
 return resetwindow

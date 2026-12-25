@@ -80,9 +80,9 @@ local NAMES = { [14766] = "Incite Fear", [30098] = "Bloated", [26466] = "Antifir
 
 describe("menus.hide", function()
   it(
-    "adds Hide for the icon Shift hovers, which hides it in its row, untracks it or takes it from its group",
+    "adds Hide for the icon Shift hovers, which hides it in its row, untracks it or takes it off the added row",
     function()
-      local hovered, group = {}, nil
+      local hovered, onAdded = {}, nil
       local elements = {}
       for _, name in ipairs({ "combatBuffs", "upkeepBuffs", "targetDebuffs", "playerDebuffs" }) do
         elements[name] = {
@@ -95,21 +95,21 @@ describe("menus.hide", function()
       local calls, added, changed = {}, {}, 0
       local menu = menus.hide({
         saved = {
-          setAuraCategory = function(sprite, category)
+          setBuffCategory = function(sprite, category)
             calls[#calls + 1] = sprite .. " " .. category
           end,
           setTracked = function(kind, sprite, on)
             calls[#calls + 1] = kind .. " " .. sprite .. " " .. tostring(on)
           end,
-          setInBuffGroup = function(name, entry, on)
+          setInBuffRow = function(name, entry, on)
             calls[#calls + 1] = name .. " " .. entry .. " " .. tostring(on)
           end,
         },
         elements = elements,
-        groups = {
+        added = {
           hovered = function()
-            if group ~= nil then
-              return "buffs1", group.entry, group.model
+            if onAdded ~= nil then
+              return "buffs1", onAdded.entry, onAdded.model
             end
           end,
         },
@@ -135,9 +135,9 @@ describe("menus.hide", function()
         menu.ready({})
         hovered[step.row] = nil
       end
-      group = { entry = "DEFENCE_BARRICADE", model = { sprite = 14228 } }
+      onAdded = { entry = "DEFENCE_BARRICADE", model = { sprite = 14228 } }
       menu.ready({})
-      group.model = { sprite = 14228, missing = true }
+      onAdded.model = { sprite = 14228, missing = true }
       menu.ready({})
       assert.are.same({ "Hide Incite Fear", "Hide Bloated", "Hide Barricade" }, added)
       assert.are.same({ "14766 hidden", "target 30098 false", "buffs1 DEFENCE_BARRICADE false" }, calls)

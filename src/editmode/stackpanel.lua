@@ -4,6 +4,7 @@ local bardefs = require("src/settings/bardefs")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local listdrag = require("src/ui/listdrag")
+local rowlist = require("src/ui/rowlist")
 local showrules = require("src/track/showrules")
 local style = require("src/settings/style")
 local util = require("src/lib/util")
@@ -23,7 +24,7 @@ local TABS_Y, TABS_H = 60, 22
 local LIST_Y = 88
 local ROW_H = 26
 local CHIP = 12
-local TICK = 20
+local NOTE_W = 80
 local BUTTON_H = 28
 -- A choice at least this wide shows a tick beside its label while it is chosen.
 local TICK_W = 100
@@ -76,20 +77,17 @@ end
 
 -- The panel on root, hidden until open. deps: { saved = src/settings/settings, style() = the
 -- combat style in hand or nil, away(name) = whether a bar's weapon or ammo is not in use, changed() redrawing and
--- placing the HUD }. Returns { layer, w, h, open, close, isOpen, style, show, follow, cancel, destroy }, a
+-- placing the HUD }. Returns { layer, w, h, open, close, isOpen, style, show, destroy }, a
 -- src/editmode/popups popup: style is the one whose bars the HUD shows, that in hand until a tab is picked, and nil
--- while closed; show redraws the panel from settings; follow runs every frame to move a held row, and cancel ends one,
--- returning whether it did.
+-- while closed; and show redraws the panel from settings.
 function stackpanel.create(root, deps)
   local saved = deps.saved
   local layer = draw.new(ui.Layer, root)
   set(layer, "hidden", true)
   local edge = rect(layer, COLOURS.border, 0, 0, WIDTH, 0)
   local bg = draw.hitArea(rect(layer, COLOURS.panel, 1, 1, WIDTH - 2, 0))
-  set(text(layer, FONTS.body, ui.AlignMode.TOPLEFT, 10, 4, WIDTH - 20, 22), "content", "Stack bars")
+  set(text(layer, FONTS.body, ui.AlignMode.TOPLEFT, PAD, 4, WIDTH - 2 * PAD, 22), "content", "Stack bars")
   local shown, picked = false, nil
-  -- The names listed, top to bottom.
-  local names = {}
   local panel = { layer = layer, w = WIDTH, h = 0 }
 
   function panel.style()
@@ -100,7 +98,7 @@ function stackpanel.create(root, deps)
   local function listed(combat)
     local out = {}
     for _, name in ipairs(saved.stackOrder()) do
-      local bar, def = saved.bars()[name], bardefs.BY_NAME[name]
+      local bar, def = saved.resourceBars()[name], bardefs.BY_NAME[name]
       if bar.on and showrules.hasStyle(bar.rule, combat) and (not def.untilWorn or saved.seenBars()[name]) then
         out[#out + 1] = name
       end
@@ -119,58 +117,53 @@ function stackpanel.create(root, deps)
     deps.changed()
   end)
 
-  -- Rows ------------------------------------------------------------------------------------------------
-
-  local rows = {}
-  for i = 1, #bardefs.STACKS do
-    local top = LIST_Y + (i - 1) * ROW_H
-    local r = { bg = rect(layer, i % 2 == 0 and COLOURS.popup or COLOURS.panel, 1, top, WIDTH - 2, ROW_H) }
-    r.chipEdge = rect(layer, COLOURS.border, listdrag.TEXT_X, top + 7, CHIP, CHIP)
-    r.chip = rect(layer, COLOURS.panel, listdrag.TEXT_X + 1, top + 8, CHIP - 2, CHIP - 2)
-    r.title = text(layer, FONTS.small, ui.AlignMode.TOPLEFT, listdrag.TEXT_X + 20, top + 6, WIDTH - 60, ROW_H - 6)
-    r.note = text(layer, FONTS.small, ui.AlignMode.BOTTOMRIGHT, WIDTH - 120, top, 120 - PAD - TICK - 8, ROW_H - 6)
-    set(r.note, "rgb", COLOURS.dimText)
-    r.check = controls.check(layer, WIDTH - PAD - TICK, top + 3, TICK, function(ticked)
-      saved.setStackAlone(names[i], not ticked)
+  local function build(row, w, i)
+    local x, checkX = listdrag.TEXT_X, w - PAD - controls.CHECK
+    rect(row.layer, i % 2 == 0 and COLOURS.popup or COLOURS.panel, 0, 0, w, ROW_H)
+    rect(row.layer, COLOURS.border, x, 7, CHIP, CHIP)
+    row.chip = rect(row.layer, COLOURS.panel, x + 1, 8, CHIP - 2, CHIP - 2)
+    row.title = text(row.layer, FONTS.small, ui.AlignMode.TOPLEFT, x + 20, 0, w - x - 20, ROW_H)
+    row.note = text(row.layer, FONTS.small, ui.AlignMode.BOTTOMRIGHT, checkX - 8 - NOTE_W, 0, NOTE_W, ROW_H)
+    set(row.note, "rgb", COLOURS.dimText)
+    row.check = controls.check(row.layer, checkX, (ROW_H - controls.CHECK) // 2, function(ticked)
+      saved.setStackAlone(row.item, not ticked)
       deps.changed()
     end)
-    rows[i] = r
   end
 
-  -- The order of every bar with the one listed at from moved to to, both list indexes.
-  local function moved(order, from, to)
-    local out = { table.unpack(order) }
-    local name, beside = names[from], names[to]
-    if from ~= to then
-      table.remove(out, util.indexOf(out, name))
-      table.insert(out, util.indexOf(out, beside) + (to > from and 1 or 0), name)
+  local function fill(row, name)
+    local def, alone = bardefs.BY_NAME[name], saved.stackAlone(name)
+    local tint = style.STYLE_COLOURS[panel.style()] or def.rgb
+    set(row.chip, "rgb", style.colourRgb(saved.resourceBars()[name].colour, def.rgb, tint))
+    set(row.title, "content", def.label)
+    local away = def.keep ~= nil and deps.away(name)
+    set(row.note, "content", alone and "on its own" or away and (def.ammo and "not in use" or "not worn") or "")
+    row.check.show(not alone)
+  end
+
+  -- Every bar in the order given, but for those in names, which take each other's places to be in the order of that.
+  local function sorted(order, names)
+    local out, n = {}, 0
+    for i, name in ipairs(order) do
+      local has = util.indexOf(names, name) ~= nil
+      n = has and n + 1 or n
+      out[i] = has and names[n] or name
     end
     return out
   end
 
   -- The order before the drag under way, which the HUD shows changed until the drop saves it.
   local before = nil
-  local drag = listdrag.create(layer, 1, LIST_Y, WIDTH - 2, ROW_H, #bardefs.STACKS, {
-    palette = { accent = COLOURS.accent, border = COLOURS.border, mutedText = COLOURS.text },
-    count = function()
-      return #names
-    end,
-    first = function()
-      return 0
-    end,
-    title = function(index)
-      return bardefs.BY_NAME[names[index]].label
-    end,
-    dim = function(row, dimmed)
-      set(rows[row].title, "alpha", dimmed and 0.4 or 1)
-    end,
-    over = function(from, to)
+  local box = { x = 1, y = LIST_Y, w = WIDTH - 2, rows = #bardefs.STACKS }
+  local list = rowlist.create(layer, box, ROW_H, false, build, fill, {
+    palette = { ring = COLOURS.accent, mutedText = COLOURS.text },
+    over = function(names)
       before = before or saved.stackOrder()
-      saved.setStackOrder(moved(before, from, to), true)
+      saved.setStackOrder(sorted(before, names), true)
       deps.changed()
     end,
-    move = function(from, to)
-      saved.setStackOrder(moved(before or saved.stackOrder(), from, to))
+    move = function()
+      saved.setStackOrder(saved.stackOrder())
       before = nil
     end,
     finish = function()
@@ -182,7 +175,7 @@ function stackpanel.create(root, deps)
     end,
   })
 
-  local hint = text(layer, FONTS.small, ui.AlignMode.TOPLEFT, 10, 0, WIDTH - 20, 16)
+  local hint = text(layer, FONTS.small, ui.AlignMode.TOPLEFT, PAD, 0, WIDTH - 2 * PAD, 16)
   set(hint, "rgb", COLOURS.dimText)
   local allBack = controls.button(layer, "Put all back", PAD, 0, WIDTH - 2 * PAD, BUTTON_H, "plain", function()
     saved.regroupStacks()
@@ -195,34 +188,20 @@ function stackpanel.create(root, deps)
   end
 
   function panel.show()
-    -- The rows keep their bars while one is dragged, as the order changes under them.
-    if not shown or before ~= nil then
+    if not shown then
       return
     end
-    names = listed(panel.style())
+    local names = listed(panel.style())
     showPlaces(saved.stacksPerStyle())
     showTabs(panel.style())
-    for i, r in ipairs(rows) do
-      local name = names[i]
-      draw.hideAll({ r.bg, r.chipEdge, r.chip, r.title, r.note, r.check.check }, name == nil)
-      if name ~= nil then
-        local def, alone = bardefs.BY_NAME[name], saved.stackAlone(name)
-        local tint = style.STYLE_COLOURS[panel.style()] or def.rgb
-        set(r.chip, "rgb", style.colourRgb(saved.bars()[name].colour, def.rgb, tint))
-        set(r.title, "content", def.label)
-        local away = def.keep ~= nil and deps.away(name)
-        set(r.note, "content", alone and "on its own" or away and (def.ammo and "not in use" or "not worn") or "")
-        r.check.show(not alone)
-      end
-    end
-    drag.show()
+    list.show(names)
     local bottom = LIST_Y + #names * ROW_H + 4
     set(
       hint,
       "content",
       #names > 0 and "Drag to reorder. Untick to move a bar alone." or "No bar here until you wear its weapon."
     )
-    draw.pos(hint, 10, bottom)
+    draw.pos(hint, PAD, bottom)
     bottom = bottom + 20
     allBack.group.set("hidden", not anyAlone())
     if anyAlone() then
@@ -252,7 +231,7 @@ function stackpanel.create(root, deps)
     if not shown then
       return
     end
-    drag.cancel()
+    list.cancel()
     local previewed = picked ~= nil
     shown, picked = false, nil
     set(layer, "hidden", true)
@@ -261,15 +240,8 @@ function stackpanel.create(root, deps)
     end
   end
 
-  panel.follow = drag.follow
-
-  function panel.cancel()
-    local held = drag.dragging()
-    drag.cancel()
-    return held
-  end
-
   function panel.destroy()
+    list.destroy()
     layer:Destroy()
   end
 

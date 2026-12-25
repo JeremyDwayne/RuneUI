@@ -18,97 +18,108 @@ function transparency.opaque(c)
   return alpha ~= nil and alpha > 0
 end
 
-local opaque = transparency.opaque
-
--- Hides c and notes in were[key] whether the client had it hidden, for putting it back. One the client shows later is
--- hidden again and noted as shown.
-function transparency.conceal(c, were, key)
-  if read(c, "hidden") ~= true then
-    were[key] = false
+-- Hides c, nil while it is not loaded, unless the client has it hidden already. Notes in hid[key] that RuneUI did, so
+-- only that is put back.
+function transparency.conceal(c, hid, key)
+  if c ~= nil and read(c, "hidden") ~= true then
+    hid[key] = true
     write(c, "hidden", true)
-  elseif were[key] == nil then
-    were[key] = true
   end
 end
 
--- Holds the statics of interfaceID from firstStatic, 0 when nil, to lastStatic, with their dynamic children. watched
--- lists { staticID, categoryID, dynamicID } addresses, without the last two for a static, that read opaque once the
--- client shows a part again. animated lists static ids whose alpha the client animates, which take hidden instead.
--- Returns { hide(hidden), leave(staticID), keep() }: hide runs each server tick, and false puts back every alpha and
--- hidden state. leave leaves one static as the client shows it, or none for nil. keep runs each rendered frame, and
--- reads nothing while the interface is shown.
-function transparency.hold(interfaceID, lastStatic, watched, animated, firstStatic)
-  -- Original alpha of each component while held transparent, keyed "static" or "static:category:dynamic".
-  local originals = nil
+-- Holds part of a game interface and returns the functions below. part is:
+-- - id, the interface, with first and last, its static ids. first is 0 when left out.
+-- - watched, the { staticID, categoryID, dynamicID } addresses that read opaque once the client shows it again, without
+--   the last two for a static.
+-- - hides(staticID, category, dynamic), whether a component whose alpha the client sets itself takes hidden instead.
+--   nil for none.
+function transparency.hold(part)
+  -- What RuneUI changed, by "static" or "static:category:dynamic": each alpha as the client had it, and which are
+  -- hidden by RuneUI. nil while the part shows.
+  local alphas, hid = nil, nil
   -- The static left as the client shows it.
   local left = nil
 
-  -- Calls fn(key, component) for every component, dynamic children included, since a component's alpha
-  -- does not reach its children.
-  local function each(fn)
-    for staticID = firstStatic or 0, lastStatic do
-      local c = staticID ~= left and component(interfaceID, staticID) or nil
-      if c ~= nil then
-        fn(tostring(staticID), c)
-        interfaces.eachChild(c, staticID, fn)
-      end
+  -- Calls fn(key, component, category, dynamic, staticID) for one static and its dynamic children, since a component's
+  -- alpha does not reach its children.
+  local function each(staticID, fn)
+    local c = staticID ~= left and component(part.id, staticID) or nil
+    if c ~= nil then
+      fn(tostring(staticID), c, nil, nil, staticID)
+      interfaces.eachChild(c, staticID, fn, staticID)
     end
   end
 
-  -- Transparent writes only a component that does not read alpha 0, since the client shows a few again at a
-  -- time and the rest would take a write each for nothing.
-  local function setAlpha(transparent)
-    each(function(key, c)
-      if not transparent then
-        write(c, "alpha", originals[key] or 1)
-        return
-      end
-      local alpha = read(c, "alpha")
-      if originals[key] == nil then
-        originals[key] = alpha or 1
-      end
-      if alpha ~= 0 then
-        write(c, "alpha", 0)
-      end
-    end)
-    for _, staticID in ipairs(animated or {}) do
-      local c = component(interfaceID, staticID)
-      local key = "hidden " .. staticID
-      if c ~= nil and transparent then
-        transparency.conceal(c, originals, key)
-      elseif c ~= nil and originals[key] ~= nil then
-        write(c, "hidden", originals[key])
-      end
+  local function eachStatic(fn)
+    for staticID = part.first or 0, part.last do
+      each(staticID, fn)
+    end
+  end
+
+  -- Writes only a component that does not read alpha 0, since the client shows a few again at a time and the rest would
+  -- take a write each for nothing.
+  local function holdOne(key, c, category, dynamic, staticID)
+    if part.hides ~= nil and part.hides(staticID, category, dynamic) then
+      transparency.conceal(c, hid, key)
+      return
+    end
+    local alpha = read(c, "alpha")
+    alphas[key] = alphas[key] or alpha or 1
+    if alpha ~= 0 then
+      write(c, "alpha", 0)
+    end
+  end
+
+  local function putBack(key, c)
+    if hid[key] then
+      write(c, "hidden", false)
+    elseif alphas[key] ~= nil then
+      write(c, "alpha", alphas[key])
     end
   end
 
   local t = {}
 
+  -- Whether the part is held.
+  function t.isHeld()
+    return alphas ~= nil
+  end
+
+  -- Holds one static the client has shown again.
+  function t.again(staticID)
+    each(staticID, holdOne)
+  end
+
+  -- Runs each rendered frame, and reads nothing while the part is shown.
   function t.keep()
-    if originals == nil then
+    if alphas == nil then
       return
     end
-    for _, at in ipairs(watched) do
-      if opaque(component(interfaceID, at[1], at[2], at[3])) then
-        setAlpha(true)
+    for _, at in ipairs(part.watched) do
+      if transparency.opaque(component(part.id, at[1], at[2], at[3])) then
+        eachStatic(holdOne)
         return
       end
     end
   end
 
+  -- Runs each server tick. false puts back every alpha and hidden state.
   function t.hide(hidden)
-    if hidden then
-      originals = originals or {}
+    if hidden and alphas == nil then
+      alphas, hid = {}, {}
+      eachStatic(holdOne)
+    elseif hidden then
       t.keep()
-    elseif originals ~= nil then
-      setAlpha(false)
-      originals = nil
+    elseif alphas ~= nil then
+      eachStatic(putBack)
+      alphas, hid = nil, nil
     end
   end
 
+  -- Leaves one static as the client shows it, or none for nil.
   function t.leave(staticID)
     if staticID ~= left then
-      local held = originals ~= nil
+      local held = t.isHeld()
       t.hide(false)
       left = staticID
       t.hide(held)

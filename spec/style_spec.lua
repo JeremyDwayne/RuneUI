@@ -3,6 +3,7 @@ local colour = require("src/lib/colour")
 local party = require("src/track/party")
 local samples = require("spec/support/samples")
 local style = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
 
 local DEFAULTS = {
   font = "museo",
@@ -11,7 +12,8 @@ local DEFAULTS = {
   textColour = "auto",
   playerColour = "default",
   targetColour = "default",
-  border = "hud",
+  playerBorder = "hud",
+  targetBorder = "hud",
   texture = "flat",
   playerWidth = 250,
   playerHeight = 55,
@@ -25,9 +27,15 @@ local DEFAULTS = {
   playerDebuffsText = "hud",
   targetDebuffsIcon = 26,
   targetDebuffsText = "hud",
-  plateFont = "noto",
-  plateTextSize = 12,
-  plateEdge = "shadow",
+  playerPlateFont = "noto",
+  playerPlateTextSize = 12,
+  playerPlateEdge = "shadow",
+  enemyPlateFont = "noto",
+  enemyPlateTextSize = 12,
+  enemyPlateEdge = "shadow",
+  targetPlateFont = "museo",
+  targetPlateTextSize = 13,
+  targetPlateEdge = "shadow",
   plateNameColour = "default",
   plateBossColour = "default",
   plateEnemyColour = "default",
@@ -167,16 +175,23 @@ describe("style.look", function()
     end
   )
 
-  it("gives adrenaline, the cast bar and party cells the Style page's border, and other bars a square one", function()
+  it("gives what has no border of its own the HUD's, and the thin bars a square one", function()
     local function borders(changes, bars, tiers)
       local out = samples.look(changes, bars, tiers)
-      return { out.bars.resource.border, out.bars.castbar.border, out.bars.souls.border, out.party.duo.border }
+      local frames = { out.frames.player.border, out.frames.target.border, out.plates.target.border }
+      return {
+        frames,
+        { out.bars.resource.border, out.bars.castbar.border, out.party.duo.border },
+        out.bars.souls.border,
+      }
     end
-    assert.are.same({ "rounded", "rounded", "square", "rounded" }, borders({ hudBorder = "rounded" }))
-    assert.are.same({ "square", "square", "square", "square" }, borders({ hudBorder = "square" }))
-    local bars = { resource = { border = "square" }, souls = { border = "rounded" } }
-    local tiers = samples.withSelf(party.TIER_DEFAULTS, { border = "rounded" })
-    assert.are.same({ "square", "square", "rounded", "rounded" }, borders({ hudBorder = "square" }, bars, tiers))
+    local red, blue = tileborder.new(0xff0000, 3, false, true), tileborder.new(0x0000ff, 2, false)
+    local square = tileborder.HUD.square
+    assert.are.same({ { red, red, red }, { red, red, red }, square }, borders({ hudBorder = red }))
+    local bars = { resource = { border = blue }, souls = { border = blue } }
+    local tiers = samples.withSelf(party.TIER_DEFAULTS, { border = blue })
+    local own = { hudBorder = red, playerBorder = "game", targetPlateBorder = blue }
+    assert.are.same({ { "game", red, blue }, { blue, red, blue }, blue }, borders(own, bars, tiers))
   end)
 
   it("leaves Combat style to each channel on the cast bar, and takes the worn style's on any other bar", function()
@@ -189,10 +204,10 @@ describe("style.look", function()
     assert.are.same({ colour.with(style.STYLE_COLOURS.ranged, 40), 40 }, { looks.resource.rgb, looks.castbar.opacity })
   end)
 
-  it("gives each aura row its icon size, and carries the appearance's labels", function()
+  it("gives each buff row its icon size, and carries the appearance's labels", function()
     local saved = appearance({ upkeepBuffsIcon = 40 })
     local look = style.look(saved, nil)
-    assert.are.same({ 36, 40 }, { look.auras.combatBuffs.size, look.auras.upkeepBuffs.size })
+    assert.are.same({ 36, 40 }, { look.buffRows.combatBuffs.size, look.buffRows.upkeepBuffs.size })
     assert.are.equal(saved.labels, look.labels)
   end)
 
@@ -231,42 +246,42 @@ describe("style.look", function()
     end
   )
 
-  it("dresses nameplates in the game's overhead look until each plate setting changes it", function()
-    assert.are.same(
-      {
-        family = "noto",
-        size = 12,
-        name = 0xffffff,
-        boss = 0xffff00,
-        enemy = 0xffffff,
-        outline = false,
-        shadow = true,
-        debuffs = { side = "bottom", align = "left", per = 4, size = 24 },
-      },
-      style.look(
-        appearance({
-          targetPlateSide = "bottom",
-          targetPlateAlign = "left",
-          targetPlatePer = 4,
-          targetPlateIcon = 24,
-        }),
-        nil
-      ).plates
-    )
-    local plates = style.look(
+  it("draws names over heads as the game does until a kind of name changes, each kind on its own", function()
+    local function game(rgb)
+      return { family = "noto", size = 12, outline = false, shadow = true, rgb = rgb }
+    end
+    local plates = style.look(appearance(), nil).plates
+    assert.are.same({ game(0xffffff), game(0xffffff), game(0xffff00) }, { plates.player, plates.enemy, plates.boss })
+    plates = style.look(
       appearance({
-        plateFont = "museo",
-        plateTextSize = 15,
-        plateEdge = "outline",
+        enemyPlateFont = "museo",
+        enemyPlateTextSize = 15,
+        enemyPlateEdge = "outline",
         plateNameColour = 0x123456,
         plateEnemyColour = "blue",
       }),
       "magic"
     ).plates
-    assert.are.same(
-      { "museo", 15, 0x123456, 0x3a8dde, true, false },
-      { plates.family, plates.size, plates.name, plates.enemy, plates.outline, plates.shadow }
-    )
+    local own = { family = "museo", size = 15, outline = true, shadow = false, rgb = 0x3a8dde }
+    assert.are.same({ game(0x123456), own }, { plates.player, plates.enemy })
+    own.rgb = 0xffff00
+    assert.are.same(own, plates.boss)
+  end)
+
+  it("gives the target's nameplate fonts of its own, and places its debuffs", function()
+    local target = style.look(
+      appearance({
+        targetPlateFont = "noto",
+        targetPlateTextSize = 16,
+        targetPlateSide = "bottom",
+        targetPlateAlign = "left",
+        targetPlatePer = 4,
+        targetPlateIcon = 24,
+      }),
+      nil
+    ).plates.target
+    assert.are.same({ "noto", 16, "NOTOSANS_BOLD_16" }, { target.family, target.size, target.fonts.body })
+    assert.are.same({ side = "bottom", align = "left", per = 4, size = 24 }, target.debuffs)
   end)
 
   it("picks a nameplate's font nearest its text size times its scale", function()

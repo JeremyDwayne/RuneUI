@@ -62,6 +62,23 @@ local function within(element, d)
   return d.parent ~= nil and d.parent.parent == element.layer
 end
 
+-- The marks shown in element's cells, and the cells' borders by place, "x,y". Both are painted on canvases, a mark's
+-- one a pixel inside its cell's black border.
+local function marksOf(element)
+  local marks, edges = {}, {}
+  for _, c in ipairs(fake.created) do
+    if within(element, c) and fake.shown(c) and c.rects ~= nil then
+      edges[c.x .. "," .. c.y] = c
+    end
+  end
+  for at, c in pairs(edges) do
+    if edges[(c.x - 1) .. "," .. (c.y - 1)] ~= nil then
+      marks[#marks + 1], edges[at] = c, nil
+    end
+  end
+  return marks, edges
+end
+
 describe("partyframe", function()
   before_each(fake.reset)
 
@@ -106,12 +123,9 @@ describe("partyframe", function()
       element.setLook(samples.look({ texture = "flat" }, nil, partyTiers({ healthColour = value })))
       draws(element, tracker, reads(PARTY, { Oakhelm = 0, Brunt = 1000 }))
       local out = {}
-      fake.find(function(c, d)
-        if within(element, d) and fake.shown(c) and d.rects ~= nil then
-          out[#out + 1] = d.rects[1].rgba
-        end
-        return false
-      end)
+      for i, mark in ipairs(marksOf(element)) do
+        out[i] = mark.rects[1].rgba
+      end
       table.sort(out)
       return out
     end
@@ -170,13 +184,13 @@ describe("partyframe", function()
     assert.are.same({ "NOTOSANS_BOLD_13", 0xffea00, false }, text("Brunt"))
   end)
 
-  it("places, aligns and colours each label as its group size says beside a tag, and hides one turned off", function()
+  it("places, aligns and colours each label as its group size says, and hides one turned off", function()
     local element, tracker = grid()
     local moved = labelsWith({ place = 7, x = 2, colour = "yellow" }, { on = false })
     element.setLook(samples.look({}, nil, partyTiers({ labels = moved })))
     draws(element, tracker, reads(PARTY))
     local name = label("Oakhelm")
-    assert.are.same({ 25, 19, 59, 19, ui.AlignMode.TOPLEFT, 0xffea00 }, {
+    assert.are.same({ 4, 19, 80, 19, ui.AlignMode.TOPLEFT, 0xffea00 }, {
       name.x,
       name.y,
       name.width,
@@ -276,23 +290,41 @@ describe("partyframe", function()
     assert.is_truthy(label("Chinner"))
   end)
 
-  it("draws each of a member's tags, moving the name beside a stack of them, and writes nothing on a tick", function()
-    local element, tracker = grid()
-    draws(element, tracker, reads(PARTY))
-    local name = label("Oakhelm")
-    local x, w = name.x, name.width
-    tracker.toggleTag("Oakhelm", "NT")
-    element.update(tracker.model(ME, TIERS))
-    assert.are.same({ 1, 26, 1, 12 }, { label("BT").x, label("BT").y, label("NT").x, label("NT").y })
-    assert.are.same({ x + 21, w - 21 }, { name.x, name.width })
-    fake.writes = 0
-    element.update(tracker.model(ME, TIERS))
-    assert.are.equal(0, fake.writes)
-    tracker.toggleTag("Oakhelm", "NT")
-    element.update(tracker.model(ME, TIERS))
-    assert.is_nil(label("NT"))
-    assert.are.same({ x, w }, { name.x, name.width })
-  end)
+  it(
+    "draws each of a member's tags over the name, number and icon, which stay put, with no writes on a tick",
+    function()
+      for _, place in ipairs({ "in1", "in5", "in7", "in9" }) do
+        fake.reset()
+        local element, tracker = grid()
+        local tiers = partyTiers({ tagPlace = place, tagGrow = "column" })
+        -- Where the name, the number and the leader's icon of the first cell are.
+        local function drawn()
+          element.update(tracker.model(ME, tiers))
+          local icon = fake.find(function(_, d)
+            return d.sprite == 25847
+          end)
+          local out = {}
+          for i, part in ipairs({ label("Oakhelm"), label("9,400"), icon }) do
+            out[i] = { part.x, part.y, part.width, part.height }
+          end
+          return out
+        end
+        tracker.read(reads({ "Oakhelm", "Mirelle" }))
+        local alone = drawn()
+        for _, tag in ipairs({ "BT", "Bomb", "CPR" }) do
+          tracker.toggleTag("Oakhelm", tag)
+        end
+        assert.are.same(alone, drawn(), place)
+        assert.is_truthy(label("CPR"))
+        fake.writes = 0
+        drawn()
+        assert.are.equal(0, fake.writes)
+        tracker.toggleTag("Oakhelm", "CPR")
+        drawn()
+        assert.is_nil(label("CPR"))
+      end
+    end
+  )
 
   it("draws tags outside the cell in their own text size over every cell, leaving the bounds alone", function()
     local tiers = partyTiers({ tagPlace = "right1", tagSize = 12 })
@@ -318,23 +350,13 @@ describe("partyframe", function()
     assert.are.same({ 25, 0, 256 }, { element.origin.x, element.bounds.x, element.bounds.w })
   end)
 
-  it("cuts a name to the room its tags leave, and each label keeps clear of tags in the middle", function()
-    local tiers = partyTiers({ w = 60 })
+  it("cuts a name to its cell's width", function()
     local element, tracker = grid()
-    tracker.near("Bo", true)
-    tracker.read(reads({ "Wilhelmina", "Mirelle", "Bo" }, { Bo = 5000 }))
-    element.update(tracker.model(ME, tiers))
+    tracker.read(reads({ "Wilhelmina", "Mirelle", "Bo" }))
+    element.update(tracker.model(ME, partyTiers({ w = 60 })))
     assert.is_nil(label("Wilhelmina"))
     assert.is_truthy(label("Wilhelmi"))
     assert.is_truthy(label("Bo"))
-    tiers = partyTiers({ w = 112, h = 45, tagPlace = "in5", tagGrow = "column" })
-    for _, tag in ipairs({ "BT", "NT", "PT" }) do
-      tracker.toggleTag("Bo", tag)
-    end
-    element.update(tracker.model(ME, tiers))
-    local name, number, tag = label("Bo"), label("5,000"), label("BT")
-    assert.is_true(name.y + name.height <= tag.y)
-    assert.is_true(number.y >= tag.y + tag.height)
   end)
 
   it(
@@ -406,19 +428,11 @@ describe("partyframe", function()
   it("draws a low cell's border and a dead cell's dashes inside the black edge every cell keeps", function()
     local element, tracker = grid()
     draws(element, tracker, reads(PARTY, { Brunt = 0, Oakhelm = 100 }))
-    local edges, marks = {}, {}
-    fake.find(function(c, d)
-      if within(element, d) and fake.shown(c) and d.fill and d.rgb == draw.COLOURS.border and c.height > 13 then
-        edges[c.x .. "," .. c.y] = c
-      elseif within(element, d) and fake.shown(c) and d.rects ~= nil then
-        marks[#marks + 1] = c
-      end
-      return false
-    end)
+    local marks, edges = marksOf(element)
     assert.are.equal(2, #marks)
     for _, mark in ipairs(marks) do
       local edge = edges[(mark.x - 1) .. "," .. (mark.y - 1)]
-      assert.is_not_nil(edge)
+      assert.are.equal(draw.opaque(draw.COLOURS.border), edge.rects[1].rgba)
       assert.are.same({ edge.width - 2, edge.height - 2 }, { mark.width, mark.height })
     end
   end)
@@ -448,15 +462,15 @@ describe("partyframe", function()
 
   it("names no member once the world map hides the grid under the mouse, nor when it shows again", function()
     local element, tracker = view.partyGrid(fake.component(), view.tooltip(fake.component())), party.tracker()
-    view.holdable({ element }, true)
+    view.hudLayers({ element }, true)
     draws(element, tracker, reads(PARTY))
     local cell = fake.find(function(_, d)
       return within(element, d) and d.hooks.ONMOUSEOVER ~= nil
     end)
     fake.hook(cell, "ONMOUSEOVER")
-    view.hold(true, true)
+    draw.hideHud(true, true)
     draws(element, tracker, reads(PARTY))
-    view.hold(false, false)
+    draw.hideHud(false, false)
     draws(element, tracker, reads(PARTY))
     assert.is_nil(element.hovered())
   end)

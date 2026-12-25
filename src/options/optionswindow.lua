@@ -1,227 +1,218 @@
--- The options window: a src/ui/popupwindow with a Profile dropdown over a src/options/pagenav list of pages,
--- src/options/pageset's pages beside it and a footer.
-local appearancepage = require("src/options/appearancepage")
-local barspage = require("src/options/barspage")
-local buffspage = require("src/options/buffspage")
+-- The options window: a src/ui/popupwindow with the src/options/modulelist of pages down its left, the
+-- src/options/pageview of the one picked beside it and a footer of buttons, under the popups they open.
 local catalog = require("src/data/catalog")
+local context = require("src/options/context")
 local controls = require("src/ui/controls")
-local cooldownpage = require("src/options/cooldownpage")
+local copydialog = require("src/options/copydialog")
 local draw = require("src/ui/draw")
-local framespage = require("src/options/framespage")
-local iconsearch = require("src/options/iconsearch")
+local finder = require("src/options/finder")
+local grid = require("src/options/grid")
 local itemindex = require("src/options/itemindex")
-local nameplatespage = require("src/options/nameplatespage")
-local pagenav = require("src/options/pagenav")
-local pageset = require("src/options/pageset")
-local partypage = require("src/options/partypage")
+local modulelist = require("src/options/modulelist")
+local namedialog = require("src/options/namedialog")
+local pages = require("src/options/pages")
+local pageview = require("src/options/pageview")
+local picklist = require("src/ui/picklist")
 local popupwindow = require("src/ui/popupwindow")
-local profilepage = require("src/options/profilepage")
-local stylepage = require("src/options/stylepage")
+local rowpopups = require("src/options/rowpopups")
+local searchbox = require("src/options/searchbox")
 
 local optionswindow = {}
 
-local rect = draw.rect
-local COLOURS = draw.WINDOW
-
--- The list of pages' width.
-local NAV_W = 184
-local WIDTH = 900 + NAV_W
-local HEIGHT = 680
--- The window's content sits inside its border under its title bar. The list of pages runs down its left above
--- the footer, and each page fills the rest.
-local CONTENT_X = popupwindow.BORDER
-local CONTENT_Y = popupwindow.TITLE_H
-local CONTENT_W = WIDTH - 2 * CONTENT_X
-local CONTENT_H = HEIGHT - CONTENT_Y - CONTENT_X
-local FOOTER = 46
--- The profile part above the list of pages: its heading and dropdown.
-local PROFILE_H = 68
-local PROFILE_PAD = 6
-local PAGE_X = CONTENT_X + NAV_W
-local PAGE_Y = CONTENT_Y
-local PAGE_W = CONTENT_W - NAV_W
-local PAGE_H = CONTENT_H - FOOTER
-local BUTTON_H = 28
--- The gap between the footer's buttons and at the window's edge.
-local FOOTER_GAP = 12
--- The action bar slots an ability's model is built with on the Buffs page: none, as its keybind is not shown.
+-- The size inside the frame: the sidebar beside a page, over the footer.
+local LIST_W, FOOTER_H = modulelist.W, 36
+local W, H = LIST_W + grid.W + 2 * grid.PAD, 584
+local BODY_H = H - FOOTER_H
+local WIDTH, HEIGHT = W + 2 * popupwindow.BORDER, H + popupwindow.TITLE_H + popupwindow.BORDER
+-- The highest item id the searches read, and how many they read a frame while the window is open.
+local ITEM_LAST, ITEM_BATCH = 100000, 300
+-- The action bar slots an ability is drawn with where only its name and icon show.
 local NO_SLOTS = {}
--- The highest item id the searches read, and how many it reads a frame while the window is open.
-local ITEM_LAST = 100000
-local ITEM_BATCH = 300
--- The pages in the order the sidebar lists them, a heading over the first of each group, each as src/options/pageset
--- takes it.
-local WHOLE, PARTS, GAME = "Whole HUD", "Parts of the HUD", "Game interfaces"
-local PAGES = {
-  { id = "profiles", label = "Manage profiles", create = profilepage.create },
-  -- A window of its own, which deps.guidedSetup opens in place of this one.
-  { id = "setup", label = "Guided setup" },
-  { id = "appearance", label = "Style", group = WHOLE, create = stylepage.create },
-  { id = "frames", label = "Player and target", group = PARTS, create = framespage.create },
-  { id = "party", label = "Party", group = PARTS, create = partypage.create },
-  { id = "cooldowns", label = "Cooldown manager", group = PARTS, create = cooldownpage.create },
-  { id = "bars", label = "Resource bars", group = PARTS, create = barspage.create },
-  { id = "buffs", label = "Buffs", group = PARTS, create = buffspage.create },
-  { id = "nameplates", label = "Nameplates", group = PARTS, create = nameplatespage.create },
-  { id = "meter", label = "Damage meter", group = PARTS, create = appearancepage.meter, settings = true },
-  { id = "windows", label = "Windows", group = GAME, create = appearancepage.windows, settings = true },
-  { id = "actionbars", label = "Action bars", group = GAME, create = appearancepage.actionBars, settings = true },
-}
 
--- The profile part at content's top left: a heading and a dropdown that runs onPick(id). Returns what lists the
--- profiles again.
-local function profilePart(content, profiles, onPick)
-  local part = draw.new(ui.Layer, content)
-  draw.size(part, NAV_W, PROFILE_H)
-  rect(part, COLOURS.sidebar, 0, 0, NAV_W, PROFILE_H)
-  rect(part, COLOURS.line, NAV_W - 1, 0, 1, PROFILE_H)
-  local heading = draw.windowText(part, draw.FONTS.small, ui.AlignMode.TOPLEFT, PROFILE_PAD + 6, 12, NAV_W, 16)
-  draw.set(heading, "content", "Profile")
-  draw.set(heading, "rgb", COLOURS.accent)
-  local dropdown = controls.dropdown(part, PROFILE_PAD, 34, NAV_W - 2 * PROFILE_PAD - 1, BUTTON_H, onPick)
-  local function show()
-    dropdown.show(profiles.list(), profiles.active())
-  end
-  show()
-  return show
-end
-
--- The window on root, which builds as it opens and is destroyed as it closes, as every plugin on root's layer shares
--- its 4096 dynamic ids. One whose build is refused logs and stays closed. deps: what src/options/options and its
--- pages take, with refresh() redrawing the HUD and ribbon, edit(), guidedSetup(), pickProfile(id), confirm(opts),
--- resetPositions() and resetDefaults(), run from its pages, their list and footer, and closing(), run first as it
--- closes.
+-- The window on root, built as it opens and destroyed as it closes, as every plugin on root's layer shares its 4096
+-- dynamic ids. One whose build is refused logs and stays closed. deps: what src/options/context says main.lua and
+-- src/options/options give a page, and
+--
+-- saved, elements     src/settings/settings, and src/elements/view's elements by name
+-- readItem            as src/options/itemindex takes it
+-- refresh()           redraws the HUD and the ribbon
+-- configured()        run as the window opens or closes
+-- closing()           run first as it closes
+-- guidedSetup(), resetDefaults()    open the guided setup, and the dialog of Reset HUD
 function optionswindow.create(root, deps)
   local saved = deps.saved
-  -- Every named item for the icon search, and the wearable ones for the Buffs search, built a batch a frame from the
-  -- window's first open.
-  local items = nil
-  -- The popup window, its list's show(id), what lists the profiles again, its src/options/pageset pages and the icons'
-  -- tooltip while it is open, nil otherwise.
-  local window, showNav, showProfiles, pages, tooltip
-  local currentPage = "appearance"
-  local isOpen = false
-  -- Where the window last sat, { x, y }, and what src/options/pageset keeps of each page, kept while the plugin runs
-  -- so the window opens as it closed.
-  local windowAt = nil
-  local states = {}
+  -- What the window shows, as src/options/pageview takes it, and where it was as it closed. Both are kept while the
+  -- plugin runs, so that it opens as it closed.
+  local showing = { page = "global", tabs = {}, parts = {}, lit = false }
+  local position = nil
+  local items = itemindex.create(deps.readItem, ITEM_LAST)
+  -- The window and what is on it, all nil while it is closed.
+  local window = nil -- the src/ui/popupwindow
+  local markSidebar = nil -- marks the page shown in the src/options/modulelist
+  local page = nil -- the src/options/pageview
+  local popups = nil -- the src/options/rowpopups
+  local dropList = nil -- the src/ui/picklist
+  local dialogs = nil -- finder, copying, naming and search: a src/options/finder, copydialog, namedialog and searchbox
+  -- Whether a setting changed since the last frame.
+  local changed = false
+  -- Whether what is drawn is out of date, and what the game said as it was drawn.
+  local stale, drawnFrom = false, nil
   local w = {}
-  -- The worn weapon's combat style as the page shown was last drawn.
-  local drawnStyle = nil
 
-  local function showPage(pageID)
-    currentPage, drawnStyle = pageID, deps.tracker.style()
-    showNav(pageID)
-    pages.show(pageID)
+  -- What every page is given, whichever profile it is made over.
+  local shared = setmetatable({
+    catalog = catalog.rows,
+    items = items,
+    style = deps.tracker.style,
+    readingItems = function()
+      return not items.done()
+    end,
+    widthOf = function(name)
+      return deps.elements[name] and deps.elements[name].width()
+    end,
+    ability = function(key)
+      return deps.tracker.tiles({ key }, NO_SLOTS)[1]
+    end,
+    open = function(...)
+      page.show(...)
+    end,
+    pick = function(icon)
+      page.pick(icon)
+    end,
+    find = function(what)
+      dialogs.finder.open(what)
+    end,
+    name = function(...)
+      dialogs.naming.open(...)
+    end,
+  }, { __index = deps })
+
+  -- What the game says that a page can show, as one string.
+  local function gameState()
+    local versions = ("%d %d %d"):format(deps.unlocks.version(), saved.buffsVersion(), saved.hiddenNpcCount())
+    return ("%s %s %s %s"):format(shared.style(), deps.targetDocked(), deps.groupSize(), versions)
   end
 
-  -- What the pages take: deps, and what the window adds to them.
-  local function pageDeps()
-    return setmetatable({
-      tooltip = tooltip,
-      profileMoved = function()
-        showProfiles()
-        deps.refresh()
-      end,
-      -- The screen position of the point x, y on the page shown.
-      toScreen = function(x, y)
-        return window.root.x + PAGE_X + x, window.root.y + PAGE_Y + y
-      end,
-      -- How wide the bars of a resource bar or aura row draw, or nil for a custom buff group with no buffs, which has
-      -- no element.
-      widthOf = function(name)
-        return deps.elements[name] and deps.elements[name].width()
-      end,
-      -- An ability's { name, icon }.
-      ability = function(key)
-        return deps.tracker.tiles({ key }, NO_SLOTS)[1]
-      end,
-      catalog = catalog.rows,
-      items = function()
-        return items and items.rows() or {}
-      end,
-      readingItems = function()
-        return items ~= nil and not items.done()
-      end,
-      findIcons = function(query)
-        return iconsearch.find(query, deps.book.names(), catalog.rows, items)
-      end,
-    }, { __index = deps })
+  -- Marks the page shown in the sidebar, with the modules that are on and the profile in use.
+  local function showSidebar()
+    local profiles = saved.profiles()
+    markSidebar(showing.page, profiles.name(profiles.active()))
   end
 
-  -- Destroys the tooltip, which sits on root, and forgets the window and its pages.
+  local function redraw()
+    stale, drawnFrom = false, gameState()
+    showSidebar()
+    page.redraw()
+    popups.redraw()
+  end
+
+  -- Forgets the window and all on it. A list's scrollbar and a held colour reach past it, so those are closed first.
   local function forget()
-    if tooltip ~= nil then
-      tooltip.destroy()
+    if page ~= nil then
+      page.close()
+      popups.close()
+      dropList.close()
+      for _, dialog in pairs(dialogs) do
+        dialog.close()
+      end
     end
-    -- A page's scrollbars hold a grab area on root, which destroying the window does not reach.
-    if pages ~= nil then
-      pages.destroy()
-    end
-    window, showNav, showProfiles, pages, tooltip = nil, nil, nil, nil, nil
+    window, markSidebar, page, popups, dropList, dialogs = nil, nil, nil, nil, nil, nil
   end
 
   -- Runs as the window closes, before it is destroyed.
   local function closing()
     deps.closing()
-    pages.close()
-    windowAt = window.at()
+    position = window.position()
     forget()
-    isOpen = false
+    if changed then
+      changed = false
+      deps.refresh()
+    end
     deps.configured()
+  end
+
+  -- Under the sidebar's rows a button for the setup, and under the page's last column the rest.
+  local function footer(content)
+    local y, setupW = BODY_H + (FOOTER_H - controls.H) // 2, modulelist.ROW_W
+    controls.button(content, "Guided setup", modulelist.PAD, y, setupW, controls.H, "dark", deps.guidedSetup)
+    controls.buttonLine(content, W - grid.PAD, y, {
+      { label = "Done", press = w.close },
+      { label = "Reset HUD", press = deps.resetDefaults },
+      {
+        label = "Edit mode",
+        press = function()
+          deps.edit()
+        end,
+      },
+    })
+  end
+
+  -- A layer over all of the window's content, for popups, over those made before it.
+  local function over(content)
+    local layer = draw.new(ui.Layer, content)
+    draw.size(layer, W, H)
+    return layer
   end
 
   local function build()
-    window = popupwindow.create(root, "RuneUI", WIDTH, HEIGHT, closing, windowAt)
+    window = popupwindow.create(root, "RuneUI", WIDTH, HEIGHT, closing, position)
     local content = window.content
-    local nav = draw.new(ui.Layer, content)
-    draw.pos(nav, 0, PROFILE_H)
-    draw.size(nav, NAV_W, PAGE_H - PROFILE_H)
-    showNav = pagenav.create(nav, NAV_W, PAGE_H - PROFILE_H, PAGES, function(pageID)
-      if pageID == "setup" then
-        deps.guidedSetup()
-      else
-        showPage(pageID)
-      end
+    -- A list that opens over what is under it is built after that, so the footer comes before the page.
+    footer(content)
+    local ctx = context.create(saved, shared, function()
+      changed = true
     end)
-    tooltip = deps.view.tooltip(root)
-
-    local x = CONTENT_W - FOOTER_GAP
-    for _, button in ipairs({
-      { "Done", 90, w.close },
-      { "Reset positions", 150, deps.resetPositions },
-      { "Reset defaults", 150, deps.resetDefaults },
-      { "Edit mode", 110, deps.edit },
-    }) do
-      local label, buttonW, onClick = table.unpack(button)
-      x = x - buttonW
-      controls.gameButton(content, label, x, CONTENT_H - (FOOTER + BUTTON_H) // 2, buttonW, BUTTON_H, onClick)
-      x = x - FOOTER_GAP
-    end
-    -- Built after the footer and the list of pages, so a dropdown's open list draws over them.
-    pages = pageset.create(content, NAV_W, PAGE_W, PAGE_H, PAGES, pageDeps(), states)
-    showProfiles = profilePart(content, saved.profiles(), deps.pickProfile)
-    pages.build(currentPage)
+    local groups, byID = pages.create(ctx)
+    local pageLayer, sidebar = draw.new(ui.Layer, content), draw.new(ui.Layer, content)
+    draw.size(pageLayer, W, BODY_H)
+    draw.size(sidebar, LIST_W, BODY_H)
+    -- What the search finds lists over the page and under every other popup.
+    dialogs = {
+      search = searchbox.create(over(content), content, W - grid.PAD, groups, function(...)
+        page.show(...)
+      end, function()
+        page.cancel()
+      end),
+    }
+    popups = rowpopups.create(over(content), W, H, saved, function()
+      changed = true
+    end)
+    dropList = picklist.create(over(content))
+    dialogs.finder = finder.create(over(content))
+    dialogs.copying = copydialog.create(over(content))
+    dialogs.naming = namedialog.create(over(content))
+    markSidebar = modulelist.create(sidebar, BODY_H, groups, function(box)
+      page.listProfiles(box)
+    end, function(id)
+      page.show(id)
+    end)
+    page = pageview.create(pageLayer, LIST_W, W - LIST_W, BODY_H, {
+      showing = showing,
+      byID = byID,
+      ctx = ctx,
+      shared = shared,
+      popups = popups,
+      dropList = dropList,
+      finder = dialogs.finder,
+      copying = dialogs.copying,
+      shown = showSidebar,
+    })
+    page.show(byID[showing.page] and showing.page or "global")
+    redraw()
   end
 
-  -- Opens the window on the page whose id is pageID, or on the page it last showed, Style at first.
+  -- Opens the window on the page called pageID, or on the one it last showed. An open one is built again, so it comes
+  -- to the front with its popups over it.
   function w.open(pageID)
-    currentPage = pageID or currentPage
-    -- An open window is built again, so its popups and tooltip stay over it as it comes to the front.
+    showing.page = pageID or showing.page
     w.close()
-    draw.refused()
-    local ok, err = pcall(build)
-    if not ok or draw.refused() then
-      log("cannot open the options window:", ok and "the plugin layer has no ids left" or err)
+    local ok, whole = pcall(draw.whole, build)
+    if not ok or not whole then
+      log("cannot open the options window:", ok and "the plugin layer has no ids left" or whole)
       w.destroy()
       return
     end
-    isOpen = true
-    if items == nil and deps.readItem ~= nil then
-      items = itemindex.create(deps.readItem, ITEM_LAST)
-    end
     deps.configured()
-    showPage(currentPage)
   end
 
   function w.close()
@@ -232,71 +223,69 @@ function optionswindow.create(root, deps)
 
   -- Frees the window without saving where it sat or running anything.
   function w.destroy()
-    if window ~= nil then
-      window.destroy()
-    end
+    local open = window
     forget()
-    isOpen = false
+    if open ~= nil then
+      open.destroy()
+    end
   end
 
   function w.isOpen()
-    return isOpen
+    return window ~= nil
   end
 
-  -- Shows the page again after a change from outside the window.
+  -- Draws the page again on the next frame, after a change from outside the window.
   function w.redraw()
-    if isOpen then
-      showPage(currentPage)
+    stale = true
+  end
+
+  -- Runs each time the HUD is redrawn. Draws the page again when what the game says for it changed.
+  function w.checkPage()
+    if window ~= nil and (gameState() ~= drawnFrom or page.outdated()) then
+      stale = true
     end
   end
 
-  -- Runs each server tick.
-  function w.tick()
-    if not isOpen then
-      return
-    end
-    local worn = deps.tracker.style()
-    if worn ~= drawnStyle then
-      drawnStyle = worn
-      pages.restyle()
-    end
-    pages.tick()
-  end
-
-  function w.menuEntries(e, add)
-    if isOpen then
-      pages.menuEntries(e, add)
-    end
-  end
-
-  -- Runs every frame. A page returns before reading the mouse unless a press is held.
-  function w.follow()
+  -- Runs every frame. A change is drawn here, however many settings it was made of.
+  function w.frame()
     if window == nil then
       return
     end
-    pages.follow()
-    if items ~= nil and not items.done() then
+    page.frame()
+    popups.frame()
+    dialogs.finder.frame()
+    dialogs.naming.frame()
+    if changed then
+      changed, stale = false, true
+      deps.refresh()
+    end
+    if stale then
+      redraw()
+    end
+    if not items.done() then
       items.step(ITEM_BATCH)
     end
-    window.follow()
   end
 
   function w.closePopups()
-    if pages ~= nil then
-      pages.closePopups()
+    if window ~= nil then
+      popups.close()
+      dropList.close()
     end
   end
 
-  -- Puts a dragged window back where the drag began. Returns whether one was held.
-  function w.cancel()
-    return window ~= nil and window.cancel()
-  end
-
-  -- Closes the page's popups, or the window when none is open.
+  -- Closes the popup on top, or the window when none is open.
   function w.escape()
-    if pages ~= nil and pages.popupOpen() then
-      pages.closePopups()
-    else
+    if window == nil then
+      return
+    end
+    for _, open in ipairs({ dialogs.naming, dialogs.copying, dialogs.finder, dropList, dialogs.search }) do
+      if open.isOpen() then
+        open.close()
+        return
+      end
+    end
+    if not popups.closeTop() then
       w.close()
     end
   end

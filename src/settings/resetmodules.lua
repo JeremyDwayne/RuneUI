@@ -1,88 +1,38 @@
--- The modules the Reset defaults window puts back one by one: a module for each options page that changes the HUD, and
--- Positions. Each names all it covers in a profile, and every saved setting belongs to one module. Pure.
-local aurarows = require("src/data/aurarows")
-local savedappearance = require("src/settings/savedappearance")
-local savedgroups = require("src/settings/savedgroups")
+-- The modules the Reset HUD window puts back one by one: one for each entry of the options' sidebar that changes the
+-- HUD, and Positions. Each names all it covers in a profile, and every saved setting belongs to one module. Pure.
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 
 local resetmodules = {}
 
--- The Style page's fields: its own and the highlights'.
-local STYLE = { "texture", "hudBorder", "font", "textStep", "edge", "textColour" }
-for _, field in ipairs({ "outOfCombat", "outOfCombatOpacity", "outOfCombatPick", "showWithTarget" }) do
-  STYLE[#STYLE + 1] = field
-end
-table.move(savedappearance.HIGHLIGHTS, 1, #savedappearance.HIGHLIGHTS, #STYLE + 1, STYLE)
-
--- The Buffs page's fields and label groups: its own and each row's.
-local BUFFS =
-  { "auraBars", "hideBuffBars", "hideDebuffBars", "buffRows", "playerDebuffs", "targetDebuffs", "missingBuffs" }
-local BUFF_LABELS = {}
-for _, row in ipairs(aurarows) do
-  BUFFS[#BUFFS + 1] = row.name .. "Icon"
-  BUFF_LABELS[#BUFF_LABELS + 1] = row.name
-end
-
-local ACTION_BARS = { "fadeBars", "hoverAllBars" }
-for bar = 1, savedappearance.ACTION_BARS do
-  for _, field in ipairs({ "barOpacity", "fadeBar", "hoverBar" }) do
-    ACTION_BARS[#ACTION_BARS + 1] = field .. bar
-  end
-end
-
--- Each module in the order the window lists it: { id, label, covers, look, labels, keys, bars }. covers says what goes
--- back, look lists its src/settings/savedappearance fields, labels its LABEL_GROUPS, keys what else it is saved under,
--- and bars is true for the one that holds the cooldown bars, which have a key each.
+-- Each module in the order the window lists it: { id, label, covers, keys, bars }. covers says what goes back, which is
+-- what src/settings/savedappearance has under its id, what it is saved under itself, keys, and with bars the cooldown
+-- bars, which have a key each.
 resetmodules.LIST = {
-  { id = "style", label = "Style", covers = "Text, shading, borders, fading, highlights", look = STYLE },
   {
-    id = "frames",
-    label = "Player and target",
-    covers = "Sizes, colours, labels, prayer bar",
-    look = {
-      "playerFrame",
-      "targetFrame",
-      "playerColour",
-      "targetColour",
-      "playerHealthColour",
-      "targetHealthColour",
-      "border",
-      "lifepoints",
-      "playerWidth",
-      "playerHeight",
-      "targetWidth",
-      "targetHeight",
-      "playerPercentFirst",
-      "targetPercentFirst",
-      "playerReversed",
-      "targetReversed",
-      "prayerHeight",
-      "prayerColour",
-      "prayerText",
-    },
-    labels = { "frames" },
+    id = "style",
+    label = "Global settings",
+    covers = "Text, textures, borders, fading, glows, combat style colours",
+    keys = { "styleColours" },
   },
-  { id = "party", label = "Party", covers = "Frames and tag places for each group size", keys = { "party" } },
+  { id = "frames", label = "Unit frames", covers = "Sizes, colours, text, prayer bar" },
+  { id = "party", label = "Party frames", covers = "Frames and role tags for each group size", keys = { "party" } },
   {
     id = "cooldowns",
     label = "Cooldown manager",
     covers = "Bars, their abilities and icons, ammo",
-    look = { "cooldownBars", "globalSwipe", "swipeOpacity" },
-    keys = { "cooldownGroups", savedgroups.INDEX, "ammo" },
+    keys = { "cooldownGroups", savedcooldownbars.INDEX, "ammo" },
     bars = true,
   },
   {
     id = "bars",
     label = "Resource bars",
     covers = "Adrenaline, cast bar, stacks, familiar",
-    look = { "resourceBars", "hideCastBar" },
     keys = { "resourceBars", "markers" },
   },
   {
     id = "buffs",
-    label = "Buffs",
-    covers = "Rows, your own bars, Keep up, colours",
-    look = BUFFS,
-    labels = BUFF_LABELS,
+    label = "Buffs and debuffs",
+    covers = "Bars, your own among them, icons, hidden buffs",
     keys = {
       "auras",
       "trackedTarget",
@@ -93,7 +43,6 @@ resetmodules.LIST = {
       "auraTimers",
       "auraColours",
       "auraIcons",
-      "styleColours",
       "buffGroups",
       "orderBuffs",
       "orderTarget",
@@ -104,72 +53,34 @@ resetmodules.LIST = {
     id = "nameplates",
     label = "Nameplates",
     covers = "Names, the target's nameplate",
-    look = {
-      "nameplates",
-      "enemyNames",
-      "targetPlate",
-      "hideTargetPanel",
-      "targetPlateHealth",
-      "targetPlateSide",
-      "targetPlateAlign",
-      "targetPlatePer",
-      "targetPlateIcon",
-      "shortBossNames",
-      "plateFont",
-      "plateTextSize",
-      "plateEdge",
-      "plateNameColour",
-      "plateBossColour",
-      "plateEnemyColour",
-    },
     keys = { "hiddenNpcs" },
   },
-  {
-    id = "meter",
-    label = "Damage meter",
-    covers = "Size, rate and labels",
-    look = { "meter", "meterOutOfCombat", "meterOpacity", "meterRate", "meterAbilities", "meterWidth", "meterRows" },
-    labels = { "meter" },
-  },
-  {
-    id = "windows",
-    label = "Windows",
-    covers = "Colours and opacity",
-    look = {
-      "restyleWindows",
-      "windowFrameColour",
-      "windowFrameBrightness",
-      "windowBackgroundColour",
-      "windowBackgroundBrightness",
-      "windowOpacity",
-    },
-    keys = { "windows" },
-  },
-  { id = "actionbars", label = "Action bars", covers = "Fading and hover", look = ACTION_BARS },
+  { id = "meter", label = "Damage meter", covers = "Size, rate and text" },
+  { id = "windows", label = "Window skins", covers = "Colours and opacity", keys = { "windows" } },
+  { id = "actionbars", label = "Action bars", covers = "Fading and mouseover" },
   {
     id = "positions",
     label = "Positions",
-    covers = "Places, anchors, the minimap button",
-    look = { "minimapButton", "minimapLock", "minimapSpot", "minimapX", "minimapY" },
+    covers = "Places, anchors, where the minimap button sits",
     keys = { "layout", "anchors", "stackPlaces", "stackGroup", "editMode" },
   },
 }
 
--- The keys module's settings are saved under in store.
-local function keysIn(module, store)
+-- The keys module's settings are saved under in store. module is one of LIST or src/settings/profiles' whole profile.
+function resetmodules.keysIn(module, store)
   local keys = { table.unpack(module.keys or {}) }
-  for _, name in ipairs(module.bars and savedgroups.saved(store) or {}) do
-    keys[#keys + 1] = savedgroups.PREFIX .. name
+  for _, name in ipairs(module.bars and savedcooldownbars.names(store) or {}) do
+    keys[#keys + 1] = savedcooldownbars.PREFIX .. name
   end
   return keys
 end
 
 -- Makes what store saves under module's keys the same as from's, a store too.
 function resetmodules.copyKeys(module, from, store)
-  for _, key in ipairs(keysIn(module, store)) do
+  for _, key in ipairs(resetmodules.keysIn(module, store)) do
     store.delete(key)
   end
-  for _, key in ipairs(keysIn(module, from)) do
+  for _, key in ipairs(resetmodules.keysIn(module, from)) do
     local value = from.get(key)
     if value ~= nil then
       store.set(key, value)

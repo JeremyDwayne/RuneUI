@@ -1,33 +1,123 @@
--- What the colour popup needs to set the background and border of icons, for each page that does: those of every
--- cooldown bar, of one bar, of the ammo icon, of a buff row, and of a single icon. The border and flash that mark a
--- buff or debuff missing or running out are set the same way.
+-- The options rows for how icons look: their background and border, and the border and flash that mark a buff or debuff
+-- missing or running out. Those of a cooldown bar, a buff row, the ammo icon and a single icon are all made here, and
+-- so is the border of every frame and bar.
 local alerts = require("src/settings/alerts")
+local boxborder = require("src/elements/boxborder")
 local colour = require("src/lib/colour")
-local savedgroups = require("src/settings/savedgroups")
+local rows = require("src/options/rows")
 local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
+local util = require("src/lib/util")
 
 local tilelook = {}
 
+local CLEAR = colour.with(0, 0)
+local NONE = { id = "none", label = "None", rgb = CLEAR }
 local WHITE = { id = "white", label = "White", rgb = 0xffffff }
-local NONE = { id = "none", label = "None", rgb = colour.with(0, 0) }
+-- What a frame or a bar takes while it follows Global settings, and the game's own frame, saved as those ids.
+local GLOBAL = { id = "hud", label = "Inherit (Global)" }
+local GAME = { id = "game", label = "Game frame", rgb = 0x8a7448 }
+local PLACEMENTS = { { id = false, label = "Inside" }, { id = true, label = "Outside" } }
+local CORNERS = { { id = true, label = "Rounded" }, { id = false, label = "Square" } }
 
-local function same(value)
-  return value
+-- Makers of rows for the size, placement and corners of the src/settings/tileborder that read() gives and save(border)
+-- keeps, its size up to most pixels.
+local function borderRows(read, save, most)
+  most = most or tileborder.WIDTH.max
+  local over = rows.over(function(field)
+    -- One wider than fits draws as wide as does.
+    return field == "width" and math.min(read().width, most) or read()[field]
+  end, function(field, value)
+    local border = read()
+    if field == "width" then
+      save(tileborder.new(border.colour, value, border.outside, border.rounded))
+    elseif field == "outside" then
+      save(tileborder.new(border.colour, border.width, value, border.rounded))
+    else
+      save(tileborder.shaped(border, value))
+    end
+  end)
+  local size = over.number("Border size", "width", { min = 0, max = most })
+  return size, over.pick("Corners", "rounded", CORNERS), over.pick("Placement", "outside", PLACEMENTS)
 end
 
--- What source's icons have of their own for field, or nil.
-local function ownOf(source, field)
-  local held = source.get(field)
-  return held ~= source.follow.id and held or nil
+local function same(rgb)
+  return rgb
 end
 
--- The src/ui/form colour row for field of source, as tilelook.rows takes it. choices follow its source.follow, and the
--- row's colour is colourOf(held) of what is held in field, and saved as holding(rgb), or off for None.
-local function colourRow(source, label, field, choices, colourOf, holding, off)
+local function borderRgb(border)
+  return border.width > 0 and border.colour or CLEAR
+end
+
+-- border in rgb, in a line that shows even if it had none.
+local function borderIn(rgb, border)
+  return tileborder.new(rgb, math.max(1, border.width), border.outside, border.rounded)
+end
+
+local function borderOff(border)
+  return tileborder.new(border.colour, 0, border.outside, border.rounded)
+end
+
+-- How the row of each field reads and changes its value: rgbOf(value) gives the value's colour, with(rgb, value) the
+-- same value in another colour, off(value) one that draws nothing, and gear(read, save, source) the rows for the rest
+-- of the value that read() gives and save(value) keeps.
+local FIELDS = {
+  background = { rgbOf = same, with = same },
+  border = {
+    rgbOf = borderRgb,
+    with = borderIn,
+    off = borderOff,
+    gear = function(read, save, source)
+      local size, corners, placement = borderRows(read, save)
+      return { size, rows.when(nil, not source.onBar, { placement }), corners }
+    end,
+  },
+  alertBorder = {
+    rgbOf = borderRgb,
+    with = borderIn,
+    off = borderOff,
+    gear = function(read, save)
+      return { (borderRows(read, save)) }
+    end,
+  },
+  alertFlash = {
+    rgbOf = function(value)
+      return alerts.rgb("alertFlash", value)
+    end,
+    with = same,
+    off = function()
+      return alerts.OFF.alertFlash
+    end,
+  },
+}
+
+-- A colour row for field of source, as tilelook.rows takes it, by def, FIELDS' when nil. more is one more choice.
+local function colourRow(source, label, field, def, more)
+  local follow = source.follow[field]
+  def = def or FIELDS[field]
+  local choices = util.flat({ follow or false, def.off and NONE or false, more or false, WHITE, style.COLOURS })
+  -- What the part has of its own, or nil while it follows what is above it.
+  local function own()
+    local value = source.get(field)
+    return value ~= source.unset and value or nil
+  end
+  -- What it draws by, or would without the game's own frame.
+  local function read()
+    local value = own()
+    return value ~= GAME.id and value or source.above(field)
+  end
+  local function save(value, unsaved)
+    if value == nil then
+      value = source.unset
+    end
+    source.set(field, value, unsaved)
+  end
   local function rgbOf(value)
+    if follow and value == follow.id then
+      return def.rgbOf(source.above(field))
+    end
     local choice = style.find(choices, value)
-    return choice == nil and value or choice.rgb or colourOf(source.above(field))
+    return choice and choice.rgb or value
   end
   return {
     kind = "colour",
@@ -35,105 +125,101 @@ local function colourRow(source, label, field, choices, colourOf, holding, off)
     choices = choices,
     rgbOf = rgbOf,
     get = function()
-      local held = ownOf(source, field)
-      if held == nil then
-        return source.follow.id
+      if follow and own() == nil then
+        return follow.id
+      elseif own() == GAME.id then
+        return GAME.id
       end
-      local rgb = colourOf(held)
+      local rgb = def.rgbOf(read())
       for _, choice in ipairs(choices) do
-        if choice.rgb == rgb then
+        if choice.rgb == rgb and choice ~= GAME then
           return choice.id
         end
       end
       return rgb
     end,
     set = function(value, unsaved)
-      local held = nil
-      if value == NONE.id then
-        held = off
-      elseif value ~= source.follow.id then
-        held = holding(rgbOf(value))
+      if follow and value == follow.id then
+        save(nil, unsaved)
+      elseif value == GAME.id then
+        save(value, unsaved)
+      elseif value == NONE.id then
+        save(def.off(read()), unsaved)
+      else
+        save(def.with(rgbOf(value), read()), unsaved)
       end
-      source.set(field, held, unsaved)
+    end,
+    -- One that follows makes the other follow too, or draw the same with nothing to follow.
+    raw = {
+      get = function()
+        return { follows = follow ~= nil and own() == nil, value = own() or source.above(field) }
+      end,
+      set = function(from)
+        save(not (follow and from.follows) and from.value or nil)
+      end,
+    },
+    gear = def.gear and function()
+      return def.gear(read, save, source)
     end,
   }
 end
 
--- The src/ui/form colour rows { background, border } for the icons source describes: follow, the { id, label } of
--- having none of their own, get(field), their own background or border, or follow's id or nil for none, above(field),
--- what they show then, and set(field, value, unsaved), which saves one, nil for none, or with unsaved only shows it.
+-- The rows { background, border } for the icons source describes. A field is background, border, alertBorder or
+-- alertFlash, and source is
+--
+-- get(field)                    the icons' own, or "default" or nil while they follow what is above them
+-- above(field)                  what they follow
+-- set(field, value, unsaved)    saves their own
+-- unset                         what is saved for them to follow again, "default" for a bar and nil for an icon
+-- follow                        by field, the choice that has them follow, { id, label }, nil with nothing to follow
+-- onBar                         true for the icons of timer bars, whose borders are always inside
 function tilelook.rows(source)
-  local choices = { source.follow, WHITE, table.unpack(style.COLOURS) }
-  local function border()
-    return ownOf(source, "border") or source.above("border")
-  end
-  local background = colourRow(source, "Background", "background", choices, same, same)
-  local edge = colourRow(source, "Border", "border", choices, function(held)
-    return held.colour
-  end, function(rgb)
-    local held = border()
-    return tileborder.new(rgb, held.width, held.outside, held.rounded)
-  end)
-  edge.border = {
-    get = border,
-    set = function(value)
-      source.set("border", value)
-    end,
-  }
-  edge.summary = function()
-    return ownOf(source, "border") and tileborder.summary(border()) or nil
-  end
-  return { background, edge }
+  return { colourRow(source, "Background", "background"), colourRow(source, "Border", "border") }
 end
 
--- The heading over tilelook.alerts' rows.
-tilelook.ALERTS = { kind = "heading", label = "Missing or running out" }
-
--- The src/ui/form rows { border, flash } of the src/settings/alerts marks source holds, as tilelook.rows takes it, by
--- its alertBorder and alertFlash.
+-- The rows { border, flash } for what marks source's icons missing or running out.
 function tilelook.alerts(source)
-  local choices = { source.follow, NONE, WHITE, table.unpack(style.COLOURS) }
-  local function edge()
-    return ownOf(source, "alertBorder") or source.above("alertBorder")
-  end
-  local rows = {}
-  for i, label in ipairs({ "Border", "Flash" }) do
-    local field = "alert" .. label
-    rows[i] = colourRow(source, label, field, choices, function(held)
-      return alerts.rgb(field, held)
-    end, function(rgb)
-      -- A colour picked while there is no border shows in one again.
-      return i == 2 and rgb or tileborder.new(rgb, math.max(1, edge().width), false)
-    end, alerts.OFF[field])
-  end
-  rows[1].border = {
-    plain = true,
-    get = edge,
-    set = function(value)
-      source.set("alertBorder", value)
+  return { colourRow(source, "Expiring border", "alertBorder"), colourRow(source, "Expiring flash", "alertFlash") }
+end
+
+-- The row for the border of a frame or a bar, which is always inside its edge, saved as field of over, src/options/rows
+-- makers. It follows hudBorder, Global settings', until it has its own. more has one of the first two:
+--
+-- start    the border it starts with, for one that follows nothing, whose hudBorder is nil
+-- side     how many pixels its shorter side is, which says how wide a border fits and whether a rounded one does
+-- game     true for a unit frame, which can have the game's own frame too
+function tilelook.box(over, field, hudBorder, more)
+  local source = {
+    follow = { [field] = hudBorder and GLOBAL },
+    unset = hudBorder and GLOBAL.id,
+    get = over.get,
+    set = over.set,
+    above = function()
+      return hudBorder or more.start
     end,
   }
-  return rows
-end
-
--- tilelook.rows for icons of the Cooldown manager's that follow every bar's until set: get(field) and set(field, value,
--- unsaved) read and save theirs, "all" while they do.
-function tilelook.barRows(saved, get, set)
-  return tilelook.rows({
-    follow = { id = "all", label = "All bars" },
-    get = get,
-    above = function(field)
-      return savedgroups.tile({ [field] = "all" }, saved.tileColours(), field, saved.appearance().hudBorder)
-    end,
-    set = function(field, value, unsaved)
-      set(field, value or "all", unsaved)
-    end,
-  })
-end
-
--- The colour of a border as one pixel round a small picture shows it, dark for a border with no width.
-function tilelook.edge(border)
-  return border.width > 0 and colour.plain(border.colour) or 0x000000
+  local def = { rgbOf = borderRgb, with = borderIn, off = borderOff }
+  function def.gear(read, save)
+    local rounded, side = read().rounded, more.side
+    local size, corners = borderRows(read, save, side and boxborder.widest(side, rounded))
+    return rows.when("Border", over.get(field) ~= GAME.id, {
+      size,
+      rows.when(nil, side == nil or side >= boxborder.MIN, { corners }),
+    })
+  end
+  if not more.start then
+    return colourRow(source, "Border", field, def, more.game and GAME)
+  end
+  -- The colour the border starts with in the shape it has now.
+  local function startRgb()
+    return tileborder.shaped(more.start, over.get(field).rounded).colour
+  end
+  local start = { id = "default", label = "Default", rgb = startRgb() }
+  function source.set(...)
+    over.set(...)
+    start.rgb = startRgb()
+  end
+  return colourRow(source, "Border", field, def, start)
 end
 
 return tilelook

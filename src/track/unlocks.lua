@@ -75,11 +75,6 @@ local QUESTS = {
   DEFENCE_DEVOTION = "ONE_PIERCING_NOTE",
   CONSTITUTION_SACRIFICE = "ONE_PIERCING_NOTE",
 }
--- The unlock var of each ability's second charge, which reads 1 once the player has read its Double codex.
-local SECOND_CHARGES = {
-  MAGIC_SURGE = "DINO_AGILITY_DOUBLE_SURGE_UNLOCKED",
-  RANGED_ESCAPE = "DINO_AGILITY_DOUBLE_ESCAPE_UNLOCKED",
-}
 -- The struct name in the unlock var of each ability's greater form, by key. No var is sure to say it of Greater Barge,
 -- Fury and Flurry.
 local GREATER = {
@@ -101,7 +96,7 @@ function unlocks.create(client)
   local recasts = {}
   -- The unlock vars found, and the base vars of those and of the quests.
   local bases = {}
-  -- What the player still needs for each ability they have not unlocked, in words by key, the keys of SECOND_CHARGES
+  -- What the player still needs for each ability they have not unlocked, in words by key, the keys of ids.CHARGES
   -- they have one charge of, and whether they have the greater form of each of GREATER whose var the client has.
   local locked, single, greater = {}, {}, {}
   -- How many casts of each ability in stages the player has, by key, and how many spirits they can have out.
@@ -160,7 +155,7 @@ function unlocks.create(client)
         recasts[key][i] = needOf(struct, struct, entry and entry.level)
       end
     end
-    for _, name in pairs(SECOND_CHARGES) do
+    for _, name in pairs(ids.CHARGES) do
       watch(name)
     end
     for _, struct in pairs(GREATER) do
@@ -239,7 +234,7 @@ function unlocks.create(client)
     for key, forms in pairs(needs) do
       note(locked, key, missingOf(forms, levels))
     end
-    for key, name in pairs(SECOND_CHARGES) do
+    for key, name in pairs(ids.CHARGES) do
       note(single, key, client.var(name) == 0)
     end
     for key, struct in pairs(GREATER) do
@@ -267,7 +262,7 @@ function unlocks.create(client)
 
   -- What the player still needs for the ability with key, in words such as "level 76 Attack and its ability codex", or
   -- nil once it is unlocked.
-  function u.missing(key)
+  function u.needsFor(key)
     return locked[key]
   end
 

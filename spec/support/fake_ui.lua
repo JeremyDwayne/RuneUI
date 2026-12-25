@@ -1,17 +1,16 @@
 -- Client stand-ins for specs that drive src/elements/view, src/options/options and src/editmode/editmode. require()
--- sets the ui, Event, Mouse, GameKey, id and log globals and returns the fake: writes counts property writes and Set,
--- Add, Align, Clear and MoveToFront calls, and each component's clears counts its Clear calls; component() builds a
--- root; fire(name, payload) runs Event handlers, and Event.<name>.Unsubscribe(ref) drops one; hook(c, name) runs a
--- component's hook; find(predicate) returns the first created component that is shown and matches; press(label)
+-- sets the ui, Event, Mouse, MiniMenu, GameKey, id and log globals and returns the fake: writes counts property writes
+-- and Set, Add, Align, Clear and MoveToFront calls, and each component's clears counts its Clear calls; component()
+-- builds a root; fire(name, payload) runs Event handlers, and Event.<name>.Unsubscribe(ref) drops one; hook(c, name)
+-- runs a component's hook; find(predicate) returns the first created component that is shown and matches; press(label)
 -- clicks the hit area under a shown label, presses a game Button or ticks a game Check reading label, picks a game
--- RadioGroup's or List's entry reading it, or ticks the Check on a label's row; pressText(text) clicks the hit area
--- under a canvas's text, which textHit(text) returns; reset() forgets every component and handler, for a before_each.
--- MoveToFront marks a shown component fronted and a hidden one undrawn, along with each hidden direct child, as the
--- client stops drawing those for good. Destroy marks a component destroyed, and with it everything under it;
--- live(root) counts the components under root not destroyed. Setting limit makes a create raise, as the client's
--- does, once that many live components sit under the create's top root. While global is true a component reads
--- xyGlobal, its place on the screen. A component whose data a spec marks dead raises on a property write, as one the
--- client destroyed does.
+-- List's entry reading it, or ticks the Check on a label's row; pressText(text) clicks the hit area under a canvas's
+-- text, which textHit(text) returns; reset() forgets every component and handler, for a before_each. MoveToFront marks
+-- a shown component fronted and a hidden one undrawn, along with each hidden direct child, as the client stops drawing
+-- those for good. Destroy marks a component destroyed, and with it everything under it; live(root) counts the
+-- components under root not destroyed. Setting limit makes a create raise, as the client's does, once that many live
+-- components sit under the create's top root. While global is true a component reads xyGlobal, its place on the screen.
+-- A component whose data a spec marks dead raises on a property write, as one the client destroyed does.
 local fake = { writes = 0, mouse = { x = 0, y = 0 }, created = {}, handlers = {}, limit = nil }
 
 local dataOf = setmetatable({}, { __mode = "k" })
@@ -32,8 +31,8 @@ local function call(method)
       data.alignVertical = b or a
     end
     if method == "SetPos" then
-      data.x = a
-      data.y = b
+      data.x, data.y = a, b
+      data.anchorX, data.anchorY = ...
     end
     if method == "SetSize" then
       data.width = a
@@ -79,10 +78,6 @@ local function call(method)
     if method == "SetAssociatedObject" then
       data.object = a
     end
-    if method == "Add" and type(b) == "string" then
-      data.entries = data.entries or {}
-      data.entries[#data.entries + 1] = { id = a, label = b }
-    end
     -- A List's SetEntries numbers its labels from 0 and chooses the first.
     if method == "SetEntries" then
       data.entries = {}
@@ -97,21 +92,6 @@ local function call(method)
     -- An InputField's Setup(visibility, filter, maxLength) makes maxLength readable, as on the client.
     if method == "Setup" then
       data.maxLength = select(1, ...)
-    end
-    if method == "SetSelectionLimits" then
-      data.limits = { a, b }
-    end
-    if method == "SetOptionSelected" then
-      data.selected = data.selected or {}
-      local count = 0
-      for _, on in pairs(data.selected) do
-        count = count + (on and 1 or 0)
-      end
-      -- The client refuses a change that leaves the selection outside its limits.
-      local after = count + (b and not data.selected[a] and 1 or 0) - (not b and data.selected[a] and 1 or 0)
-      if data.limits == nil or (after >= data.limits[1] and after <= data.limits[2]) then
-        data.selected[a] = b or nil
-      end
     end
     if method == "MoveToFront" then
       if fake.shown(c) then
@@ -143,8 +123,8 @@ local function destroyed(c)
   return false
 end
 
--- Whether root is c or a parent of c.
-local function under(c, root)
+-- Whether root is c or a layer c is on, however deep.
+function fake.under(c, root)
   while c ~= nil do
     if c == root then
       return true
@@ -157,11 +137,23 @@ end
 function fake.live(root)
   local n = 0
   for _, c in ipairs(fake.created) do
-    if c ~= root and under(c, root) and not destroyed(c) then
+    if c ~= root and fake.under(c, root) and not destroyed(c) then
       n = n + 1
     end
   end
   return n
+end
+
+-- c's place on the screen, { x, y }. Each layer it is in adds the share of its size that what is on it is anchored at.
+function fake.place(c)
+  local x, y, d = 0, 0, dataOf[c]
+  while d ~= nil do
+    local on = dataOf[d.parent] or {}
+    x = x + d.x + (d.anchorX or 0) * (on.width or 0)
+    y = y + d.y + (d.anchorY or 0) * (on.height or 0)
+    d = dataOf[d.parent]
+  end
+  return { x = x, y = y }
 end
 
 function fake.component(parent)
@@ -176,7 +168,7 @@ function fake.component(parent)
   end
   local data = { hooks = {}, parent = parent, x = 0, y = 0 }
   local c = setmetatable({}, {
-    __index = function(_, key)
+    __index = function(self, key)
       if key == "Subscribe" then
         return subscribe
       end
@@ -184,13 +176,7 @@ function fake.component(parent)
         return data[key]
       end
       if key == "xyGlobal" and fake.global then
-        local at = { x = 0, y = 0 }
-        local d = data
-        while d ~= nil do
-          at.x, at.y = at.x + d.x, at.y + d.y
-          d = dataOf[d.parent]
-        end
-        return at
+        return fake.place(self)
       end
       if type(key) == "string" and key:match("^%u") then
         return call(key)
@@ -220,8 +206,9 @@ function fake.reset()
   fake.handlers = {}
   fake.limit = nil
   fake.global = false
-  fake.mouse.x = 0
-  fake.mouse.y = 0
+  fake.mouse.x, fake.mouse.y = 0, 0
+  fake.mouse.held, fake.mouse.over, fake.mouse.menu = nil, nil, nil
+  require("src/ui/draw").held = nil
 end
 
 -- Whether c and every parent it has are shown and not destroyed, with every layer among them given a size.
@@ -315,24 +302,21 @@ function fake.tickBeside(text)
   end)
 end
 
--- Picks a game RadioGroup's entry id, as a click on it does: the old entry reports (id, 0), then the new
--- (id, 1), each once the selection has moved. A click on the chosen entry reports nothing.
+-- Picks a game List's entry id, as a click on it does: the old entry reports (id, 0), then the new (id, 1), each once
+-- the selection has moved. A click on the chosen entry reports nothing.
 local function pick(c, entryID)
   local d = dataOf[c]
-  d.selected = d.selected or {}
   if d.selected[entryID] then
     return
   end
   local old = next(d.selected)
   d.selected = { [entryID] = true }
-  if old ~= nil then
-    d.hooks.ONSELECTIONCHANGED(c, old, 0)
-  end
+  d.hooks.ONSELECTIONCHANGED(c, old, 0)
   d.hooks.ONSELECTIONCHANGED(c, entryID, 1)
 end
 
 -- Presses the nth shown control reading label, default the first, counting in the order each was made: a label
--- over a hit area or on a Check's row, a game Button or Check, or a game RadioGroup entry.
+-- over a hit area or on a Check's row, a game Button or Check, or a game List's entry.
 function fake.press(label, nth)
   local seen = 0
   for _, c in ipairs(fake.created) do
@@ -352,7 +336,7 @@ function fake.press(label, nth)
         end
       else
         for _, entry in ipairs(d.entries or {}) do
-          if entry.label == label and d.hooks.ONSELECTIONCHANGED then
+          if entry.label == label then
             found = true
             action = function()
               pick(c, entry.id)
@@ -372,7 +356,7 @@ function fake.press(label, nth)
   error("no shown control reading " .. label)
 end
 
--- The label of the entry chosen on game RadioGroup c, or nil when none is.
+-- The label of the entry chosen on game List c, or nil when none is.
 function fake.chosen(c)
   local d = dataOf[c]
   for _, entry in ipairs(d.entries or {}) do
@@ -408,6 +392,29 @@ end
 -- The parent c was built on, or nil for a root.
 function fake.parentOf(c)
   return dataOf[c].parent
+end
+
+-- Whether the client draws a over b, two components of one root: what is built later draws over what is beside it, with
+-- all it holds.
+function fake.above(a, b)
+  local function path(c)
+    local out = {}
+    while c ~= nil do
+      table.insert(out, 1, c)
+      c = dataOf[c].parent
+    end
+    return out
+  end
+  local one, other = path(a), path(b)
+  local at = 1
+  while one[at] == other[at] do
+    at = at + 1
+  end
+  local later = nil
+  for _, c in ipairs(fake.created) do
+    later = (c == one[at] or c == other[at]) and c or later
+  end
+  return later == one[at]
 end
 
 function fake.hasHook(c, name)
@@ -448,7 +455,6 @@ _G.ui = {
   InputField = constructor,
   Button = constructor,
   Check = check,
-  RadioGroup = constructor,
   List = constructor,
   Model = constructor,
   ModelType = { PLAYER_MODEL = 5, NPC_MODEL = 6 },
@@ -491,6 +497,12 @@ _G.Mouse = {
     return fake.mouse.y
   end,
 }
+-- The game's right click menu is open while fake.mouse.menu is true.
+_G.MiniMenu = {
+  IsOpen = function()
+    return fake.mouse.menu == true
+  end,
+}
 _G.GameKey = {
   F5 = 5,
   ESCAPE = 13,
@@ -503,6 +515,7 @@ _G.GameKey = {
   L = 58,
   SHIFT = 81,
   CONTROL = 82,
+  ENTER = 84,
   ALT = 86,
   LEFT = 96,
   RIGHT = 97,

@@ -19,7 +19,7 @@ local set = draw.set
 -- The bar's width, the game panel's own, how much taller than its text it is, and the width of "100%" as a share of its
 -- text size in the widest HUD font.
 targetplate.W = 200
-local TEXT_ROOM = 9
+targetplate.TEXT_ROOM = 9
 local PERCENT_SHARE = 3.2
 -- The space between the bar and the icons.
 local ICON_GAP = 3
@@ -36,31 +36,32 @@ local NONE = {}
 
 -- The nameplate on root, hidden until there is a target. deps: { saved = src/settings/settings, on and hides = the
 -- src/data/modules tables main.lua refills, info(sprite) naming an icon, place = src/game/adapter's targetPlace,
--- cover = src/hud/nameplates' cover }.
+-- leaveOutName = src/hud/nameplates' leaveOut }.
 function targetplate.create(root, deps)
   local saved, on, hides = deps.saved, deps.on, deps.hides
   local layer = draw.span(root)
   set(layer, "hidden", true)
   local bar = view.targetFrame(layer)
   -- They show no tooltip, as the cursor is on the target through a fight and Shift is part of many keybinds.
-  local icons = view.auraRow(layer, view.AURA_STYLES.targetDebuffs, tooltip.NONE, deps.info, nil, function(sprite)
-    return saved.auraIcon(sprite)
+  local icons = view.buffRow(layer, view.BUFF_ROWS.targetDebuffs, tooltip.NONE, deps.info, nil, function(sprite)
+    return saved.buffIcon(sprite)
   end)
   local p = { layer = layer }
-  -- Whether there is a target to show, the name of a target that this names, or that the game's own panel does while
-  -- the names over heads would too, and what the bar and the icons draw by.
+  -- live is whether this shows, and name the target's name while this or the game's own panel shows it, which the names
+  -- over heads then leave out. model and shape are what the bar and the icons draw by.
   local live, name = false, nil
   local model = { hidden = true }
   local shape = { show = "icons" }
+  -- look is a src/settings/style look's plates.
   local look, points, height
-  -- Where the icons go, as a look's plates.debuffs says, and how far from the bar, clear of a border outside them.
+  -- Where the icons go, as the look's target.debuffs says, and how far from the bar, clear of a border outside them.
   local spot
   local gap = ICON_GAP
 
   -- name as the bar shows it: a boss by its short name while the look asks, as src/hud/nameplates does, or where its
   -- own does not fit nameW, and cut where that does not either.
   local function fitted(nameW)
-    if not look.plates.shortNames and labels.cut(name, nameW, points) == name then
+    if not look.shortNames and labels.cut(name, nameW, points) == name then
       return name
     end
     return labels.cut(bossnames.short(name), nameW, points)
@@ -73,45 +74,48 @@ function targetplate.create(root, deps)
     model.hidden = not live
     if live then
       model.id, model.fill = target.id, target.fill
-      model.valueText = frames.lifepointsText(look.plates.health, target.lifepoints, target.percent, target.max)
+      local format = look.target.health
+      model.valueText = frames.lifepointsText(format, target.lifepoints, target.percent, target.max)
       model.name = fitted(bar.fit(target.id, model.valueText))
     else
       set(layer, "hidden", true)
       if name == nil then
-        deps.cover(nil)
+        deps.leaveOutName(nil)
       end
     end
     bar.update(model)
   end
 
-  -- Shows src/track/auras models of the target's debuffs as the Target debuffs row draws them, but always as icons, of
-  -- the look's own size and place. timers is that row's src/settings/timerbars record, and bars draws each one's time
-  -- under it.
-  function p.debuffs(models, bars, timers)
-    shape.background, shape.border = timers.background, timers.border
+  -- Shows src/track/bufftimes models of the target's debuffs as the Target debuffs row draws them, but always as icons,
+  -- of the look's own size and place. timers is that row's src/settings/timerbars record.
+  function p.debuffs(models, timers)
+    shape.background, shape.border, shape.iconBar = timers.background, timers.border, timers.iconBar
     shape.alertBorder, shape.alertFlash = timers.alertBorder, timers.alertFlash
     gap = ICON_GAP + icontile.reach(timerbars.tile(timers, "border", true), spot.size, true)
-    icons.update(live and models or NONE, bars, shape)
+    icons.update(live and models or NONE, shape)
   end
 
-  -- Takes a src/settings/style look: the target frame's colours, with the labels at their own places on this bar.
+  -- Takes a src/settings/style look: the target frame's colours in the nameplate's own font, with the labels at their
+  -- own places on this bar.
   function p.setLook(newLook)
-    if newLook == look then
+    if newLook.plates == look then
       return
     end
-    look = newLook
-    spot = look.plates.debuffs
+    look = newLook.plates
+    local text = look.target
+    spot = text.debuffs
     shape.iconGrow, shape.iconsPer = BESIDE[spot.side] or RUNS[spot.align] .. STACKS[spot.side], spot.per
     local own, iconLook = {}, {}
-    for field, value in pairs(look) do
+    for field, value in pairs(newLook) do
       own[field], iconLook[field] = value, value
     end
-    iconLook.auras = { targetDebuffs = { size = spot.size } }
-    own.border, own.labels = "rounded", hudparts.DEFAULT_LOOK.labels
+    iconLook.buffRows = { targetDebuffs = { size = spot.size } }
+    own.fonts, own.family, own.step = text.fonts, text.family, text.step
+    own.outline, own.shadow, own.labels = text.outline, text.shadow, hudparts.DEFAULT_LOOK.labels
     points = labels.points(own.labels.targetName, own, "body")
-    height = points + TEXT_ROOM
+    height = points + targetplate.TEXT_ROOM
     local percentW = math.ceil(points * PERCENT_SHARE)
-    own.frames = { target = { width = targetplate.W, height = height, value = percentW } }
+    own.frames = { target = { width = targetplate.W, height = height, value = percentW, border = text.border } }
     bar.setLook(own)
     icons.setLook(iconLook)
   end
@@ -150,16 +154,16 @@ function targetplate.create(root, deps)
     local x, y, w, h, docked = deps.place()
     set(layer, "hidden", x == nil or not live)
     if x == nil then
-      deps.cover(nil)
+      deps.leaveOutName(nil)
       return
     end
     local left, top = math.floor(x) + targetplate.LOCK + LOCK_GAP, math.floor(y) + (targetplate.LOCK - height) // 2
     if docked then
       local foot = math.floor(y + h + 0.5)
       left, top = math.floor(x + (w - targetplate.W) / 2 + 0.5), foot - height
-      deps.cover(name, left + targetplate.W // 2, foot)
+      deps.leaveOutName(name, left + targetplate.W // 2, foot)
     else
-      deps.cover(nil)
+      deps.leaveOutName(nil)
     end
     if not live then
       return

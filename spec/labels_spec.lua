@@ -38,10 +38,10 @@ describe("labels", function()
   end)
 
   it("places a label as the tile drew it by default, and in each of nine places with its nudge", function()
-    assert.are.same({ 100 + 35 - 24, 50 + 2, 21, 12, 2 }, { labels.place(setting(), KEYBIND, 100, 50, 35, 35, 0, 0) })
+    assert.are.same({ 100 + 35 - 24, 50 + 2, 21, 12, 2 }, { labels.place(setting(), KEYBIND, 100, 50, 35, 35, 0) })
     local spots = {}
     for place = 1, 9 do
-      spots[place] = { labels.place(setting({ place = place, x = 1, y = -1 }), KEYBIND, 0, 0, 35, 35, 4, 0, "bottom") }
+      spots[place] = { labels.place(setting({ place = place, x = 1, y = -1 }), KEYBIND, 0, 0, 35, 35, 0) }
     end
     assert.are.same({
       { 4, 1, 21, 12, 0 },
@@ -50,28 +50,10 @@ describe("labels", function()
       { 4, -1, 21, 35, 0 },
       { 1, -1, 35, 35, 1 },
       { 12, -1, 21, 35, 2 },
-      { 4, 16, 21, 12, 0 },
-      { 1, 16, 35, 12, 1 },
-      { 12, 16, 21, 12, 2 },
+      { 4, 20, 21, 12, 0 },
+      { 1, 20, 35, 12, 1 },
+      { 12, 20, 21, 12, 2 },
     }, spots)
-  end)
-
-  it("moves a label along the edge its icon's bars are on past them, and leaves the others", function()
-    local moved = {}
-    for _, edge in ipairs({ "top", "bottom", "left", "right" }) do
-      local out = {}
-      for place = 1, 9 do
-        local dx, dy = labels.inward(place, edge, 4)
-        out[place] = dx .. " " .. dy
-      end
-      moved[edge] = table.concat(out, ", ")
-    end
-    assert.are.same({
-      top = "0 4, 0 4, 0 4, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0",
-      bottom = "0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 -4, 0 -4, 0 -4",
-      left = "4 0, 0 0, 0 0, 4 0, 0 0, 0 0, 4 0, 0 0, 0 0",
-      right = "0 0, 0 0, -4 0, 0 0, 0 0, -4 0, 0 0, 0 0, -4 0",
-    }, moved)
   end)
 
   it("places an outside label off its side of the icon, against the icon, with its nudge", function()
@@ -121,8 +103,8 @@ describe("labels", function()
   end)
 
   it("widens a label's box to its element and grows it by its points over the Style page's, never shrinking", function()
-    assert.are.same({ 3, 2, 29, 16, 0 }, { labels.place(setting({ place = 1 }), KEYBIND, 0, 0, 35, 35, 0, 4) })
-    assert.are.same({ 3, 2, 29, 12, 0 }, { labels.place(setting({ place = 1 }), KEYBIND, 0, 0, 35, 35, 0, -2) })
+    assert.are.same({ 3, 2, 29, 16, 0 }, { labels.place(setting({ place = 1 }), KEYBIND, 0, 0, 35, 35, 4) })
+    assert.are.same({ 3, 2, 29, 12, 0 }, { labels.place(setting({ place = 1 }), KEYBIND, 0, 0, 35, 35, -2) })
   end)
 
   it("draws a label in the Style page's font for its role until it has a size of its own", function()
@@ -161,25 +143,11 @@ describe("labels", function()
     assert.is_nil(labels.saving({ labels = { seconds = setting() } }, defaults).labels)
   end)
 
-  it("moves a time in the middle row clear of a count in the top or bottom row, and leaves any other", function()
-    local function shift(timePlace, countPlace, near, far)
-      return labels.clearance({ place = timePlace, points = 16 }, { place = countPlace, points = 12 }, 40, near, far)
+  it("draws an icon's time smaller from three characters", function()
+    local function points(text)
+      return labels.timePoints(setting(), { step = 0 }, 40, labels.timeShare(text))
     end
-    assert.are.same({ 1, -1 }, { shift(5, 3, 0, 0), shift(5, 7, 0, 0) })
-    assert.are.same({ 7, -7 }, { shift(5, 3, 6, 0), shift(5, 7, 6, 0) })
-    -- It stops at the icon's edge, or at a bar there.
-    assert.are.same({ -13, -9, 0 }, { shift(5, 7, 40, 0), shift(5, 7, 40, 4), shift(5, 3, 0, 13) })
-    assert.are.same({ 0, 0 }, { shift(8, 7, 6, 0), shift(5, 4, 6, 0) })
-    local time, count = { place = 5, points = 16 }, { place = 7, points = 12, outside = true }
-    assert.are.equal(0, labels.clearance(time, count, 40, 6, 0))
-  end)
-
-  it("draws an icon's time smaller over a count, and smaller still at three characters", function()
-    local hud = setting()
-    local function points(text, counted)
-      return labels.timePoints(hud, { step = 0 }, 40, labels.timeShare(text, counted))
-    end
-    assert.are.same({ 20, 16, 14 }, { points("24", false), points("24", true), points("12m", true) })
+    assert.are.same({ 20, 14 }, { points("24"), points("12m") })
     assert.are.equal(11, labels.timePoints(setting({ size = 11 }), { step = 0 }, 40, "long"))
   end)
 

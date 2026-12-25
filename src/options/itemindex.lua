@@ -1,7 +1,6 @@
 -- The items src/game/adapter names, read a batch at a time so no frame reads them all: those a player can wear or
--- wield as Buffs search rows, since a pocket item such as a grimoire, scripture or scrimshaw shows on the buff bar as
--- itself while it is active, and all of them for the icon search. Pure: the client is read through the reader it is
--- given.
+-- wield, since a pocket item such as a grimoire, scripture or scrimshaw shows on the buff bar as itself while it is
+-- active, and all of them for their pictures. Pure: the client is read through the reader it is given.
 local itemindex = {}
 
 -- An index over item ids 0 to last. read(objID) returns an item's name and whether it can be worn or wielded, or nil
@@ -46,15 +45,15 @@ function itemindex.create(read, last)
     return rows
   end
 
-  -- Up to most items whose name holds query, in lower case, as { id, name }, each name once by its first id, those
-  -- whose name starts with it first.
+  -- src/options/search rows for the picture of up to most items whose name holds query, in lower case, each name once
+  -- by its first id, those whose name starts with it first.
   function index.find(query, most)
     local first, rest = {}, {}
     for i, name in ipairs(names) do
       local at = name:lower():find(query, 1, true)
       if at ~= nil then
         local list = at == 1 and first or rest
-        list[#list + 1] = { id = ids[i], name = name }
+        list[#list + 1] = { sprite = -ids[i], name = name, source = "Items" }
         if #first >= most then
           break
         end

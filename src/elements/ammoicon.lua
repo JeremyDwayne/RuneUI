@@ -8,13 +8,13 @@ local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
-local savedgroups = require("src/settings/savedgroups")
 local style = require("src/settings/style")
+local tileicon = require("src/settings/tileicon")
 local zoomicon = require("src/elements/zoomicon")
 
 local ammoicon = {}
 
--- Each label's text role while it follows the Style page's size, by src/settings/savedammo LABELS id.
+-- Each label's text role while it follows Global settings' size, by src/settings/savedammo LABELS id.
 ammoicon.ROLES = { name = "small", stacks = "body", earned = "seconds" }
 local ROLES = ammoicon.ROLES
 
@@ -27,11 +27,6 @@ local LEFT, CENTRE = 0, 1
 local GAP = 6
 local PAD = 2
 local UNTINTED = 0xffffff
-
--- Builds a label of the icon's on layer, as hudparts.iconLabel asks.
-local function buildLabel(_, layer)
-  return draw.edgedText(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
-end
 
 -- The ammo icon on root, the HUD layer: a src/elements/ammoelement taking the src/settings/savedammo icon's settings.
 -- Its name, stacks and plate build on the first model.
@@ -46,50 +41,45 @@ function ammoicon.create(root)
     parts.dim = rect(layer, COLOURS.border, 0, 0, 0, 0)
     parts.plate = rect(layer, COLOURS.highlight, 0, 0, 0, 0)
     blocks = ammoelement.blocks(layer)
-    for _, key in ipairs({ "name", "stacks", "earned" }) do
-      hudparts.iconLabel(parts, key, false, buildLabel)
+    -- The time first, for the smaller labels to draw over it.
+    for _, key in ipairs({ "earned", "name", "stacks" }) do
+      icontile.label(parts, key, false)
     end
   end
 
   -- Shows label key on the icon, or outside it, in its resolved style r, its box on it w wide, or hides it for no
   -- content or while it is off.
   local function onIcon(key, r, content, w, look)
-    local label = hudparts.iconLabel(parts, key, r.outside, buildLabel)
     local shown = content ~= nil and r.on
-    set(label, "hidden", not shown)
     if shown then
-      local spot = { w = w, h = r.points + 4, padX = PAD, padY = PAD }
-      local left, top, side = icontile.labelBox(parts, r.outside)
-      local x, y, boxW, h, column = hudparts.iconBox(r, spot, left, top, side, 0, 0)
+      r.spot = { w = w, h = r.points + 4, padX = PAD, padY = PAD }
+      local label = icontile.placeLabel(parts, key, r)
       set(label, "content", content)
-      pos(label, x, y)
-      draw.size(label, boxW, h)
-      draw.align(label, draw.COLUMNS[column])
       hudparts.styleFont(label, r.font, look, false, r.rgb)
     end
+    set(icontile.label(parts, key, r.outside), "hidden", not shown)
   end
 
   -- Shows the model's icon size pixels square with its top left at x, y, in border, zoomed as settings say but for an
   -- earned buff's, and dimmed while its cooldown runs.
-  local function showIcon(model, settings, x, y, size, border, look, colours)
-    local tint, background, shade = UNTINTED, savedgroups.tile(settings, colours, "background", look.hudBorder), nil
+  local function showIcon(model, settings, x, y, size, border, look)
+    local tint, background, shade = UNTINTED, tileicon.forRecord(settings, "background", look.hudBorder), nil
     if model.cooldown ~= nil then
       tint, background, shade = icontile.dimmed(tint, background, 1 - settings.cooling / 100)
     end
     icontile.place(parts, x, y, size, background, border)
     draw.icon(parts.icon, model.icon)
     set(parts.icon, "rgb", tint)
-    local side = size - 2 * parts.inset
-    zoomicon.place(parts.icon, side, model.earned == nil and settings or nil)
+    zoomicon.place(parts.icon, parts.side, model.earned == nil and settings or nil)
     set(parts.dim, "hidden", shade == nil)
     if shade ~= nil then
       set(parts.dim, "alpha", shade)
-      pos(parts.dim, x + parts.inset, y + parts.inset)
-      draw.size(parts.dim, side, side)
+      pos(parts.dim, parts.left, parts.top)
+      draw.size(parts.dim, parts.side, parts.side)
     end
   end
 
-  local function paint(model, settings, look, colours)
+  local function paint(model, settings, look)
     if blocks == nil then
       build()
     end
@@ -100,10 +90,10 @@ function ammoicon.create(root)
     local name = settings.short and model.short or model.name
     local mode = text.on and settings.name or "none"
     local nameW, nameH = labels.width(name, text.points), text.points + 4
-    local blocked = settings.stacks == "blocks" and model.max ~= nil and not earned
+    local blocked = settings.stacks == "blocks" and own.stacks.on and model.max ~= nil and not earned
 
     -- Everything sits this far into the layer, which a border outside the icon draws in.
-    local border = savedgroups.tile(settings, colours, "border", look.hudBorder)
+    local border = tileicon.forRecord(settings, "border", look.hudBorder)
     local out = icontile.reach(border, size)
     -- The icon's place and the end of what is under it so far, from there.
     local w, h, iconX, foot = size, size, 0, size + out
@@ -129,7 +119,7 @@ function ammoicon.create(root)
       h = foot + PAD + ammoelement.BLOCKS_H
     end
 
-    showIcon(model, settings, out + iconX, out, size, border, look, colours)
+    showIcon(model, settings, out + iconX, out, size, border, look)
     highlight.show(parts, "next", buffed.rgb, earned and buffed.border or "none")
 
     -- A name under or beside the icon sits on a plate in the highlight's colour while the buff runs.
@@ -144,7 +134,7 @@ function ammoicon.create(root)
       local _, _, side = icontile.labelBox(parts, false)
       onIcon("name", text, text.outside and name or labels.fit(name, side - 2 * PAD, text.points), side - 4, look)
     else
-      set(hudparts.iconLabel(parts, "name", false, buildLabel), "hidden", mode == "none")
+      set(icontile.label(parts, "name", false), "hidden", mode == "none")
     end
     if mode == "under" or mode == "beside" then
       set(parts.name, "content", name)

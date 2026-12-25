@@ -54,12 +54,11 @@ local function frame(root, w, h)
   piece(root, "RS3_MODAL_WINDOW_1_CLOSE_CORNER", w - TITLE_PIECE_W, 0, TITLE_PIECE_W, TITLE_H)
 end
 
--- Builds a w by h window reading title on parent, at at, { x, y }, or centred without it. onClose runs as the X or
--- close closes it, before it is destroyed. Returns the functions below with root, the window's layer, content, the
--- layer inside the frame, follow, run every frame to move a held window, and cancel, which puts a held one back where
--- the drag began and returns whether one was held.
-function popupwindow.create(parent, title, w, h, onClose, at)
-  -- The parent's size, which a window never leaves.
+-- Builds a w by h window reading title on parent, its top left at position, { x, y }, or centred without one. onClose
+-- runs as the X or close closes it, before it is destroyed. Returns the functions below with root, the window's layer,
+-- and content, the layer inside the frame.
+function popupwindow.create(parent, title, w, h, onClose, position)
+  -- The parent's size, which a window never leaves unless it is larger.
   local function bounds()
     return parent.width or w, parent.height or h
   end
@@ -74,11 +73,12 @@ function popupwindow.create(parent, title, w, h, onClose, at)
   draw.pos(content, BORDER, TITLE_H)
   draw.size(content, w - 2 * BORDER, h - TITLE_H - BORDER)
 
-  -- The title's grab area sits on parent, over the title bar left of the X. The window sits at x, y, and at from as a
-  -- drag of it began.
+  -- The title's grab area sits on parent, over the title bar left of the X.
   local area = draw.hitArea(draw.rect(parent, 0, 0, 0, 0, 0))
   draw.set(area, "alpha", 0)
-  local x, y, from, hold
+  -- Where the window's top left is, and where it was as a drag began.
+  local x, y, from
+  local hold
 
   local function moveTo(to)
     x, y = popup.place(to, w, h, pw, ph)
@@ -99,12 +99,12 @@ function popupwindow.create(parent, title, w, h, onClose, at)
       moveTo(from)
     end,
   })
-  moveTo(at or { x = (pw - w) // 2, y = (ph - h) // 2 })
+  moveTo(position or { x = math.max(0, pw - w) // 2, y = math.max(0, ph - h) // 2 })
 
-  local win = { root = root, content = content, follow = hold.follow, cancel = hold.cancel }
+  local win = { root = root, content = content }
 
-  -- Where the window sits, for opening it there again.
-  function win.at()
+  -- Where the window's top left is, for opening it there again.
+  function win.position()
     return { x = x, y = y }
   end
 
@@ -115,6 +115,7 @@ function popupwindow.create(parent, title, w, h, onClose, at)
 
   -- Frees the window without running onClose.
   function win.destroy()
+    hold.cancel()
     root:Destroy()
     area:Destroy()
   end
@@ -162,8 +163,7 @@ end
 
 -- A confirm dialog centred on parent over a clear layer that stops clicks reaching anything behind it. options:
 -- { title, body, confirmLabel, cancelLabel, onConfirm, onCancel }. The confirm button runs onConfirm, and the
--- cancel button or the X runs onCancel. Returns { destroy, follow, cancel }, as popupwindow.create does:
--- destroy() frees the dialog and runs neither.
+-- cancel button or the X runs onCancel. Returns { destroy }, which frees the dialog and runs neither.
 function popupwindow.confirm(parent, options)
   local buttonY = CONFIRM_H - TITLE_H - BORDER - PAD - BUTTON_H
   local win, w, _, destroy = popupwindow.dialog(parent, options, CONFIRM_W, CONFIRM_H, buttonY, ui.AlignMode.CENTRE)
@@ -175,7 +175,7 @@ function popupwindow.confirm(parent, options)
     options.onConfirm()
   end)
   controls.gameButton(win.content, options.cancelLabel, confirmX - PAD - cancelW, buttonY, cancelW, BUTTON_H, win.close)
-  return { follow = win.follow, cancel = win.cancel, destroy = destroy }
+  return { destroy = destroy }
 end
 
 return popupwindow

@@ -1,6 +1,6 @@
 -- The borders a highlight draws round an icon: solid, double, dashed over black, corners or none, each a fixed shape
 -- that never moves, painted on one canvas. A light border is the dark band src/elements/cooldowntile runs a light
--- round. Cooldown tiles, aura and ammo icons and timer bars' icons are marked with them, and the Style page lists
+-- round. Cooldown tiles, buff and ammo icons and timer bars' icons are marked with them, and Global settings lists
 -- them.
 local draw = require("src/ui/draw")
 local style = require("src/settings/style")
@@ -75,6 +75,7 @@ end
 function highlight.canvas(tile, key)
   if tile[key] == nil then
     tile[key] = draw.new(ui.Canvas, tile.layer)
+    tile.all[#tile.all + 1] = tile[key]
     draw.set(tile[key], "hidden", true)
   end
   draw.pos(tile[key], tile.left, tile.top)
@@ -92,9 +93,7 @@ function highlight.show(tile, key, rgb, border, width)
   local canvas = highlight.canvas(tile, key)
   local side = tile.side
   local band = math.min(width or BAND, side // 4)
-  local painted = side .. ":" .. rgb .. ":" .. border .. band
-  if tile[key .. "Painted"] ~= painted then
-    tile[key .. "Painted"] = painted
+  if draw.stale(canvas, side, rgb, border, band) then
     draw.size(canvas, side, side)
     paint(canvas, side, rgb, border, band)
   end
@@ -108,9 +107,9 @@ function highlight.hide(tile, key)
   end
 end
 
--- The colour, border and width that highlight.show marks an icon with by its src/track/auras upkeep state, or nil and
--- "none" while there is nothing to mark. edge is the src/settings/alerts border it draws: solid near the effect's end
--- and dashed while it is missing. nil draws none.
+-- The colour, border and width that highlight.show marks an icon with by its src/track/bufftimes upkeep state, or nil
+-- and "none" while there is nothing to mark. edge is the src/settings/alerts border it draws: solid near the effect's
+-- end and dashed while it is missing. nil draws none.
 function highlight.alert(state, edge)
   local border = state == "ending" and "solid" or state == "missing" and "dashed"
   if not border or edge == nil then

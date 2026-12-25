@@ -1,5 +1,5 @@
 local fake = require("spec/support/fake_ui")
-local savedgroups = require("src/settings/savedgroups")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 local fakeStore = require("spec/support/fake_store")
 local cooldownbars = require("src/hud/cooldownbars")
 local cooldowns = require("src/track/cooldowns")
@@ -27,9 +27,11 @@ local function setup()
   local tracker = cooldowns.tracker(nil, unlocked)
   h.tracker = tracker
   local tooltip = view.tooltip(h.root)
+  h.on = { cooldownBars = true }
   h.bars = cooldownbars.create({
     elements = h.elements,
     saved = h.saved,
+    on = h.on,
     tracker = {
       tiles = function(keys, slots, stacks, queued, models, buffs, debuffs)
         if h.tiles ~= nil then
@@ -58,8 +60,8 @@ local function setup()
       end,
     },
     create = function()
-      local bar = view.cooldownGroup(h.root, tooltip)
-      view.holdable({ bar })
+      local bar = view.cooldownBar(h.root, tooltip)
+      view.hudLayers({ bar })
       return bar
     end,
   })
@@ -76,7 +78,7 @@ end
 local function shownTiles(h, name)
   local count = 0
   for _, c in ipairs(fake.created) do
-    if c.parent == h.elements[name].layer and fake.shown(c) and c.content ~= nil and #c.content == 1 then
+    if fake.under(c, h.elements[name].layer) and fake.shown(c) and c.content ~= nil and #c.content == 1 then
       count = count + 1
     end
   end
@@ -89,9 +91,9 @@ describe("cooldownbars", function()
   it("builds one model for each ability however many bars hold it, and writes nothing on a steady tick", function()
     local h = setup()
     for _ = 1, 40 do
-      local name = h.saved.addGroup()
+      local name = h.saved.addCooldownBar()
       for _, key in ipairs(KEYS) do
-        h.saved.add(name, "magic", key)
+        h.saved.addAbility(name, "magic", key)
       end
     end
     h.update()
@@ -107,18 +109,18 @@ describe("cooldownbars", function()
   it("leaves a buff out of the buff rows only while a bar that says so shows its time", function()
     local h = setup()
     h.tracker.seed({ MAGIC_A = { name = "A", icon = 500 } })
-    local name = h.saved.addGroup()
-    h.saved.add(name, "magic", "MAGIC_A")
-    h.saved.setGroup(name, "buffRow", true)
+    local name = h.saved.addCooldownBar()
+    h.saved.addAbility(name, "magic", "MAGIC_A")
+    h.saved.setCooldownBar(name, "buffRow", true)
     local function running(sprite)
       return sprite == 500 and { sprite = 500, text = "9", left = 9, full = 30, fill = 0.3 } or nil
     end
     h.update(running)
     assert.is_nil(h.bars.hidden[500])
-    h.saved.setGroup(name, "buffRow", false)
+    h.saved.setCooldownBar(name, "buffRow", false)
     h.update(running)
     assert.is_true(h.bars.hidden[500])
-    h.saved.setGroup(name, "buffStyle", "off")
+    h.saved.setCooldownBar(name, "buffStyle", "off")
     h.update(running)
     assert.is_nil(h.bars.hidden[500])
   end)
@@ -126,8 +128,8 @@ describe("cooldownbars", function()
   it("takes the spirits' tracker out of the buff rows while the army's icon shows them, up or missing", function()
     local h = setup()
     h.tracker.seed(presets.INFO)
-    local name = h.saved.addGroup()
-    h.saved.add(name, "magic", "NECROMANCY_CONJURE_UNDEAD_ARMY")
+    local name = h.saved.addCooldownBar()
+    h.saved.addAbility(name, "magic", "NECROMANCY_CONJURE_UNDEAD_ARMY")
     local army = { sprite = spirits.ARMY, text = "52", stacks = "4/4", partial = false, highlight = false }
     for _, running in ipairs({ army, false }) do
       h.update(function(sprite)
@@ -135,7 +137,7 @@ describe("cooldownbars", function()
       end)
       assert.is_true(h.bars.hidden[spirits.ARMY])
     end
-    h.saved.setGroup(name, "buffRow", true)
+    h.saved.setCooldownBar(name, "buffRow", true)
     h.update(function() end)
     assert.is_nil(h.bars.hidden[spirits.ARMY])
   end)
@@ -143,12 +145,12 @@ describe("cooldownbars", function()
   it("marks a debuff missing only while the player has a target", function()
     local h = setup()
     h.tracker.seed(presets.INFO)
-    local name = h.saved.addGroup()
-    h.saved.add(name, "magic", "NECROMANCY_BLOAT")
+    local name = h.saved.addCooldownBar()
+    h.saved.addAbility(name, "magic", "NECROMANCY_BLOAT")
     local function marked()
       h.update(nil, nil, function() end)
       return fake.find(function(c, d)
-        return c.parent == h.elements[name].layer and d.rects ~= nil
+        return fake.under(c, h.elements[name].layer) and d.rects ~= nil
       end) ~= nil
     end
     assert.is_false(marked())
@@ -163,15 +165,15 @@ describe("cooldownbars", function()
   it("shows the special attacks and an item only while an action bar holds them, closing up without them", function()
     local h = setup()
     h.tracker.seed(presets.INFO)
-    local name = h.saved.addGroup()
+    local name = h.saved.addCooldownBar()
     for _, key in ipairs({ "CONSTITUTION_SPECIAL_ATTACK", "MAGIC_A", "ITEM_VULNERABILITY_BOMB" }) do
-      h.saved.add(name, "magic", key)
+      h.saved.addAbility(name, "magic", key)
     end
-    h.saved.add(name, "magic", "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET")
-    local group = h.saved.group(name)
+    h.saved.addAbility(name, "magic", "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET")
+    local record = h.saved.cooldownBar(name)
     local function shown()
       h.update()
-      return (h.elements[name].bounds.w + group.gap) // (group.size + group.gap)
+      return (h.elements[name].bounds.w + record.gap) // (record.size + record.gap)
     end
     assert.are.equal(1, shown())
     h.slots = { [presets.INFO.CONSTITUTION_SPECIAL_ATTACK.icon] = { usable = true } }
@@ -180,7 +182,7 @@ describe("cooldownbars", function()
     h.slots[presets.INFO.CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET.icon] = { usable = true }
     assert.are.equal(4, shown())
     h.slots = {}
-    h.saved.setGroup(name, "rule", showrules.with(group.rule, "show", "combat"))
+    h.saved.setCooldownBar(name, "rule", showrules.with(record.rule, "show", "combat"))
     h.update()
     assert.are.equal(1, shown())
   end)
@@ -189,7 +191,7 @@ describe("cooldownbars", function()
     local h = setup()
     h.locked = { MAGIC_B = true, MAGIC_C = true }
     for _, key in ipairs({ "MAGIC_A", "MAGIC_B", "MAGIC_C", "ITEM_VULNERABILITY_BOMB" }) do
-      h.saved.add("major", "magic", key)
+      h.saved.addAbility("major", "magic", key)
     end
     h.update()
     local before = fake.live(h.root)
@@ -216,14 +218,14 @@ describe("cooldownbars", function()
 
   it("shows the ammo in use on a bar that holds its tile, and says a bar holds it for the style", function()
     local h = setup()
-    local name = h.saved.addGroup()
-    h.saved.setGroup(name, "shared", false)
+    local name = h.saved.addCooldownBar()
+    h.saved.setCooldownBar(name, "shared", false)
     assert.is_false(h.bars.holdsAmmo("magic"))
-    h.saved.add(name, "magic", "AMMO_IN_USE")
+    h.saved.addAbility(name, "magic", "AMMO_IN_USE")
     assert.are.same({ true, false }, { h.bars.holdsAmmo("magic"), h.bars.holdsAmmo("ranged") })
     h.update(nil, { icon = -52299, name = "Deathspore arrows", short = "Spore", count = 7, max = 12 })
     local count = fake.find(function(c, d)
-      return c.parent == h.elements[name].layer and fake.shown(c) and d.content == "7"
+      return fake.under(c, h.elements[name].layer) and fake.shown(c) and d.content == "7"
     end)
     assert.is_not_nil(count)
     h.update(nil, nil)
@@ -232,15 +234,15 @@ describe("cooldownbars", function()
 
   it("dims the ammo in use while its stacks wait, with no running buff's border or lit time", function()
     local h = setup()
-    local name = h.saved.addGroup()
-    h.saved.add(name, nil, "AMMO_IN_USE")
+    local name = h.saved.addCooldownBar()
+    h.saved.addAbility(name, nil, "AMMO_IN_USE")
     local waiting = { icon = -52299, name = "Deathspore arrows", short = "Spore", count = 0, max = 12 }
     waiting.cooldown, waiting.cooldownSeconds = "21", 30
     h.update(nil, waiting)
     h.elements[name].setLook(samples.look({ runColour = 0x5fd3ff }))
     local function drawn(match)
       return fake.find(function(c, d)
-        return c.parent == h.elements[name].layer and fake.shown(c) and match(d)
+        return fake.under(c, h.elements[name].layer) and fake.shown(c) and match(d)
       end)
     end
     assert.is_not_nil(drawn(function(d)
@@ -250,19 +252,19 @@ describe("cooldownbars", function()
       return d.rgb == 0x5fd3ff
     end))
     assert.is_not_nil(drawn(function(d)
-      return d.fill and d.alpha == 1 - h.saved.group(name).cooling / 100
+      return d.fill and d.alpha == 1 - h.saved.cooldownBar(name).cooling / 100
     end))
     assert.is_nil(h.elements[name].shownBuffs[-52299])
   end)
 
   it("shows a style's list for the hands wielded while it holds any, else the style's own", function()
     local h = setup()
-    local name = h.saved.addGroup()
-    h.saved.setGroup(name, "shared", false)
+    local name = h.saved.addCooldownBar()
+    h.saved.setCooldownBar(name, "shared", false)
     for i = 1, 3 do
-      h.saved.add(name, "magic", KEYS[i])
+      h.saved.addAbility(name, "magic", KEYS[i])
     end
-    h.saved.add(name, savedgroups.listId("magic", "dual"), KEYS[4])
+    h.saved.addAbility(name, savedcooldownbars.listId("magic", "dual"), KEYS[4])
     h.update()
     assert.are.equal(3, shownTiles(h, name))
     h.state.hands = "dual"
@@ -273,8 +275,8 @@ describe("cooldownbars", function()
   it("shows Flurry or Hurricane on one tile by the hands wielded, once, and only once it is unlocked", function()
     local h = setup()
     h.tracker.seed(presets.INFO)
-    local name = h.saved.addGroup()
-    h.saved.add(name, nil, "MELEE_FLURRY_OR_HURRICANE")
+    local name = h.saved.addCooldownBar()
+    h.saved.addAbility(name, nil, "MELEE_FLURRY_OR_HURRICANE")
     local FLURRY, HURRICANE = presets.INFO.ATTACK_FLURRY.icon, presets.INFO.ATTACK_WHIRLWIND.icon
     h.slots = { [FLURRY] = { keybind = "Q", usable = true }, [HURRICANE] = { keybind = "W", usable = true } }
     h.tracker.onVar("COMBATV2_COOLDOWN_ATTACK_FLURRY_START", 0, 100)
@@ -286,7 +288,7 @@ describe("cooldownbars", function()
       h.update()
       local out = {}
       for _, c in ipairs(fake.created) do
-        if c.parent == h.elements[name].layer and fake.shown(c) then
+        if fake.under(c, h.elements[name].layer) and fake.shown(c) then
           out[#out + 1] = c.sprite or c.content
         end
       end
@@ -296,9 +298,9 @@ describe("cooldownbars", function()
     assert.are.same({ FLURRY, "Q", "18" }, drawn("dual"))
     -- Neither can be cast with one weapon and no other.
     assert.are.same({ HURRICANE, "W" }, drawn("one"))
-    h.saved.add(name, nil, "ATTACK_FLURRY")
+    h.saved.addAbility(name, nil, "ATTACK_FLURRY")
     assert.are.same({ FLURRY, "Q", "18" }, drawn("dual"))
-    h.saved.remove(name, nil, "ATTACK_FLURRY")
+    h.saved.removeAbility(name, nil, "ATTACK_FLURRY")
     h.locked.ATTACK_FLURRY, h.slots[FLURRY] = true, nil
     assert.are.same({}, drawn("dual"))
     assert.are.same({ HURRICANE, "W" }, drawn("two"))
@@ -308,16 +310,16 @@ describe("cooldownbars", function()
     local h = setup()
     h.update()
     local empty = fake.live(h.root)
-    local name = h.saved.addGroup()
-    h.saved.add(name, "magic", "MAGIC_A")
+    local name = h.saved.addCooldownBar()
+    h.saved.addAbility(name, "magic", "MAGIC_A")
     h.bars.press("Q")
     h.update()
     assert.is_true(fake.live(h.root) > empty)
     local tile = fake.find(function(c)
-      return c.parent == h.elements[name].layer and fake.hasHook(c, "ONMOUSEOVER")
+      return fake.under(c, h.elements[name].layer) and fake.hasHook(c, "ONMOUSEOVER")
     end)
     fake.hook(tile, "ONMOUSEOVER")
-    view.fade(0.3)
+    draw.fade(0.3)
     local mode = editmode.create(fake.component(), {
       saved = h.saved,
       elements = h.elements,
@@ -327,27 +329,27 @@ describe("cooldownbars", function()
     })
     mode.open()
     mode.destroy()
-    h.saved.deleteGroup(name)
+    h.saved.deleteCooldownBar(name)
     h.update()
-    view.fade(1)
+    draw.fade(1)
     h.bars.press(nil)
     h.bars.step(0.02, 0.02)
     assert.are.same({ empty, nil }, { fake.live(h.root), h.elements[name] })
   end)
 
-  it("hides a bar its rule does not pass but keeps its room, and gives it up for never", function()
+  it("hides a bar its rule does not pass but keeps its room, and gives it up while the bar is off", function()
     local h = setup()
-    h.saved.add("major", "magic", "MAGIC_A")
+    h.saved.addAbility("major", "magic", "MAGIC_A")
     h.update()
     local major = h.elements.major
     local width = major.bounds.w
-    h.saved.setGroup("major", "rule", showrules.with(h.saved.group("major").rule, "show", "combat"))
+    h.saved.setCooldownBar("major", "rule", showrules.with(h.saved.cooldownBar("major").rule, "show", "combat"))
     h.update()
     assert.are.same({ true, width, true }, { major.layer.hidden, major.bounds.w, h.bars.usesCombat() })
     h.state.inCombat = true
     h.update()
     assert.is_false(major.layer.hidden)
-    h.saved.setGroup("major", "rule", showrules.with(h.saved.group("major").rule, "show", "never"))
+    h.saved.setCooldownBar("major", "on", false)
     assert.is_true(h.update())
     assert.are.same({ true, 0, false }, { major.layer.hidden, major.bounds.w, h.bars.usesCombat() })
   end)
@@ -365,27 +367,27 @@ describe("cooldownbars", function()
     assert.are.equal(0, major.bounds.w)
   end)
 
-  it("hides every bar with no room and no combat read while the Cooldown bars module is off", function()
+  it("hides every bar with no room and no combat read while the Cooldown manager is off", function()
     local h = setup()
-    h.saved.add("major", "magic", "MAGIC_A")
-    h.saved.setGroup("major", "rule", showrules.with(h.saved.group("major").rule, "show", "combat"))
+    h.saved.addAbility("major", "magic", "MAGIC_A")
+    h.saved.setCooldownBar("major", "rule", showrules.with(h.saved.cooldownBar("major").rule, "show", "combat"))
     h.state.inCombat = true
     h.update()
     local major = h.elements.major
     local width = major.bounds.w
-    h.saved.setAppearance("cooldownBars", false)
+    h.on.cooldownBars = false
     assert.is_true(h.update())
     assert.are.same({ true, 0, false, false }, { major.layer.hidden, major.bounds.w, major.inUse, h.bars.usesCombat() })
-    h.saved.setAppearance("cooldownBars", true)
+    h.on.cooldownBars = true
     h.update()
     assert.are.same({ false, width, true }, { major.layer.hidden, major.bounds.w, h.bars.usesCombat() })
   end)
 
   it("shows Barge on a bar every style shares only with a melee weapon, and on a style's own list with it", function()
     local h = setup()
-    h.saved.add("utility", nil, KEYS[1])
-    h.saved.add("utility", nil, "ATTACK_CHARGE")
-    h.saved.add("major", "magic", "ATTACK_CHARGE")
+    h.saved.addAbility("utility", nil, KEYS[1])
+    h.saved.addAbility("utility", nil, "ATTACK_CHARGE")
+    h.saved.addAbility("major", "magic", "ATTACK_CHARGE")
     h.update()
     assert.are.same({ 1, 1 }, { shownTiles(h, "utility"), shownTiles(h, "major") })
     h.state.style = "melee"
@@ -398,105 +400,105 @@ describe("cooldownbars", function()
 
   it("leaves out an ability once the books say the game no longer has it", function()
     local h = setup()
-    h.saved.add("major", "magic", "MAGIC_A")
-    h.saved.add("major", "magic", "MAGIC_B")
+    h.saved.addAbility("major", "magic", "MAGIC_A")
+    h.saved.addAbility("major", "magic", "MAGIC_B")
     h.update()
     assert.are.equal(2, shownTiles(h, "major"))
     h.gone.MAGIC_B = true
     h.bookVersion = 1
     h.update()
     assert.are.equal(1, shownTiles(h, "major"))
-    assert.are.same({ "MAGIC_A", "MAGIC_B" }, h.saved.keys("major", "magic"))
+    assert.are.same({ "MAGIC_A", "MAGIC_B" }, h.saved.barAbilities("major", "magic"))
   end)
 
   it("leaves out an ability the player has not unlocked, and shows it once they have", function()
     local h = setup()
-    h.saved.add("major", "magic", "MAGIC_A")
-    h.saved.add("major", "magic", "MAGIC_B")
+    h.saved.addAbility("major", "magic", "MAGIC_A")
+    h.saved.addAbility("major", "magic", "MAGIC_B")
     h.locked.MAGIC_B = true
     h.update()
     assert.are.equal(1, shownTiles(h, "major"))
     h.locked.MAGIC_B = nil
     h.update()
     assert.are.equal(2, shownTiles(h, "major"))
-    assert.are.same({ "MAGIC_A", "MAGIC_B" }, h.saved.keys("major", "magic"))
+    assert.are.same({ "MAGIC_A", "MAGIC_B" }, h.saved.barAbilities("major", "magic"))
   end)
 
   it("keeps Rotation as wide as four icons while its abilities are locked, or with a shorter list", function()
     local h = setup()
     for _, name in ipairs({ "major", "rotation" }) do
       for i, key in ipairs(KEYS) do
-        h.saved.add(name, "magic", key)
+        h.saved.addAbility(name, "magic", key)
         h.locked[key] = i > 1 or nil
       end
     end
     h.update()
-    local bounds, group = h.elements.rotation.bounds, h.saved.group("rotation")
-    local step = group.size + group.gap
+    local bounds, record = h.elements.rotation.bounds, h.saved.cooldownBar("rotation")
+    local step = record.size + record.gap
     local middle = bounds.x + bounds.w / 2
-    assert.are.same({ 1, 4 * step - group.gap }, { shownTiles(h, "rotation"), bounds.w })
-    assert.are.equal(h.saved.group("major").size, h.elements.major.bounds.w)
+    assert.are.same({ 1, 4 * step - record.gap }, { shownTiles(h, "rotation"), bounds.w })
+    assert.are.equal(h.saved.cooldownBar("major").size, h.elements.major.bounds.w)
     -- Hidden by its rule, it keeps the same room.
-    h.saved.setGroup("rotation", "rule", showrules.with(group.rule, "show", "combat"))
+    h.saved.setCooldownBar("rotation", "rule", showrules.with(record.rule, "show", "combat"))
     assert.is_false(h.update())
-    h.saved.setGroup("rotation", "rule", showrules.with(group.rule, "show", "always"))
+    h.saved.setCooldownBar("rotation", "rule", showrules.with(record.rule, "show", "always"))
     -- A fifth ability widens it by one icon about the same middle.
     for i = 2, 5 do
       h.locked[KEYS[i]] = nil
     end
     h.update()
-    assert.are.equal(5 * step - group.gap, bounds.w)
+    assert.are.equal(5 * step - record.gap, bounds.w)
     assert.is_near(middle, bounds.x + bounds.w / 2, 0.5)
     for i = 3, #KEYS do
-      h.saved.remove("rotation", "magic", KEYS[i])
+      h.saved.removeAbility("rotation", "magic", KEYS[i])
     end
     h.update()
-    assert.are.same({ 2, 4 * step - group.gap }, { shownTiles(h, "rotation"), bounds.w })
+    assert.are.same({ 2, 4 * step - record.gap }, { shownTiles(h, "rotation"), bounds.w })
     -- In columns those four are its height, which moves what is under it, so it is as tall as its list.
-    h.saved.setGroup("rotation", "grow", "middleright")
+    h.saved.setCooldownBar("rotation", "grow", "middleright")
     h.update()
-    assert.are.same({ group.size, 2 * step - group.gap }, { bounds.w, bounds.h })
+    assert.are.same({ record.size, 2 * step - record.gap }, { bounds.w, bounds.h })
   end)
 
   it("reports a move as a bar is deleted, so what was anchored to it is placed again", function()
     local h = setup()
-    local name = h.saved.addGroup()
-    h.saved.add(name, "magic", "MAGIC_A")
+    local name = h.saved.addCooldownBar()
+    h.saved.addAbility(name, "magic", "MAGIC_A")
     h.update()
-    h.saved.deleteGroup(name)
+    h.saved.deleteCooldownBar(name)
     assert.is_true(h.update())
     assert.is_false(h.update())
   end)
 
   it("flashes nothing on a weapon swap, when one ability's cooldown differs by style", function()
     local h = setup()
-    h.saved.setGroup("major", "shared", true)
-    h.saved.setGroup("major", "readyFlash", true)
-    h.saved.add("major", nil, "MAGIC_A")
+    h.saved.setCooldownBar("major", "shared", true)
+    h.saved.setCooldownBar("major", "readyFlash", true)
+    h.saved.addAbility("major", nil, "MAGIC_A")
     local tile = { key = "MAGIC_A", name = "A", initials = "A", remaining = 5 }
     h.tiles = { tile }
     h.update()
     h.state.style = "ranged"
     h.tiles = { { key = "MAGIC_A", name = "A", initials = "A", ready = true } }
     h.update()
-    assert.is_nil(fake.find(function(_, d)
-      return d.parent == h.elements.major.layer and d.rgb == draw.COLOURS.highlight and d.width == d.height
+    assert.is_nil(fake.find(function(c, d)
+      return fake.under(c, h.elements.major.layer) and d.rgb == draw.COLOURS.highlight and d.width == d.height
     end))
   end)
 
   it("draws the icons the game refused once a deleted bar makes room", function()
     local h = setup()
-    local name = h.saved.addGroup()
+    local name = h.saved.addCooldownBar()
     for _, key in ipairs(KEYS) do
-      h.saved.add(name, "magic", key)
+      h.saved.addAbility(name, "magic", key)
     end
     h.update()
-    h.saved.add("major", "magic", "MAGIC_A")
-    h.saved.add("major", "magic", "MAGIC_B")
+    h.saved.addAbility("major", "magic", "MAGIC_A")
+    h.saved.addAbility("major", "magic", "MAGIC_B")
     fake.limit = fake.live(h.root) + 9
     h.update()
     assert.is_true(shownTiles(h, "major") < 2)
-    h.saved.deleteGroup(name)
+    h.saved.deleteCooldownBar(name)
     h.update()
     h.update()
     assert.are.equal(2, shownTiles(h, "major"))

@@ -1,6 +1,5 @@
 local fake = require("spec/support/fake_ui")
 local controls = require("src/ui/controls")
-local draw = require("src/ui/draw")
 
 describe("controls", function()
   it("steps a stepper's shown number by step inside its bounds and saves each", function()
@@ -21,23 +20,18 @@ describe("controls", function()
     fake.reset()
     local savedValues = {}
     local stepper
-    stepper = controls.stepper(
-      fake.component(),
-      0,
-      0,
-      10,
-      19,
-      1,
-      function(n)
-        savedValues[#savedValues + 1] = n
-        stepper.show(n)
-      end,
-      nil,
-      function(n)
-        return n < 15 and "small" or "large"
-      end
-    )
-    local minus, plus = table.unpack(stepper.buttons)
+    stepper = controls.stepper(fake.component(), 0, 0, 10, 19, 1, function(n)
+      savedValues[#savedValues + 1] = n
+      stepper.show(n)
+    end, function(n)
+      return n < 15 and "small" or "large"
+    end)
+    local function button(label)
+      return fake.find(function(_, d)
+        return d.label == label
+      end)
+    end
+    local minus, plus = button("-"), button("+")
     stepper.show(13)
     assert.are.same({ controls.FADED, 1 }, { minus.alpha, plus.alpha })
     fake.press("+")
@@ -50,22 +44,6 @@ describe("controls", function()
     assert.are.same({ controls.FADED, controls.FADED }, { minus.alpha, plus.alpha })
     stepper.fade(false)
     assert.are.same({ controls.FADED, 1 }, { minus.alpha, plus.alpha })
-  end)
-
-  it("marks the chosen place dark gold in a thin gold edge, with a dot and no bright fill", function()
-    fake.reset()
-    local picker = controls.places(fake.component(), 0, 0, function() end)
-    picker.show(3)
-    local canvas = fake.find(function(_, d)
-      return d.rects ~= nil
-    end)
-    local widths = {}
-    for _, e in ipairs(canvas.rects) do
-      if e.x >= 24 and e.y < 10 then
-        widths[#widths + 1] = { e.w, e.rgba >> 8 }
-      end
-    end
-    assert.are.same({ { 10, draw.WINDOW.accent }, { 8, draw.WINDOW.pick }, { 4, draw.WINDOW.accent } }, widths)
   end)
 
   it("chooses nothing as a stepper's field loses focus with the number it shows", function()
@@ -92,8 +70,6 @@ describe("controls", function()
     end, 1)
     local before = controls.edits()
     number.show(376)
-    number.clip(true)
-    number.clip(false)
     number.show(318)
     assert.are.same({ {}, 0 }, { chosen, controls.edits() - before })
     local typed = ui.InputFieldActionResult.CONTENT_CHANGE
@@ -124,39 +100,10 @@ describe("controls", function()
     assert.are.same({ "qw", 2 }, { got, controls.edits() - before })
   end)
 
-  it("reports a radio choice the player makes and moves the shown choice only when it changes", function()
-    fake.reset()
-    local chosen = {}
-    local radio = controls.radio(
-      fake.component(),
-      0,
-      0,
-      300,
-      28,
-      {
-        { id = "up", label = "Up" },
-        { id = "down", label = "Down" },
-      },
-      2,
-      function(value)
-        chosen[#chosen + 1] = value
-      end
-    )
-    radio.show("up")
-    assert.are.equal("Up", fake.chosen(radio.group))
-    fake.press("Down")
-    radio.show("down")
-    fake.writes = 0
-    radio.show("down")
-    assert.are.same({ { "down" }, 0 }, { chosen, fake.writes })
-    radio.show("up")
-    assert.are.equal("Up", fake.chosen(radio.group))
-  end)
-
   it("reports a check box the player ticks, and not a tick the plugin shows", function()
     fake.reset()
     local toggled = {}
-    local box = controls.check(fake.component(), 0, 0, 24, function(ticked)
+    local box = controls.check(fake.component(), 0, 0, function(ticked)
       toggled[#toggled + 1] = ticked
     end)
     box.show(true)
@@ -171,7 +118,7 @@ describe("controls", function()
   it("takes a check box's state from its press, whatever its value reads in the hook", function()
     fake.reset()
     local reported = {}
-    local box = controls.check(fake.component(), 0, 0, 24, function(ticked)
+    local box = controls.check(fake.component(), 0, 0, function(ticked)
       reported[#reported + 1] = ticked
     end)
     -- The press reports ticked while value still reads unticked, then unticked while it reads ticked.

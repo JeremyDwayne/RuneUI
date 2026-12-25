@@ -10,7 +10,7 @@ local util = require("src/lib/util")
 
 local party = {}
 
--- Group size tiers, smallest first, each with the largest group it covers and its name on the Party page.
+-- Group size tiers, smallest first, each with the largest group it covers and its name on the Party frames page.
 party.TIERS = {
   { id = "duo", label = "Duo", upTo = 2 },
   { id = "party", label = "Party", upTo = 5 },
@@ -18,7 +18,7 @@ party.TIERS = {
   { id = "raid", label = "Raid" },
 }
 -- Each tier's cell width and height, the most cells in a row and in a column, and whether the player's own
--- cell shows, with GRID_DEFAULTS, party.LOOK_DEFAULTS and labels, each label's setting by id.
+-- cell shows, with GRID_DEFAULTS, LOOK_DEFAULTS and labels, each label's setting by id.
 party.TIER_DEFAULTS = {
   duo = { w = 120, h = 45, columns = 2, rows = 2, showSelf = false },
   party = { w = 120, h = 45, columns = 5, rows = 5, showSelf = false },
@@ -28,9 +28,9 @@ party.TIER_DEFAULTS = {
 -- The way each tier's grid grows, one of src/lib/grows WAYS: along rows of up to the tier's columns, or down or up
 -- columns of up to its rows. The corner it starts at stays put as the group grows.
 local GRID_DEFAULTS = { grow = "downright" }
--- How each tier's cells look until the player changes them. "hud" follows the Style page's font, edge and text
+-- How each tier's cells look until the player changes them. "hud" follows Global settings' font, edge and text
 -- colour, healthColour is a src/lib/healthcolour value once they have one, and lifepoints is one of party.LIFEPOINTS.
-party.LOOK_DEFAULTS = {
+local LOOK_DEFAULTS = {
   colour = "default",
   healthColour = false,
   border = "hud",
@@ -42,9 +42,9 @@ party.LOOK_DEFAULTS = {
 -- Where each tier's tags sit until the player changes them, as src/lib/tagplaces arrange takes them: the place's id,
 -- "row" or "column" growth, the tags in a line, how many show before the rest are counted, and their text size.
 party.TAG_DEFAULTS = { tagPlace = "in7", tagGrow = "row", tagLine = 3, tagMost = 3, tagSize = 10 }
--- A cell's labels in the order the Party page's Labels tab lists them. In a Raid cell's one line the name keeps the
+-- A cell's labels in the order the Party frames page lists them. In a Raid cell's one line the name keeps the
 -- line's height wherever it is placed.
-party.LABELS = { labeldefs.new("name", "Name", 2), labeldefs.new("number", "Health", 8) }
+party.LABELS = { labeldefs.new("name", 2), labeldefs.new("number", 8) }
 
 -- Each of tier id's labels' default setting by id, in new tables. A Raid cell's name starts at the left over its
 -- tags.
@@ -57,7 +57,7 @@ function party.defaultLabels(id)
 end
 
 for id, tier in pairs(party.TIER_DEFAULTS) do
-  for _, defaults in ipairs({ GRID_DEFAULTS, party.LOOK_DEFAULTS, party.TAG_DEFAULTS }) do
+  for _, defaults in ipairs({ GRID_DEFAULTS, LOOK_DEFAULTS, party.TAG_DEFAULTS }) do
     for field, value in pairs(defaults) do
       tier[field] = value
     end
@@ -69,11 +69,11 @@ for id, tier in pairs(party.TIER_DEFAULTS) do
   end
 end
 -- What a cell's number shows of its member's lifepoints. Where a member out of view is, or Dead, shows in its place
--- whichever is picked.
+-- whichever is picked, and alone with Status only.
 party.LIFEPOINTS = {
   { id = "amount", label = "Amount" },
   { id = "percent", label = "Percent" },
-  { id = "none", label = "None" },
+  { id = "none", label = "Status only" },
 }
 -- The most cells the grid shows, and the space between two.
 local MAX_CELLS = 30
@@ -119,9 +119,8 @@ local function leaderOf(title)
   return name and party.key(name)
 end
 
--- Takes each cell of model, a tracker's of tier, that does not fit whole with its tags in w by h beside those before
--- it out of the model, but never the first. Returns the box of those left with their tags, { x, y, w, h } in the
--- model's box.
+-- Drops from model, a tracker's of tier, each cell that does not fit in w by h, with its tags, beside the cells kept
+-- before it. The first always stays. Returns the box of those kept with their tags, { x, y, w, h } in the model's box.
 function party.fitCells(model, tier, w, h)
   local cells = {}
   local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
@@ -137,6 +136,60 @@ function party.fitCells(model, tier, w, h)
   end
   model.cells = cells
   return { x = left, y = top, w = right - left, h = bottom - top }
+end
+
+-- A member's tags as the hover lists them, or nil with none.
+local function roleText(list)
+  if list == nil then
+    return nil
+  end
+  local names = {}
+  for i, tag in ipairs(list) do
+    names[i] = tag == party.BASE_TANK and "Base tank" or tag
+  end
+  return table.concat(names, ", ")
+end
+
+-- What a cell has room for of away: "Offline" of "Offline. Last world: 205", and "W204" of "On world: 204".
+local function awayText(away)
+  local first = away:match("^[^.]+")
+  local world = first and first:match("%d+")
+  return world and "W" .. world or first
+end
+
+-- The text of a member's number in a party.LIFEPOINTS format.
+local function numberText(c, current, max, format)
+  if c.far then
+    return c.away and awayText(c.away) or "Far"
+  elseif c.state == "dead" then
+    return "Dead"
+  elseif current == nil or max == nil or format == "none" then
+    return ""
+  end
+  return format == "percent" and frames.percentText(current, max) or frames.formatAmount(current)
+end
+
+-- The cells along a line and the lines of the room tier's grid of at most most cells starts in, the way it grows and
+-- the room's width and height. A grid of one line runs on past its room.
+local function roomOf(tier, most)
+  local way = grows.BY_ID[tier.grow]
+  local per = way.column and tier.rows or tier.columns
+  local along, lines = math.min(per, most), way.stacks and math.ceil(most / per) or 1
+  local across, down = way.column and lines or along, way.column and along or lines
+  return along, lines, way, across * (tier.w + party.GAP) - party.GAP, down * (tier.h + party.GAP) - party.GAP
+end
+
+-- How far the tags of cells reach past their w by h cells: left, over, right and under.
+local function overhang(cells, w, h)
+  local left, top, right, bottom = 0, 0, 0, 0
+  for _, c in ipairs(cells) do
+    local set = c.tags
+    if set ~= nil then
+      left, top = math.max(left, -set.x), math.max(top, -set.y)
+      right, bottom = math.max(right, set.x + set.w - w), math.max(bottom, set.y + set.h - h)
+    end
+  end
+  return left, top, right, bottom
 end
 
 -- Tracks the group between server ticks, and gives the party grid's model and one for cells over the group window's
@@ -162,6 +215,11 @@ function party.tracker()
     local key = party.key(name)
     local seen = (inView[key] or 0) + (isNear and 1 or -1)
     inView[key] = seen > 0 and seen or nil
+  end
+
+  -- How many players the group had when it was last read, or nil for none.
+  function t.size()
+    return #rows > 0 and #rows or nil
   end
 
   -- Whether the roster holds a member with party.key key.
@@ -203,15 +261,15 @@ function party.tracker()
     if not inRoster(key) or #tag < 1 or #tag > party.MAX_TAG then
       return
     end
-    local list, held = {}, false
+    local list, had = {}, false
     for _, each in ipairs(tags[key] or NO_TAGS) do
       if each == tag then
-        held = true
+        had = true
       else
         list[#list + 1] = each
       end
     end
-    if not held then
+    if not had then
       list[#list + 1] = tag
     end
     tags[key] = #list > 0 and list or nil
@@ -228,9 +286,8 @@ function party.tracker()
   end
 
   -- The tags of the member with key arranged on tier's w by h cell, kept in arranged until they or the settings
-  -- change, or nil with none. The ones over the group window's rows sit inside, as tags outside would cover the next
-  -- row.
-  local function arrange(arranged, key, tier, w, h, labels)
+  -- change, or nil with none. With inside true they sit inside the cell whatever the tier's place for them.
+  local function arrange(arranged, key, tier, w, h, labels, inside)
     local list = tags[key]
     if list == nil then
       arranged[key] = nil
@@ -246,42 +303,11 @@ function party.tracker()
       for field in pairs(party.TAG_DEFAULTS) do
         last[field] = tier[field]
       end
-      local place = arranged == rowTags and tagplaces.inside(tier.tagPlace) or tier.tagPlace
+      local place = inside and tagplaces.inside(tier.tagPlace) or tier.tagPlace
       last.set = tagplaces.arrange(list, tier, place, w, h, labels)
       arranged[key] = last
     end
     return last.set
-  end
-
-  -- A member's tags as the hover lists them, or nil with none.
-  local function roleText(list)
-    if list == nil then
-      return nil
-    end
-    local names = {}
-    for i, tag in ipairs(list) do
-      names[i] = tag == party.BASE_TANK and "Base tank" or tag
-    end
-    return table.concat(names, ", ")
-  end
-
-  -- What a cell has room for of away: "Offline" of "Offline. Last world: 205", and "W204" of "On world: 204".
-  local function awayText(away)
-    local first = away:match("^[^.]+")
-    local world = first and first:match("%d+")
-    return world and "W" .. world or first
-  end
-
-  -- The text of a member's number in a party.LIFEPOINTS format.
-  local function numberText(c, current, max, format)
-    if c.far then
-      return c.away and awayText(c.away) or "Far"
-    elseif c.state == "dead" then
-      return "Dead"
-    elseif current == nil or max == nil or format == "none" then
-      return ""
-    end
-    return format == "percent" and frames.percentText(current, max) or frames.formatAmount(current)
   end
 
   -- The cell of row, a member in the group window's list, with its number in format, or none for nil, and whether it
@@ -318,36 +344,13 @@ function party.tracker()
     return c, isSelf
   end
 
-  -- The cells along a line and the lines of the room tier's grid of at most most cells starts in, the way it grows and
-  -- the room's width and height. A grid of one line runs on past its room.
-  local function roomOf(tier, most)
-    local way = grows.BY_ID[tier.grow]
-    local per = way.column and tier.rows or tier.columns
-    local along, lines = math.min(per, most), way.stacks and math.ceil(most / per) or 1
-    local across, down = way.column and lines or along, way.column and along or lines
-    return along, lines, way, across * (tier.w + party.GAP) - party.GAP, down * (tier.h + party.GAP) - party.GAP
-  end
-
-  -- How far the tags of cells reach past their w by h cells: left, over, right and under.
-  local function overhang(cells, w, h)
-    local left, top, right, bottom = 0, 0, 0, 0
-    for _, c in ipairs(cells) do
-      local set = c.tags
-      if set ~= nil then
-        left, top = math.max(left, -set.x), math.max(top, -set.y)
-        right, bottom = math.max(right, set.x + set.w - w), math.max(bottom, set.y + set.h - h)
-      end
-    end
-    return left, top, right, bottom
-  end
-
   -- The party grid. own is { name, lifepoints, max } for the player, and tiers holds settings as TIER_DEFAULTS by
   -- tier id. Returns { hidden = true } with nothing to show, else the model below. A full row or column starts the
   -- next.
   function t.model(own, tiers)
-    local id = party.tier(#rows)
-    local tier = tiers[id]
-    local raid = id == "raid"
+    local tierID = party.tier(#rows)
+    local tier = tiers[tierID]
+    local raid = tierID == "raid"
     local oneLine = raid and tier.h < TWO_LINES
     local cellLabels = oneLine and "beside" or raid and "name" or "both"
     local cells = {}
@@ -367,7 +370,7 @@ function party.tracker()
       local upTo = each.upTo or MAX_CELLS
       local _, _, _, w, h = roomOf(tiers[each.id], upTo)
       boxW, boxH = math.max(boxW, w), math.max(boxH, h)
-      most = each.id == id and upTo or most
+      most = each.id == tierID and upTo or most
     end
     local overL, overT, overR, overB = overhang(cells, tier.w, tier.h)
     local along, lines, way, roomW, roomH = roomOf(tier, most)
@@ -381,7 +384,7 @@ function party.tracker()
     end
     return {
       hidden = false,
-      tier = id,
+      tier = tierID,
       -- Whether a cell holds its tags, name and icon on a single line.
       oneLine = oneLine,
       closed = not open,
@@ -406,8 +409,8 @@ function party.tracker()
   -- src/game/adapter's groupRowBoxes, less left and top, the layer's place on the screen. The player's own row and a
   -- large group's numbers stay, and every tag sits inside its cell.
   function t.rowModel(own, tiers, boxes, left, top)
-    local id = party.tier(#rows)
-    local tier = tiers[id]
+    local tierID = party.tier(#rows)
+    local tier = tiers[tierID]
     local cells, first = {}, nil
     for index, row in ipairs(rows) do
       local box = boxes[index]
@@ -415,7 +418,8 @@ function party.tracker()
         first = first or box
         local c = cell(row, own, tier.lifepoints)
         c.row, c.x, c.y = index, box.x - left, box.y - top
-        c.tags = arrange(rowTags, c.key, tier, first.w, first.h, "both")
+        -- Tags outside a row would cover the next.
+        c.tags = arrange(rowTags, c.key, tier, first.w, first.h, "both", true)
         cells[#cells + 1] = c
       end
     end
@@ -428,7 +432,7 @@ function party.tracker()
     end
     return {
       hidden = false,
-      tier = id,
+      tier = tierID,
       overRows = true,
       oneLine = false,
       closed = false,

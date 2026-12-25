@@ -59,15 +59,15 @@ local function firstWord(name)
   return name:match("^(%S+)") or name
 end
 
--- The share of length seconds left on a bar label such as "7". Read from the label, as src/track/auras measures a
+-- The share of length seconds left on a bar label such as "7". Read from the label, as src/track/bufftimes measures a
 -- buff that shares its icon with its stacks, such as Deathspore's free cast, against the stacks' longer time.
 local function share(text, length)
   return math.min(1, (tonumber(text) or length) / length)
 end
 
 -- How far kind, an ammo in LIST that counts stacks, has built, read from the buff and debuff bars alone, so it reads
--- the same with other ammo in use: count, and while its earned buff runs that buff's src/track/auras model, or while
--- its cooldown runs without it the cooldown's.
+-- the same with other ammo in use: count, and while its earned buff runs that buff's src/track/bufftimes model, or
+-- while its cooldown runs without it the cooldown's.
 local function progress(kind, buff, debuff)
   -- The earned buff's label is a time with no count, read as the game shows it, even once it reads as a count.
   local earned = kind.earned.sprite and buff(kind.earned.sprite)
@@ -84,7 +84,7 @@ end
 
 -- { icon, name, short, bar, count, max, earned, cooldown, cooldownSeconds } for what reads names, { item, name } for
 -- ammo or { icon, name } for a spell, or nil for neither. buff(sprite) and debuff(sprite) give a bar icon's
--- src/track/auras model or nil. Ammo that counts no stacks has no bar, count or max. While the buff earned at full
+-- src/track/bufftimes model or nil. Ammo that counts no stacks has no bar, count or max. While the buff earned at full
 -- runs, earned is its { text, fill } and icon, name and short are the buff's. cooldown is the label of the time before
 -- stacks build again, out of cooldownSeconds.
 function ammo.model(reads, buff, debuff)
@@ -111,8 +111,8 @@ function ammo.model(reads, buff, debuff)
   return model
 end
 
--- The model the ammo icon's and text's previews draw: Deathspore with 7 of its 12 stacks, under its building buff's
--- icon where the client lacks the arrows' item.
+-- The models previews draw: Deathspore with 7 of its 12 stacks, under its building buff's icon where the client lacks
+-- the arrows' item, the buff it earns at 12, and its cooldown after that.
 ammo.SAMPLE = {
   icon = ids.item(id.Obj.EGWD_BIK_CRITICAL_ARROW) or id.Sprite.BUFF_ICON_WEN_ICY_CHILL,
   name = "Deathspore arrows",
@@ -121,6 +121,13 @@ ammo.SAMPLE = {
   count = 7,
   max = 12,
 }
+ammo.SAMPLE_EARNED = setmetatable({
+  name = "Free ability",
+  short = "Free",
+  count = 12,
+  earned = { text = "7", fill = 0.8 },
+}, { __index = ammo.SAMPLE })
+ammo.SAMPLE_COOLING = setmetatable({ count = 0, cooldown = "21" }, { __index = ammo.SAMPLE })
 
 -- The model the Ammo in use tile's previews draw for a combat style: a spell for magic, else ammo.SAMPLE.
 function ammo.sample(style)

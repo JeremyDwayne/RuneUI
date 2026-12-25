@@ -2,8 +2,8 @@
 -- mode snaps. Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
 local bardefs = require("src/settings/bardefs")
 local layout = require("src/lib/layout")
-local savedauras = require("src/settings/savedauras")
-local savedgroups = require("src/settings/savedgroups")
+local savedbuffrows = require("src/settings/savedbuffrows")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 local showrules = require("src/track/showrules")
 local util = require("src/lib/util")
 
@@ -12,53 +12,51 @@ local savedlayout = {}
 local whole = util.whole
 local STACKS = bardefs.GROUP
 
--- Offsets from the bottom center of the game window with full first rows: 9 major, 9 rotation, 4 utility and 10
--- Defensives tiles, 220 by 40 frames, and no stacks or familiar. The major group sits on top, the rotation row under
--- it with a frame either side, then the global cooldown on the adrenaline bar, the stack bars, the cast bar, utility,
--- the defensives and the familiar's bars stack centred below. Debuffs sit under each frame, and the upkeep buffs and
--- conjures above the player's.
+-- A place x and y from the bottom centre of the game window.
+local function spot(x, y)
+  return { x = x, y = y, anchorX = 0.5, anchorY = 1 }
+end
+
+-- The default places with full first rows: 9 major, 9 rotation, 4 utility and 10 Defensives tiles, 220 by 40 frames,
+-- and no stacks or familiar. The major bar sits on top, the rotation bar under it with a frame either side, then the
+-- global cooldown on the adrenaline bar, the stack bars, the cast bar, utility, the defensives and the familiar's bars
+-- stack centred below. Debuffs sit under each frame, and the upkeep buffs and conjures above the player's.
 savedlayout.DEFAULT_POSITIONS = {
-  major = { x = -165, y = -396, anchorX = 0.5, anchorY = 1 },
-  rotation = { x = -188, y = -357, anchorX = 0.5, anchorY = 1 },
-  player = { x = -408, y = -357, anchorX = 0.5, anchorY = 1 },
-  target = { x = 188, y = -357, anchorX = 0.5, anchorY = 1 },
-  globalbar = { x = -188, y = -315, anchorX = 0.5, anchorY = 1 },
-  resource = { x = -188, y = -311, anchorX = 0.5, anchorY = 1 },
-  stacks = { x = -188, y = -297, anchorX = 0.5, anchorY = 1 },
-  souls = { x = -188, y = -297, anchorX = 0.5, anchorY = 1 },
-  necrosis = { x = -188, y = -297, anchorX = 0.5, anchorY = 1 },
-  sparks = { x = -188, y = -297, anchorX = 0.5, anchorY = 1 },
-  reave = { x = -188, y = -297, anchorX = 0.5, anchorY = 1 },
-  bloodlust = { x = -188, y = -297, anchorX = 0.5, anchorY = 1 },
-  ice = { x = -188, y = -297, anchorX = 0.5, anchorY = 1 },
-  bow = { x = -188, y = -297, anchorX = 0.5, anchorY = 1 },
-  corruption = { x = -188, y = -297, anchorX = 0.5, anchorY = 1 },
-  ammoStacks = { x = -188, y = -297, anchorX = 0.5, anchorY = 1 },
-  wenStacks = { x = -188, y = -297, anchorX = 0.5, anchorY = 1 },
-  castbar = { x = -188, y = -295, anchorX = 0.5, anchorY = 1 },
-  utility = { x = -63, y = -259, anchorX = 0.5, anchorY = 1 },
-  custom1 = { x = -159, y = -229, anchorX = 0.5, anchorY = 1 },
-  familiarLife = { x = -159, y = -199, anchorX = 0.5, anchorY = 1 },
-  familiarPoints = { x = -159, y = -199, anchorX = 0.5, anchorY = 1 },
-  custom2 = { x = -408, y = -435, anchorX = 0.5, anchorY = 1 },
-  custom3 = { x = -151, y = -193, anchorX = 0.5, anchorY = 1 },
-  custom4 = { x = -151, y = -151, anchorX = 0.5, anchorY = 1 },
-  targetDebuffs = { x = 87, y = -318, anchorX = 0.5, anchorY = 1 },
-  playerDebuffs = { x = -411, y = -318, anchorX = 0.5, anchorY = 1 },
-  upkeepBuffs = { x = -411, y = -394, anchorX = 0.5, anchorY = 1 },
-  combatBuffs = { x = -172, y = -441, anchorX = 0.5, anchorY = 1 },
+  major = spot(-165, -396),
+  rotation = spot(-188, -357),
+  player = spot(-408, -357),
+  target = spot(188, -357),
+  globalbar = spot(-188, -315),
+  resource = spot(-188, -311),
+  stacks = spot(-188, -297),
+  castbar = spot(-188, -295),
+  utility = spot(-63, -259),
+  custom1 = spot(-159, -229),
+  familiarLife = spot(-159, -199),
+  familiarPoints = spot(-159, -199),
+  custom2 = spot(-408, -435),
+  custom3 = spot(-151, -193),
+  custom4 = spot(-151, -151),
+  targetDebuffs = spot(87, -318),
+  playerDebuffs = spot(-411, -318),
+  upkeepBuffs = spot(-411, -394),
+  combatBuffs = spot(-172, -441),
   -- The party grid, free: a quarter of the window in from its left edge, and centred down it or a little higher.
-  party = { x = -428, y = -624, anchorX = 0.5, anchorY = 1 },
-  meter = { x = 414, y = -362, anchorX = 0.5, anchorY = 1 },
+  party = spot(-428, -624),
+  meter = spot(414, -362),
   -- Off until turned on, side by side above the target frame.
-  ammoIcon = { x = 188, y = -406, anchorX = 0.5, anchorY = 1 },
-  ammoText = { x = 239, y = -380, anchorX = 0.5, anchorY = 1 },
+  ammoIcon = spot(188, -406),
+  ammoText = spot(239, -380),
   -- The group sidebar, on the left edge of a 1710 by 1041 window and SIDEBAR_TOP of the way down it.
-  sidebar = { x = -855, y = -728, anchorX = 0.5, anchorY = 1 },
+  sidebar = spot(-855, -728),
 }
--- src/lib/layout anchors matching DEFAULT_POSITIONS with full rows: everything hangs off the major group, so dragging
+-- Each stack bar taken out of the group starts where it is.
+for _, name in ipairs(bardefs.STACKS) do
+  savedlayout.DEFAULT_POSITIONS[name] = savedlayout.DEFAULT_POSITIONS.stacks
+end
+-- src/lib/layout anchors matching DEFAULT_POSITIONS with full rows: everything hangs off the major bar, so dragging
 -- it moves them all. The resource bars hang from one another, with the stack bars together as
--- src/elements/stackgroup's "stacks", so stacks push the cast bar, utility and the custom groups down as they show.
+-- src/elements/stackgroup's "stacks", so stacks push the cast bar, utility and the added bars down as they show.
 -- The familiar's bars hang under Defensives, where they move nothing in the fight as a familiar comes and goes.
 -- Adrenaline's gap leaves room for the global cooldown on top of it.
 savedlayout.DEFAULT_ANCHORS = {
@@ -80,15 +78,15 @@ savedlayout.DEFAULT_ANCHORS = {
   playerDebuffs = { target = "player", side = "bottom", align = "left", gap = 2, offset = 0 },
   upkeepBuffs = { target = "player", side = "top", align = "left", gap = 4, offset = 0 },
   combatBuffs = { target = "major", side = "top", align = "center", gap = 10, offset = 0 },
-  -- The first custom buff group, a template's Defensives, sits over the combat buffs.
+  -- The first added buff row, a template's Defensives, sits over the combat buffs.
   buffs1 = { target = "combatBuffs", side = "top", align = "center", gap = 2, offset = 0 },
 }
--- A cooldown bar or custom buff group added starts free in the middle of the window, x from its centre and y from
--- its middle, each a step from the last so none covers another. A group starts under where a bar would.
-local ADDED = { x = -150, y = -20, step = 24, steps = 6, groupX = -160, groupY = 16 }
+-- A cooldown bar or buff row added starts free in the middle of the window, x from its centre and y from its middle,
+-- each a step from the last so none covers another. A row starts under where a bar would.
+local ADDED = { x = -150, y = -20, step = 24, steps = 6, rowX = -160, rowY = 16 }
 -- The window height DEFAULT_POSITIONS are written for, which places added elements when the window's is unknown.
 local WINDOW_H = 1041
--- The default major group's top sits this fraction of the window height above its bottom, below the
+-- The default major bar's top sits this fraction of the window height above its bottom, below the
 -- player's character, which the camera keeps near the middle of the window at any size.
 local MAJOR_HEIGHT = 0.315
 -- The default sidebar's top sits this fraction of the window height below its top.
@@ -98,27 +96,29 @@ local PARTY_HALF = 104
 -- How far its top sits above the Conjures bar's at least: a column of seven party cells and a gap.
 local PARTY_COLUMN = 296
 local POSITION_FIELDS = { "x", "y", "anchorX", "anchorY" }
+-- A src/lib/layout rect with no size.
+local POINT = { x = 0, y = 0, w = 0, h = 0 }
 
--- An added bar's or custom buff group's starting position in a window windowHeight high, or nil when name is not one.
+-- An added bar's or buff row's starting position in a window windowHeight high, or nil when name is not one.
 local function addedPosition(name, windowHeight)
-  local number = savedgroups.customNumber(name)
+  local number = savedcooldownbars.customNumber(name)
   local x, y = ADDED.x, ADDED.y
   if number == nil then
-    number = savedauras.groupNumber(name)
-    x, y = ADDED.groupX, ADDED.groupY
+    number = savedbuffrows.rowNumber(name)
+    x, y = ADDED.rowX, ADDED.rowY
   end
   if number == nil then
     return nil
   end
   local step = number % ADDED.steps * ADDED.step
-  return { x = x + step, y = y + step - windowHeight // 2, anchorX = 0.5, anchorY = 1 }
+  return spot(x + step, y + step - windowHeight // 2)
 end
 
--- Whether name is an element's: one with a default place, or any added cooldown bar or custom buff group.
+-- Whether name is an element's: one with a default place, or any added cooldown bar or buff row.
 local function isElement(name)
   return savedlayout.DEFAULT_POSITIONS[name] ~= nil
-    or savedgroups.customNumber(name) ~= nil
-    or savedauras.groupNumber(name) ~= nil
+    or savedcooldownbars.customNumber(name) ~= nil
+    or savedbuffrows.rowNumber(name) ~= nil
 end
 
 -- A saved position with every field a number, as integers, or nil.
@@ -250,7 +250,7 @@ local function readPositions(saved)
   return positions
 end
 
--- DEFAULT_POSITIONS raised or lowered together so the major group sits MAJOR_HEIGHT of windowHeight above the
+-- DEFAULT_POSITIONS raised or lowered together so the major bar sits MAJOR_HEIGHT of windowHeight above the
 -- bottom, with the sidebar on the left edge of a window windowWidth wide and the party grid a quarter of it in,
 -- centred down it or higher to clear the Conjures bar. With no window size they are DEFAULT_POSITIONS as written.
 function savedlayout.start(windowHeight, windowWidth)
@@ -260,7 +260,7 @@ function savedlayout.start(windowHeight, windowWidth)
   local shift = -math.floor(windowHeight * MAJOR_HEIGHT + 0.5) - savedlayout.DEFAULT_POSITIONS.major.y
   local out = {}
   for name, pos in pairs(savedlayout.DEFAULT_POSITIONS) do
-    out[name] = { x = pos.x, y = pos.y + shift, anchorX = pos.anchorX, anchorY = pos.anchorY }
+    out[name] = spot(pos.x, pos.y + shift)
   end
   if windowWidth ~= nil then
     out.sidebar.x = -(windowWidth // 2)
@@ -287,11 +287,21 @@ function savedlayout.load(store, windowHeight, windowWidth)
 
   local s = {}
 
+  -- Saves every element's place and anchor.
+  function s.saveLayout()
+    store.set("layout", positions)
+    store.set("anchors", anchors)
+  end
+
+  -- The stack bars group's place now.
+  local function placeNow()
+    return { anchor = copyAnchor(anchors[STACKS]), position = copyPosition(positions[STACKS]), home = places.home }
+  end
+
   -- Saves the stack bars group's places, the style in hand's as the group now has it.
   local function savePlace()
     if places.perStyle and placedFor ~= nil then
-      places.styles[placedFor] =
-        { anchor = copyAnchor(anchors[STACKS]), position = copyPosition(positions[STACKS]), home = places.home }
+      places.styles[placedFor] = placeNow()
     end
     store.set("stackPlaces", places)
   end
@@ -314,12 +324,9 @@ function savedlayout.load(store, windowHeight, windowWidth)
   end
 
   -- Every element's position, saved or default, by name. An added bar's reads as its starting one until placed. The
-  -- major group's default centres a row majorWidth wide, or its default row without one.
+  -- major bar's default centres a row majorWidth wide, or its default row without one.
   function s.positions(majorWidth)
-    local out = {}
-    for name, default in pairs(defaults) do
-      out[name] = default
-    end
+    local out = util.copy(defaults)
     if majorWidth ~= nil then
       out.major = copyPosition(defaults.major)
       out.major.x = -(majorWidth // 2)
@@ -342,7 +349,22 @@ function savedlayout.load(store, windowHeight, windowWidth)
     end
   end
 
-  -- Places a bar or buff group just added at its starting position, free of the default anchor its name may have.
+  -- Moves name, any but the stack bars group, by dx, dy: its position, or while it is anchored its gap and offset. A
+  -- drag shows each step with this, and saves the last with s.saveLayout.
+  function s.moveElement(name, dx, dy)
+    local anchor = anchors[name]
+    if anchor == nil then
+      local from = s.positions()[name]
+      positions[name] = { x = from.x + dx, y = from.y + dy, anchorX = from.anchorX, anchorY = from.anchorY }
+      return
+    end
+    -- The two change alike whatever the sizes, so a point is moved from a point.
+    local x, y = layout.place(anchor, POINT, 0, 0)
+    local to = layout.capture({ x = x + dx, y = y + dy, w = 0, h = 0 }, POINT, anchor.side, anchor.align)
+    anchor.gap, anchor.offset = to.gap, to.offset
+  end
+
+  -- Places a bar or buff row just added at its starting position, free of the default anchor its name may have.
   function s.placeAdded(name)
     anchors[name] = nil
     s.setPosition(name, addedPosition(name, middle))
@@ -354,8 +376,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
     positions = {}
     anchors = copyAnchors(savedlayout.DEFAULT_ANCHORS)
     places = { perStyle = false, styles = {}, home = copyAnchor(anchors[STACKS]) }
-    store.set("layout", positions)
-    store.set("anchors", anchors)
+    s.saveLayout()
     savePlace()
   end
 
@@ -365,10 +386,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
     if not upkeepAlone or not isDefault("upkeepBuffs", anchors.upkeepBuffs) then
       return anchors
     end
-    local out = {}
-    for name, anchor in pairs(anchors) do
-      out[name] = anchor
-    end
+    local out = util.copy(anchors)
     out.upkeepBuffs = upkeepUnder(anchors)
     return cyclic(out, "upkeepBuffs") and anchors or out
   end
@@ -383,11 +401,11 @@ function savedlayout.load(store, windowHeight, windowWidth)
     end
     store.set("anchors", anchors)
     if name == STACKS then
-      local home = places.home
-      local same = anchor == nil or home ~= nil and home.target == anchor.target and home.side == anchor.side
-      if not (same and (anchor == nil or home.align == anchor.align)) then
-        places.home = copyAnchor(anchor)
-      end
+      -- Taking the group off its anchor, or changing only its gap, keeps the home it had.
+      local home = places.home or {}
+      local kept = anchor == nil
+        or home.target == anchor.target and home.side == anchor.side and home.align == anchor.align
+      places.home = kept and places.home or copyAnchor(anchor)
       savePlace()
     end
   end
@@ -421,12 +439,10 @@ function savedlayout.load(store, windowHeight, windowWidth)
     places.perStyle, places.styles = on, {}
     if on then
       for _, style in ipairs(showrules.STYLES) do
-        places.styles[style] =
-          { anchor = copyAnchor(anchors[STACKS]), position = copyPosition(positions[STACKS]), home = places.home }
+        places.styles[style] = placeNow()
       end
     end
-    store.set("layout", positions)
-    store.set("anchors", anchors)
+    s.saveLayout()
     savePlace()
   end
 
@@ -466,8 +482,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
       end
     end
     anchors[name], positions[name] = nil, nil
-    store.set("layout", positions)
-    store.set("anchors", anchors)
+    s.saveLayout()
     leaveTarget(name)
   end
 
@@ -475,8 +490,8 @@ function savedlayout.load(store, windowHeight, windowWidth)
   function s.removeElement(name)
     local anchor = anchors[name]
     local position = s.positions()[name]
-    for child, held in pairs(anchors) do
-      if held.target == name then
+    for child, childAnchor in pairs(anchors) do
+      if childAnchor.target == name then
         if anchor == nil then
           positions[child] = copyPosition(position)
           anchors[child] = nil
@@ -487,8 +502,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
     end
     anchors[name] = nil
     positions[name] = nil
-    store.set("layout", positions)
-    store.set("anchors", anchors)
+    s.saveLayout()
     leaveTarget(name)
   end
 
@@ -496,8 +510,8 @@ function savedlayout.load(store, windowHeight, windowWidth)
   function s.returnElement(name)
     local anchor = anchors[name]
     for child, default in pairs(savedlayout.DEFAULT_ANCHORS) do
-      local held = anchors[child]
-      if default.target == name and held and anchor and held.target == anchor.target and held.side == anchor.side then
+      local now = anchors[child]
+      if default.target == name and now and anchor and now.target == anchor.target and now.side == anchor.side then
         anchors[child] = copyAnchor(default)
       end
     end

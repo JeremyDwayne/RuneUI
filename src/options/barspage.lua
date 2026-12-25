@@ -1,142 +1,197 @@
--- The options window's Resource bars page: the src/options/barlist beside a src/options/barpreview of the chosen bar,
--- and under that its two tabs, src/options/barsettings and any labels it has, and the buttons that move and reset it.
-local barlist = require("src/options/barlist")
-local barpreview = require("src/options/barpreview")
-local barsettings = require("src/options/barsettings")
+-- The Resource bars page: adrenaline, the stack bars, the cast bar, the global cooldown and the familiar's two bars,
+-- each a src/settings/bardefs bar.
 local bardefs = require("src/settings/bardefs")
-local colourpicker = require("src/options/colourpicker")
-local controls = require("src/ui/controls")
-local draw = require("src/ui/draw")
-local labeltable = require("src/options/labeltable")
+local barspreview = require("src/options/barspreview")
+local rows = require("src/options/rows")
+local savedappearance = require("src/settings/savedappearance")
+local showrules = require("src/track/showrules")
 local style = require("src/settings/style")
-local tabs = require("src/ui/tabs")
+local textrows = require("src/options/textrows")
+local tilelook = require("src/options/tilelook")
 
 local barspage = {}
 
-local LIST_W = 190
-local DETAIL_X = LIST_W + 14
-local PREVIEW_Y = 10
-local PREVIEW_H = 140
-local TABS_Y = PREVIEW_Y + PREVIEW_H + 8
-local TAB_W = 140
-local TABS = { { id = "settings", label = "Settings" }, { id = "labels", label = "Labels" } }
-local BUTTON_H = 28
-local MOVE_W, RESET_W, BUTTON_GAP = 150, 120, 10
-local HEAD_Y = TABS_Y + 36
-local ROW_H = 34
+-- What a bar's width can come from, by its match setting. Adrenaline's own list leaves out Adrenaline.
+local MATCHES = {
+  { id = false, label = "Off" },
+  { id = true, label = "Adrenaline" },
+  { id = "parent", label = "Anchor" },
+}
 
--- The table of the labels the chosen kind of bar has, on layer in box, { x, y, w }. Returns its redraw.
-local function labelsTab(layer, box, bar)
-  local saved, state = bar.saved, bar.state
-  local labels = bardefs.LABELS[bardefs.BY_NAME[state.bar].kind]
-  return labeltable.create(layer, box.x, box.y, box.w, labels, {
-    popup = bar.popup,
-    saved = saved,
-    changed = bar.changed,
-    get = function(labelID)
-      return bar.get().labels[labelID]
-    end,
-    set = function(...)
-      return saved.setBarLabel(state.bar, ...)
-    end,
-    points = function(_, step)
-      return style.ROLES[bardefs.BY_NAME[state.bar].role] + step
-    end,
-    family = function()
-      return bar.get().font
-    end,
-    reset = function()
-      saved.resetBarLabels(state.bar)
-    end,
-  }).show
+-- style.BAR_COLOURS with the first of them, Default, called label.
+local function coloursFrom(label)
+  return { { id = "default", label = label }, table.unpack(style.BAR_COLOURS, 2) }
 end
+local FULL_COLOURS, VALUE_COLOURS = coloursFrom("Inherit (Global)"), coloursFrom("White")
 
--- A src/options/pageset page. state keeps the bar and tab chosen, and hand, the combat style in hand as the page last
--- opened, whose bars the list puts first and unfolds.
-function barspage.create(page, width, height, deps, state)
-  local saved = deps.saved
-  state.bar = state.bar or "resource"
-  -- The bar chosen, for the parts of the page: deps, its saved record, and what a part runs after a change.
-  local bar = setmetatable({ state = state }, { __index = deps })
-  function bar.get()
-    return saved.bars()[state.bar]
+-- The part for the bar called name.
+local function bar(ctx, name)
+  local saved, hudRows, def = ctx.saved, ctx.hudRows, bardefs.BY_NAME[name]
+  local stacks, fill, cast = def.kind == "stacks", def.kind == "fill", def.kind == "cast"
+
+  local function record()
+    return saved.resourceBars()[name]
   end
-  local list, showPreview, showTab
-  function bar.redraw()
-    list.show()
-    showPreview()
-    showTab()
-    bar.popup.redraw()
+  local function get(field)
+    return record()[field]
   end
-  -- Redraws the HUD, which works out each bar's width, then the page.
-  function bar.changed()
-    deps.refresh()
-    bar.redraw()
+  local set = ctx.saves("setResourceBar", name)
+  local own = rows.over(get, set)
+  local marks = rows.over(function(mark)
+    return saved.markers()[mark]
+  end, ctx.saves("setMarker"))
+
+  -- A colour row, whose Default draws in default, an rgb.
+  local function colour(label, field, choices, default)
+    return own.colour(label, field, choices, function(value)
+      return style.colourRgb(value, default, style.STYLE_COLOURS[ctx.style()] or default)
+    end)
   end
 
-  local detailW = width - DETAIL_X - 14
-  list = barlist.create(page, LIST_W, height, bar)
-  showPreview = barpreview.create(page, DETAIL_X, PREVIEW_Y, detailW, PREVIEW_H, bar, list.listed)
+  -- The colour a bar takes below, or at or above, some percent or number of stacks.
+  local function byValue()
+    return own.pick("Colour by value", "changeWhen", bardefs.CHANGES, {
+      gear = function()
+        return {
+          own.number("Value", "changeAt", { min = 0, max = def.max or 100 }),
+          colour("Colour", "changeColour", VALUE_COLOURS, bardefs.CHANGED),
+        }
+      end,
+    })
+  end
 
-  local showLayer = tabs.stack(page, width, height)
-  local tabBox = { x = DETAIL_X, y = TABS_Y, w = TAB_W }
-  local showButtons, tabButtons = tabs.buttons(page, tabBox, TABS, state, function()
-    bar.popup.close()
-    bar.redraw()
-  end)
-  local resetX = DETAIL_X + detailW - RESET_W
-  local moveX = resetX - BUTTON_GAP - MOVE_W
-  controls.button(page, "Move in edit mode", moveX, TABS_Y, MOVE_W, BUTTON_H, "dark", bar.edit)
-  controls.askButton(page, "Reset this bar", "Click to reset", resetX, TABS_Y, RESET_W, BUTTON_H, function()
-    bar.popup.close()
-    saved.resetBar(state.bar)
-    if state.bar == "resource" then
-      saved.resetMarkers()
+  local function texts()
+    if bardefs.LABELS[def.kind][1] == nil then
+      return {}
     end
-    bar.changed()
-  end)
-  local box = { x = DETAIL_X, y = HEAD_Y, w = detailW, rowH = ROW_H }
-  local function buildSettings(layer)
-    return barsettings.create(layer, box, bar)
-  end
-  local function buildLabels(layer)
-    return labelsTab(layer, box, bar)
-  end
-  -- Draws the tab in front. Bars of a kind share their layers, but for adrenaline, which has its markers, and each
-  -- ammo's stacks, which have the colours of their timers.
-  function showTab()
-    local def = bardefs.BY_NAME[state.bar]
-    local hasLabels = #bardefs.LABELS[def.kind] > 0
-    if not hasLabels then
-      state.tab = "settings"
+    local text = textrows.over({
+      appearance = saved.appearance(),
+      font = record().font,
+      get = function(id)
+        return record().labels[id]
+      end,
+      set = ctx.saves("setResourceBarLabel", name),
+      points = function(_, step)
+        return style.ROLES[def.role] + step
+      end,
+    })
+    if not cast then
+      return { text.tick(stacks and "Stacks text" or "Percent text", "value") }
     end
-    local labels = tabButtons[2]
-    draw.hideAll({ labels.bg, labels.label, labels.canvas }, not hasLabels)
-    showButtons()
-    if state.tab == "labels" then
-      showLayer("labels " .. def.kind, buildLabels)
-    else
-      showLayer((def.name == "resource" or def.ammo) and def.name or def.kind, buildSettings)
-    end
+    return {
+      own.pick("Font", "font", style.OWN_FONTS),
+      text.tick("Name text", "name"),
+      text.tick("Duration text", "time"),
+    }
   end
 
-  -- Over the rest of the page.
-  bar.popup = colourpicker.create(page, width, height, saved, bar.redraw)
-  local popup = bar.popup
+  local function inGroup()
+    return {
+      kind = "tick",
+      label = "Group with stack bars",
+      get = function()
+        return not saved.stackAlone(name)
+      end,
+      set = function(grouped)
+        ctx.saves("setStackAlone", name)(not grouped)
+      end,
+    }
+  end
+
+  local function sections()
+    local appearance, adrenaline = saved.appearance(), name == "resource"
+    return {
+      layout = {
+        stacks and own.pick("Display mode", "shape", bardefs.SHAPES),
+        own.pick("Match width", "match", adrenaline and { MATCHES[1], MATCHES[3] } or MATCHES),
+        rows.width(bardefs.WIDTH, get, set, function()
+          return ctx.widthOf(name)
+        end),
+        own.number("Height", "height", bardefs.HEIGHTS[def.kind]),
+        stacks and inGroup(),
+      },
+      style = {
+        colour("Fill colour", "colour", style.BAR_COLOURS, def.rgb),
+        stacks and colour("Full colour", "goldColour", FULL_COLOURS, style.highlightRgb(appearance, "nextColour")),
+        def.ammo and colour("Duration colour", "timerColour", style.BAR_COLOURS, bardefs.GOLD),
+        def.cooldown and colour("Cooldown colour", "cooldownColour", style.BAR_COLOURS, bardefs.COOLDOWN),
+        (stacks or fill) and byValue(),
+        adrenaline and {
+          marks.number("Threshold marker", "threshold", savedappearance.MARKER),
+          marks.number("Ultimate marker", "ultimate", savedappearance.MARKER),
+        },
+        (fill or cast) and own.pick("Bar texture", "texture", style.OWN_TEXTURES),
+        tilelook.box(own, "border", appearance.hudBorder, { side = record().height }),
+      },
+      text = texts(),
+      visibility = {
+        rows.rule(function()
+          return record().rule
+        end, function(rule)
+          set("rule", rule)
+        end),
+        cast and hudRows.tick("Hide game cast bar", "hideCastBar"),
+        stacks and own.tick("Hide when empty", "hideEmpty"),
+        record().keep ~= nil and own.tick("Keep after weapon swap", "keep"),
+      },
+    }
+  end
 
   return {
-    open = function()
-      local combat = deps.tracker.style()
-      if combat ~= state.hand then
-        state.hand, state.unfolded = combat, combat
-      end
-      bar.redraw()
+    id = name,
+    label = def.label,
+    heading = showrules.STYLE_LABELS[def.style],
+    group = stacks and "stack bars" or name:match("^familiar") and "familiar bars",
+    element = name,
+    enable = own.tick("Enable bar", "on"),
+    fades = true,
+    waits = function(state)
+      local absent = not record().keep and ctx.barAway(name) and def.absent
+      return absent or showrules.reason(record().rule, state)
     end,
-    restyle = bar.redraw,
-    closePopups = popup.close,
-    popupOpen = popup.isOpen,
-    follow = popup.follow,
-    destroy = popup.destroy,
+    preview = barspreview.create,
+    sections = sections,
+  }
+end
+
+-- The stack bars by combat style, but for one whose item has never been worn.
+local function stackBars(ctx)
+  local parts, seen = {}, ctx.saved.seenBars()
+  for _, combat in ipairs(showrules.STYLES) do
+    for _, def in ipairs(bardefs.BARS) do
+      if def.style == combat and (not def.untilWorn or seen[def.name]) then
+        parts[#parts + 1] = bar(ctx, def.name)
+      end
+    end
+  end
+  return parts
+end
+
+function barspage.create(ctx)
+  local function tab(id, label, ...)
+    local parts = {}
+    for i, name in ipairs({ ... }) do
+      parts[i] = bar(ctx, name)
+    end
+    return { id = id, label = label, parts = parts }
+  end
+  return {
+    id = "bars",
+    label = "Resource bars",
+    switch = ctx.switch("Resource bars", "resourceBars"),
+    tabs = {
+      tab("resource", "Adrenaline", "resource"),
+      {
+        id = "stacks",
+        label = "Stack bars",
+        parts = function()
+          return stackBars(ctx)
+        end,
+      },
+      tab("castbar", "Cast bar", "castbar"),
+      tab("globalbar", "Global cooldown", "globalbar"),
+      tab("familiar", "Familiar", "familiarLife", "familiarPoints"),
+    },
   }
 end
 

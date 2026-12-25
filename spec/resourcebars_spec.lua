@@ -17,15 +17,16 @@ local FAMILIAR = { life = 50, lifeMax = 100, points = 30 }
 local function hud(store)
   local h = { saved = settings.load(store or fakeStore()), elements = view.resourceBars(fake.component()) }
   h.elements.stacks = view.stackGroup(fake.component(), h.saved.groupedStacks)
-  h.bars = resourcebars.create({ elements = h.elements, saved = h.saved })
+  h.on = { resourceBars = true }
+  h.bars = resourcebars.create({ elements = h.elements, saved = h.saved, on = h.on })
   local look, version
   function h.update(state, reads)
     reads = reads or {}
     reads.adrenaline = reads.adrenaline or 500
     reads.spenders = reads.spenders or {}
-    if version ~= h.saved.barsVersion() then
-      version = h.saved.barsVersion()
-      look = style.look(h.saved.appearance(), state.style, h.saved.bars())
+    if version ~= h.saved.resourceBarsVersion() then
+      version = h.saved.resourceBarsVersion()
+      look = style.look(h.saved.appearance(), state.style, h.saved.resourceBars())
     end
     view.setLook(h.elements, look)
     return h.bars.update(frames.resources(reads, h.saved.markers()), state)
@@ -64,19 +65,19 @@ describe("resourcebars", function()
       assert.is_nil(names:find("souls", 1, true) or names:find("necrosis", 1, true))
       h.update({ style = "necromancy" })
     end
-    h.saved.setBar("bloodlust", "rule", { styles = { melee = true, necromancy = true } })
+    h.saved.setResourceBar("bloodlust", "rule", { styles = { melee = true, necromancy = true } })
     h.update({ style = "necromancy" })
     assert.are.same({ "globalbar", "resource", "souls", "necrosis", "bloodlust", "castbar" }, (shown(h)))
   end)
 
-  it("hides every bar but the cast bar with no room while the Resource bars module is off", function()
+  it("hides every bar with no room while the Resource bars module is off", function()
     local h = hud()
     h.update({ style = "necromancy" })
-    h.saved.setAppearance("resourceBars", false)
+    h.on.resourceBars = false
     assert.is_true(h.update({ style = "necromancy" }))
-    assert.are.same({ "castbar" }, (shown(h)))
-    assert.are.same({ false, true }, { h.elements.resource.inUse, h.elements.castbar.inUse })
-    h.saved.setAppearance("resourceBars", true)
+    assert.are.same({}, (shown(h)))
+    assert.are.same({ false, false }, { h.elements.resource.inUse, h.elements.castbar.inUse })
+    h.on.resourceBars = true
     h.update({ style = "necromancy" })
     assert.are.same({ "globalbar", "resource", "souls", "necrosis", "castbar" }, (shown(h)))
   end)
@@ -167,20 +168,20 @@ describe("resourcebars", function()
       return h.elements.corruption.bounds.h
     end
     assert.are.same({ 10, 0, 0 }, { height("magic", 40), height("magic", 0), height("melee", 40) })
-    h.saved.setBar("corruption", "keep", false)
+    h.saved.setResourceBar("corruption", "keep", false)
     assert.are.equal(0, height("magic", 40))
   end)
 
   it("keeps an ammo bar while other ammo is in use the same way, and shows its own at 0", function()
     local h = hud()
-    h.saved.setBar("ammoStacks", "on", true)
+    h.saved.setResourceBar("ammoStacks", "on", true)
     local function height(count, kept)
       local row = { key = "ammoStacks", count = count, max = 12, gold = 0, name = "Spore", kept = kept }
       h.update({ style = "ranged" }, { ammo = { ammoStacks = row } })
       return h.elements.ammoStacks.bounds.h
     end
     assert.are.same({ 14, 14, 0 }, { height(0), height(3, true), height(0, true) })
-    h.saved.setBar("ammoStacks", "keep", false)
+    h.saved.setResourceBar("ammoStacks", "keep", false)
     assert.are.equal(0, height(3, true))
   end)
 
@@ -201,7 +202,7 @@ describe("resourcebars", function()
 
   it("shows a bar for another weapon, and a bar out of the group whose weapon is off, while configuring", function()
     local h = hud()
-    h.saved.setBar("resource", "rule", { styles = { magic = true } })
+    h.saved.setResourceBar("resource", "rule", { styles = { magic = true } })
     h.saved.seeBar("sparks")
     h.saved.setStackAlone("sparks", true)
     h.update({ style = "necromancy" })
@@ -212,18 +213,18 @@ describe("resourcebars", function()
 
   it("takes a bar that is off out, keeping its settings for when it is on again", function()
     local h = hud()
-    h.saved.setBar("resource", "height", 30)
-    h.saved.setBar("resource", "on", false)
+    h.saved.setResourceBar("resource", "height", 30)
+    h.saved.setResourceBar("resource", "on", false)
     h.update({ configuring = true })
     assert.are.same({ 0, false }, { h.elements.resource.bounds.h, h.elements.resource.inUse })
-    h.saved.setBar("resource", "on", true)
+    h.saved.setResourceBar("resource", "on", true)
     h.update({})
     assert.are.same({ 30, true }, { h.elements.resource.bounds.h, h.elements.resource.inUse })
   end)
 
   it("hides a bar out of combat in place, and shows it while configuring", function()
     local h = hud()
-    h.saved.setBar("resource", "rule", { show = "combat" })
+    h.saved.setResourceBar("resource", "rule", { show = "combat" })
     assert.is_true(h.bars.usesCombat())
     h.update({ style = "ranged", inCombat = false })
     local roomy, drawn = shown(h)
@@ -237,7 +238,7 @@ describe("resourcebars", function()
   it("keeps a channel hidden while the cast bar's rule rules it out", function()
     local h = hud()
     local cast = h.elements.castbar
-    h.saved.setBar("castbar", "rule", { show = "target" })
+    h.saved.setResourceBar("castbar", "rule", { show = "target" })
     h.update({ hasTarget = false })
     cast.update({ start = 1, name = "Snipe", duration = 3, ticksLeft = 5 })
     assert.is_true(cast.layer.hidden)
@@ -249,7 +250,7 @@ describe("resourcebars", function()
     local h = hud()
     h.update({ style = "necromancy" })
     assert.are.equal(10, h.elements.necrosis.bounds.h)
-    h.saved.setBar("necrosis", "hideEmpty", true)
+    h.saved.setResourceBar("necrosis", "hideEmpty", true)
     h.update({ style = "necromancy" })
     assert.are.equal(0, h.elements.necrosis.bounds.h)
     h.update({ style = "necromancy" }, { spenders = { [NECROSIS] = 2 } })

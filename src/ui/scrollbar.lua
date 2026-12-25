@@ -44,8 +44,8 @@ local function sprite(parent, name, x, y, w, h, tiling)
   return c
 end
 
--- to snapped to a whole step, the next one from from in the way it moved, so an arrow step smaller than a list's
--- row still moves it a row.
+-- Rounds the scroll position to to a whole step, away from from, the one before it, so that an arrow's step, smaller
+-- than a list's row, still moves it a row.
 function scrollbar.snap(to, from, step)
   if to > from then
     return -(-to // step) * step
@@ -54,11 +54,14 @@ function scrollbar.snap(to, from, step)
 end
 
 -- A scrollbar h tall at x, y on parent, for a view h tall. onScroll(y) asks the owner to scroll to y, which it does
--- by calling set. Returns { set(scroll, contentH), which shows scroll within content contentH tall and returns it
--- kept in it, wheel(c), scrolling by the wheel over c, grip(layer, gx, gy), which builds the thumb's grab areas on
--- layer, where the scrollbar sits at gx, gy, after everything they must sit above, follow(), run every frame,
--- cancel(), and destroy(), which frees what grip built on the screen layer, as destroying the owner's window does not
--- }.
+-- by calling set. Returns:
+--
+-- set(scroll, contentH)    shows scroll within content contentH tall, and returns it kept in that
+-- wheel(c)                 scrolls by the wheel over c
+-- grip(layer, x, y)        builds the thumb's grab areas on layer, where the scrollbar sits at x, y. Run it after
+--                          building everything they must sit above
+-- cancel()                 lets go of a held thumb
+-- destroy()                frees what grip built on the screen layer, as destroying the owner's window does not
 function scrollbar.create(parent, x, y, h, onScroll)
   local trackY = y + ARROW
   local trackH = h - 2 * ARROW
@@ -72,11 +75,10 @@ function scrollbar.create(parent, x, y, h, onScroll)
   }
   local scroll = 0
   local contentH = 0
-  -- The thumb's grab area and where the scrollbar sits on its layer.
-  local grip, gx, gy
-  -- The src/ui/grab holds of a press on the grab area, and of one over it on the screen layer, which goes on with the
-  -- cursor outside the window, and the scroll as a press began.
-  local near, far, from
+  -- The src/ui/grab hold of the thumb, with the thumb as its handle, the box of that and where its track starts.
+  local hold, grip, box, trackTop
+  -- The scroll as a press began.
+  local from
 
   local function maxScroll()
     return math.max(0, contentH - h)
@@ -92,10 +94,9 @@ function scrollbar.create(parent, x, y, h, onScroll)
   -- Puts the grab area over the thumb.
   local function placeGrip()
     local ty, th = thumbBox()
-    near.rest(gx, gy + ARROW + ty, scrollbar.WIDTH, th)
-    set(grip, "hidden", maxScroll() == 0)
-    far.size(scrollbar.WIDTH, th)
-    far.drop()
+    box.y, box.h = trackTop + ty, th
+    grip.box = maxScroll() > 0 and box or nil
+    hold.place(grip)
   end
 
   local function wheel(c)
@@ -131,57 +132,40 @@ function scrollbar.create(parent, x, y, h, onScroll)
     draw.size(thumb[2], scrollbar.WIDTH, th - 2 * END)
     draw.pos(thumb[3], x, top + th - END)
     draw.hideAll(thumb, maxScroll() == 0)
-    if grip ~= nil and not near.held() and not far.held() then
+    if hold ~= nil then
       placeGrip()
     end
     return scroll
   end
 
-  local drag = {
-    -- Under a press of its own the grab area grows and meets the mouse again, which must not put the other over it.
-    hover = function()
-      if near.held() then
-        far.drop()
-      end
-    end,
-    press = function()
-      from = scroll
-    end,
-    move = function(_, dy)
-      local _, th = thumbBox()
-      if trackH > th then
-        onScroll(from + dy * maxScroll() / (trackH - th))
-      end
-    end,
-    release = placeGrip,
-    cancel = placeGrip,
-  }
-
   return {
     set = setScroll,
     wheel = wheel,
     grip = function(layer, barX, barY)
-      gx, gy = barX, barY
-      grip = draw.hitArea(draw.rect(layer, COLOURS.panel, 0, 0, 0, 0))
-      set(grip, "alpha", 0)
-      wheel(grip)
-      near = grab.hold(grip, drag)
-      local clear = draw.rect(draw.screen(layer), COLOURS.panel, 0, 0, 0, 0)
-      wheel(clear)
-      far = grab.over(grip, clear, 0, 0, drag)
+      grip = { edge = draw.hitArea(draw.rect(layer, COLOURS.panel, 0, 0, 0, 0)) }
+      box, trackTop = { x = barX, w = scrollbar.WIDTH }, barY + ARROW
+      set(grip.edge, "alpha", 0)
+      hold = grab.over(layer, {
+        press = function()
+          from = scroll
+        end,
+        move = function(_, dy)
+          local _, th = thumbBox()
+          if trackH > th then
+            onScroll(from + dy * maxScroll() / (trackH - th))
+          end
+        end,
+      })
+      hold.add(grip)
+      wheel(grip.edge)
+      wheel(hold.area)
       placeGrip()
     end,
-    follow = function()
-      near.follow()
-      far.follow()
-    end,
     cancel = function()
-      near.cancel()
-      far.cancel()
-      far.drop()
+      hold.cancel()
     end,
     destroy = function()
-      far.destroy()
+      hold.destroy()
     end,
   }
 end

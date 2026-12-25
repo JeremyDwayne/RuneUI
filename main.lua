@@ -12,7 +12,7 @@
 -- src holds one folder per layer, each requiring only itself and those before it:
 --   lib       helpers on plain values
 --   data      game facts, such as the combat buffs
---   track     turns var changes and tick reads into what the HUD shows
+--   track     turns var changes and tick reads into what the HUD shows, with the facts that only that needs
 --   settings  everything saved, with its defaults and checks
 --   game      the only code that reads the game or writes to its interfaces
 --   ui        drawing and controls
@@ -31,11 +31,12 @@ end
 local abilities = require("src/hud/abilities")
 local adapter = require("src/game/adapter")
 local autohide = require("src/settings/autohide")
-local auras = require("src/track/auras")
 local buffhud = require("src/hud/buffhud")
+local bufftimes = require("src/track/bufftimes")
 local catalog = require("src/data/catalog")
 local combathud = require("src/hud/combathud")
 local damagemeter = require("src/hud/damagemeter")
+local draw = require("src/ui/draw")
 local entities = require("src/hud/entities")
 local gameui = require("src/game/gameui")
 local grouphud = require("src/hud/grouphud")
@@ -98,7 +99,7 @@ readCharacter()
 local on, wants, hides = {}, {}, {}
 local function readModules()
   modules.state(saved, on)
-  modules.reads(on, wants, saved.buffGroupsReadTarget(), saved.groupsReadTarget())
+  modules.reads(on, wants, saved.addedBuffRowsReadTarget(), saved.cooldownBarsReadTarget())
   modules.hides(on, saved.appearance(), hides, adapter.targetDocked())
 end
 readModules()
@@ -134,12 +135,12 @@ local plate = targetplate.create(bottom, {
   hides = hides,
   info = iconNames.info,
   place = adapter.targetPlace,
-  cover = names.cover,
+  leaveOutName = names.leaveOut,
 })
 
 -- Every element edit mode places, by name.
 local elements = { player = view.playerFrame(hud), target = view.targetFrame(hud) }
-local group = grouphud.create(hud, top, tooltip, {
+local partyHud = grouphud.create(hud, top, tooltip, {
   saved = saved,
   on = on,
   wants = wants,
@@ -151,8 +152,8 @@ local group = grouphud.create(hud, top, tooltip, {
     optionsWindow.open("party")
   end,
 })
-elements.party = group.party
-elements.sidebar = group.sidebar
+elements.party = partyHud.party
+elements.sidebar = partyHud.sidebar
 local damageMeter = damagemeter.create(hud, top, {
   saved = saved,
   store = store,
@@ -184,7 +185,6 @@ end
 local minimapIcon = minimapicon.create(hud, {
   image = adapter.image("ribbon"),
   ring = adapter.image("ring"),
-  menuOpen = adapter.menuOpen,
   box = readMinimap,
   open = function()
     optionsWindow.open()
@@ -201,8 +201,8 @@ local minimapIcon = minimapicon.create(hud, {
   end,
 })
 
--- Whether the world map is open, COMBATV2_PLAYER_IS_IN_COMBAT as last read, nil while unread, whether the player has a
--- target, and whether the HUD draws src/track/samplefight in place of the player's own fight.
+-- Whether the world map is open, whether the player is in a fight, nil while nothing needs that read, whether the
+-- player has a target, and whether the HUD draws src/track/samplefight in place of the player's own fight.
 local state = { mapOpen = adapter.mapOpen(), inCombat = nil, hasTarget = false, sample = false }
 local skills = abilities.create(saved)
 -- The combat style in hand, or while unknown the sample fight's.
@@ -210,11 +210,17 @@ local function handStyle()
   return skills.tracker.style() or state.sample and samplefight.STYLE or nil
 end
 
--- 1 while the player is in a fight. It sends no changes, so what uses it reads it each server tick.
-local IN_COMBAT = "COMBATV2_PLAYER_IS_IN_COMBAT"
--- Whether the player is in a fight. Unread counts as one, so that the sample never covers a real fight.
+-- Whether the player is in a fight, or nil while the client does not say. No event tells of it, so what uses it reads
+-- it on each server tick.
 local function inCombat()
-  return adapter.playerVar(IN_COMBAT) ~= 0
+  local value = adapter.playerVar("COMBATV2_PLAYER_IS_IN_COMBAT")
+  if value ~= nil then
+    return value ~= 0
+  end
+end
+-- The same, with nil counting as a fight, so that the sample never covers a real one.
+local function mayBeInCombat()
+  return inCombat() ~= false
 end
 
 -- What the show rules of bars and buffs are checked against, refilled on each use. The sample is a fight with a target.
@@ -222,11 +228,7 @@ local ruleState = {}
 local function rules()
   ruleState.style = handStyle()
   ruleState.hands = adapter.hands()
-  ruleState.inCombat = nil
-  if state.inCombat ~= nil then
-    ruleState.inCombat = state.inCombat == 1
-  end
-  ruleState.hasTarget = state.hasTarget
+  ruleState.inCombat, ruleState.hasTarget = state.inCombat, state.hasTarget
   if state.sample then
     ruleState.inCombat, ruleState.hasTarget = true, true
   end
@@ -239,14 +241,15 @@ end
 local look = nil
 -- Readies an element made after load as the rest are: hidden with the HUD and in the current look.
 local function adopt(element)
-  view.holdable({ element })
+  view.hudLayers({ element })
   if look ~= nil then
     element.setLook(look)
   end
   return element
 end
 
-local fight = {
+-- What both parts of the HUD below share: src/hud/combathud, which joins it as combat, and src/hud/buffhud.
+local shared = {
   saved = saved,
   on = on,
   wants = wants,
@@ -254,7 +257,7 @@ local fight = {
   tooltip = tooltip,
   info = iconNames.info,
   abilities = skills,
-  buffs = auras.tracker(),
+  buffs = bufftimes.tracker(),
   effects = targeteffects.tracker(adapter.varbit),
   plate = plate,
   state = state,
@@ -266,18 +269,18 @@ local fight = {
 }
 -- The cooldown bars and buff rows go on a layer of their own, as the player adds more in play. Over it is one for the
 -- labels that icons show outside themselves, which no part of the HUD covers.
-local barLayer = view.span(hud)
-local outside = view.span(hud)
-view.setFront(hud, outside)
-local combat = combathud.create(barLayer, fight)
-fight.combat = combat
-local buffRows = buffhud.create(barLayer, fight)
+local barLayer = draw.span(hud)
+local outside = draw.span(hud)
+draw.setFront(hud, outside)
+local combat = combathud.create(barLayer, shared)
+shared.combat = combat
+local buffRows = buffhud.create(barLayer, shared)
 
 -- The world map draws under the HUD's layer, so the HUD hides while it is open. The Out of combat setting fades or
 -- hides it too, but for these: only the world map hides the party grid, the group sidebar, the minimap button and the
 -- target's nameplate, and the damage meter has an out of combat setting of its own.
-view.holdable(elements)
-view.holdable({ elements.party, elements.sidebar, elements.meter, minimapIcon, plate }, true)
+view.hudLayers(elements)
+view.hudLayers({ elements.party, elements.sidebar, elements.meter, minimapIcon, plate }, true)
 
 -- Drawing ---------------------------------------------------------------------------------------------------
 
@@ -287,11 +290,11 @@ local function showHud()
   local appearance = saved.appearance()
   local inUse = state.sample or configuring()
   local hidden, alpha = autohide.state(appearance, state.inCombat, state.hasTarget, inUse)
-  view.hold(state.mapOpen or hidden, state.mapOpen)
-  view.fade(alpha)
+  draw.hideHud(state.mapOpen or hidden, state.mapOpen)
+  draw.fade(alpha)
   local meterAway, meterLevel = autohide.meter(appearance, state.inCombat, state.hasTarget, inUse)
-  elements.meter.setAway(meterAway)
-  view.fadeLayer(elements.meter.layer, meterLevel)
+  elements.meter.setAway(state.mapOpen or meterAway)
+  draw.fadeLayer(elements.meter.layer, meterLevel)
   nearby.show(state.mapOpen)
 end
 
@@ -300,14 +303,14 @@ end
 local builtFrom = {}
 local function restyle()
   local style = handStyle()
-  local version, bars, tiers = saved.appearanceVersion(), saved.barsVersion(), saved.partyVersion()
+  local version, bars, tiers = saved.appearanceVersion(), saved.resourceBarsVersion(), saved.partyVersion()
   local from = builtFrom
   if look ~= nil and from.version == version and from.bars == bars and from.tiers == tiers and from.style == style then
     return false
   end
   from.version, from.bars, from.tiers, from.style = version, bars, tiers, style
-  look = styling.look(saved.appearance(), style, saved.bars(), saved.partyTiers())
-  group.cells.setLook(look)
+  look = styling.look(saved.appearance(), style, saved.resourceBars(), saved.partyTiers())
+  partyHud.cells.setLook(look)
   names.setLook(look.plates)
   plate.setLook(look)
   return view.setLook(elements, look)
@@ -322,7 +325,7 @@ function refresh()
   local restyled = restyle()
   local player, target, moved = combat.update()
   names.setSelf(player.name)
-  moved = group.update(player) or moved
+  moved = partyHud.update(player) or moved
   moved = buffRows.update() or moved
   moved = damageMeter.update(appearance, target) or moved
   minimapIcon.redraw(appearance, saved.appearanceVersion())
@@ -332,11 +335,12 @@ function refresh()
     placeAll()
   end
   combat.updateTips()
-  group.updateSidebar(state.mapOpen)
-  optionsWindow.redrawPage()
+  partyHud.updateSidebar(state.mapOpen)
+  optionsWindow.checkPage()
 end
 
-local function profileChanged()
+-- Draws and places the whole HUD again, as after another profile is put in use.
+local function reloadHud()
   refresh()
   placeAll()
 end
@@ -350,38 +354,42 @@ optionsWindow = options.create(top, {
   tracker = skills.tracker,
   elements = elements,
   view = view,
-  stackAway = combat.stackAway,
-  auraInfo = iconNames.info,
+  barAway = combat.barAway,
+  buffInfo = iconNames.info,
   readItem = adapter.readItem,
   describe = adapter.structInfo,
   book = skills.book,
   cooldown = adapter.abilityCooldown,
-  unlocks = { missing = combat.missing, version = skills.unlocks.version },
+  unlocks = { needsFor = combat.needsFor, version = skills.unlocks.version },
+  state = function()
+    local now = rules()
+    return { style = now.style, hands = now.hands, inCombat = mayBeInCombat(), hasTarget = now.hasTarget }
+  end,
+  groupSize = roster.size,
   room = function(tiles)
     return view.roomFor(hud, tiles)
   end,
   windows = windowskin.windows,
   targetDocked = adapter.targetDocked,
   refresh = refresh,
-  inCombat = inCombat,
+  inCombat = mayBeInCombat,
   markMinimap = minimapIcon.mark,
   configured = showHud,
-  profileChanged = profileChanged,
-  -- What Esc closes or cancels before the options window takes it.
+  reloadHud = reloadHud,
+  -- What Esc closes before the options window takes it.
   escape = function()
-    return group.closePicker() or minimapIcon.cancel() or damageMeter.escape()
+    return partyHud.closePicker() or damageMeter.escape()
   end,
 })
 
 local add = adapter.addMenuEntry
 menus.subscribe({
   menus.minimap({ icon = minimapIcon, options = optionsWindow, ribbon = ribbon, saved = saved, add = add }),
-  menus.role({ row = group.menuMember, hovered = group.hoveredMember, pick = group.pickRole, add = add }),
+  menus.role({ row = partyHud.menuMember, hovered = partyHud.hoveredMember, pick = partyHud.pickRole, add = add }),
   menus.plates({
     -- Reads nothing while both kinds of names are off.
     read = function(e)
-      local appearance = saved.appearance()
-      if appearance.nameplates or appearance.enemyNames then
+      if on.nameplates or on.enemyNames then
         return adapter.entityEntry(e)
       end
     end,
@@ -397,16 +405,11 @@ menus.subscribe({
   menus.hide({
     saved = saved,
     elements = elements,
-    groups = buffRows.groups,
+    added = buffRows.added,
     info = iconNames.info,
     changed = refresh,
     add = add,
   }),
-  {
-    ready = function(e)
-      optionsWindow.menuEntries(e, add)
-    end,
-  },
 })
 
 -- Events ----------------------------------------------------------------------------------------------------
@@ -439,6 +442,7 @@ Event.GameStateChanged.Subscribe("login", function(e)
   if left or away and entered then
     character = nil
     optionsWindow.changeCharacter()
+    nearby.changeCharacter()
   end
   away = left or away and not entered
   if entered then
@@ -449,7 +453,7 @@ end)
 
 local pressed = keys.follow(function(held)
   tooltip.shift(held)
-  group.shift(held)
+  partyHud.shift(held)
 end)
 
 -- Whether the first Draw frame since the last server tick has redrawn the HUD.
@@ -463,7 +467,7 @@ Event.Logic.Subscribe("fills", function()
   if not redrawn or not gameui.filled() then
     return
   end
-  buffRows.refill()
+  buffRows.read(true)
   local moved = combat.buffsChanged()
   if buffRows.update() or moved then
     placeAll()
@@ -488,8 +492,6 @@ end)
 Event.Draw.Subscribe("nameplates", names.frame)
 Event.Draw.Subscribe("targetplate", plate.follow)
 Event.Draw.Subscribe("gameui", gameui.onFrame)
-Event.Draw.Subscribe("meter", damageMeter.follow)
-Event.Draw.Subscribe("minimap", minimapIcon.follow)
 
 Event.ServerLogic.Subscribe("tick", function()
   gameui.watch()
@@ -499,7 +501,7 @@ Event.ServerLogic.Subscribe("tick", function()
       damageMeter.setCharacter(character)
     end
     if switched then
-      profileChanged()
+      reloadHud()
     end
   end
   if character ~= nil then
@@ -511,10 +513,12 @@ Event.ServerLogic.Subscribe("tick", function()
   -- Read only while the Out of combat setting, a bar's show rule or the damage meter uses it.
   local needed = autohide.reads(saved.appearance()) or combat.usesCombat()
   local metered = damageMeter.follows()
-  local fighting = (needed or metered) and adapter.playerVar(IN_COMBAT) or nil
-  state.inCombat = needed and fighting or nil
+  state.inCombat = nil
+  if needed or metered then
+    state.inCombat = inCombat()
+  end
   if metered then
-    damageMeter.tick(fighting == 1)
+    damageMeter.tick(state.inCombat == true)
   end
   nearby.tick()
   skills.tick(character ~= nil)
@@ -540,9 +544,10 @@ end)
 refresh()
 
 function PluginShutdown()
-  group.destroy()
-  gameui.restore()
+  -- Closing the options puts back what is held in them, which can redraw the HUD and hide the game's interfaces again.
   optionsWindow.shutdown()
+  gameui.restore()
+  partyHud.destroy()
   names.destroy()
   plate.layer:Destroy()
   damageMeter.destroy()

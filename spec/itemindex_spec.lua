@@ -31,10 +31,11 @@ describe("itemindex", function()
       return items[objID], false
     end, 5)
     index.step(5)
-    assert.are.same(
-      { { id = 2, name = "Staff" }, { id = 4, name = "Staff of air" }, { id = 1, name = "Broken staff" } },
-      index.find("staff", 9)
-    )
+    assert.are.same({
+      { sprite = -2, name = "Staff", source = "Items" },
+      { sprite = -4, name = "Staff of air", source = "Items" },
+      { sprite = -1, name = "Broken staff", source = "Items" },
+    }, index.find("staff", 9))
     assert.are.equal(2, #index.find("staff", 2))
     assert.are.same({}, index.rows())
   end)

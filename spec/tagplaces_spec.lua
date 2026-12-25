@@ -20,16 +20,16 @@ local function spots(set)
 end
 
 describe("tagplaces", function()
-  it("holds nine places inside the cell and three along each side, each named once", function()
-    local inside, outside, labels = 0, 0, {}
+  it("holds nine places inside the cell and three along each side, each once", function()
+    local inside, outside, held = 0, 0, {}
     for _, place in ipairs(tagplaces.PLACES) do
-      assert.is_nil(labels[place.label])
-      labels[place.label] = true
+      local at = (place.side or "in") .. place.col .. place.row
+      assert.is_nil(held[at])
+      held[at] = true
       inside = inside + (place.side == nil and 1 or 0)
       outside = outside + (place.side ~= nil and 1 or 0)
     end
     assert.are.same({ 9, 12 }, { inside, outside })
-    assert.are.equal("Right of the cell, at the top", tagplaces.find("right1").label)
     assert.are.same({ "in3", "in4", "in8" }, {
       tagplaces.inside("right1"),
       tagplaces.inside("left2"),
@@ -38,15 +38,16 @@ describe("tagplaces", function()
   end)
 
   it("names the row way and the column way tags grow from each place, away from its edge", function()
-    local function labels(id)
-      return { tagplaces.growLabels(id) }
+    local function names(id)
+      local row, column = table.unpack(tagplaces.grows(id))
+      return { row.label, column.label }
     end
-    assert.are.same({ "Right", "Up" }, labels("in7"))
-    assert.are.same({ "Left", "Down" }, labels("in3"))
-    assert.are.same({ "Left and right", "Up and down" }, labels("in5"))
-    assert.are.same({ "Right", "Down" }, labels("right1"))
-    assert.are.same({ "Left", "Up and down" }, labels("left2"))
-    assert.are.same({ "Left", "Up" }, labels("top3"))
+    assert.are.same({ "Right", "Up" }, names("in7"))
+    assert.are.same({ "Left", "Down" }, names("in3"))
+    assert.are.same({ "Centre", "Middle" }, names("in5"))
+    assert.are.same({ "Right", "Down" }, names("right1"))
+    assert.are.same({ "Left", "Middle" }, names("left2"))
+    assert.are.same({ "Left", "Up" }, names("top3"))
   end)
 
   it("puts the first tag at the place and grows a row away from it, starting a line past the most in one", function()
@@ -62,7 +63,7 @@ describe("tagplaces", function()
     local set = arrange({ "BT", "Bomb", "PT" }, "right1", { tagGrow = "column", tagLine = 2 })
     assert.are.same({ "BT 122,0", "Bomb 122,14", "PT 157,0" }, spots(set))
     assert.are.same({ 34, 34, 20 }, { set[1].w, set[2].w, set[3].w })
-    assert.are.same({ 122, 0, 55, 27, 2 }, { set.x, set.y, set.w, set.h, set.tall })
+    assert.are.same({ 122, 0, 55, 27 }, { set.x, set.y, set.w, set.h })
     assert.are.same({ "BT 122,47", "NT 122,33" }, spots(arrange({ "BT", "NT" }, "right3", { tagGrow = "column" })))
   end)
 
@@ -80,7 +81,7 @@ describe("tagplaces", function()
     for _, grow in ipairs({ "row", "column" }) do
       local set = arrange(four, "in7", { tagGrow = grow }, 92, 32, "name")
       assert.are.same({ "NT 1,18", "CPR 22,18", "+2 50,18" }, spots(set))
-      assert.is_true(set.tall == 1 and set.x + set.w <= 92 - 15)
+      assert.is_true(set.x + set.w <= 92 - 15)
     end
   end)
 

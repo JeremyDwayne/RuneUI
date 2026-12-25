@@ -4,7 +4,7 @@ local layout = require("src/lib/layout")
 local savedlayout = require("src/settings/savedlayout")
 
 -- Shown bounds inside each element's layer in a template with full first rows: 9 major, 9 rotation, 4 utility, 10
--- Defensives and 3 Conjures tiles, 8 on each bar added after them, no stacks or familiar, 10 aura tiles, the party
+-- Defensives and 3 Conjures tiles, 8 on each bar added after them, no stacks or familiar, 10 buff tiles, the party
 -- grid's row of five and the damage meter before a fight.
 local function fullBounds()
   local function row(size, count, gap)
@@ -109,12 +109,12 @@ describe("layout", function()
     local places, over = {}, {}
     for n = 1, 6 do
       local g = layout.line(n, 10, 30, 0, 2, 3, "centre", "right")
-      g.bounds.hold = g.hold
+      g.bounds.first = g.first
       local bounds =
         { bar = { x = 0, y = 0, w = 200, h = 20 }, row = g.bounds, over = { x = 0, y = 0, w = 30, h = 30 } }
       local out = layout.resolve({ bar = at(0, -300) }, anchors, bounds, homes)
       places[n], over[n] = out.row.x + g.x - g.originX, { out.over.x, out.over.y }
-      local held = layout.rect(out.row, layout.held(g.bounds))
+      local held = layout.rect(out.row, layout.placedPart(g.bounds))
       local bar = layout.rect(out.bar, bounds.bar)
       assert.are.same(
         { side = "top", align = "center", gap = 10, offset = 0 },

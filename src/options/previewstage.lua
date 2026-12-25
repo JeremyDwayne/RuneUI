@@ -1,0 +1,148 @@
+-- The strip under a page's header that shows its part as the HUD draws it, on a dark or a light backdrop, with whether
+-- the part is on the screen now in its corner.
+--
+-- A part's preview draws the picture: a function called with the layer to draw on and stage, { w, h, ctx, part, say,
+-- over }, its size, the src/options/context, the part, say(words), which writes a line along the bottom, and a layer
+-- over that line, for lists that open. It returns { show(icon), cancel(), close() }, all but the first optional: show
+-- draws the part's settings as they are, with the icon called icon marked, cancel puts back what is held and puts away
+-- what is over the mouse, and close frees what is not on the layers.
+local controls = require("src/ui/controls")
+local draw = require("src/ui/draw")
+local status = require("src/options/status")
+
+local previewstage = {}
+
+previewstage.H = 104
+local W = draw.WINDOW
+local BACKDROPS = { [false] = { rgb = 0x3c4a40, text = W.text }, [true] = { rgb = 0xa9b8ac, text = 0x14110d } }
+-- The alpha of a part that is turned off.
+local OFF = 0.4
+local LINE_H, PAD = 16, controls.ROW_PAD
+-- How far in from the strip's edges the buttons and lists over the picture are, and their height.
+previewstage.EDGE, previewstage.CONTROL_H = 8, 22
+-- The width of Dark and of Light, which start where the button over them does.
+local BUTTON_W = 48
+-- The ring round the element a page sets, and the space between them.
+local RING, RING_GAP = 2, 2
+
+local function nothing() end
+
+-- A ring on layer for previewstage.line.
+function previewstage.ring(layer)
+  return draw.outline(layer, W.ring, RING)
+end
+
+-- Moves element, a src/elements/view one, so that what it shows starts at x, y on its preview.
+function previewstage.put(element, x, y)
+  local b, o = element.bounds, element.origin or { x = 0, y = 0 }
+  draw.pos(element.layer, x - b.x - o.x, y - b.y - o.y)
+end
+
+-- Puts elements in a line gap apart in the middle of stage, side by side when across is true or else one under another,
+-- with ring, a previewstage.ring, round the one at chosen. A line too long for stage has that one in its middle.
+function previewstage.line(elements, stage, gap, across, ring, chosen)
+  local room, long, middle = across and stage.w or stage.h, -gap, 0
+  for i, element in ipairs(elements) do
+    local size = across and element.bounds.w or element.bounds.h
+    if i == chosen then
+      middle = long + gap + size // 2
+    end
+    long = long + gap + size
+  end
+  -- How far along the line the next element goes.
+  local along = room // 2 - (long > room and middle or long // 2)
+  for i, element in ipairs(elements) do
+    local b = element.bounds
+    local x, y = (stage.w - b.w) // 2, (stage.h - b.h) // 2
+    if across then
+      x = along
+    else
+      y = along
+    end
+    previewstage.put(element, x, y)
+    if i == chosen then
+      draw.placeOutline(ring, x - RING_GAP, y - RING_GAP, b.w + 2 * RING_GAP, b.h + 2 * RING_GAP)
+    end
+    along = along + gap + (across and b.w or b.h)
+  end
+end
+
+-- Draws the strip on parent, w wide, for shown: { ctx, page, part, lit, light(lit) }, the context, the page and part
+-- shown, whether the backdrop is the light one and what keeps that. Returns the functions of the part's preview, all of
+-- them there, say, and outdated(), whether the corner would now say something else.
+function previewstage.create(parent, w, shown)
+  local h, part = previewstage.H, shown.part
+  draw.rect(parent, W.line, 0, 0, w, h)
+  local backdrop = draw.rect(parent, W.panel, 1, 1, w - 2, h - 2)
+  local function inside()
+    local layer = draw.new(ui.Layer, parent)
+    draw.pos(layer, 1, 1)
+    draw.size(layer, w - 2, h - 2)
+    return layer
+  end
+  local layer = inside()
+  local function line(align)
+    local words = draw.windowText(parent, draw.FONTS.small, align, PAD, h - LINE_H - 4, w - 2 * PAD, LINE_H)
+    draw.set(words, "isShadowed", false)
+    return words
+  end
+  local corner, middle = line(ui.AlignMode.TOPLEFT), line(ui.AlignMode.CENTRE)
+  -- The icon marked, and what the corner says.
+  local marked, said = nil, nil
+  local stage = {}
+
+  function stage.say(words)
+    draw.set(middle, "content", words)
+  end
+
+  local picture = part.preview(layer, {
+    w = w - 2,
+    h = h - 2,
+    ctx = shown.ctx,
+    part = part,
+    say = stage.say,
+    over = inside(),
+  })
+  stage.cancel, stage.close = picture.cancel or nothing, picture.close or nothing
+
+  local lit, buttons = shown.lit, {}
+  local function paint()
+    draw.set(backdrop, "rgb", BACKDROPS[lit].rgb)
+    draw.set(corner, "rgb", BACKDROPS[lit].text)
+    draw.set(middle, "rgb", BACKDROPS[lit].text)
+    controls.showOption(buttons.dark, not lit)
+    controls.showOption(buttons.light, lit)
+  end
+  local group, edge = controls.optionGroup(parent), previewstage.EDGE
+  local function option(label, x, light)
+    return controls.option(parent, label, x, edge, BUTTON_W, previewstage.CONTROL_H, function()
+      lit = light
+      shown.light(light)
+      paint()
+    end, group)
+  end
+  buttons.dark = option("Dark", w - edge - 2 * BUTTON_W, false)
+  buttons.light = option("Light", w - edge - BUTTON_W, true)
+  paint()
+
+  local function wordsNow()
+    return status.of(shown.ctx, shown.page, part, marked)
+  end
+
+  function stage.show(icon)
+    marked = icon
+    said = wordsNow()
+    draw.set(corner, "content", said)
+    stage.say("")
+    picture.show(icon)
+    draw.fadeLayer(layer, status.off(shown.page, part) and OFF or 1)
+  end
+
+  function stage.outdated()
+    return said ~= wordsNow()
+  end
+
+  return stage
+end
+
+return previewstage

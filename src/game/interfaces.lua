@@ -55,6 +55,7 @@ interfaces.FRAME_CONTENTS = pieces(
   id.Sprite.RS3_LEGACY_CHILD_CONTENT_TILE
 )
 
+-- The client's ids, for the rest of this file, which note in interfaces.missing each name the client lacks.
 local id = {
   Component = recorded("Component"),
   Interface = recorded("Interface"),
@@ -143,8 +144,7 @@ interfaces.QUEUED_SLOT_OFFSET = -1
 -- the background two statics before it, the border one before and the settings button one after.
 interfaces.WINDOWS = id.Interface.TOPLEVEL_V2
 -- A window tab's background sprites, selected and not.
-interfaces.TAB_SELECTED = id.Sprite.RS3_CHILD_TAB_SELECTED
-interfaces.TAB_UNSELECTED = id.Sprite.RS3_CHILD_TAB_UNSELECTED
+interfaces.TAB_SPRITES = pieces(id.Sprite.RS3_CHILD_TAB_SELECTED, id.Sprite.RS3_CHILD_TAB_UNSELECTED)
 
 -- The target panel: its highest static ID, which the client gives no name, its name and lifepoints labels, its
 -- background sprite, dynamic child :25:0:0, which the client rebuilds opaque on its own, and its debuff icon
@@ -173,12 +173,11 @@ interfaces.CAST_BAR_LAST_STATIC = static(id.Component.COMBATV2_CHANNEL_BAR__BAR_
 interfaces.CAST_BAR_DURATION = static(id.Component.COMBATV2_CHANNEL_BAR__DURATION_TEXT)
 interfaces.CAST_BAR_GLOW = static(id.Component.COMBATV2_CHANNEL_BAR__BAR_RIGHT_END_INDICATOR_GLOW_GRAPHIC)
 
--- The buff bar and debuff bar share a layout: slot :<n>:0:0 holds the icon sprite, :<n>:0:1 the label,
--- :<n>:0:2 and :<n>:0:3 its frame. An icon showing an item reads sprite -1, and a slot the player's buff
--- settings hide reads its label not visibleGlobal. lastStatic is each bar's highest static ID, past the last
--- one the client names. watchLast is
--- the last slot a buff can fill next: src/game/adapter sets it from the last filled slot each tick, and
--- src/game/buffbars watches up to it after each tick while the bars are hidden.
+-- The buff bar and debuff bar share a layout: slot :<n>:0:0 holds the icon sprite, :<n>:0:1 the label, :<n>:0:2 and
+-- :<n>:0:3 its frame. An icon showing an item reads sprite -1, and a slot the player's buff settings hide reads its
+-- label not visibleGlobal. lastStatic is each bar's highest static ID, past the last one the client names. watchLast,
+-- which src/game/adapter adds on each read, is the last slot a buff can fill next, and src/game/buffbars watches up to
+-- it while the bar is hidden.
 interfaces.BUFF_BARS = {
   buffs = {
     id = id.Interface.BUFF_BAR,
@@ -351,6 +350,12 @@ function interfaces.write(obj, field, value)
   pcall(assign, obj, field, value)
 end
 
+-- Whether two alphas are one to the client: it holds an alpha in a byte, so one reads back up to 1/255 from what was
+-- written.
+function interfaces.sameAlpha(alpha, other)
+  return math.abs(alpha - other) <= 0.005
+end
+
 -- The fields of a game component's position and size: offsets, and shares of its parent's size and of its own.
 local LAYOUT_FIELDS = {
   position = { "x", "y", "xParentPc", "yParentPc", "xSelfPc", "ySelfPc" },
@@ -417,6 +422,11 @@ function interfaces.component(interfaceID, staticID, categoryID, dynamicID)
     return ui.Interfaces:GetComponent(interfaceID, staticID)
   end
   return ui.Interfaces:GetComponent(interfaceID, staticID, categoryID, dynamicID)
+end
+
+-- As component, for a combined id, an interface's id over its component's static id.
+function interfaces.combined(combinedID, categoryID, dynamicID)
+  return interfaces.component(combinedID >> 16, combinedID & 0xFFFF, categoryID, dynamicID)
 end
 
 -- Text of a label component, or nil when it is missing or empty.

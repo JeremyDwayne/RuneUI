@@ -7,12 +7,16 @@ local style = require("src/settings/style")
 local draw = {}
 
 -- Closest client fonts to 13px values, 10px labels and seconds sized to each tile.
+-- row is the letters of body a size smaller, which fit a setting's name beside its control.
 draw.FONTS = {
   body = id.Font.MUSEO_SANS_13PT_BOLD,
+  row = id.Font.NOTOSANS_SEMIBOLD_13,
   small = id.Font.NOTOSANS_BOLD_10,
   seconds = id.Font.MUSEO_SANS_17PT_BOLD,
   smallSeconds = id.Font.MUSEO_SANS_15PT_BOLD,
 }
+-- How tall the first three draw, for src/settings/labels to measure text by.
+draw.POINTS = { body = 15, row = 14, small = 11 }
 
 draw.COLOURS = {
   border = 0x000000,
@@ -41,7 +45,8 @@ draw.COLOURS = {
 }
 
 -- Options window palette: black panels and parchment text. What is chosen is filled with pick, a dark gold, inside a
--- thin accent edge, and accentText is dark text on a white mark. A key it shares with draw.COLOURS names the same role.
+-- thin accent edge. What is being changed or dragged is marked with ring, white, and accentText is dark text on a white
+-- mark. A key it shares with draw.COLOURS names the same role.
 draw.WINDOW = {
   border = 0x000000,
   edge = 0x5a4b33,
@@ -96,17 +101,16 @@ local function assign(obj, field, value)
   obj[field] = value
 end
 
--- Layers draw.hold covers, each with the hidden state its element last set, and whether they are held hidden.
--- A steady layer is held only when every layer is, and never fades.
-local holdable = setmetatable({}, { __mode = "k" })
+-- The HUD elements' root layers, given to draw.hudLayer, each with the hidden state its element last set, and which of
+-- them are steady. draw.hideHud hides the others while hudHidden, and the steady ones only while allHidden.
+local hudLayers = setmetatable({}, { __mode = "k" })
 local steady = setmetatable({}, { __mode = "k" })
-local holding = false
-local holdingAll = false
+local hudHidden = false
+local allHidden = false
 -- draw.conceal layers, hidden whatever their element sets.
 local concealed = setmetatable({}, { __mode = "k" })
--- Each component built through draw.new and its parent, so draw.fade finds the components under a holdable
--- layer. Each component's root, the holdable layer it sits under or false, is cached until the next
--- draw.holdable.
+-- Each component built through draw.new and its parent, so draw.fade finds the components under a HUD layer. Each
+-- component's root, the HUD layer it sits under or false, is cached until the next draw.hudLayer.
 local parents = setmetatable({}, { __mode = "k" })
 local roots = setmetatable({}, { __mode = "k" })
 -- The alpha each component was last given through draw.set, before draw.fade scales it, and the fade level.
@@ -125,14 +129,14 @@ function draw.screen(c)
   return c
 end
 
--- The holdable layer obj sits under, or false when it sits under none or under a steady one.
+-- The HUD layer obj sits under, or false when it sits under none or under a steady one.
 local function rootOf(obj)
   local root = roots[obj]
   if root == nil then
     root = false
     local c = obj
     while c ~= nil do
-      if holdable[c] ~= nil then
+      if hudLayers[c] ~= nil then
         root = not steady[c] and c
         break
       end
@@ -161,8 +165,8 @@ local function write(obj, field, value, raw)
   if fields[field] == value then
     return
   end
-  -- Held first, as the client can report the write to a hook, such as a text field's, before it returns.
-  local held = fields[field]
+  -- Kept first, as the client can report the write to a hook, such as a text field's, before it returns.
+  local last = fields[field]
   fields[field] = value
   local ok, err = pcall(assign, obj, field, value)
   if ok then
@@ -179,7 +183,7 @@ local function write(obj, field, value, raw)
       write(floats[obj], field, value)
     end
   else
-    fields[field] = held
+    fields[field] = last
     if not warned[field] then
       warned[field] = true
       log("cannot set " .. field .. ":", err)
@@ -194,18 +198,17 @@ end
 
 -- Writes a component property unless it already holds value, logging the first failure per property. An "rgb" can be a
 -- see-through src/lib/colour, which scales the component's alpha. A draw.edgedText label's edge copies take the same
--- write while its edge is on. A layer given to draw.holdable
--- stays hidden while draw.hold holds it, and takes the hidden state set meanwhile once released. A component
--- under a holdable layer takes its alpha scaled by the draw.fade level. Runs on every redraw, so it passes
+-- write while its edge is on. A HUD layer stays hidden while draw.hideHud hides it, and then takes the hidden state set
+-- meanwhile. A component under one takes its alpha scaled by the draw.fade level. Runs on every redraw, so it passes
 -- assign to pcall rather than building a closure per write.
 function draw.set(obj, field, value)
   local raw = value
-  if field == "hidden" and holdable[obj] ~= nil then
-    holdable[obj] = value
+  if field == "hidden" and hudLayers[obj] ~= nil then
+    hudLayers[obj] = value
     if steady[obj] then
-      value = value or holdingAll
+      value = value or allHidden
     else
-      value = value or holding
+      value = value or hudHidden
     end
     value = value or concealed[obj] == true
   elseif field == "rgb" then
@@ -228,8 +231,7 @@ function draw.set(obj, field, value)
   write(obj, field, value, raw)
 end
 
--- Stand-ins draw.new returned for creates the client refused, and whether one was refused since the last
--- draw.refused.
+-- Stand-ins draw.new returned for creates the client refused, and whether one was refused in the draw.whole under way.
 local standIns = setmetatable({}, { __mode = "k" })
 local refused = false
 
@@ -259,8 +261,7 @@ end
 -- Builds a component of kind, such as ui.Sprite, on parent. Every component RuneUI builds goes through this,
 -- so draw.fade reaches them, and one built while faded, such as a tile's lazily built queued border, starts at
 -- the fade's level. The client refuses a create once its root's 4096 dynamic ids are taken, by every plugin on
--- it together; a refused create logs the first refusal since the last draw.refused and returns a stand-in, as
--- does a create on a stand-in.
+-- it together; a refused create returns a stand-in, as does a create on a stand-in, and the first of a draw.whole logs.
 function draw.new(kind, parent)
   if standIns[parent] then
     return standIn()
@@ -318,11 +319,15 @@ function draw.float(layer)
   return float
 end
 
--- Whether draw.new returned a stand-in since the last call.
-function draw.refused()
-  local was = refused
+-- Runs build() and returns whether the client took every component it made. One build can run another, whose refusal
+-- counts for both.
+function draw.whole(build)
+  local outer = refused
   refused = false
-  return was
+  build()
+  local took = not refused
+  refused = refused or outer
+  return took
 end
 
 -- Whether the root layer still takes n more components, found by building and destroying them. A full pool refuses
@@ -340,14 +345,14 @@ function draw.room(root, n)
   return built >= n
 end
 
--- Lets draw.hold hide layer, an element's root layer, whose hidden state the element sets through draw.set,
--- and draw.fade fade every component built on it through draw.new. A layer given as steady never fades and is
--- hidden only when draw.hold holds every layer. A layer added during a hold hides at once.
-function draw.holdable(layer, isSteady)
-  holdable[layer] = writtenFor(layer).hidden == true
+-- Lets draw.hideHud hide layer, an element's root layer, whose hidden state the element sets through draw.set,
+-- and draw.fade fade every component built on it through draw.new. A layer given as steady never fades and hides only
+-- when every layer does. One added while the HUD is hidden hides at once.
+function draw.hudLayer(layer, isSteady)
+  hudLayers[layer] = writtenFor(layer).hidden == true
   steady[layer] = isSteady or nil
   roots = setmetatable({}, { __mode = "k" })
-  draw.set(layer, "hidden", holdable[layer])
+  draw.set(layer, "hidden", hudLayers[layer])
 end
 
 -- Whether c is layer or sits under it.
@@ -374,7 +379,7 @@ function draw.drop(c)
   c:Destroy()
 end
 
--- Destroys layer, an element's root layer, with everything on it, and drops them from draw.hold and draw.fade.
+-- Destroys layer, an element's root layer, with everything on it, and drops them from draw.hideHud and draw.fade.
 function draw.destroy(layer)
   local gone = {}
   for c in pairs(parents) do
@@ -385,7 +390,7 @@ function draw.destroy(layer)
   for _, c in ipairs(gone) do
     parents[c] = nil
   end
-  holdable[layer], steady[layer] = nil, nil
+  hudLayers[layer], steady[layer] = nil, nil
   roots = setmetatable({}, { __mode = "k" })
   if floats[layer] ~= nil then
     floats[layer]:Destroy()
@@ -413,32 +418,32 @@ function draw.fadeLayer(layer, level)
   end
 end
 
--- Hides every draw.holdable layer but the steady ones while held is true, and those too while all is true, and
--- gives each back its own hidden state once false. Writes nothing when neither changed.
-function draw.hold(held, all)
+-- Hides every HUD layer but the steady ones while hides is true, and those too while all is true, and gives each back
+-- its own hidden state once false. Writes nothing when neither changed.
+function draw.hideHud(hides, all)
   all = all == true
-  if held == holding and all == holdingAll then
+  if hides == hudHidden and all == allHidden then
     return
   end
-  holding, holdingAll = held, all
-  for layer, hidden in pairs(holdable) do
+  hudHidden, allHidden = hides, all
+  for layer, hidden in pairs(hudLayers) do
     if steady[layer] then
       write(layer, "hidden", hidden or all or concealed[layer] == true)
     else
-      write(layer, "hidden", hidden or held or concealed[layer] == true)
+      write(layer, "hidden", hidden or hides or concealed[layer] == true)
     end
   end
 end
 
--- Hides layer, a draw.holdable one, whatever its element sets while on is true, and gives it back the state
--- draw.hold and its element give it once false.
+-- Hides layer, a HUD layer, whatever its element sets while on is true, and gives it back the state draw.hideHud and
+-- its element give it once false.
 function draw.conceal(layer, on)
   concealed[layer] = on or nil
-  local held = steady[layer] and holdingAll or not steady[layer] and holding
-  write(layer, "hidden", holdable[layer] == true or held or on == true)
+  local hides = steady[layer] and allHidden or not steady[layer] and hudHidden
+  write(layer, "hidden", hudLayers[layer] == true or hides or on == true)
 end
 
--- Draws every component under a draw.holdable layer at level, from 0 to 1, times the alpha its element gave
+-- Draws every component under a HUD layer at level, from 0 to 1, times the alpha its element gave
 -- it, and at that alpha again once level is 1. A layer's alpha does not fade its children, so each component
 -- takes its own. Writes nothing when level is unchanged.
 function draw.fade(level)
@@ -667,33 +672,36 @@ end
 -- The opacity of an icon with a draw.padlock.
 draw.LOCKED_ALPHA = 0.45
 
--- A white padlock with a black edge, which marks an ability the player has not unlocked, on parent in the bottom right
--- corner of the icon size px wide at x, y. Returns its canvas, and its offset from the icon's corner.
-function draw.padlock(parent, x, y, size)
+-- A white padlock with a black edge, or while open a gold one with its shackle swung out to the left, on parent in the
+-- bottom right corner of the icon size px wide at x, y. Returns its canvas, and its offset from the icon's corner.
+function draw.padlock(parent, x, y, size, open)
   local w = (size + 2) // 6 * 2 + 1
   local inner = w - 2
   local thick, inset, bar, body = 2, inner // 5, inner * 4 // 9, inner * 6 // 9
   local h = bar + body + 2
-  local offset, down = size - w - 1, size - h - 1
+  -- How far left of the body an open one's shackle goes, which leaves its right side in the body's left hole.
+  local swing = open and inner // 2 + 1 or 0
+  local offset, down = size - w - swing - 1, size - h - 1
   local canvas = draw.new(ui.Canvas, parent)
   draw.pos(canvas, x + offset, y + down)
-  draw.size(canvas, w, h)
+  draw.size(canvas, w + swing, h)
   -- The shackle's top and sides, then the body, each as { x, y, w, h } inside the edge.
   local parts = {
     { inset, 0, inner - 2 * inset, thick },
     { inset, 0, thick, bar },
     { inner - inset - thick, 0, thick, bar },
-    { 0, bar, inner, body },
+    { swing, bar, inner, body },
   }
+  local rgba = draw.opaque(open and draw.COLOURS.gold or draw.COLOURS.text)
   for _, part in ipairs(parts) do
     canvas:AddRectangle(part[1], part[2], part[3] + 2, part[4] + 2, draw.opaque(draw.COLOURS.border))
   end
   for _, part in ipairs(parts) do
-    canvas:AddRectangle(part[1] + 1, part[2] + 1, part[3], part[4], draw.opaque(draw.COLOURS.text))
+    canvas:AddRectangle(part[1] + 1, part[2] + 1, part[3], part[4], rgba)
   end
   local keyW, keyH = inner // 12 * 2 + 1, body // 2
   canvas:AddRectangle(
-    1 + (inner - keyW) // 2,
+    1 + swing + (inner - keyW) // 2,
     1 + bar + (body - keyH) // 2,
     keyW,
     keyH,
@@ -711,8 +719,23 @@ function draw.hitArea(c)
   return c
 end
 
+-- What the mouse holds, a src/ui/grab hold, or nil. It holds one thing at a time.
+draw.held = nil
+
+-- What a click runs in place of fn: one while something is held is another mouse button's, and only puts that back.
+local function clicked(fn)
+  return function(...)
+    if draw.held ~= nil then
+      draw.held.cancel()
+    else
+      fn(...)
+    end
+  end
+end
+
+-- Runs fn on hook of c.
 function draw.on(c, hook, fn)
-  c:Subscribe(ui.Hook[hook], fn)
+  c:Subscribe(ui.Hook[hook], hook == "ONCLICK" and clicked(fn) or fn)
 end
 
 -- Mouse reports physical pixels, a multiple of UI units on a high-DPI display. pressAt sets the multiple
@@ -797,6 +820,19 @@ function draw.iconOrInitials(sprite, label, tile)
   draw.set(label, "content", tile.initials)
 end
 
+-- Whether these values differ from those last given for owner, a component or the table of an icon's or a cell's parts.
+-- What paints or measures from them returns at once for false, so a redraw with nothing changed does neither.
+function draw.stale(owner, ...)
+  local last, stale = writtenFor(owner), false
+  for i = 1, select("#", ...) do
+    local value = select(i, ...)
+    if last[i] ~= value then
+      last[i], stale = value, true
+    end
+  end
+  return stale
+end
+
 -- Four thin rects forming a box outline; returns them for moving and hiding.
 function draw.outline(parent, rgb, thickness)
   return {
@@ -852,10 +888,6 @@ function draw.addSwatch(canvas, x, y, w, h, rgb)
   canvas:AddRectangle(x, y, w, h, draw.rgba(rgb))
 end
 
--- Gradient ends as fractions toward white and black.
-local LIGHTEN = 0.15
-local DARKEN = 0.35
-
 -- Canvas colours are 0xRRGGBBAA. draw.opaque gives rgb as one, and draw.rgba a colour the player picks, at its opacity.
 function draw.opaque(rgb)
   return colour.plain(rgb) << 8 | 0xFF
@@ -904,161 +936,6 @@ function draw.textConfig(font, horizontal, rgb)
   config.rgba = draw.rgba(rgb)
   config.isShadowed = true
   return config
-end
-
--- Seconds a bar takes to ease to a new fill, under the 0.6 s between server ticks so each ends before the next.
-draw.EASE = 0.4
-
--- A bar fill over its track, flat or with a savedappearance.TEXTURES gradient, its components in parts. The gradient
--- is drawn once per texture on a canvas, and a track-coloured cover hides the empty part, so a fill change moves one
--- rect. A see-through track covers nothing, so the gradient is drawn again as far as each new fill.
-function draw.bar(parent, rgb, trackRgb, x, y, width, height)
-  local solid = draw.rect(parent, rgb, x, y, width, height)
-  local canvas = draw.new(ui.Canvas, parent)
-  draw.pos(canvas, x, y)
-  draw.size(canvas, width, height)
-  local cover = draw.rect(parent, trackRgb, x, y, width, height)
-  local texture = "flat"
-  -- Whether the fill starts at the right end, so the bar empties from the left.
-  local reversed = false
-  -- The fill drawn, the one it eases from and to, and the seconds left until it gets there.
-  local fill = nil
-  local from, goal = nil, nil
-  local left = 0
-  -- The width the gradient is drawn to, nil until it is and once it needs another.
-  local painted = nil
-
-  -- Draws the first w pixels of the gradient for the texture and colour, unless they are drawn.
-  local function paint(w)
-    if w == painted then
-      return
-    end
-    painted = w
-    canvas:Clear()
-    if w <= 0 then
-      return
-    end
-    local light, dark = style.mix(rgb, 0xffffff, LIGHTEN), style.mix(rgb, 0x000000, DARKEN)
-    if texture == "vertical" then
-      canvas:AddGradientV(0, 0, w, height, draw.rgba(light), draw.rgba(dark))
-    else
-      local start, stop = draw.rgba(dark), draw.rgba(style.mix(dark, light, w / width))
-      canvas:AddGradientH(0, 0, w, height, reversed and stop or start, reversed and start or stop)
-    end
-  end
-
-  local function redraw()
-    local gradient = texture ~= "flat"
-    local covers = colour.opacity(trackRgb) == 100
-    local filled = fill and math.floor(width * fill)
-    draw.set(solid, "hidden", gradient or fill == nil)
-    draw.set(canvas, "hidden", not gradient or fill == nil)
-    draw.set(cover, "hidden", not gradient or fill == nil or filled == width or not covers)
-    if fill == nil then
-      return
-    end
-    local fillX = reversed and x + width - filled or x
-    if gradient then
-      paint(covers and width or filled)
-      draw.pos(canvas, covers and x or fillX, y)
-      draw.pos(cover, reversed and x or x + filled, y)
-      draw.width(cover, width - filled)
-    else
-      draw.pos(solid, fillX, y)
-      draw.width(solid, filled)
-    end
-  end
-
-  local bar = { parts = { solid, canvas, cover } }
-
-  -- Shows a fill from 0 to 1, or hides the bar for nil.
-  function bar.setFill(value)
-    fill, goal, left = value, value, 0
-    redraw()
-  end
-
-  -- Moves to a fill over EASE seconds, fast then slowing, or at once from or to nil.
-  function bar.easeTo(value)
-    if fill == nil or value == nil then
-      bar.setFill(value)
-    elseif value ~= goal then
-      from, goal, left = fill, value, draw.EASE
-    end
-  end
-
-  -- Moves easeTo on by seconds and returns the fill now drawn, or nil, doing nothing, while the bar is still.
-  function bar.step(seconds)
-    if left <= 0 then
-      return nil
-    end
-    -- Under a millisecond is rounding left over from the steps.
-    left = left - seconds > 0.001 and left - seconds or 0
-    local rest = left / draw.EASE
-    fill = goal + (from - goal) * rest * rest
-    redraw()
-    return fill
-  end
-
-  -- Shows the fill with its gradient drawn again.
-  local function repaint()
-    painted = nil
-    redraw()
-  end
-
-  function bar.setTexture(value)
-    if value == texture then
-      return
-    end
-    texture = value
-    repaint()
-  end
-
-  -- Whether the fill starts at the right end, false until set.
-  function bar.setReversed(value)
-    if value ~= reversed then
-      reversed = value
-      repaint()
-    end
-  end
-
-  function bar.setColour(value)
-    if value == rgb then
-      return
-    end
-    rgb = value
-    draw.set(solid, "rgb", rgb)
-    repaint()
-  end
-
-  -- Colours the empty part, where the track behind the bar shows it in the same colour.
-  function bar.setTrack(value)
-    trackRgb = value
-    draw.set(cover, "rgb", value)
-    redraw()
-  end
-
-  -- Moves and resizes the bar, repainting the gradient at a new size.
-  function bar.setBox(newX, newY, w, h)
-    if newX == x and newY == y and w == width and h == height then
-      return
-    end
-    local resized = w ~= width or h ~= height
-    x = newX
-    y = newY
-    width = w
-    height = h
-    for _, part in ipairs(bar.parts) do
-      draw.pos(part, x, y)
-      draw.size(part, w, h)
-    end
-    if resized then
-      repaint()
-    else
-      redraw()
-    end
-  end
-
-  return bar
 end
 
 return draw

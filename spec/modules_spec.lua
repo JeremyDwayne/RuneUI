@@ -2,9 +2,9 @@ local fakeStore = require("spec/support/fake_store")
 local modules = require("src/data/modules")
 local settings = require("src/settings/settings")
 
--- Every module's state by id with each module in only on and the rest off, over a new install's settings.
+-- A modules.state result with each part named on and the rest off.
 local function only(...)
-  local on = {}
+  local on = { runningBuffs = false }
   for _, module in ipairs(modules.LIST) do
     on[module.id] = false
   end
@@ -27,44 +27,94 @@ local function wanted(into)
 end
 
 describe("modules", function()
-  it("turns each module on and off through the setting it mirrors, saving only a change", function()
+  it("turns each part on and off through the setting it mirrors, saving only a change", function()
     local store = fakeStore()
     local saved = settings.load(store)
-    local start = modules.state(saved, {})
-    assert.are.same({ false, false }, { start.meter, start.ammo })
     for _, module in ipairs(modules.LIST) do
-      local writes = store.writes
-      modules.set(saved, module.id, start[module.id])
+      local writes, was = store.writes, module.get(saved)
+      modules.set(saved, module.id, was)
       assert.are.equal(writes, store.writes, module.id)
-      modules.set(saved, module.id, not start[module.id])
-      assert.are.equal(not start[module.id], modules.state(saved, {})[module.id], module.id)
+      modules.set(saved, module.id, not was)
+      assert.are.equal(not was, module.get(saved), module.id)
     end
-    assert.are.same({ true, false, false, false, true, true, false }, {
+    assert.are.same({ true, false, false, false }, {
       saved.appearance().meter,
-      saved.appearance().nameplates,
+      saved.appearance().plates,
       saved.sidebar().on,
-      saved.bars().castbar.on,
-      saved.ammo().icon.on,
-      saved.ammo().text.on,
-      saved.appearance().cooldownBars,
+      saved.resourceBars().castbar.on,
     })
+  end)
+
+  it("hides a module's parts while it is off, and keeps the switch each has", function()
+    local saved = settings.load(fakeStore())
+    modules.set(saved, "targetFrame", false)
+    modules.set(saved, "unitFrames", false)
+    local on = modules.state(saved, {})
+    assert.are.same({ false, false, false }, { on.unitFrames, on.playerFrame, on.targetFrame })
+    modules.set(saved, "unitFrames", true)
+    modules.state(saved, on)
+    assert.are.same({ true, true, false }, { on.unitFrames, on.playerFrame, on.targetFrame })
+  end)
+
+  it(
+    "counts Combat and Upkeep as showing the buffs running, not missing buffs alone or a bar of the player's",
+    function()
+      local saved = settings.load(fakeStore())
+      local function shows(...)
+        local switches = { ... }
+        for i, id in ipairs({ "buffRows", "combatBuffs", "upkeepBuffs" }) do
+          modules.set(saved, id, switches[i])
+        end
+        return modules.state(saved, {}).runningBuffs
+      end
+      assert.are.same({ true, true, false }, {
+        shows(true, true, false),
+        shows(true, false, true),
+        shows(true, false, false),
+      })
+      saved.setBuffTimer("upkeepBuffs", "shown", "missing")
+      saved.addBuffRow()
+      assert.are.same({ false, false }, { shows(true, false, true), shows(false, true, true) })
+    end
+  )
+
+  it("reads for bars only while one of them is on, as the ammo, cast bar and target debuffs need none of it", function()
+    local saved = settings.load(fakeStore())
+    for _, module in ipairs(modules.LIST) do
+      modules.set(saved, module.id, false)
+    end
+    for _, name in ipairs(saved.cooldownBarNames()) do
+      saved.setCooldownBar(name, "on", false)
+    end
+    for name in pairs(saved.resourceBars()) do
+      saved.setResourceBar(name, "on", name == "castbar")
+    end
+    local function reads(id)
+      modules.set(saved, id, true)
+      local names = wanted(modules.reads(modules.state(saved, {}), {}))
+      modules.set(saved, id, false)
+      return names
+    end
+    assert.are.same({ {}, { "channel" }, {} }, { reads("cooldownBars"), reads("resourceBars"), reads("buffRows") })
+    saved.setCooldownBar("major", "on", true)
+    saved.setResourceBar("resource", "on", true)
+    saved.addBuffRow()
+    assert.are.same(
+      { { "buffs", "resources", "slots" }, { "channel", "resources" }, { "buffs" } },
+      { reads("cooldownBars"), reads("resourceBars"), reads("buffRows") }
+    )
   end)
 
   it("reads nothing from the client for a module that is off", function()
     assert.are.same({}, wanted(modules.reads(only(), {})))
     assert.are.same({ "group", "player", "players" }, wanted(modules.reads(only("party"), {})))
     assert.are.same({ "channel" }, wanted(modules.reads(only("castBar"), {})))
-    assert.are.same({ "resources" }, wanted(modules.reads(only("resourceBars"), {})))
-    assert.are.same({ "auras", "resources", "slots" }, wanted(modules.reads(only("cooldownBars"), {})))
     assert.are.same({ "effects", "target" }, wanted(modules.reads(only("targetDebuffs"), {})))
-    assert.are.same({ "auras", "effects", "target" }, wanted(modules.reads(only("buffRows"), {}, true)))
-    assert.are.same(
-      { "auras", "effects", "resources", "slots", "target" },
-      wanted(modules.reads(only("cooldownBars"), {}, false, true))
-    )
+    assert.are.same({ "effects", "target" }, wanted(modules.reads(only("buffRows"), {}, true)))
+    assert.are.same({ "effects", "target" }, wanted(modules.reads(only("cooldownBars"), {}, false, true)))
     assert.are.same({}, wanted(modules.reads(only(), {}, true, true)))
-    assert.are.same({ "effects", "target" }, wanted(modules.reads(only("targetFrame", "targetPlate"), {})))
-    assert.are.same({}, wanted(modules.reads(only("targetPlate"), {})))
+    assert.are.same({ "target" }, wanted(modules.reads(only("targetFrame"), {})))
+    assert.are.same({ "effects", "target" }, wanted(modules.reads(only("targetPlate"), {})))
     -- The target's own name over its head goes while the game's panel names it.
     assert.are.same({ "target" }, wanted(modules.reads(only("enemyNames"), {})))
   end)
@@ -80,7 +130,11 @@ describe("modules", function()
     assert.are.same(mixed, modules.hides(only("playerDebuffs"), look, {}))
     look.hideDebuffBars = false
     assert.are.same(none, modules.hides(only("playerDebuffs"), look, {}))
-    assert.is_true(modules.hides(only("buffRows"), look, {}).buffs)
+    assert.is_true(modules.hides(only("runningBuffs"), look, {}).buffs)
+    -- The target's frame and its nameplate each stand in for its panel, whether or not the other is on.
+    for _, id in ipairs({ "targetFrame", "targetPlate" }) do
+      assert.is_true(modules.hides(only(id), look, {}).targetPanel)
+    end
   end)
 
   it("leaves an undocked target panel's padlock in sight while RuneUI's nameplate stands beside it", function()

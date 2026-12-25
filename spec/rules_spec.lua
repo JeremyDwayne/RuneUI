@@ -3,14 +3,15 @@
 
 -- The longest function in lines, the longest paragraph of a comment in words, and how many lines in a row two places
 -- may have in common.
-local FUNCTION_LINES = 450
+local FUNCTION_LINES = 300
 local COMMENT_WORDS = 120
 local SHARED_LINES = 9
--- Words in the client's names for purchases, banking and account security.
+-- Words in the client's names for purchases, banking and account security. An amount to withdraw is typed in
+-- MESLAYERINPUT.
 local OFF_LIMITS = {}
 for word in
   ([[MTX WOF TRH TREASUREHUNTER RUNECOIN RUNECOINS BOND LOYALTY PREMIER SOLOMON SUBSCRIBE SUBSCRIPTION BANK
-  BANKPIN PASSWORD AUTHENTICATOR]]):gmatch("%a+")
+  BANKPIN MESLAYERINPUT PASSWORD AUTHENTICATOR]]):gmatch("%a+")
 do
   OFF_LIMITS[word] = true
 end
@@ -35,6 +36,17 @@ local function expectNone(check)
     end)
   end
   assert.are.same({}, found)
+end
+
+-- Expects pattern in no file but the one at path, and calls what has it what.
+local function expectOnlyIn(path, pattern, what)
+  expectNone(function(file, report)
+    for i, line in ipairs(file.path ~= path and file.lines or {}) do
+      if line:match(pattern) then
+        report(i, what)
+      end
+    end
+  end)
 end
 
 describe("the code", function()
@@ -63,14 +75,23 @@ describe("the code", function()
     end)
   end)
 
-  it("builds every component through draw.new", function()
+  it("calls buffs and debuffs that, as an aura is something else in the game", function()
     expectNone(function(file, report)
-      for i, line in ipairs(file.path ~= "src/ui/draw.lua" and file.lines or {}) do
-        if line:match("ui%.%u%a+%.new") then
-          report(i, "a component built outside src/ui/draw")
+      -- Text in quotes can name a saved key or a buff of the game's, and savedupgrade reads settings from before.
+      for i, line in ipairs(file.path ~= "src/settings/savedupgrade.lua" and file.lines or {}) do
+        if line:gsub('"[^"]*"', ""):lower():match("aura") then
+          report(i, "says aura")
         end
       end
     end)
+  end)
+
+  it("builds every component through draw.new", function()
+    expectOnlyIn("src/ui/draw.lua", "ui%.%u%a+%.new", "a component built outside src/ui/draw")
+  end)
+
+  it("holds every press through src/ui/grab, which knows when another mouse button interrupts one", function()
+    expectOnlyIn("src/ui/grab.lua", "ONRELEASE", "a press held outside src/ui/grab")
   end)
 
   it("uses everything a module gives", function()
@@ -110,6 +131,11 @@ describe("the code", function()
         end
       end
     end)
+  end)
+
+  it("closes the options before it gives the game's interfaces back, since closing them can redraw the HUD", function()
+    local stop = FILES[1].text:match("\nfunction PluginShutdown%(%)(.-)\nend")
+    assert.is_true(stop:find("optionsWindow.shutdown", 1, true) < stop:find("gameui.restore", 1, true))
   end)
 
   it("keeps functions and comments short enough to read", function()

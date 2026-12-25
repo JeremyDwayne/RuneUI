@@ -1,6 +1,6 @@
 -- The guided setup: a src/options/setupwindow over the HUD that a character RuneUI has not been set up on gets once,
--- and Manage profiles opens again. What is picked loads as src/settings/settings' trial, so the HUD shows it at once,
--- with src/track/samplefight in place of the player's own fight, and only Save writes it.
+-- and the options window opens again. What is picked loads as src/settings/settings' trial, so the HUD shows it at
+-- once, with src/track/samplefight in place of the player's own fight, and only Save writes it.
 --
 -- A fight takes the window away and gives the HUD its real values back, and both return after it. Not now, and opening
 -- the options or edit mode, put the settings back as they were and count the character as set up. Leaving the game does
@@ -17,25 +17,32 @@ local setup = {}
 -- The space between the window and the part of the HUD under it.
 local CLEAR = 12
 
--- The setup on root, closed at first. deps: { saved = src/settings/settings; view = src/elements/view; elements by
--- name; inCombat(), whether the player is in a fight; busy(), whether the options or edit mode are open; refresh(),
--- redrawing the HUD; profileChanged(), the same after other settings were loaded; saveDone(move), run once a profile
--- was put in use, with move to open edit mode; and mark(on), which rings the minimap button }.
+-- The setup on root, closed at first. deps:
+--
+-- saved, view, elements    src/settings/settings, src/elements/view and its elements by name
+-- inCombat()               whether the player is in a fight
+-- busy()                   whether the options or edit mode are open
+-- refresh()                redraws the HUD, after a setting changed
+-- reload()                 redraws and places it, after other settings were loaded
+-- saveDone(move)           run once a profile was put in use, with move to open edit mode
+-- mark(on)                 rings the minimap button
 function setup.create(root, deps)
   local saved = deps.saved
   local s = {}
   -- What is picked: template, or profile, the id of one the player has, look and own, as src/settings/setuplooks takes
   -- them, font and textStep once changed, and the name typed.
-  local picks
-  -- The step shown and where the window sits, nil until it first opens.
-  local step, at
-  -- The window, nil while a fight has it away, whether the setup is open, and whether the player is fighting.
-  local window, open, fighting = nil, false, false
+  local picks = nil
+  -- The step shown, and where the window goes, nil until it first opens.
+  local step, position = 1, nil
+  -- Whether the setup is open, and its src/options/setupwindow, nil while a fight has it away.
+  local open, window = false, nil
+  -- Whether the player was fighting when last asked.
+  local fighting = false
   -- Whether the client refused to draw it, so it does not try again each tick.
   local refused = false
 
   local function startOver()
-    picks, step, at = { template = templates.START, look = "game", own = setuplooks.OWN }, 1, nil
+    picks, step, position = { template = templates.START, look = "game", own = setuplooks.OWN }, 1, nil
   end
   startOver()
 
@@ -86,13 +93,13 @@ function setup.create(root, deps)
         end
       end
     end
-    deps.profileChanged()
+    deps.reload()
   end
 
-  -- Takes the window away, if it is there, keeping where it sat.
+  -- Takes the window away, if it is there, keeping where it was.
   local function drop()
     if window ~= nil then
-      at = window.at()
+      position = window.position()
       window.destroy()
       window = nil
       deps.mark(false)
@@ -104,7 +111,7 @@ function setup.create(root, deps)
     open = false
     saved.endTrial()
     saved.profiles().markSeen()
-    deps.profileChanged()
+    deps.reload()
   end
 
   local controls = {
@@ -114,7 +121,7 @@ function setup.create(root, deps)
       return open and not fighting
     end,
     closed = function()
-      at, window = window.at(), nil
+      position, window = window.position(), nil
       deps.mark(false)
       finish()
     end,
@@ -158,10 +165,11 @@ function setup.create(root, deps)
 
   local function build()
     controls.picks = picks
-    draw.refused()
-    window = setupwindow.open(root, step, at, controls)
-    deps.mark(step == 3)
-    if draw.refused() then
+    local whole = draw.whole(function()
+      window = setupwindow.open(root, step, position, controls)
+      deps.mark(step == 3)
+    end)
+    if not whole then
       log("cannot open the guided setup: the plugin layer has no ids left")
       refused = true
       s.reset()
@@ -181,7 +189,7 @@ function setup.create(root, deps)
     end
     open, fighting = true, deps.inCombat()
     load()
-    at = at or place()
+    position = position or place()
     build()
   end
 
@@ -229,20 +237,8 @@ function setup.create(root, deps)
     if open then
       open = false
       saved.endTrial()
-      deps.profileChanged()
+      deps.reload()
     end
-  end
-
-  -- Runs every frame, to follow a held title bar or colour.
-  function s.follow()
-    if window ~= nil then
-      window.follow()
-    end
-  end
-
-  -- Puts a dragged window back where the drag began. Returns whether one was held.
-  function s.cancel()
-    return window ~= nil and window.cancel()
   end
 
   -- Closes the colour popup, or the setup with none open. Returns whether the window was there to close.

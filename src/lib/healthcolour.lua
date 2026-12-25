@@ -2,7 +2,7 @@
 -- left holds the marks of the health left and missing those of the health lost, { at, colour } each, a colour
 -- setting's value at a percent of health, from the highest percent down. The colours between two marks blend, and the
 -- first and last hold past them. Pure: an edit names the part it changes, returns a new value and leaves the one it
--- took as it was, and one that changes nothing returns the one it took.
+-- took as it was.
 local util = require("src/lib/util")
 
 local healthcolour = {}
@@ -80,7 +80,7 @@ end
 -- value with mark i of part at a percent, kept within its range.
 function healthcolour.move(value, part, i, at)
   local low, high = healthcolour.range(value, part, i)
-  at = math.max(low, math.min(at, high))
+  at = util.whole(clamp(at, low, high))
   if at == value[part][i].at then
     return value
   end

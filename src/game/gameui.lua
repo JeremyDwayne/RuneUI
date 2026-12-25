@@ -16,21 +16,23 @@ local gameui = {}
 -- The target panel, held transparent because hidden stops it filling its debuff slots, which src/game/adapter's
 -- targetReads falls back to. It rebuilds its frame sprites opaque between server ticks. A visible name label
 -- means the panel reloaded, and a visible background means its frame was rebuilt.
-local targetPanel = transparency.hold(
-  interfaces.TARGET_PANEL,
-  interfaces.TARGET_LAST_STATIC,
-  { { interfaces.TARGET_NAME }, { interfaces.TARGET_BACKGROUND, 0, 0 } }
-)
+local targetPanel = transparency.hold({
+  id = interfaces.TARGET_PANEL,
+  last = interfaces.TARGET_LAST_STATIC,
+  watched = { { interfaces.TARGET_NAME }, { interfaces.TARGET_BACKGROUND, 0, 0 } },
+})
 
 -- The game's cast bar, held transparent so the client's own showing and hiding of it is left alone and
 -- restoring never shows a bar the client hid. A visible root or time label means the client rebuilt it. The
 -- client fades the glow of the bar's moving spark in from opaque each tick, so the glow takes hidden.
-local castBar = transparency.hold(
-  interfaces.CAST_BAR,
-  interfaces.CAST_BAR_LAST_STATIC,
-  { { 0 }, { interfaces.CAST_BAR_DURATION } },
-  { interfaces.CAST_BAR_GLOW }
-)
+local castBar = transparency.hold({
+  id = interfaces.CAST_BAR,
+  last = interfaces.CAST_BAR_LAST_STATIC,
+  watched = { { 0 }, { interfaces.CAST_BAR_DURATION } },
+  hides = function(staticID, category)
+    return staticID == interfaces.CAST_BAR_GLOW and category == nil
+  end,
+})
 
 -- The interfaces RuneUI stands in for, by the name src/data/modules gives each.
 local HELD = {

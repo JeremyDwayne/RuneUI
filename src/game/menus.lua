@@ -4,12 +4,11 @@
 --   Hide nameplate and Show nameplate, over an NPC or player
 --   Hide, over a buff or debuff on the HUD while Shift shows its tooltip
 --   Edit mode and the ribbon's switches, over the minimap button
---   what the options window's page gives an icon on it
 --
 -- The client builds the menu again on every frame the mouse rests on something, so an entry seen before allocates
 -- nothing. Each part below returns entry, which takes each of the game's entries as it is added, ready, which adds to
 -- the menu once they are all in, or both.
-local aurarows = require("src/data/aurarows")
+local buffrows = require("src/data/buffrows")
 
 local menus = {}
 
@@ -92,17 +91,17 @@ function menus.plates(deps)
   }
 end
 
--- Hide, which hides a buff in its row as the Buffs page does, stops tracking a debuff, or takes a buff out of its
--- custom group. deps: { saved = src/settings/settings, elements = the HUD's elements by name, groups =
--- src/hud/buffgroups, info(sprite) = { name }, changed() redrawing the HUD, add }.
+-- Hide, which hides a buff in its row as the Buffs and debuffs page does, stops tracking a debuff, or takes a buff out
+-- of a row the player added. deps: { saved = src/settings/settings, elements = the HUD's elements by name, added =
+-- src/hud/addedbuffrows, info(sprite) = { name }, changed() redrawing the HUD, add }.
 function menus.hide(deps)
   local saved = deps.saved
-  -- Each row's and group's action by name, a group's made on its first use.
+  -- Each row's action by name, an added one's made on its first use.
   local actions = {}
-  for _, entry in ipairs(aurarows) do
+  for _, entry in ipairs(buffrows) do
     actions[entry.name] = function(sprite)
       if entry.tracks == "buffs" then
-        saved.setAuraCategory(sprite, "hidden")
+        saved.setBuffCategory(sprite, "hidden")
       else
         saved.setTracked(entry.tracks, sprite, false)
       end
@@ -110,14 +109,14 @@ function menus.hide(deps)
     end
   end
 
-  local function groupAction(group)
-    if actions[group] == nil then
-      actions[group] = function(entry)
-        saved.setInBuffGroup(group, entry, false)
+  local function addedAction(name)
+    if actions[name] == nil then
+      actions[name] = function(entry)
+        saved.setInBuffRow(name, entry, false)
         deps.changed()
       end
     end
-    return actions[group]
+    return actions[name]
   end
 
   local function add(e, model, action, arg)
@@ -126,18 +125,18 @@ function menus.hide(deps)
 
   return {
     ready = function(e)
-      for _, entry in ipairs(aurarows) do
+      for _, entry in ipairs(buffrows) do
         local row = deps.elements[entry.name]
         local model = row.inUse and row.hovered()
-        -- A missing Keep up buff's tile is set on the Buffs page.
+        -- A missing Keep up buff's tile is set on the Buffs and debuffs page.
         if model and not model.missing then
           add(e, model, actions[entry.name], model.sprite)
           return
         end
       end
-      local group, entry, model = deps.groups.hovered()
-      if group ~= nil and not model.missing then
-        add(e, model, groupAction(group), entry)
+      local name, entry, model = deps.added.hovered()
+      if name ~= nil and not model.missing then
+        add(e, model, addedAction(name), entry)
       end
     end,
   }

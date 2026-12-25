@@ -1,15 +1,22 @@
 -- The debuffs on a target that RuneUI reads, times or tracks: one row each, for src/track/targeteffects,
--- src/track/auralists and src/track/buffmatch. Pure data.
+-- src/track/bufflists and src/track/buffmatch. Pure data.
 local ids = require("src/data/ids")
 
--- In order of importance, as the target debuffs row shows them. varbit is a debuff's bit on the game's target panel,
--- and count the varbit, or countVar the var, holding its stacks. ticks is its length from cause, the ability or spell
--- that applies it, or causes gives a length for each, in ticks of 0.6 s: what its description states, or how
--- long the game was seen to leave it on where that is a tick or two more. A debuff with no length lasts until it is
--- spent or the target dies. untracked marks one the row leaves out until the player adds it.
+-- In order of importance, as the target debuffs row shows them. A length is in ticks of 0.6 s: what the debuff's
+-- description states, or how long the game was seen to leave it on where that is a tick or two more. One with no
+-- length lasts until it is spent or the target dies. Each row's fields, all but sprite optional:
+--
+-- varbit      its bit on the game's target panel
+-- count       the varbit holding its stacks, or countVar the var
+-- cause       the ability or spell that applies it, and ticks its length
+-- causes      the length each of several gives it, and keep those whose use again does not restart it
+-- most        the longest gear makes it
+-- cap         its fullest count, at which a new stack renews it unseen
+--
+-- ability     the cooldown key of an ability that can keep it up, being ready again before it ends
+-- item        one whose throw applies it as its cause does, until its cloud clears cloud ticks later
+-- untracked   true to leave it out of the row until the player adds it
 local debuffs = {
-  -- ability is the cooldown key of an ability that can keep a debuff up, as it is no shorter than the cooldown. item is
-  -- one whose throw applies a debuff as its cause does, again and again until its cloud clears cloud ticks later.
   {
     sprite = id.Sprite.AIF_MAGIC_STANDARD_ICONS_63,
     varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_VULNERABILITY",
@@ -37,12 +44,12 @@ local debuffs = {
   },
   { sprite = id.Sprite.DEBUFF_ICON_NECROMANCY_HAUNTED, varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_HAUNTED" },
   -- Dismember and its two recasts, each a bleed of its own: 8 hits 2 ticks apart, 6 hits 3 apart and 6 hits 4 apart.
-  -- A Strength cape or a masterwork spear adds hits to the first. most is the longest gear makes one.
+  -- A Strength cape or a masterwork spear adds hits to the first.
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_MELEE_DISMEMBER, cause = "Dismember", ticks = 16, most = 30 },
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_MELEE_SLAUGHTER, cause = "Slaughter", ticks = 18, most = 30 },
-  { sprite = id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_6 }, -- Slaughter
+  { sprite = id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_6 }, -- The Attack ability the client also calls Slaughter
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_MELEE_MASSACRE, cause = "Massacre", ticks = 24, most = 36 },
-  { sprite = id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_10 }, -- Massacre
+  { sprite = id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_10 }, -- The one it also calls Massacre
   -- 10 hits, 3 ticks apart.
   {
     sprite = id.Sprite.COMBAT_ABILITY_ICON_MAGIC_COMBUST,
@@ -71,7 +78,7 @@ local debuffs = {
       ["Soul Strike"] = 5,
     },
   },
-  -- Bound. keep lists the causes whose use again does not restart it.
+  -- Bound.
   {
     sprite = id.Sprite.AIF_MAGIC_STANDARD_ICONS_60,
     keep = { Bind = true, Snare = true, Entangle = true },
@@ -114,7 +121,6 @@ local debuffs = {
   -- Debilitate lasts longer the higher the shield's level.
   { sprite = id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_7, cause = "Debilitate", ticks = 13, most = 25 },
   { sprite = id.Sprite.DEBUFF_ICON_POISONED },
-  -- Each new stack renews these two. cap is the fullest count, at which a renewal cannot be seen.
   {
     sprite = id.Sprite.DEBUFF_ICON_BIK_EVOLVING_TOXIN,
     count = "COMBATV2_TARGET_SIDE_PANEL_DINARROW_BIK_DEBUFF",
@@ -127,7 +133,6 @@ local debuffs = {
     ticks = 50,
     cap = 250,
   }, -- Punctured
-
   {
     sprite = id.Sprite.AIF_MAGIC_STANDARD_ICONS_59,
     varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_CURSE",

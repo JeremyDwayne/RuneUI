@@ -19,9 +19,9 @@ local LINE = 0x3a4047
 fightlist.NONE = "No boss fights saved yet"
 
 -- deps: { pick = function(id) run by a click on a fight, with nil for the row that opens them all, changed =
--- function(open) run as the list opens or closes }. Returns { open(at, list, per), close(), isOpen() }: open
--- shows the src/settings/savedfights list under at, the meter's { x, y, w, h } on parent, or over it when there is no
--- room below, with each fight's rate per "dps" or "dpm".
+-- function(open) run as the list opens or closes }. Returns { open(at, saved, per), close(), isOpen() }: open shows
+-- saved, the src/settings/savedfights list, under at, the meter's { x, y, w, h } on parent, or over it when there is
+-- no room below, with each fight's rate per "dps" or "dpm".
 function fightlist.create(parent, deps)
   local box = popup.create(parent, draw.COLOURS.hudPanel, draw.COLOURS.gold, function()
     deps.changed(false)

@@ -24,6 +24,8 @@ describe("icontile", function()
     assert.are.same({ { 7, 17, 46, 46 }, { 10, 20, 40, 40 } }, { box(tile.edge), box(tile.background) })
     icontile.place(tile, 10, 20, 40, nil, tileborder.new(0x445566, 0, false))
     assert.are.same(box(tile.edge), box(tile.icon))
+    icontile.place(tile, 10, 20, 40, nil, tileborder.new(0x445566, 0, false, true))
+    assert.are.equal(0, #(tile.frame.rects or {}))
   end)
 
   it("keeps a border round the icon inside one that is snug, and to a quarter of a small one", function()

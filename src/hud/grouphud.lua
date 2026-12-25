@@ -2,6 +2,7 @@
 -- window, and the picker that sets a member's roles.
 local adapter = require("src/game/adapter")
 local frames = require("src/track/frames")
+local groupplaces = require("src/game/groupplaces")
 local groupwindow = require("src/game/groupwindow")
 local hudparts = require("src/elements/hudparts")
 local rolepicker = require("src/hud/rolepicker")
@@ -18,9 +19,8 @@ local HIDDEN = { hidden = true }
 -- the party grid's. deps: { saved = src/settings/settings, on and wants = the src/data/modules tables main.lua
 -- refills, tracker = a src/track/party tracker, configuring() = whether the options window or edit mode is open,
 -- placeAll() placing what is anchored to the sidebar, refresh() redrawing the HUD, openParty() opening the options on
--- the Party page }. Returns the functions below,
--- party and sidebar = the HUD's elements, and cells = the grid over the group window's rows, which the rows place and
--- edit mode does not.
+-- the Party frames page }. Returns the functions below, party and sidebar, which edit mode places, and cells, the grid
+-- over the group window's rows, which goes where those rows are.
 function grouphud.create(hud, top, tooltip, deps)
   local saved, on, wants, tracker = deps.saved, deps.on, deps.wants, deps.tracker
   local grid = view.partyGrid(hud, tooltip)
@@ -30,7 +30,7 @@ function grouphud.create(hud, top, tooltip, deps)
     saved = saved,
     blocked = deps.configuring,
     changed = deps.refresh,
-    pointed = groupwindow.point,
+    pointed = groupplaces.point,
     image = adapter.image("ribbon"),
     open = deps.openParty,
   })
@@ -92,7 +92,6 @@ function grouphud.create(hud, top, tooltip, deps)
     -- The window's buttons and rows are moved only while it is held and open.
     local placed = held and open
     local listed = placed and reads.rows or NO_ROWS
-    local rows = #listed
     groupwindow.hold(held, listed, open, mode.tiles)
     local buttons = nil
     if placed then
@@ -104,12 +103,7 @@ function grouphud.create(hud, top, tooltip, deps)
     if moved then
       deps.placeAll()
     end
-    local boxes = placed and grid.rowBoxes() or nil
-    groupwindow.spread(boxes, rows, held and column or nil, bar.hovered)
-    if held and column ~= nil then
-      groupwindow.placeButtons(column)
-    end
-    groupwindow.placeRows(boxes, rows)
+    groupplaces.place(placed and grid.rowBoxes() or nil, #listed, held and column or nil, bar.hovered)
     updateCells(mode)
   end
 

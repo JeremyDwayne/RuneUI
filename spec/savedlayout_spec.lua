@@ -49,6 +49,26 @@ describe("savedlayout", function()
     assert.is_not_nil(savedlayout.load(store).anchors().target)
   end)
 
+  it("moves an element from its place or on its anchor, saving none of it until told", function()
+    local store = fakeStore()
+    local s = savedlayout.load(store)
+    local start = savedlayout.DEFAULT_POSITIONS.meter
+    s.moveElement("meter", 30, -7)
+    s.moveElement("meter", -10, 2)
+    local moved = { x = start.x + 20, y = start.y - 5, anchorX = 0.5, anchorY = 1 }
+    assert.are.same({ moved, start }, { s.positions().meter, savedlayout.load(store).positions().meter })
+    s.saveLayout()
+    assert.are.same(moved, savedlayout.load(store).positions().meter)
+    -- The gap grows away from the side it hangs from, and the offset along it.
+    for side, to in pairs({ left = { -24, -5 }, right = { 16, -5 }, top = { 1, 20 }, bottom = { -9, 20 } }) do
+      local align = layout.ALIGNS[side][1]
+      s.setAnchor("meter", { target = "player", side = side, align = align, gap = -4, offset = 0 })
+      s.moveElement("meter", 20, -5)
+      local anchor = s.anchors().meter
+      assert.are.same({ to[1], to[2], "player", align }, { anchor.gap, anchor.offset, anchor.target, anchor.align })
+    end
+  end)
+
   it("drops saved anchors with unknown elements, sides or alignments, and cycles", function()
     local s = savedlayout.load(fakeStore({
       anchors = {
@@ -66,12 +86,14 @@ describe("savedlayout", function()
   end)
 
   it("resets anchors to the defaults along with positions", function()
-    local s = savedlayout.load(fakeStore())
+    local store = fakeStore()
+    local s = savedlayout.load(store)
     assert.are.same(savedlayout.DEFAULT_ANCHORS, s.anchors())
     s.setAnchor("player", nil)
     s.setAnchor("target", { target = "player", side = "left", align = "top", gap = 0, offset = 0 })
     s.resetPositions()
     assert.are.same(savedlayout.DEFAULT_ANCHORS, s.anchors())
+    assert.are.same(savedlayout.DEFAULT_ANCHORS, savedlayout.load(store).anchors())
   end)
 
   it("raises the default HUD to keep the major group 31.5% of the window height above its bottom", function()
@@ -125,7 +147,8 @@ describe("savedlayout", function()
   end)
 
   it("gives what was anchored to a removed element its anchor, or its position when it had none", function()
-    local s = savedlayout.load(fakeStore())
+    local store = fakeStore()
+    local s = savedlayout.load(store)
     local below = { target = "custom9", side = "bottom", align = "center", gap = 4, offset = 0 }
     s.setAnchor("custom9", { target = "major", side = "bottom", align = "center", gap = 2, offset = 0 })
     s.setAnchor("utility", below)
@@ -134,6 +157,7 @@ describe("savedlayout", function()
     s.setPosition("custom9", { x = 7, y = -90, anchorX = 0.5, anchorY = 1 })
     s.setAnchor("utility", below)
     s.removeElement("custom9")
+    s = savedlayout.load(store)
     assert.is_nil(s.anchors().utility)
     assert.are.equal(7, s.positions().utility.x)
   end)

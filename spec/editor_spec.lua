@@ -1,37 +1,28 @@
 local editor = require("src/lib/editor")
 
--- Three 42px tiles 44px apart starting at x = 0: centres at 21, 65 and 109.
-local ROW = { count = 3, step = 44, size = 42, offset = 0 }
+-- The boxes of count icons 36 px square and 38 px apart, in lines of three: centres at 18, 56 and 94.
+local function icons(count)
+  local boxes = {}
+  for i = 0, count - 1 do
+    boxes[i + 1] = { x = i % 3 * 38, y = i // 3 * 38, w = 36, h = 36 }
+  end
+  return boxes
+end
 
 describe("editor.dropTarget", function()
-  it("swaps when dropped on the middle of a tile", function()
-    assert.are.same({ kind = "swap", index = 2 }, editor.dropTarget(ROW, 66))
+  it("swaps with an icon over its middle, and goes before or after it elsewhere", function()
+    assert.are.same({ kind = "swap", index = 2 }, editor.dropTarget(icons(3), 57, 10))
+    assert.are.same({ kind = "insert", index = 2 }, editor.dropTarget(icons(3), 45, 10))
+    assert.are.same({ kind = "insert", index = 3 }, editor.dropTarget(icons(3), 68, 10))
+    assert.are.same({ kind = "insert", index = 4 }, editor.dropTarget(icons(3), 200, 10))
+    assert.are.same({ kind = "insert", index = 1 }, editor.dropTarget({}, 30, 10))
   end)
 
-  it("inserts before or after a tile outside its middle, and at the end past the last tile", function()
-    assert.are.same({ kind = "insert", index = 2 }, editor.dropTarget(ROW, 50))
-    assert.are.same({ kind = "insert", index = 3 }, editor.dropTarget(ROW, 80))
-    assert.are.same({ kind = "insert", index = 4 }, editor.dropTarget(ROW, 200))
-  end)
-
-  it("inserts first into an empty row", function()
-    local empty = { count = 0, step = 44, size = 42, offset = 0 }
-    assert.are.same({ kind = "insert", index = 1 }, editor.dropTarget(empty, 30))
-  end)
-end)
-
-describe("editor.gridDropTarget", function()
-  -- Five 36px tiles 38px apart in rows of 3: two in the second row.
-  local GRID = { count = 5, step = 38, size = 36, perRow = 3 }
-
-  it("counts the index across rows for the row under the cursor", function()
-    assert.are.same({ kind = "swap", index = 5 }, editor.gridDropTarget(GRID, 56, 50))
-    assert.are.same({ kind = "insert", index = 6 }, editor.gridDropTarget(GRID, 200, 50))
-  end)
-
-  it("keeps a cursor above or below the grid on its first or last row", function()
-    assert.are.same({ kind = "insert", index = 1 }, editor.gridDropTarget(GRID, 0, -20))
-    assert.are.same({ kind = "swap", index = 4 }, editor.gridDropTarget(GRID, 18, 400))
+  it("counts on across lines, for the line under the cursor or the nearest one", function()
+    assert.are.same({ kind = "swap", index = 5 }, editor.dropTarget(icons(5), 56, 50))
+    assert.are.same({ kind = "insert", index = 6 }, editor.dropTarget(icons(5), 200, 50))
+    assert.are.same({ kind = "insert", index = 1 }, editor.dropTarget(icons(5), 0, -20))
+    assert.are.same({ kind = "swap", index = 4 }, editor.dropTarget(icons(5), 18, 400))
   end)
 end)
 

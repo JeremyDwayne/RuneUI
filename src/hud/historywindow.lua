@@ -50,29 +50,70 @@ local TOP_ABILITIES = 8
 local LOG_COLUMNS = 3
 local LOG_LINE = 18
 local BUTTON_H = 24
-local BUTTONS = { { id = "abilities", w = 116 }, { id = "order", w = 136 }, { id = "delete", w = 124 } }
 
 historywindow.NONE = "No boss fights saved yet. A fight with a boss bar saves when it ends."
 
 local RATE_LABELS = { dps = "DPS", dpm = "DPM" }
 
--- How now differs from best as text, such as "0:23 slower", and which way: 1 over, -1 under and 0 the same.
-local function difference(now, best, format, over, under)
-  if now == best then
-    return "same", 0
+-- The open fight's tables, drawn on canvas from y down. Returns { y, heading, row }: y is where the next line goes,
+-- heading draws a line of titles, and row one thing of this kill and of the best one as format writes it, with how much
+-- they differ and over or under after it. alone leaves out the last two columns, for a boss's best kill itself.
+local function tables(canvas, configs, alone, y)
+  local t = { y = y }
+
+  -- way is 1 when this kill is over the best, -1 when under it and 0 for neither.
+  local function line(label, now, best, diff, way, left, right)
+    canvas:AddText(TABLE_X, t.y, LABEL_W, LINE, label, left)
+    canvas:AddText(TABLE_X + LABEL_W, t.y, THIS_W, LINE, now, right)
+    if not alone then
+      canvas:AddText(TABLE_X + LABEL_W + THIS_W, t.y, BEST_W, LINE, best, right)
+      canvas:AddText(DIFF_X + 16, t.y, TABLE_W - DIFF_X - 16, LINE, diff, left)
+      -- A stepped mark beside the difference: wide at the bottom for over the best, at the top for under it.
+      for step = 0, way ~= 0 and 2 or -1 do
+        local width = way > 0 and 2 + 4 * step or 10 - 4 * step
+        canvas:AddRectangle(DIFF_X + (10 - width) // 2, t.y + 8 + 2 * step, width, 2, opaque(COLOURS.text))
+      end
+    end
+    canvas:AddRectangle(TABLE_X, t.y + LINE - 1, TABLE_W, 1, opaque(COLOURS.line))
+    t.y = t.y + LINE
   end
-  return format(math.abs(now - best)) .. " " .. (now > best and over or under), now > best and 1 or -1
+
+  function t.heading(label, now, best, diff)
+    line(label, now, best, diff, 0, configs.gold, configs.goldRight)
+  end
+
+  function t.row(label, now, best, format, over, under)
+    local way = now > best and 1 or now < best and -1 or 0
+    local diff = way == 0 and "same" or format(math.abs(now - best)) .. " " .. (way > 0 and over or under)
+    line(label, format(now), format(best), diff, way, configs.left, configs.right)
+  end
+
+  return t
+end
+
+-- Draws every cast of fight in order from y, log being its src/settings/savedfights log. Returns where they end.
+local function drawCasts(canvas, configs, y, fight, log)
+  local names = {}
+  for _, ability in ipairs(fight.abilities) do
+    names[ability.key] = ability.name or ability.key
+  end
+  local perColumn = math.max(1, (#log + LOG_COLUMNS - 1) // LOG_COLUMNS)
+  local columnW = TABLE_W // LOG_COLUMNS
+  for i, cast in ipairs(log) do
+    local x = TABLE_X + (i - 1) // perColumn * columnW
+    local lineY = y + (i - 1) % perColumn * LOG_LINE
+    canvas:AddText(x, lineY, 44, LOG_LINE, fights.clock(cast[1]), configs.smallRight)
+    canvas:AddText(x + 52, lineY, columnW - 56, LOG_LINE, names[cast[2]] or cast[2], configs.small)
+  end
+  return y + math.min(perColumn, #log) * LOG_LINE + 4
 end
 
 -- deps: { fights = function returning the character's src/settings/savedfights, rate = function returning "dps" or
--- "dpm" }. Returns { open(id), close(), isOpen(), follow(), cancel(), destroy() }: open shows the window with fight
--- id open, or as it was left for nil; follow runs every frame to move a held window or scrollbar thumb and returns
--- before reading the mouse unless one is held; cancel puts a held window back, for Esc, and returns whether one was
--- held.
+-- "dpm" }. Returns { open(id), close(), isOpen() }: open shows the window, with fight id open when it is given.
 function historywindow.create(parent, deps)
   local window = nil
   local parts = nil
-  local lastAt = nil
+  local lastPosition = nil
   -- The open fight's id, whether all its abilities or its cast order show, and the button waiting for a second
   -- click: "clear" or "delete".
   local openId = nil
@@ -90,128 +131,85 @@ function historywindow.create(parent, deps)
     draw.pos(parts.body, 0, -scroll)
   end
 
+  -- The open fight's buttons, left to right. A press runs fn(was), was being what waited for its second click.
+  local function openButtons(fight)
+    return {
+      {
+        w = 116,
+        label = allAbilities and "Top " .. TOP_ABILITIES or "All abilities",
+        fn = function()
+          allAbilities = not allAbilities
+          castOrder = false
+        end,
+      },
+      {
+        w = 136,
+        label = castOrder and "Casts by ability" or "Cast order",
+        fn = function()
+          castOrder = not castOrder
+        end,
+      },
+      {
+        w = 124,
+        label = confirm == "delete" and "Confirm delete" or "Delete fight",
+        fn = function(was)
+          if was == "delete" then
+            deps.fights().delete(fight.id)
+            openId = nil
+          else
+            confirm = "delete"
+          end
+        end,
+      },
+    }
+  end
+
   -- Draws the open fight's tables and buttons from y, and returns where they end.
   local function drawOpen(fight, list, y, per)
-    local canvas = parts.canvas
-    local configs = parts.configs
+    local canvas, configs = parts.canvas, parts.configs
     local best = fights.best(list, fight.boss)
     local alone = best.id == fight.id
     local log = savedfights.log(fight)
     local compared = fights.compare(fight, log, best, alone and log or savedfights.log(best))
     local bestHead = best.time and "Best, " .. best.time or "Best"
-
-    local function line(label, now, bestText, diffText, way, config)
-      canvas:AddText(TABLE_X, y, LABEL_W, LINE, label, config or configs.left)
-      canvas:AddText(TABLE_X + LABEL_W, y, THIS_W, LINE, now, config and configs.goldRight or configs.right)
-      if not alone then
-        canvas:AddText(
-          TABLE_X + LABEL_W + THIS_W,
-          y,
-          BEST_W,
-          LINE,
-          bestText,
-          config and configs.goldRight or configs.right
-        )
-        canvas:AddText(DIFF_X + 16, y, TABLE_W - DIFF_X - 16, LINE, diffText, config or configs.left)
-        -- A stepped mark beside the difference: wide at the bottom for over the best, at the top for under it.
-        for step = 0, 2 do
-          if way ~= 0 then
-            local width = way > 0 and 2 + 4 * step or 10 - 4 * step
-            canvas:AddRectangle(DIFF_X + (10 - width) // 2, y + 8 + 2 * step, width, 2, opaque(COLOURS.text))
-          end
-        end
-      end
-      canvas:AddRectangle(TABLE_X, y + LINE - 1, TABLE_W, 1, opaque(COLOURS.line))
-      y = y + LINE
-    end
-
-    y = y + 8
-    line(alone and "Your best kill" or "Against your best", "This kill", bestHead, "Difference", 0, configs.gold)
     local ticks, damage, casts = compared.ticks, compared.damage, compared.casts
-    local rate = { fights[per](damage[1], ticks[1]), fights[per](damage[2], ticks[2]) }
-    line(
-      "Time",
-      fights.clock(ticks[1]),
-      fights.clock(ticks[2]),
-      difference(ticks[1], ticks[2], fights.clock, "slower", "faster")
-    )
-    line(
-      "Damage",
-      fights.short(damage[1]),
-      fights.short(damage[2]),
-      difference(damage[1], damage[2], fights.short, "more", "less")
-    )
-    line(
-      RATE_LABELS[per],
-      fights.short(rate[1]),
-      fights.short(rate[2]),
-      difference(rate[1], rate[2], fights.short, "higher", "lower")
-    )
-    line("Casts", tostring(casts[1]), tostring(casts[2]), difference(casts[1], casts[2], tostring, "more", "fewer"))
+    local rate = fights[per]
 
-    y = y + 8
-    local abilities = compared.abilities
+    local t = tables(canvas, configs, alone, y + 8)
+    t.heading(alone and "Your best kill" or "Against your best", "This kill", bestHead, "Difference")
+    t.row("Time", ticks[1], ticks[2], fights.clock, "slower", "faster")
+    t.row("Damage", damage[1], damage[2], fights.short, "more", "less")
+    t.row(RATE_LABELS[per], rate(damage[1], ticks[1]), rate(damage[2], ticks[2]), fights.short, "higher", "lower")
+    t.row("Casts", casts[1], casts[2], tostring, "more", "fewer")
+
+    t.y = t.y + 8
     local note
     if castOrder then
-      line("Cast order", "", "", "", 0, configs.gold)
-      local names = {}
-      for _, ability in ipairs(fight.abilities) do
-        names[ability.key] = ability.name or ability.key
-      end
-      local perColumn = math.max(1, (#log + LOG_COLUMNS - 1) // LOG_COLUMNS)
-      local columnW = TABLE_W // LOG_COLUMNS
-      for i, cast in ipairs(log) do
-        local column = (i - 1) // perColumn
-        local x = TABLE_X + column * columnW
-        local lineY = y + ((i - 1) % perColumn) * LOG_LINE
-        canvas:AddText(x, lineY, 44, LOG_LINE, fights.clock(cast[1]), configs.smallRight)
-        canvas:AddText(x + 52, lineY, columnW - 56, LOG_LINE, names[cast[2]] or cast[2], configs.small)
-      end
-      y = y + math.min(perColumn, #log) * LOG_LINE + 4
+      t.heading("Cast order", "", "", "")
+      t.y = drawCasts(canvas, configs, t.y, fight, log)
       note = #log .. " casts"
     else
-      line("Casts by ability", "This kill", bestHead, "Difference", 0, configs.gold)
+      t.heading("Casts by ability", "This kill", bestHead, "Difference")
+      local abilities = compared.abilities
       local shown = allAbilities and #abilities or math.min(#abilities, TOP_ABILITIES)
       for i = 1, shown do
         local ability = abilities[i]
-        local text, way = difference(ability.now, ability.best, tostring, "more", "fewer")
-        line(ability.name or ability.key, tostring(ability.now), tostring(ability.best), text, way)
+        t.row(ability.name or ability.key, ability.now, ability.best, tostring, "more", "fewer")
       end
       note = shown .. " of " .. #abilities .. " abilities"
     end
 
-    y = y + 8
+    y = t.y + 8
     canvas:AddText(TABLE_X, y, 200, BUTTON_H, note, configs.left)
-    local labels = {
-      abilities = allAbilities and "Top " .. TOP_ABILITIES or "All abilities",
-      order = castOrder and "Casts by ability" or "Cast order",
-      delete = confirm == "delete" and "Confirm delete" or "Delete fight",
-    }
-    local actions = {
-      abilities = function()
-        allAbilities = not allAbilities
-        castOrder = false
-      end,
-      order = function()
-        castOrder = not castOrder
-      end,
-      delete = function(was)
-        if was == "delete" then
-          deps.fights().delete(fight.id)
-          openId = nil
-        else
-          confirm = "delete"
-        end
-      end,
-    }
     local x = TABLE_X + TABLE_W
-    for i = #BUTTONS, 1, -1 do
-      local button = BUTTONS[i]
+    local buttons = openButtons(fight)
+    for i = #buttons, 1, -1 do
+      local button = buttons[i]
       x = x - button.w
       canvas:AddRectangle(x, y, button.w, BUTTON_H, opaque(COLOURS.bronze))
       canvas:AddRectangle(x + 1, y + 1, button.w - 2, BUTTON_H - 2, opaque(COLOURS.button))
-      canvas:AddText(x, y, button.w, BUTTON_H, labels[button.id], configs.centre)
-      regions[#regions + 1] = { x = x, y = y, w = button.w, h = BUTTON_H, fn = actions[button.id] }
+      canvas:AddText(x, y, button.w, BUTTON_H, button.label, configs.centre)
+      regions[#regions + 1] = { x = x, y = y, w = button.w, h = BUTTON_H, fn = button.fn }
       x = x - 8
     end
     return y + BUTTON_H + 10
@@ -296,11 +294,11 @@ function historywindow.create(parent, deps)
 
   local function build()
     window = popupwindow.create(parent, "Fight history", W, H, function()
-      lastAt = window.at()
+      lastPosition = window.position()
       parts.bar.destroy()
       window = nil
       parts = nil
-    end, lastAt)
+    end, lastPosition)
     local content = window.content
     parts = { height = 0 }
     parts.count = draw.windowText(content, FONTS.body, ui.AlignMode.TOPLEFT, PAD, 0, 300, HEAD)
@@ -372,30 +370,6 @@ function historywindow.create(parent, deps)
   function history.close()
     if window ~= nil then
       window.close()
-    end
-  end
-
-  function history.follow()
-    if window ~= nil then
-      window.follow()
-      parts.bar.follow()
-    end
-  end
-
-  function history.cancel()
-    if window == nil then
-      return false
-    end
-    parts.bar.cancel()
-    return window.cancel()
-  end
-
-  function history.destroy()
-    if window ~= nil then
-      parts.bar.destroy()
-      window.destroy()
-      window = nil
-      parts = nil
     end
   end
 

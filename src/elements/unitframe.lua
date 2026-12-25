@@ -3,9 +3,11 @@ local unitframe = {}
 
 local boxborder = require("src/elements/boxborder")
 local draw = require("src/ui/draw")
+local fillbar = require("src/ui/fillbar")
 local hudparts = require("src/elements/hudparts")
 local labels = require("src/settings/labels")
 local style = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
 local set = draw.set
 local pos = draw.pos
 local rect = draw.rect
@@ -74,17 +76,18 @@ local VALUE_GAP = 15
 local LABEL_PAD = 6
 local NO_MODEL = {}
 
--- A unit frame for kind, "player" or "target", at its size in look.frames: a src/elements/boxborder, the game's window
--- border or none as look.border picks, and a health bar with the name and value on it, with power over a prayer bar
--- with a label of its own. That size's value is the value label's least width, VALUE_WIDTH when nil, and reversed
--- empties its bars from the left.
-local function unitFrame(root, kind, power)
+-- A unit frame for kind, "player" or "target": a health bar with the name and value on it, the player's over a prayer
+-- bar with a label of its own. What a look's frames holds for kind says its size, its border, a src/settings/tileborder
+-- or "game" for the game's window border, and whether its bars empty from the left. Its value is the value label's
+-- least width, VALUE_WIDTH when nil.
+local function unitFrame(root, kind)
+  local hasPrayer = kind == "player"
   local layer = draw.new(ui.Layer, root)
   local border = boxborder.create(layer)
   local track = rect(layer, COLOURS.healthTrack, 1, 1, 0, 0)
-  local health = draw.bar(layer, style.FRAME_COLOURS[kind], COLOURS.healthTrack, 1, 1, 0, 0)
-  local prayerTrack = power and rect(layer, COLOURS.healthTrack, 1, 0, 0, 0)
-  local prayer = power and draw.bar(layer, style.FRAME_COLOURS.prayer, COLOURS.healthTrack, 1, 0, 0, 0)
+  local health = fillbar.create(layer, style.FRAME_COLOURS[kind], COLOURS.healthTrack, 1, 1, 0, 0)
+  local prayerTrack = hasPrayer and rect(layer, COLOURS.healthTrack, 1, 0, 0, 0)
+  local prayer = hasPrayer and fillbar.create(layer, style.FRAME_COLOURS.prayer, COLOURS.healthTrack, 1, 0, 0, 0)
   border.cover()
   local game = gameFrame(layer)
   local name = draw.edgedText(layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, 0, 0)
@@ -94,18 +97,22 @@ local function unitFrame(root, kind, power)
   local healthBar = { y = 0, h = 0, bright = false }
   local prayerBar = { y = 0, h = 0, bright = false }
   -- Each label with its saved setting's id, its bar, its text role and its box at the HUD's size; see labels.place.
-  local parts = {
-    { label = name, id = kind .. "Name", bar = healthBar, role = "body", spot = { w = 0, padX = LABEL_PAD, padY = 1 } },
-    {
-      label = value,
-      id = kind .. "Value",
-      bar = healthBar,
-      role = "body",
-      spot = { w = VALUE_WIDTH, padX = LABEL_PAD, padY = 1 },
-    },
+  local namePart = {
+    label = name,
+    id = kind .. "Name",
+    bar = healthBar,
+    role = "body",
+    spot = { w = 0, padX = LABEL_PAD, padY = 1 },
   }
-  local prayerPart = nil
-  if power then
+  local valuePart = {
+    label = value,
+    id = kind .. "Value",
+    bar = healthBar,
+    role = "body",
+    spot = { w = VALUE_WIDTH, padX = LABEL_PAD, padY = 1 },
+  }
+  local parts, prayerPart = { namePart, valuePart }, nil
+  if hasPrayer then
     prayerPart = {
       label = draw.edgedText(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0),
       id = kind .. "Prayer",
@@ -116,6 +123,8 @@ local function unitFrame(root, kind, power)
     parts[3] = prayerPart
   end
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
+  -- How far in from the frame's sides its bars are.
+  local edge = 1
   local frame = { layer = layer, bounds = bounds }
   -- The look shown.
   local shown = nil
@@ -129,28 +138,29 @@ local function unitFrame(root, kind, power)
   -- what that leaves of the frame. Returns whether that moved either.
   local function share(look, text, w)
     if text:find(" ", 1, true) then
-      local points = labels.points(look.labels[parts[2].id], look, parts[2].role)
+      local points = labels.points(look.labels[valuePart.id], look, valuePart.role)
       w = math.max(w, labels.numberWidth(text, points, look.family) + 1)
     end
     local nameW = math.max(0, bounds.w - w - VALUE_GAP)
-    local moved = parts[1].spot.w ~= nameW or parts[2].spot.w ~= w
-    parts[1].spot.w, parts[2].spot.w = nameW, w
+    local moved = namePart.spot.w ~= nameW or valuePart.spot.w ~= w
+    namePart.spot.w, valuePart.spot.w = nameW, w
     return moved
   end
 
-  local function resize(w, h, prayerHeight, shape)
-    local edge = border.place(0, 0, w, h, shape)
+  local function resize(w, h, prayerHeight, own)
+    -- The game's border is drawn over a black line.
+    edge = border.place(0, 0, w, h, own == "game" and tileborder.HUD.square or own)
     local inner, room = w - 2 * edge, h - 2 * edge
     -- A line parts the two bars.
-    prayerBar.h = power and math.min(prayerHeight, math.max(room - 1 - MIN_HEALTH, (room - 1) // 3)) or 0
-    healthBar.y, healthBar.h = edge, power and room - prayerBar.h - 1 or room
+    prayerBar.h = hasPrayer and math.min(prayerHeight, math.max(room - 1 - MIN_HEALTH, (room - 1) // 3)) or 0
+    healthBar.y, healthBar.h = edge, hasPrayer and room - prayerBar.h - 1 or room
     prayerBar.y = edge + healthBar.h + 1
     draw.size(layer, w, h)
     pos(track, edge, edge)
     draw.size(track, inner, healthBar.h)
     health.setBox(edge, edge, inner, healthBar.h)
     game.place(w, h)
-    if power then
+    if hasPrayer then
       pos(prayerTrack, edge, prayerBar.y)
       draw.size(prayerTrack, inner, prayerBar.h)
       prayer.setBox(edge, prayerBar.y, inner, prayerBar.h)
@@ -167,7 +177,7 @@ local function unitFrame(root, kind, power)
       part.spot.h = text.points + 4
       local h = math.max(part.bar.h, part.spot.h)
       local y = math.min(part.bar.y, bounds.h - 1 - h)
-      local x, _, w, _, column = hudparts.placeLabel(part.label, text.setting, part.spot, 0, y, bounds.w, h)
+      local x, w, column = hudparts.placeLabel(part.label, text.setting, part.spot, 0, y, bounds.w, h)
       part.w, part.right = w, x + w
       part.centre = column == 1 and x + w / 2 or nil
       part.left = column == 0 and x or nil
@@ -184,7 +194,8 @@ local function unitFrame(root, kind, power)
         local w = labels.width(part.text or "", text.points)
         local right = part.centre and part.centre + w / 2 or part.right
         local left = part.left or right - w
-        local from, to = (left - 1) / (bounds.w - 2), (right - 1) / (bounds.w - 2)
+        local inner = bounds.w - 2 * edge
+        local from, to = (left - edge) / inner, (right - edge) / inner
         if shown.frames[kind].reversed then
           from, to = 1 - to, 1 - from
         end
@@ -206,29 +217,28 @@ local function unitFrame(root, kind, power)
 
   -- Shows whole as the name, cut where a word of it is wider than its room, as the client wraps text only at a space.
   local function showName(whole)
-    local part = parts[1]
-    if whole == part.whole and part.w == part.cutTo then
+    if whole == namePart.whole and namePart.w == namePart.cutTo then
       return
     end
-    part.whole, part.cutTo = whole, part.w
+    namePart.whole, namePart.cutTo = whole, namePart.w
     local text = whole
     for word in (whole or ""):gmatch("%S+") do
-      if labels.cut(word, part.w, part.style.points) ~= word then
-        text = labels.cut(whole, part.w, part.style.points)
+      if labels.cut(word, namePart.w, namePart.style.points) ~= word then
+        text = labels.cut(whole, namePart.w, namePart.style.points)
       end
     end
-    showText(part, text)
+    showText(namePart, text)
   end
 
   -- Makes room for text as the value of the model whose id this is, never less than for its last. Returns the width the
   -- name has left. update runs it, and a caller first to cut the name to fit.
   function frame.fit(modelID, text)
-    local least = modelID == fittedID and parts[2].spot.w or shown.frames[kind].value or VALUE_WIDTH
+    local least = modelID == fittedID and valuePart.spot.w or shown.frames[kind].value or VALUE_WIDTH
     fittedID = modelID
     if share(shown, text, least) then
       placeLabels()
     end
-    return parts[1].spot.w
+    return namePart.spot.w
   end
 
   -- Shows a src/track/frames model. The bars ease to its fills, or jump to them when the frame was hidden or model.id
@@ -250,8 +260,8 @@ local function unitFrame(root, kind, power)
     colourHealth()
     frame.fit(model.id, model.valueText)
     showName(model.name)
-    showText(parts[2], model.valueText)
-    if power then
+    showText(valuePart, model.valueText)
+    if hasPrayer then
       set(prayerTrack, "hidden", model.prayerText == nil)
       showText(prayerPart, model.prayerText or "")
       if jump or prayerBar.fill == nil or model.prayerFill == nil then
@@ -270,7 +280,7 @@ local function unitFrame(root, kind, power)
       return
     end
     local now = health.step(seconds)
-    local prayerNow = power and prayer.step(seconds) or nil
+    local prayerNow = hasPrayer and prayer.step(seconds) or nil
     if now ~= nil or prayerNow ~= nil then
       healthBar.fill = now or healthBar.fill
       prayerBar.fill = prayerNow or prayerBar.fill
@@ -287,24 +297,23 @@ local function unitFrame(root, kind, power)
     shown = look
     local size = look.frames[kind]
     local moved = hudparts.setBounds(frame, 0, 0, size.width, size.height)
-    resize(size.width, size.height, size.prayer, look.border)
-    share(look, parts[2].text or "", size.value or VALUE_WIDTH)
+    resize(size.width, size.height, size.prayer, size.border)
+    share(look, valuePart.text or "", size.value or VALUE_WIDTH)
     fittedID = NO_MODEL
     colourHealth()
     health.setTexture(look.texture)
     health.setReversed(size.reversed == true)
-    if power then
+    if hasPrayer then
       prayerBar.bright = look.auto and style.dark(look.prayer)
       prayer.setColour(look.prayer)
       prayer.setTexture(look.texture)
       prayer.setReversed(size.reversed == true)
     end
-    border.show(look.border ~= "none")
-    draw.hideAll(game.parts, look.border ~= "game")
+    draw.hideAll(game.parts, size.border ~= "game")
     placeLabels()
     -- The text size may have changed with the look, and with it what fits.
-    parts[1].cutTo = nil
-    showName(parts[1].whole)
+    namePart.cutTo = nil
+    showName(namePart.whole)
     styleLabels()
     return moved
   end
@@ -315,12 +324,12 @@ end
 
 -- The player's frame: health with name and "13.1K | 78%", prayer below with a label that starts off.
 function unitframe.player(root)
-  return unitFrame(root, "player", true)
+  return unitFrame(root, "player")
 end
 
 -- The target's frame: health with name and "6,800 | 58%".
 function unitframe.target(root)
-  return unitFrame(root, "target", false)
+  return unitFrame(root, "target")
 end
 
 return unitframe

@@ -1,18 +1,17 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local bardefs = require("src/settings/bardefs")
-local draw = require("src/ui/draw")
 local globalbar = require("src/elements/globalbar")
 
 describe("globalbar", function()
   before_each(fake.reset)
 
-  -- The strip's segments and fills, left to right.
+  -- The borders of the strip's segments and their fills, left to right.
   local function parts(bar)
     local tracks, fills = {}, {}
     for _, c in ipairs(fake.created) do
       if c.parent == bar.layer then
-        local list = c.rgb == bardefs.GOLD and fills or c.rgb == draw.COLOURS.border and tracks or nil
+        local list = c.rgb == bardefs.GOLD and fills or c.rects ~= nil and tracks or nil
         if list ~= nil then
           list[#list + 1] = c
         end

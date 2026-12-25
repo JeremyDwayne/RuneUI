@@ -11,16 +11,9 @@
 local interfaces = require("src/game/interfaces")
 local style = require("src/settings/style")
 local windowframes = require("src/data/windowframes")
+local windowsprites = require("src/game/windowsprites")
 
 local windowskin = {}
-
--- Dynamic children of a component number fewer than this, so its combined id * KEY + dynamic keys a sprite.
-local KEY = 4096
--- A tab's background sprites, selected and not, the only sprites under a window's tabs static that fade.
-local TAB_SPRITES = {}
-for _, sprite in ipairs({ interfaces.TAB_SELECTED, interfaces.TAB_UNSELECTED }) do
-  TAB_SPRITES[sprite] = true
-end
 
 -- The windows that draw their own frame.
 local OWN = {}
@@ -31,16 +24,13 @@ for _, frame in ipairs(windowframes) do
 end
 
 local read = interfaces.read
-local write = interfaces.write
+local component = interfaces.combined
 -- The tints a sprite takes: none, a faded background, which looks the same but reads otherwise once the game puts a new
 -- sprite in its place, a coloured window's frame and a coloured window's background.
 local NO_TINT = 0xffffff
 local FADED = 0xfffffe
 local DARK_FRAME = 0x606060
 local DARK_BACKGROUND = 0x808080
--- How far an alpha may read from the one written: the client holds an alpha in a byte.
-local EPSILON = 0.005
-
 -- Settings that leave every window in the game's look, and no window with an opacity of its own.
 local GAME_LOOK = { windowFrameColour = "game", windowBackgroundColour = "game" }
 local NO_OPACITIES = {}
@@ -49,10 +39,9 @@ local trim = nil
 -- The rgb of the lines wanted round every window, the rgb wanted over its background and that one's alpha. Each rgb is
 -- nil for the game's own look.
 local lineRgb, washRgb, washAlpha = nil, nil, nil
--- Every window's opacity in percent, each window's own by name, and whether any window is below 100.
+-- Every window's opacity in percent, and each window's own by name.
 local globalOpacity = 100
 local opacities = {}
-local fading = false
 -- Whether every window is in the game's look, so there is nothing to keep restyled.
 local idle = true
 -- Frames restyled since every window was last in the game's look, by name, so closed ones are put back too.
@@ -63,12 +52,9 @@ local drawn = {}
 -- action bars' windows since the last call from src/game/gameui, or nil.
 local groupHeld = false
 local drewOnBars = nil
--- Each faded sprite's own alpha, and the alpha RuneUI last wrote on it, by its component's combined id * KEY + dynamic.
-local originals = {}
-local written = {}
--- Each open frame's probe by name: { id, category, dynamic, rgb, alpha, awaits }, a sprite whose look says whether the
--- frame is still restyled, and the part still without one, or false for a frame left in the game's look. nil until the
--- frame is painted, and while the client has built no sprite under it, so the next check tries again.
+-- Each open frame's probe by name, a src/game/windowsprites one whose look says whether the frame is still restyled, or
+-- false for a frame left in the game's look. nil until the frame is painted, and while the client has built no sprite
+-- under it, so the next check tries again.
 local probes = {}
 -- The probe of the first open frame that has one, which onFrame reads; nil while nothing is restyled.
 local watch = nil
@@ -77,116 +63,27 @@ local watch = nil
 local tabbed = {}
 local tabbedCount = 0
 
--- The component of combined id part, or its dynamic child, or nil while its interface is unloaded.
-local function component(part, category, dynamic)
-  return interfaces.component(part >> 16, part & 0xFFFF, category, dynamic)
-end
-
--- What paintChild writes to one static's sprites: its rgb, nil to leave the game's, and for a static that fades
--- the static, the sprites that fade, nil for every one, and the share of each one's own alpha to draw at, nil to
--- put each original back. Reused, so painting allocates nothing per sprite.
-local target = {}
-
--- Writes target's look to child when it is a sprite, which reads a number spriteID, -1 while a lock blanks it.
-local function paintChild(_, child, _, dynamic)
-  local sprite = read(child, "spriteID")
-  if type(sprite) ~= "number" then
-    return
-  end
-  if target.rgb ~= nil and read(child, "rgb") ~= target.rgb then
-    write(child, "rgb", target.rgb)
-  end
-  if not target.fades or math.type(dynamic) ~= "integer" then
-    return
-  end
-  -- Only the listed sprites fade, but a restore puts back every one faded, whatever sprite it shows now.
-  local key = target.id * KEY + dynamic
-  if target.sprites and not target.sprites[sprite] and (target.alpha ~= nil or originals[key] == nil) then
-    return
-  end
-  local alpha = read(child, "alpha")
-  local original, mine = originals[key], written[key]
-  -- A sprite faded for the first time, or one the game wrote its own alpha on since, holds its own alpha now.
-  if original == nil or (mine ~= nil and alpha ~= nil and math.abs(alpha - mine) > EPSILON) then
-    original = alpha or 1
-  end
-  local want = original
-  if target.alpha == nil then
-    originals[key], written[key] = nil, nil
-  else
-    want = original * target.alpha
-    originals[key], written[key] = original, want
-  end
-  if alpha == nil or math.abs(alpha - want) > EPSILON then
-    write(child, "alpha", want)
-  end
-end
-
--- The first sprite child of combinedID as a probe expecting rgb, and when faded the alpha it reads as just
--- painted, or nil while combinedID has no sprite.
-local function probeOf(combinedID, rgb, faded)
-  local found = nil
-  interfaces.eachChild(component(combinedID), "", function(_, child, category, dynamic)
-    if found == nil and type(read(child, "spriteID")) == "number" then
-      local alpha = faded and read(child, "alpha") or nil
-      found = { id = combinedID, category = category, dynamic = dynamic, rgb = rgb, alpha = alpha }
-    end
-  end)
-  return found
-end
-
 -- The opacity in percent frame draws its background at, or nil for the game's own.
 local function opacityOf(frame)
   local percent = not frame.held and (opacities[frame.name] or globalOpacity)
   return percent and percent < 100 and percent or nil
 end
 
--- Paints the sprites of combinedID, one of frame's statics, in rgb, fading those in sprites, or all when nil, to
--- share.
-local function paintStatic(combinedID, rgb, fades, sprites, share)
-  local c = component(combinedID)
-  if c ~= nil then
-    target.rgb, target.id, target.fades, target.sprites, target.alpha = rgb, combinedID, fades, sprites, share
-    interfaces.eachChild(c, "", paintChild)
-  end
-end
-
--- Whether child, a sprite of one of frame's statics whose own alpha is given, is on screen. A window the game shows
--- without its frame, such as Metrics in light mode, can keep the frame's sprites. A held frame's alpha is RuneUI's.
-local function shows(frame, child, alpha)
-  local layout = interfaces.layoutOf(child)
-  local flat = layout ~= nil
-    and (layout.width == 0 and layout.widthParentPc == 0 or layout.height == 0 and layout.heightParentPc == 0)
-  return not flat and read(child, "visible") ~= false and (frame.held or alpha > EPSILON)
-end
-
--- The first sprite child of combinedID, one of frame's statics, that shows one of sprites, { [sprite] = true }, or nil.
-local function spriteOf(frame, combinedID, sprites)
-  local found = nil
-  interfaces.eachChild(component(combinedID), "", function(_, child, _, dynamic)
-    if found == nil and sprites[read(child, "spriteID")] then
-      local own = math.type(dynamic) == "integer" and originals[combinedID * KEY + dynamic]
-      found = shows(frame, child, own or read(child, "alpha") or 1) and child or nil
-    end
-  end)
-  return found
-end
-
 -- What draws the colour on each part of a frame, along the edges the game's own sprites show there, and nothing on a
 -- part without them, as the minimap's while it is a circle.
 local BUILD = {
   border = function(c, frame)
-    local line = spriteOf(frame, frame.border, interfaces.FRAME_LINES)
-    if line ~= nil or spriteOf(frame, frame.border, interfaces.FRAME_SIDES) ~= nil then
+    local line = windowsprites.find(frame.border, interfaces.FRAME_LINES, frame.held)
+    if line ~= nil or windowsprites.find(frame.border, interfaces.FRAME_SIDES, frame.held) ~= nil then
       return trim.border(c, read(line, "y") or 0)
     end
   end,
   tabs = function(c, frame)
-    local line = read(spriteOf(frame, frame.tabs, interfaces.FRAME_TAB_BARS), "y")
+    local line = read(windowsprites.find(frame.tabs, interfaces.FRAME_TAB_BARS, frame.held), "y")
     return line and trim.tabs(c, line)
   end,
   background = function(c, frame)
-    local content = spriteOf(frame, frame.background, interfaces.FRAME_CONTENTS)
+    local content = windowsprites.find(frame.background, interfaces.FRAME_CONTENTS, frame.held)
     return content and trim.background(c, interfaces.layoutOf(content))
   end,
 }
@@ -244,38 +141,27 @@ local function paint(frame)
   local frameTint = lineRgb and DARK_FRAME or NO_TINT
   local coloured = washRgb ~= nil and not frame.covered
   local backgroundTint = coloured and DARK_BACKGROUND or alpha and FADED or NO_TINT
-  paintStatic(frame.background, backgroundTint, true, nil, alpha)
-  paintStatic(frame.border, frameTint, false)
+  windowsprites.paint({ id = frame.background, rgb = backgroundTint, fades = true, alpha = alpha })
+  windowsprites.paint({ id = frame.border, rgb = frameTint })
   if frame.tabs ~= nil then
-    paintStatic(frame.tabs, frameTint, true, nil, alpha)
-    -- The game's own curve: a tab fades half again as fast as the background, and no lower than half.
-    paintStatic(frame.tabs + 1, nil, true, TAB_SPRITES, percent and math.max(50, (3 * percent - 100) / 2) / 100)
+    windowsprites.paint({ id = frame.tabs, rgb = frameTint, fades = true, alpha = alpha })
+    -- Under the static after, only a tab's background fades. The game's own curve: half again as fast as the window's
+    -- background, and no lower than half.
+    local tabAlpha = percent and math.max(50, (3 * percent - 100) / 2) / 100
+    windowsprites.paint({ id = frame.tabs + 1, fades = true, sprites = interfaces.TAB_SPRITES, alpha = tabAlpha })
   end
   drawFrame(frame, true)
   painted[frame.name] = frame
   local behind = coloured or alpha ~= nil
-  local probe = behind and probeOf(frame.background, backgroundTint, alpha ~= nil)
+  local probe = behind and windowsprites.probe(frame.background, backgroundTint, alpha ~= nil)
   if probe or lineRgb == nil then
     return probe
   end
-  probe = probeOf(frame.border, frameTint)
+  probe = windowsprites.probe(frame.border, frameTint)
   if probe ~= nil and behind then
     probe.awaits = frame.background
   end
   return probe
-end
-
--- Whether probe's sprite, looked up again, reads another look than it expects, or the part it awaits has a sprite now.
-local function stale(probe)
-  local c = component(probe.id, probe.category, probe.dynamic)
-  if c == nil or read(c, "rgb") ~= probe.rgb or (probe.awaits ~= nil and probeOf(probe.awaits) ~= nil) then
-    return true
-  end
-  if probe.alpha == nil then
-    return false
-  end
-  local alpha = read(c, "alpha")
-  return alpha ~= nil and math.abs(alpha - probe.alpha) > EPSILON
 end
 
 -- Whether frame's window is open, painting it if it was not since it opened, or if its probe reads otherwise.
@@ -284,7 +170,7 @@ local function refresh(frame)
     return false
   end
   local probe = probes[frame.name]
-  if probe == nil or (probe and stale(probe)) then
+  if probe == nil or (probe and windowsprites.stale(probe)) then
     probes[frame.name] = paint(frame)
   end
   return true
@@ -360,7 +246,7 @@ function windowskin.apply(appearance, saved, equippedStyle, held)
   if parts or global ~= globalOpacity or opacitiesChanged(saved) then
     globalOpacity = global
     opacities = {}
-    fading = global < 100
+    local fading = global < 100
     for name, percent in pairs(saved) do
       opacities[name] = percent
       fading = fading or percent < 100
@@ -392,7 +278,7 @@ function windowskin.onFrame()
   if idle then
     return nil
   end
-  if (watch ~= nil and stale(watch)) or tabHidden() then
+  if (watch ~= nil and windowsprites.stale(watch)) or tabHidden() then
     paintOpen()
   else
     for _, frame in ipairs(OWN) do
@@ -402,9 +288,9 @@ function windowskin.onFrame()
   return takeDrewOnBars()
 end
 
--- The frames the Windows page lists, every one whose alpha RuneUI does not hold elsewhere, in src/data/windowframes
--- order: { open, closed }, split by whether each window is open now. Reads each window's layer, so it runs only
--- as the page asks.
+-- The frames the Window skins page lists, every one whose alpha RuneUI does not hold elsewhere, in
+-- src/data/windowframes order: { open, closed }, split by whether each window is open now. Reads each window's layer,
+-- so it runs only as the page asks.
 function windowskin.windows()
   local split = { open = {}, closed = {} }
   for _, frame in ipairs(windowframes) do

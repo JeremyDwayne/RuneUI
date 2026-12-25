@@ -1,0 +1,251 @@
+-- The options rows for the texts a HUD element draws. Each is a tick, or a list when the text has formats to pick from,
+-- with the rest of its src/settings/labels setting behind its gear.
+--
+-- The makers here take a source, which says what the texts are:
+--
+-- appearance                        the saved appearance, whose font, text size and text colour the texts follow
+-- font                              optional, the part's own, or "hud" to follow that one
+-- colourOf(id)                      optional, the rgb text id draws in with none of its own, nil for the text colour
+-- get(id)                           the setting of the text called id
+-- set(id, field, value, unsaved)    saves one field of it
+-- points(id, step)                  its size while it follows the text size, step points from what it was made for
+-- onIcon                            true when the texts are on an icon, which they can also sit outside
+local labels = require("src/settings/labels")
+local rows = require("src/options/rows")
+local style = require("src/settings/style")
+local tileicon = require("src/settings/tileicon")
+
+local textrows = {}
+
+local PLACEMENTS = { { id = false, label = "Inside" }, { id = true, label = "Outside" } }
+-- The colours of a text that draws in one of its part's until it has its own.
+local DEFAULT_COLOURS = { { id = labels.COLOURS[1].id, label = "Default" }, table.unpack(labels.COLOURS, 2) }
+local OFF = { id = "off", label = "Off" }
+local BAR = { id = "bar", label = "Inherit (Bar)" }
+local OWN = { BAR, { id = "on", label = "On" }, OFF }
+
+-- Makers of rows for the texts of source. Each takes a label, the text's id and last options, optional: { placed,
+-- styled }, false for a text whose place, or whose size and colour, the player cannot set.
+function textrows.over(source)
+  local appearance = source.appearance
+  local family = style.ownOr(source.font or "hud", appearance.font)
+  local textRgb = (style.textRgb(appearance.textColour))
+
+  -- How big text id draws now.
+  local function points(id)
+    local size = source.get(id).size
+    return size == "hud" and source.points(id, appearance.textStep) or size
+  end
+
+  -- The rows for where text id sits, how big it is and its colour.
+  local function settingRows(id, options)
+    local setting, partRgb = source.get(id), source.colourOf and source.colourOf(id)
+    options = options or {}
+    local over = rows.over(function(field)
+      return source.get(id)[field]
+    end, function(field, value, unsaved)
+      source.set(id, field, value, unsaved)
+    end)
+    local position = {
+      kind = "places",
+      label = "Position",
+      picker = setting.outside and "outside" or "inside",
+      get = function()
+        return labels.shownPlace(source.get(id))
+      end,
+      set = function(place)
+        source.set(id, "place", place)
+      end,
+    }
+    return {
+      rows.when(nil, options.placed ~= false, {
+        source.onIcon and over.pick("Placement", "outside", PLACEMENTS) or false,
+        position,
+        rows.when("Placement", labels.aligns(setting), { over.pick("Text align", "align", labels.ALIGNS) }),
+        over.number("X offset", "x", labels.NUDGE),
+        over.number("Y offset", "y", labels.NUDGE),
+      }),
+      rows.when(nil, options.styled ~= false, {
+        over.number("Text size", "size", labels.SIZE, {
+          get = function()
+            return points(id)
+          end,
+          fontOf = function(size)
+            return labels.fontAt(family, size)
+          end,
+          raw = {
+            get = function()
+              return source.get(id).size
+            end,
+            set = function(size)
+              source.set(id, "size", size)
+            end,
+          },
+        }),
+        over.colour("Text colour", "colour", partRgb and DEFAULT_COLOURS or labels.COLOURS, function(value)
+          return labels.rgb(value) or partRgb or textRgb
+        end),
+        over.tick("Inherit size from Global", "size", {
+          get = function()
+            return source.get(id).size == "hud"
+          end,
+          set = function(follows)
+            source.set(id, "size", follows and "hud" or points(id))
+          end,
+          raw = false,
+        }),
+      }),
+    }
+  end
+
+  local texts = {}
+
+  -- The row of a text that always shows, a gear alone.
+  function texts.alwaysShown(label, id, options)
+    return {
+      kind = "gear",
+      label = label,
+      gear = function()
+        return settingRows(id, options)
+      end,
+    }
+  end
+
+  -- The row that shows the text or not.
+  function texts.tick(label, id, options)
+    local row = texts.alwaysShown(label, id, options)
+    row.kind = "tick"
+    row.get = function()
+      return source.get(id).on
+    end
+    row.set = function(on)
+      source.set(id, "on", on)
+    end
+    return row
+  end
+
+  -- The row of a text with formats, choices of { id, label }, which get() reads and set(format) saves. Off hides it.
+  function texts.pick(label, id, choices, get, set, options)
+    local row = texts.alwaysShown(label, id, options)
+    row.kind, row.choices = "pick", { OFF, table.unpack(choices) }
+    row.get = function()
+      return source.get(id).on and get() or OFF.id
+    end
+    row.set = function(format)
+      source.set(id, "on", format ~= OFF.id)
+      if format ~= OFF.id then
+        set(format)
+      end
+    end
+    return row
+  end
+
+  return texts
+end
+
+-- textrows.over for the texts saved with the appearance. roles names the src/settings/style role each draws in by id,
+-- body for one it leaves out, and colours, optional, has the rgb of each that draws in one of its own.
+function textrows.element(ctx, roles, colours)
+  local saved = ctx.saved
+  return textrows.over({
+    appearance = saved.appearance(),
+    get = function(id)
+      return saved.appearance().labels[id]
+    end,
+    set = ctx.saves("setElementLabel"),
+    points = function(id, step)
+      return style.ROLES[roles[id] or "body"] + step
+    end,
+    colourOf = function(id)
+      return colours and colours[id]
+    end,
+  })
+end
+
+-- Makers of rows for the texts of one icon, which follow its bar's until they have settings of their own. bar is the
+-- source of the bar's texts, record() gives the icon's src/settings/tileicon record or nil, and put(id, setting,
+-- unsaved) saves the setting of one, nil to follow the bar's again.
+function textrows.icon(bar, record, put)
+  local function own(id)
+    local art = record()
+    return art and art.labels and art.labels[id]
+  end
+  local function get(id)
+    return tileicon.label(record(), id, bar.get(id))
+  end
+  -- The bar's setting for text id, as one of the icon's own that shows or not as the bar's does.
+  local function start(id)
+    return labels.with(bar.get(id), "on", BAR.id)
+  end
+  -- Saves setting as the icon's own for text id, or none of its own when it says no more than the bar's.
+  local function change(id, setting, unsaved)
+    put(id, not labels.same(setting, start(id)) and setting or nil, unsaved)
+  end
+  local texts = textrows.over(setmetatable({
+    get = get,
+    set = function(id, field, value, unsaved)
+      change(id, labels.with(own(id) or start(id), field, value), unsaved)
+    end,
+  }, { __index = bar }))
+  local icon = {}
+
+  -- The list that has text id show as the bar's does, always or never. Picking the first also takes away what the text
+  -- has of its own. options is as textrows.over's makers take it.
+  function icon.pick(label, id, options)
+    local row = texts.tick(label, id, options)
+    local behind = row.gear
+    row.kind, row.choices = "pick", OWN
+    -- A text that does not show has nothing to set.
+    row.gear = function()
+      return get(id).on and behind() or {}
+    end
+    row.get = function()
+      local setting = own(id)
+      if setting == nil or setting.on == BAR.id then
+        return BAR.id
+      end
+      return setting.on and "on" or OFF.id
+    end
+    row.set = function(choice)
+      put(id, choice ~= BAR.id and labels.with(get(id), "on", choice == "on") or nil)
+    end
+    row.raw = {
+      get = function()
+        return own(id)
+      end,
+      set = function(setting)
+        put(id, setting)
+      end,
+    }
+    return row
+  end
+
+  -- The field for a name to show in place of the icon's own, named. read() gives the one set or nil, and save(name)
+  -- saves one, nil for none. id is the text it draws in. Typing a name turns that on where the bar's is off, and
+  -- clearing it has the text show as the bar's does again.
+  function icon.name(id, named, read, save)
+    return {
+      kind = "field",
+      label = "Custom name",
+      max = tileicon.TEXT_MAX,
+      empty = named,
+      get = function()
+        return read() or ""
+      end,
+      set = function(typed)
+        local name, setting = tileicon.check("text", typed), own(id)
+        save(name)
+        if name ~= nil and not get(id).on then
+          put(id, labels.with(get(id), "on", true))
+        elseif name == nil and setting ~= nil and setting.on == true and not bar.get(id).on then
+          change(id, labels.with(setting, "on", BAR.id))
+        end
+      end,
+      raw = { get = read, set = save },
+    }
+  end
+
+  return icon
+end
+
+return textrows

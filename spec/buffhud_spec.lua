@@ -3,8 +3,8 @@ require("src/game/interfaces")
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local adapter = require("src/game/adapter")
-local auras = require("src/track/auras")
 local buffhud = require("src/hud/buffhud")
+local bufftimes = require("src/track/bufftimes")
 local cooldowns = require("src/track/cooldowns")
 local modules = require("src/data/modules")
 local presets = require("src/data/presets")
@@ -12,6 +12,7 @@ local settings = require("src/settings/settings")
 local showrules = require("src/track/showrules")
 local spirits = require("src/data/spirits")
 local templates = require("src/settings/templates")
+local timerbars = require("src/settings/timerbars")
 local unlocks = require("src/track/unlocks")
 local view = require("src/elements/view")
 
@@ -63,10 +64,10 @@ describe("buffhud", function()
   before_each(fake.reset)
 
   -- Edit mode outlines every element but one whose inUse is false.
-  it("puts a row out of use with its module, and keeps the upkeep row for the missing buffs alone", function()
+  it("puts a row out of use while it is off", function()
     local saved = settings.load(fakeStore())
     local elements, on = {}, modules.state(saved, {})
-    local rows = build(saved, on, auras.tracker(), elements, {})
+    local rows = build(saved, on, bufftimes.tracker(), elements, {})
     local function inUse()
       rows.update()
       local out = {}
@@ -76,14 +77,39 @@ describe("buffhud", function()
       return out
     end
     assert.are.same({ true, true, true, true }, inUse())
-    on.targetDebuffs, on.playerDebuffs, on.buffRows = false, false, false
-    assert.are.same({ false, false, true, false }, inUse())
-    on.missingBuffs = false
-    assert.are.same({ false, false, false, false }, inUse())
+    on.targetDebuffs, on.combatBuffs = false, false
+    assert.are.same({ false, true, true, false }, inUse())
+  end)
+
+  it("shows a row's running buffs, its missing ones or both, as its setting says", function()
+    local saved = settings.load(fakeStore())
+    local elements, tracker = {}, bufftimes.tracker()
+    local rows = build(saved, modules.state(saved, {}), tracker, elements, {})
+    local overload, prayer = id.Sprite.COMBAT_ICON_BUFF_0, presets.INFO.DEFENCE_BARRICADE.icon
+    local group = saved.addBuffRow()
+    for _, sprite in ipairs({ overload, prayer }) do
+      saved.setKeepUp(sprite, true)
+      saved.seeBuff(sprite)
+      saved.setBuffCategory(sprite, "upkeep")
+      saved.setInBuffRow(group, sprite, true)
+    end
+    tracker.onTick({ buffs = { { sprite = overload, label = "30" } }, debuffs = {} })
+    rows.update()
+    counting(elements.upkeepBuffs)
+    counting(elements[group])
+    local counts = {}
+    for _, choice in ipairs(timerbars.SHOWN) do
+      saved.setBuffTimer("upkeepBuffs", "shown", choice.id)
+      saved.setBuffTimer(group, "shown", choice.id)
+      rows.update()
+      local row, own = elements.upkeepBuffs, elements[group]
+      counts[choice.id] = { row.count, row.missing, own.count, own.missing }
+    end
+    assert.are.same({ all = { 2, 1, 2, 1 }, active = { 1, 0, 1, 0 }, missing = { 1, 1, 1, 1 } }, counts)
   end)
 
   it("counts the spirits up against those the player can have out", function()
-    local saved, tracker, out = settings.load(fakeStore()), auras.tracker(), nil
+    local saved, tracker, out = settings.load(fakeStore()), bufftimes.tracker(), nil
     function tracker.setConjures(n)
       out = n
     end
@@ -94,9 +120,9 @@ describe("buffhud", function()
   it("shows a sample's buffs and debuffs with the missing tile a profile keeps, and saves none of them", function()
     local store = fakeStore()
     local saved = settings.load(store)
-    saved.setMissingBuffs({ "overload" })
+    saved.setKeptFamilies({ "overload" })
     local elements, state = {}, { sample = true }
-    local rows = build(saved, modules.state(saved, {}), auras.tracker(), elements, {}, state)
+    local rows = build(saved, modules.state(saved, {}), bufftimes.tracker(), elements, {}, state)
     local names = { "targetDebuffs", "playerDebuffs", "upkeepBuffs", "combatBuffs" }
     for _, name in ipairs(names) do
       counting(elements[name])
@@ -124,9 +150,9 @@ describe("buffhud", function()
     local saved = settings.load(fakeStore())
     saved.tryTemplate(templates.START)
     local elements, state = {}, { sample = true }
-    local rows = build(saved, modules.state(saved, {}), auras.tracker(), elements, { style = "melee" }, state)
+    local rows = build(saved, modules.state(saved, {}), bufftimes.tracker(), elements, { style = "melee" }, state)
     rows.update()
-    local combat, defensives = elements.combatBuffs, elements[saved.buffGroupNames()[1]]
+    local combat, defensives = elements.combatBuffs, elements[saved.addedBuffRowNames()[1]]
     counting(combat)
     counting(defensives)
     local function counts()
@@ -139,37 +165,37 @@ describe("buffhud", function()
   end)
 
   it("shows a buff and a debuff that come between server ticks, and files them as a tick's read does", function()
-    local auraReads = adapter.auraReads
+    local buffReads = adapter.buffReads
     finally(function()
-      adapter.auraReads = auraReads
+      adapter.buffReads = buffReads
     end)
     local reads = { buffs = {}, debuffs = {} }
-    function adapter.auraReads()
+    function adapter.buffReads()
       return reads
     end
     local saved, elements = settings.load(fakeStore()), {}
-    local rows = build(saved, modules.state(saved, {}), auras.tracker(), elements, {})
+    local rows = build(saved, modules.state(saved, {}), bufftimes.tracker(), elements, {})
     rows.read()
     rows.update()
     counting(elements.combatBuffs)
     counting(elements.playerDebuffs)
     local cease, burn = id.Sprite.COMBAT_ABILITY_ICON_DEFENCE_STOP_ATTACK, id.Sprite.DEBUFF_ICON_DRAGONFIRE
     reads = { buffs = { { sprite = cease, label = "6" } }, debuffs = { { sprite = burn, label = "4" } } }
-    rows.refill()
+    rows.read(true)
     rows.update()
     assert.are.same({ 1, 1 }, { elements.combatBuffs.count, elements.playerDebuffs.count })
-    assert.are.equal("combat", saved.auras()[tostring(cease)])
+    assert.are.equal("combat", saved.buffCategories()[tostring(cease)])
   end)
 
-  it("shows a custom group's icons by the weapons and Keep up set for each, as the rows show theirs", function()
+  it("shows an added row's icons by the weapons and Keep up set for each, as the rows show theirs", function()
     local saved = settings.load(fakeStore())
-    local elements, on, worn = {}, modules.state(saved, {}), { style = "magic", hands = "two" }
-    local tracker = auras.tracker()
-    local rows = build(saved, on, tracker, elements, worn)
+    local elements, worn = {}, { style = "magic", hands = "two" }
+    local tracker = bufftimes.tracker()
+    local rows = build(saved, modules.state(saved, {}), tracker, elements, worn)
     local overload = id.Sprite.COMBAT_ICON_BUFF_0
-    local name = saved.addBuffGroup()
-    saved.setInBuffGroup(name, overload, true)
-    saved.setInBuffGroup(name, "DEFENCE_BARRICADE", true)
+    local name = saved.addBuffRow()
+    saved.setInBuffRow(name, overload, true)
+    saved.setInBuffRow(name, "DEFENCE_BARRICADE", true)
     -- How many icons element shows, and how many of them are missing tiles.
     local function shown(element)
       rows.update()
@@ -189,7 +215,7 @@ describe("buffhud", function()
     counting(upkeep)
     assert.are.same({ 2, 0 }, { shown(group) })
 
-    saved.setAuraRule("buffs", "DEFENCE_BARRICADE", showrules.read({ styles = { melee = true } }))
+    saved.setBuffRule("buffs", "DEFENCE_BARRICADE", showrules.read({ styles = { melee = true } }))
     assert.are.same({ 1, 0 }, { shown(group) })
     worn.style = "melee"
     assert.are.same({ 2, 0 }, { shown(group) })
@@ -201,15 +227,15 @@ describe("buffhud", function()
     saved.seeBuff(overload)
     assert.are.same({ 2, 2 }, { shown(group) })
     assert.are.same({ 1, 1 }, { shown(upkeep) })
-    -- Hidden from the rows, the group alone keeps its tile.
-    saved.setAuraCategory(overload, "hidden")
-    assert.are.same({ 0, 0 }, { shown(upkeep) })
-    saved.setBuffGroupOn(name, false)
+    -- On the Hidden tab, or taken off it, the added row alone keeps its tile.
+    for _, category in ipairs({ "removed", "hidden" }) do
+      saved.setBuffCategory(overload, category)
+      assert.are.same({ 0, 0 }, { shown(upkeep) })
+    end
+    saved.setBuffRow(name, "on", false)
     assert.are.same({ 1, 1 }, { shown(upkeep) })
-    saved.setBuffGroupOn(name, true)
+    saved.setBuffRow(name, "on", true)
     worn.style = "magic"
     assert.are.same({ 1, 1 }, { shown(group) })
-    on.missingBuffs = false
-    assert.are.same({ 0, 0 }, { shown(group) })
   end)
 end)

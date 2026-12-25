@@ -1,18 +1,23 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
+local mouse = require("spec/support/mouse")
 local samples = require("spec/support/samples")
-local savedgroups = require("src/settings/savedgroups")
+local draw = require("src/ui/draw")
+local grab = require("src/ui/grab")
+local savedappearance = require("src/settings/savedappearance")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
 local view = require("src/elements/view")
 
 local readyTiles = samples.readyTiles
-local group = samples.group
+local cooldownBar = samples.cooldownBar
 local look = samples.look
 local label = samples.label
 local setLook = view.setLook
 
--- Every HUD element on one root, with the built-in groups at their default display settings.
+-- Every HUD element on one root, with the built-in cooldown bars at their default display settings.
 local function hud()
   local root = fake.component()
   local tooltip = view.tooltip(root)
@@ -23,8 +28,8 @@ local function hud()
   for name, bar in pairs(view.resourceBars(root)) do
     elements[name] = bar
   end
-  for _, default in ipairs(savedgroups.GROUPS) do
-    elements[default.name] = group(default.size, default.perRow, default.grow, root, tooltip)
+  for _, default in ipairs(savedcooldownbars.BUILT_IN) do
+    elements[default.name] = cooldownBar(default.size, default.perRow, default.grow, root, tooltip)
   end
   return elements
 end
@@ -33,7 +38,7 @@ end
 -- a tick that redraws each from the same models.
 local function shownHud()
   local elements = hud()
-  elements.combatBuffs = samples.auraRow()
+  elements.combatBuffs = samples.buffRow()
   setLook(elements, look())
   local tiles = readyTiles(3)
   tiles[1].keybind = "V"
@@ -53,7 +58,7 @@ local function shownHud()
     elements.souls.show({ key = "souls", count = 2, max = 3, gold = 0 })
     elements.castbar.update(samples.asphyxiate())
     elements.major.update(tiles, 0)
-    elements.combatBuffs.update(samples.incite(10), false)
+    elements.combatBuffs.update(samples.incite(10))
   end
   tick()
   return elements, tick
@@ -73,7 +78,7 @@ end
 describe("view", function()
   before_each(fake.reset)
 
-  it("moves anchored frames on the tick the rotation group gains a tile, and makes no writes when steady", function()
+  it("moves anchored frames on the tick the Rotation bar gains a tile, and makes no writes when steady", function()
     local elements = hud()
     local saved = settings.load(fakeStore())
     local function tick(count)
@@ -159,11 +164,23 @@ end
 
 -- The damage meter's settings as saved by default, turned on, with changes.
 local function meterSettings(changes)
-  local shown = { meter = true, meterRate = "dps", meterAbilities = true, meterWidth = 272, meterRows = 5 }
+  local shown = savedappearance.defaults()
+  shown.meter, shown.meterRate = true, "dps"
   for key, value in pairs(changes or {}) do
     shown[key] = value
   end
   return shown
+end
+
+-- A meter with its top left at 500, 300 in a 1710 by 1041 window and more abilities than it has rows, with changes to
+-- its settings.
+local function placedMeter(deps, changes)
+  local root = fake.component()
+  root.width, root.height = 1710, 1041
+  local meter = view.meter(root, deps)
+  meter.update(meterSettings(changes), fightModel(9), true)
+  view.place(meter, { x = 500, y = 300, anchorX = 0, anchorY = 0 })
+  return meter
 end
 
 -- The text every shown canvas under layer holds, in the order drawn.
@@ -186,23 +203,44 @@ local function meterLabel(meter, content)
   end)
 end
 
--- The meter's hit areas taking hook, shown or not: its edge, then its corner, on its layer, and far, on root.
-local function meterHits(meter, root, hook)
-  local hits = {}
+-- The meter's hit area, under all it draws, which takes the wheel, the hover and each press that no button on it does.
+local function panelOf(meter)
   for _, c in ipairs(fake.created) do
-    if (c.parent == meter.layer or c.parent == root) and c ~= meter.layer and fake.hasHook(c, hook) then
-      hits[#hits + 1] = c
+    if c.parent == fake.parentOf(meter.layer) and fake.hasHook(c, "ONSCROLLWHEEL") then
+      return c
     end
   end
-  return hits
+end
+
+-- The shown canvas on meter drawn with count rectangles, or nil: 6 are its grip and 9 its padlock.
+local function meterMark(meter, count)
+  return fake.find(function(_, d)
+    return d.parent == meter.layer and d.rects ~= nil and #d.rects == count
+  end)
 end
 
 describe("view.meter", function()
+  before_each(fake.reset)
+
   it("stays hidden and out of edit mode while it is off", function()
     local meter = view.meter(fake.component())
     meter.update(meterSettings({ meter = false }), fightModel(), true)
     assert.is_false(fake.shown(meter.layer))
     assert.is_false(meter.inUse)
+  end)
+
+  it("draws the border it is given round its panel, and none with no width", function()
+    local meter = placedMeter()
+    local function drawn(border)
+      meter.update(meterSettings({ meterBorder = border }), fightModel(9), true)
+      local line = fake.find(function(_, d)
+        return d.parent == meter.layer and d.rects ~= nil and d.rects[1].w == 272
+      end)
+      return line and { line.x, line.y, line.rects[1].h, line.rects[1].rgba >> 8 } or "none"
+    end
+    assert.are.same({ 0, 0, 1, tileborder.METER.colour }, drawn())
+    assert.are.same({ 0, 0, 4, 0xffffff }, drawn(tileborder.new(0xffffff, 4, false)))
+    assert.are.equal("none", drawn(tileborder.new(0xffffff, 0, false)))
   end)
 
   it("hides while it is put away and stays in use", function()
@@ -213,18 +251,50 @@ describe("view.meter", function()
     meter.update(meterSettings(), fightModel(2, { ticks = 218 }), true)
     assert.is_false(fake.shown(meter.layer))
     -- Its grip, shown while the mouse is on the panel, does not come back with it.
-    local panel = meterHits(meter, nil, "ONMOUSEOVER")[1]
-    local function gripShown()
-      return fake.find(function(_, d)
-        return d.parent == meter.layer and d.rects ~= nil and #d.rects == 6
-      end) ~= nil
-    end
     meter.setAway(false)
-    fake.hook(panel, "ONMOUSEOVER")
-    assert.is_true(gripShown())
+    fake.hook(panelOf(meter), "ONMOUSEOVER")
+    assert.is_truthy(meterMark(meter, 6))
     meter.setAway(true)
     meter.setAway(false)
-    assert.are.same({ true, false }, { fake.shown(meter.layer), gripShown() })
+    assert.are.same({ true, nil }, { fake.shown(meter.layer), meterMark(meter, 6) })
+  end)
+
+  it("has its hit area under it wherever it is placed, and hides it with it", function()
+    local meter = placedMeter()
+    local panel = panelOf(meter)
+    local function box()
+      return { panel.x, panel.y, panel.width, panel.height }
+    end
+    assert.are.same({ 500, 300, 272, 171 }, box())
+    assert.is_true(fake.above(meter.layer, panel))
+    view.place(meter, { x = 20, y = 40, anchorX = 0, anchorY = 0 })
+    meter.update(meterSettings({ meterWidth = 400 }), fightModel(9), true)
+    assert.are.same({ 20, 40, 400, 171 }, box())
+    -- Whether a press at x, y stops at the meter: on its panel, then on its corner.
+    local function takes()
+      local held = {}
+      for i, at in ipairs({ { 200, 100 }, { 416, 207 } }) do
+        mouse.to(at[1], at[2])
+        mouse.down()
+        held[i] = fake.mouse.held ~= nil
+        mouse.up()
+      end
+      return held
+    end
+    for _, hides in ipairs({
+      meter.setAway,
+      function(on)
+        draw.hideHud(on, on)
+      end,
+      function(on)
+        meter.update(meterSettings({ meter = not on, meterWidth = 400 }), nil, true)
+      end,
+    }) do
+      hides(true)
+      assert.are.same({ false, false }, takes())
+      hides(false)
+      assert.are.same({ true, true }, takes())
+    end
   end)
 
   it("says no fight has run yet, at the size of five ability rows", function()
@@ -309,32 +379,30 @@ describe("view.meter", function()
   end)
 
   it("makes no writes for a model it already shows, scrolled or not", function()
-    local root = fake.component()
-    local meter = view.meter(root)
+    local meter = view.meter(fake.component())
     local shown = meterSettings()
     local model = fightModel(9)
     meter.update(shown, model, true)
-    fake.hook(meterHits(meter, root, "ONSCROLLWHEEL")[1], "ONSCROLLWHEEL", 1)
+    fake.hook(panelOf(meter), "ONSCROLLWHEEL", 1)
     fake.writes = 0
     assert.is_false(meter.update(shown, model, true))
-    meter.follow()
+    grab.follow()
     assert.are.equal(0, fake.writes)
   end)
 
   it("scrolls past the rows that fit by the wheel, a row at a time, and stops at the last", function()
-    local root = fake.component()
-    local meter = view.meter(root)
+    local meter = view.meter(fake.component())
     meter.update(meterSettings(), fightModel(7), true)
-    local edge = meterHits(meter, root, "ONSCROLLWHEEL")[1]
+    local panel = panelOf(meter)
     local function firstRow()
       return canvasTexts(meter.layer)[1]
     end
     assert.are.equal("Greater Ricochet", firstRow())
-    fake.hook(edge, "ONSCROLLWHEEL", 20 / 48)
+    fake.hook(panel, "ONSCROLLWHEEL", 20 / 48)
     assert.are.equal("Ga", firstRow())
-    fake.hook(edge, "ONSCROLLWHEEL", 10)
+    fake.hook(panel, "ONSCROLLWHEEL", 10)
     assert.are.same({ "Ab", "Ability 3", "18" }, { table.unpack(canvasTexts(meter.layer), 1, 3) })
-    fake.hook(edge, "ONSCROLLWHEEL", -10)
+    fake.hook(panel, "ONSCROLLWHEEL", -10)
     assert.are.equal("Greater Ricochet", firstRow())
   end)
 
@@ -351,7 +419,7 @@ describe("view.meter", function()
     local function grabs()
       local count = 0
       for _, c in ipairs(fake.created) do
-        if c.parent == root and c.alpha == 0 and fake.shown(c) then
+        if c.parent == root and c.alpha == 0 and c.fronted and fake.shown(c) then
           count = count + 1
         end
       end
@@ -373,12 +441,9 @@ describe("view.meter", function()
   end)
 
   it("drags wider and taller by whole rows from its grip, saving on release and going back on Esc", function()
-    fake.global = true
-    local root = fake.component()
-    root.width, root.height = 1710, 1041
     local saved = {}
     local moves = 0
-    local meter = view.meter(root, {
+    local meter = placedMeter({
       resized = function(width, rows)
         saved = { width, rows }
       end,
@@ -386,33 +451,115 @@ describe("view.meter", function()
         moves = moves + 1
       end,
     })
-    meter.update(meterSettings(), fightModel(), true)
-    local corner = meterHits(meter, root, "ONMOUSEOVER")[2]
-    local far = meterHits(meter, root, "ONRELEASE")[1]
-    local function dragBy(dx, dy)
-      fake.hook(corner, "ONMOUSEOVER")
-      -- The press lands 2 px into far, which sits on the corner at 260.
-      fake.mouse.x, fake.mouse.y = 262, 500
-      fake.hook(far, "ONCLICK", 2, 2)
-      fake.mouse.x, fake.mouse.y = 262 + dx, 500 + dy
-      meter.follow()
+    -- Pulls the corner of the panel, 272 by 171, and holds it there.
+    local function pull(dx, dy)
+      mouse.pull(500 + 262, 300 + 161, 500 + 262 + dx, 300 + 161 + dy, grab.follow)
     end
-    dragBy(48, 45)
+    pull(48, 45)
     assert.are.same({ 320, 211, 1 }, { meter.bounds.w, meter.bounds.h, moves })
     fake.writes = 0
-    meter.follow()
+    grab.follow()
     assert.are.equal(0, fake.writes)
-    fake.hook(far, "ONRELEASE")
+    mouse.up()
     assert.are.same({ 320, 7 }, saved)
-    assert.is_false(fake.shown(far))
+    meter.update(meterSettings(), fightModel(), true)
+    pull(-12, 0)
+    mouse.up()
+    assert.are.same({ 260, 5 }, saved)
 
     saved = {}
-    dragBy(-400, 2000)
+    meter.update(meterSettings(), fightModel(), true)
+    pull(-400, 550)
     assert.are.same({ 240, 311 }, { meter.bounds.w, meter.bounds.h })
-    assert.is_true(meter.cancel())
+    assert.is_true(grab.cancel())
     assert.are.same({ 272, 171, {} }, { meter.bounds.w, meter.bounds.h, saved })
-    assert.is_false(meter.cancel())
-    fake.global = false
+    assert.is_false(grab.cancel())
+  end)
+
+  it("moves by a press anywhere on it but its buttons while unlocked, and by none while locked", function()
+    local told, places, opened = {}, 0, 0
+    local meter = placedMeter({
+      fights = function()
+        opened = opened + 1
+      end,
+      move = {
+        start = function()
+          told = { "start" }
+        end,
+        by = function(dx, dy)
+          told[2], told[3] = dx, dy
+          return dx ~= 0 or dy ~= 0
+        end,
+        finish = function()
+          told[4] = "finish"
+        end,
+        cancel = function()
+          told[4] = "cancel"
+          return true
+        end,
+      },
+      moved = function()
+        places = places + 1
+      end,
+    }, { meterLocked = false })
+    -- Its name, a row, under the fights button, beside the scrollbar, its left edge and its bottom one.
+    for _, at in ipairs({ { 30, 14 }, { 130, 150 }, { 262, 45 }, { 268, 100 }, { 0, 90 }, { 100, 170 } }) do
+      mouse.drag(500 + at[1], 300 + at[2], 1200, 20, grab.follow, 90)
+      assert.are.same({ "start", 700 - at[1], -280 - at[2], "finish" }, told)
+    end
+    told, places = {}, 0
+    -- The fights button, in its top right corner.
+    mouse.drag(500 + 272 - 16, 300 + 14, 700, 400, grab.follow, 90)
+    assert.are.same({ {}, 1 }, { told, opened })
+    mouse.pull(600, 400, 700, 400, grab.follow)
+    assert.are.same({ true, { "start", 100, 0, "cancel" }, 2 }, { grab.cancel(), told, places })
+    mouse.up()
+    -- The client sends no release for a press whose area hid, so what is held goes back as the panel shows again.
+    mouse.pull(600, 400, 700, 400, grab.follow)
+    meter.setAway(true)
+    grab.follow()
+    assert.are.same({ "start", 100, 0, "cancel" }, told)
+    meter.setAway(false)
+    mouse.up()
+    told = {}
+    meter.update(meterSettings(), fightModel(9), true)
+    mouse.drag(600, 400, 900, 20, grab.follow, 90)
+    assert.are.same({}, told)
+  end)
+
+  it("shows a padlock by its grip with the mouse on it, shut or open, which a click turns", function()
+    local locked = true
+    local meter
+    meter = placedMeter({
+      setLocked = function(on)
+        locked = on
+        meter.update(meterSettings({ meterLocked = on }), fightModel(9), true)
+      end,
+    })
+    -- The shown padlock's width, as an open one's shackle is swung out past its body, and its right edge.
+    local function padlock()
+      local mark = meterMark(meter, 9)
+      return mark and { mark.width, mark.x + mark.width }
+    end
+    assert.is_nil(padlock())
+    mouse.to(600, 400)
+    local shut = padlock()
+    -- On the padlock itself.
+    mouse.to(500 + 272 - 32, 300 + 171 - 8)
+    assert.are.same(shut, padlock())
+    mouse.down()
+    mouse.up()
+    local open = padlock()
+    assert.are.same({ false, shut[2] }, { locked, open[2] })
+    assert.is_true(open[1] > shut[1])
+    mouse.to(10, 10)
+    assert.is_nil(padlock())
+    mouse.to(500 + 272 - 32, 300 + 171 - 8)
+    mouse.down()
+    mouse.up()
+    assert.are.same({ true, shut }, { locked, padlock() })
+    mouse.to(10, 10)
+    assert.is_nil(padlock())
   end)
 
   it(

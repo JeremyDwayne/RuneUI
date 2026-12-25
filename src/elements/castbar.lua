@@ -7,6 +7,7 @@ local barshell = require("src/elements/barshell")
 local boxborder = require("src/elements/boxborder")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
+local fillbar = require("src/ui/fillbar")
 local hudparts = require("src/elements/hudparts")
 
 local style = require("src/settings/style")
@@ -69,7 +70,7 @@ function castbar.create(root)
   -- How far in from the bar's edges what it holds goes, and the fill's left edge and width, right of the icon, set by
   -- resize.
   local edge, barX, barWidth = 1, 0, 0
-  local fill = draw.bar(layer, CAST_COLOUR, COLOURS.track, 0, 1, 0, 0)
+  local fill = fillbar.create(layer, CAST_COLOUR, COLOURS.track, 0, 1, 0, 0)
   local marks = {}
   for i = 1, MAX_HITS do
     marks[i] = barMark(layer, 0, 1, 0)
@@ -91,8 +92,8 @@ function castbar.create(root)
   local name = draw.edgedText(layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, 0, 0)
   local time = draw.edgedText(layer, FONTS.body, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
   local bar
-  -- The bar's part of the look shown, its width and its border's shape.
-  local own, width, shape = nil, 0, nil
+  -- The bar's part of the look shown, and its width.
+  local own, width = nil, 0
 
   -- The fill's colour for a channel model: the bar's own, or in Combat style the ability's.
   local function castRgb(model)
@@ -286,7 +287,7 @@ function castbar.create(root)
 
   -- Sizes every part for a w by h bar, the icon a square filling its height, and redraws a running channel.
   local function resize(w, h)
-    edge = border.place(0, 0, w, h, shape)
+    edge = border.place(0, 0, w, h, own.border)
     local inner = h - 2 * edge
     barX = edge + inner + 1
     barWidth = w - barX - edge
@@ -314,11 +315,8 @@ function castbar.create(root)
 
   -- The fills are all dark, so Auto keeps the text light.
   bar = barshell.create(layer, "castbar", function(newOwn, look, newWidth)
-    local resized = own == nil or width ~= newWidth or own.height ~= newOwn.height or shape ~= newOwn.border
-    own, width, shape = newOwn, newWidth, newOwn.border
-    if resized then
-      resize(width, own.height)
-    end
+    own, width = newOwn, newWidth
+    resize(width, own.height)
     fill.setTexture(own.texture)
     if current ~= nil then
       fill.setColour(castRgb(current))

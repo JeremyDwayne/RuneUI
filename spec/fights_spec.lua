@@ -144,8 +144,8 @@ describe("fights.tracker", function()
 
   it("gives no number while the total is not shown, and counts what catches up before the next fight", function()
     local h = harness()
-    h.tick({ total = "1,000" })
-    h.tick({ inCombat = true, shown = false })
+    h.tick({ inCombat = true, total = "1,000" })
+    h.tick({ shown = false })
     h.ticks(3)
     local model = h.tracker.model()
     assert.is_nil(model.damage)
@@ -214,8 +214,8 @@ describe("fights.tracker", function()
     local model = h.tracker.model()
     assert.are.equal(3, model.casts)
     assert.are.same({
-      { key = RICOCHET.key, name = "Greater Ricochet", icon = 1, casts = 2 },
-      { key = GALESHOT.key, name = "Galeshot", icon = 2, casts = 1 },
+      { key = RICOCHET.key, name = "Greater Ricochet", icon = 1, casts = 2, first = 1 },
+      { key = GALESHOT.key, name = "Galeshot", icon = 2, casts = 1, first = 0 },
     }, model.abilities)
     local finished = h.ticks(10, { inCombat = false })
     assert.are.same({ { 0, GALESHOT.key }, { 1, RICOCHET.key }, { 2, RICOCHET.key } }, finished.casts)

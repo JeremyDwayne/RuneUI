@@ -1,6 +1,8 @@
 local fake = require("spec/support/fake_ui")
 local draw = require("src/ui/draw")
+local grab = require("src/ui/grab")
 local minimapicon = require("src/elements/minimapicon")
+local mouse = require("spec/support/mouse")
 
 local BOX = { x = 1400, y = 20, w = 200, h = 200 }
 
@@ -27,19 +29,19 @@ describe("minimapicon", function()
   local function shown(changes)
     local root = fake.component()
     root:SetSize(1710, 1041)
-    local calls = { opened = 0, menu = false }
+    local calls = { opened = 0 }
     local icon = minimapicon.create(root, {
       open = function()
         calls.opened = calls.opened + 1
+        if calls.window then
+          draw.hitArea(draw.rect(root, 0, 0, 0, 1710, 1041))
+        end
       end,
       box = function()
         return BOX
       end,
       moved = function(lock, spot, x, y)
         calls.moved = { lock, spot, x, y }
-      end,
-      menuOpen = function()
-        return calls.menu
       end,
     })
     icon.update(settings(changes), BOX)
@@ -60,7 +62,7 @@ describe("minimapicon", function()
     end
     local function dragBy(dx, dy)
       fake.mouse.x, fake.mouse.y = fake.mouse.x + dx, fake.mouse.y + dy
-      icon.follow()
+      grab.follow()
     end
     return icon, calls, press, dragBy, far
   end
@@ -74,7 +76,7 @@ describe("minimapicon", function()
   end)
 
   it("rides the minimap's border, follows it, and hides with it or when turned off", function()
-    local icon = shown()
+    local icon, _, _, _, far = shown()
     local layer = icon.layer
     assert.are.same({ 1384, 104, true }, { layer.x, layer.y, fake.shown(layer) })
     icon.update(settings(), { x = 1000, y = 20, w = 200, h = 200 })
@@ -82,8 +84,10 @@ describe("minimapicon", function()
     fake.writes = 0
     icon.update(settings(), { x = 1000, y = 20, w = 200, h = 200 })
     assert.are.equal(0, fake.writes)
+    mouse.to(layer.x + 10, layer.y + 10)
+    assert.is_true(fake.shown(far))
     icon.update(settings(), nil)
-    assert.is_false(fake.shown(layer))
+    assert.are.same({ false, false }, { fake.shown(layer), fake.shown(far) })
     icon.update(settings({ minimapButton = false }), BOX)
     assert.is_false(fake.shown(layer))
     icon.update(settings({ minimapLock = false, minimapX = 300, minimapY = 400 }), nil)
@@ -97,10 +101,22 @@ describe("minimapicon", function()
     fake.hook(far, "ONRELEASE")
     -- The cursor is off the button by then, so it no longer counts as hovered.
     assert.are.same({ 1, false }, { calls.opened, icon.hovered })
-    calls.menu = true
+    fake.mouse.menu = true
     press()
     fake.hook(far, "ONRELEASE")
     assert.are.same({ 1, nil }, { calls.opened, calls.moved })
+  end)
+
+  it("stays hovered after a click with the mouse still on it, unless the options opened over it", function()
+    for _, covered in ipairs({ false, true }) do
+      fake.reset()
+      local icon, calls = shown()
+      calls.window = covered
+      mouse.to(icon.layer.x + 16, icon.layer.y + 16)
+      mouse.down()
+      mouse.up()
+      assert.are.same({ 1, not covered }, { calls.opened, icon.hovered })
+    end
   end)
 
   it("locks to the border when dropped near it and stays where it is dropped away from it", function()
@@ -122,8 +138,8 @@ describe("minimapicon", function()
     press()
     assert.are.equal(1710, far.width)
     fake.mouse.y = icon.layer.y + 2
-    calls.menu = true
-    icon.follow()
+    fake.mouse.menu = true
+    grab.follow()
     assert.are.same({ 32, true, 0 }, { far.width, icon.hovered, calls.opened })
   end)
 
@@ -165,9 +181,21 @@ describe("minimapicon", function()
     local icon, calls, press, dragBy = shown()
     press()
     dragBy(-300, 200)
-    assert.is_true(icon.cancel())
+    assert.is_true(grab.cancel())
     assert.are.same({ 1384, 104, nil }, { icon.layer.x, icon.layer.y, calls.moved })
-    assert.is_false(icon.cancel())
+    assert.is_false(grab.cancel())
+  end)
+
+  it("leaves nothing over the game where it was, as another profile puts it elsewhere", function()
+    local icon, calls, press, dragBy, far = shown({ minimapLock = false, minimapX = 500, minimapY = 490 })
+    press()
+    dragBy(-100, -60)
+    fake.hook(far, "ONRELEASE")
+    assert.are.same({ 400, 430 }, { calls.moved[3], calls.moved[4] })
+    icon.update(settings({ minimapLock = false, minimapX = 400, minimapY = 430 }), BOX)
+    local over = { icon.hovered, far.hidden }
+    icon.update(settings({ minimapLock = false, minimapX = 900, minimapY = 430 }), BOX)
+    assert.are.same({ { true, false }, { false, true } }, { over, { icon.hovered, far.hidden } })
   end)
 
   it("draws a ring round the button that moves with it, until it is no longer pointed out", function()
@@ -186,15 +214,15 @@ describe("minimapicon", function()
     assert.are.same({ 16, 16, true }, round())
     icon.mark(false)
     assert.are.equal(before, fake.live(root))
-    icon.cancel()
+    grab.cancel()
     -- It hides with the button, as the world map opens or the player turns the button off.
     icon.mark(true)
     ring = fake.created[#fake.created]
-    draw.holdable(icon.layer, true)
+    draw.hudLayer(icon.layer, true)
     local hidden = {}
-    draw.hold(true, true)
+    draw.hideHud(true, true)
     hidden[1] = ring.hidden == true
-    draw.hold(false)
+    draw.hideHud(false)
     hidden[2] = ring.hidden == true
     icon.update(settings({ minimapButton = false }), BOX)
     hidden[3] = ring.hidden == true

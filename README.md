@@ -7,8 +7,7 @@ A combat HUD plugin for RuneScape 3. It puts your lifepoints, adrenaline, cooldo
 - Player and target frames, with debuffs and their time left under each
 - Adrenaline bar with the global cooldown on it, a cast bar, familiar bars, and stack bars such as necrosis and Bloodlust
 - Cooldown bars that change with your combat style and show each ability once you unlock it, with its keybind
-- Buff rows, with a reminder for any buff you choose to keep up, such as an overload
-- A border and a flash when a buff you keep up is missing or about to run out
+- Buff rows, with a border and a flash when a buff you choose to keep up, such as an overload, is missing or about to run out
 - Party frames for a duo up to a raid, with role tags, and a sidebar in place of the game's group window
 - Names over players and enemies, and a nameplate over your target with its health and debuffs
 - Damage meter with a history of your boss fights
@@ -20,7 +19,7 @@ You can move, resize, restyle or turn off every part.
 
 RuneUI needs the RuneScape beta client while plugins are in testing.
 
-1. Download the zip from the [latest release](https://github.com/JeremyDwayne/RuneUI/releases/latest) and extract it to a folder named `runeui`, or clone this repo to one.
+1. Download the zip from the [latest release](https://github.com/JeremyDwayne/RuneUI/releases/latest) and extract it to a folder named `runeui`.
 2. Put the folder in the beta client's `dev_plugins`:
    - Windows: `C:\ProgramData\Jagex\RuneScape-BETA\dev_plugins\runeui`
    - macOS: `~/Jagex/RuneScape-BETA/dev_plugins/runeui`
@@ -28,28 +27,28 @@ RuneUI needs the RuneScape beta client while plugins are in testing.
 
 ## Use
 
-Click the RuneUI button on the minimap for the options. Right click it for edit mode, where you drag parts and anchor them to each other. Hold Shift and hover over anything on the HUD to see what it is.
+Click the RuneUI button on the minimap for the options. Right click it for edit mode, where you drag parts and anchor them to each other. Hold Shift over a frame, bar or icon to see what it is.
 
-Each new character gets a short setup, starting from Essentials, Leveling, Endgame or Skilling. Guided setup in the options reopens it. Export packs a profile into one line of text that another player can import.
+Each new character gets a short setup, starting from Endgame, Leveling, Essentials or Skilling. Guided setup in the options reopens it. Export packs a profile into one line of text that another player can import.
 
 ## What it reads
 
-RuneUI shows what the game already tells you. It never sends input and sends nothing off your computer.
+RuneUI shows what the game already tells you, and from that works out the time left on your target's debuffs and your damage rates. It never sends input and sends nothing off your computer.
 
 It reads:
 
-- Your lifepoints, prayer, adrenaline, cooldowns, buffs, skill levels, unlocked abilities and quests, familiar, worn gear and backpack, and your action bars' icons and keybinds
-- Your target and its debuffs, the boss bar, and your damage total in the Metrics window
-- The names and positions of players and NPCs in view, your group window, and your friends, ignore and chat lists, to colour or hide names
-- The key you press, to light its cooldown icon, and the length of what you type in chat, to tell typing from a keybind
+- Your lifepoints, prayer, adrenaline, cooldowns, buffs, selected spell, skill levels, unlocked abilities and quests, familiar, worn gear and backpack, and your action bars' icons and keybinds
+- Your target and its debuffs, the boss bar, the game clock, and your damage total in the Metrics window
+- The names and positions of players and NPCs in view, the camera, your group window, and your friends, ignore and chat lists and chat colours, to place, colour or hide names
+- The key you press, to light its cooldown icon, and, to skip typing, your chat line's length and whether a window takes the keys
 
-It saves your settings, the abilities, buffs and debuffs you have seen, the NPC names you hid and each character's last 50 boss fights. Characters are kept apart by a hash of their name. It saves nothing about other players.
+It saves your settings, the abilities, buffs, debuffs and stack bars you have seen, the NPC names you hid and each character's last 50 boss fights. Characters are kept apart by a hash of their name. It saves nothing about other players.
 
 Turning an option off, or disabling RuneUI, restores any game interface it hid, moved or recoloured.
 
 ## Development
 
-RuneUI is Lua 5.4. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the checks and how the code fits together. Run `prl runeui` in the game console to reload after a change.
+RuneUI is Lua 5.4. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the checks and how the code fits together.
 
 ## License
 

@@ -1,14 +1,15 @@
 -- The HUD's elements and what is done to all of them: made to match a saved list, placed, hidden, faded and given a
 -- look. An element is { layer, bounds, setLook(look) } and what draws it, usually update(model). bounds is the box
 -- its shown parts take up, { x, y, w, h } from its origin in the layer, or from the layer's corner with none, and
--- setLook takes a src/settings/style look and returns whether the bounds changed.
+-- setLook takes a src/settings/style look and returns whether the bounds changed. One with parts beside its layer has
+-- placed(at) too, run as view.place places that, and areas, the hit areas among them.
 local ammoicon = require("src/elements/ammoicon")
 local ammotext = require("src/elements/ammotext")
-local aurarow = require("src/elements/aurarow")
 local bardefs = require("src/settings/bardefs")
 local barfit = require("src/elements/barfit")
+local buffrow = require("src/elements/buffrow")
 local castbar = require("src/elements/castbar")
-local cooldowngroup = require("src/elements/cooldowngroup")
+local cooldownbar = require("src/elements/cooldownbar")
 local draw = require("src/ui/draw")
 local globalbar = require("src/elements/globalbar")
 local layout = require("src/lib/layout")
@@ -26,14 +27,14 @@ local view = {}
 view.tooltip = tooltip.create
 view.playerFrame = unitframe.player
 view.targetFrame = unitframe.target
-view.cooldownGroup = cooldowngroup.create
-view.auraRow = aurarow.create
+view.cooldownBar = cooldownbar.create
+view.buffRow = buffrow.create
 view.partyGrid = partyframe.create
 view.meter = meter.create
 view.ammoIcon = ammoicon.create
 view.ammoText = ammotext.create
 view.stackGroup = stackgroup.create
-view.AURA_STYLES = aurarow.STYLES
+view.BUFF_ROWS = buffrow.ROWS
 
 local RESOURCE_BARS = {
   global = globalbar.create,
@@ -42,12 +43,16 @@ local RESOURCE_BARS = {
   cast = castbar.create,
 }
 
--- Every src/settings/bardefs resource bar on root, by name: a src/elements/barshell each, with show(model) to draw
--- it.
+-- The src/settings/bardefs resource bar called name on root: a src/elements/barshell, with show(model) to draw it.
+function view.resourceBar(root, name)
+  return RESOURCE_BARS[bardefs.BY_NAME[name].kind](root, name)
+end
+
+-- Every resource bar on root, by name.
 function view.resourceBars(root)
   local bars = {}
   for _, def in ipairs(bardefs.BARS) do
-    bars[def.name] = RESOURCE_BARS[def.kind](root, def.name)
+    bars[def.name] = view.resourceBar(root, def.name)
   end
   return bars
 end
@@ -62,10 +67,6 @@ function view.roomFor(root, tiles)
   return draw.room(root, tiles * TILE_PARTS + SPARE)
 end
 
--- The layer the bars made after load go on, and the one over it for the labels icons show outside; see draw.span.
-view.span = draw.span
-view.setFront = draw.setFront
-
 local NO_ORIGIN = { x = 0, y = 0 }
 
 -- Places an element by its origin, the point inside its layer its bounds are measured from, when it has one.
@@ -73,6 +74,9 @@ local NO_ORIGIN = { x = 0, y = 0 }
 function view.place(element, at)
   local origin = element.origin or NO_ORIGIN
   draw.place(element.layer, at.x - origin.x, at.y - origin.y, at.anchorX, at.anchorY)
+  if element.placed ~= nil then
+    element.placed(at)
+  end
 end
 
 -- src/lib/layout's resolve for elements, by name, with each bar in the stack bars group where the group puts it.
@@ -121,11 +125,11 @@ function view.arrange(elements, positions, anchors, homes)
   return resolved, against
 end
 
--- Makes elements, by name, hold those of wanted, a list of names, in place of held, the last such list: destroys each
+-- Makes elements, by name, hold those of wanted, a list of names, in place of last, the list before it: destroys each
 -- one left out and adds each new one as create(name) returns it. Returns whether one went or came.
-function view.match(elements, held, wanted, create)
+function view.match(elements, last, wanted, create)
   local changed = false
-  for _, name in ipairs(held) do
+  for _, name in ipairs(last) do
     if util.indexOf(wanted, name) == nil then
       elements[name].destroy()
       elements[name] = nil
@@ -141,22 +145,13 @@ function view.match(elements, held, wanted, create)
   return changed
 end
 
--- Lets view.hold hide and view.fade fade every element, by name: the world map hides the HUD, and the Out of
--- combat setting fades or hides it. Elements given as steady only the world map hides.
-function view.holdable(elements, steady)
+-- Lets draw.hideHud hide and draw.fade fade every element, by name: the world map hides the HUD, and the Out of combat
+-- setting fades or hides it. Elements given as steady only the world map hides.
+function view.hudLayers(elements, steady)
   for _, element in pairs(elements) do
-    draw.holdable(element.layer, steady)
+    draw.hudLayer(element.layer, steady)
   end
 end
-
--- Hides every view.holdable element but the steady ones while held is true, and those too while all is true,
--- and shows each as it was once false.
-view.hold = draw.hold
--- Fades one element's layer on its own, as draw.fadeLayer does.
-view.fadeLayer = draw.fadeLayer
-
--- Draws every view.holdable element at level, from 0 to 1, of its own opacity.
-view.fade = draw.fade
 
 -- Gives each element its look; returns whether any element's bounds changed.
 function view.setLook(elements, look)

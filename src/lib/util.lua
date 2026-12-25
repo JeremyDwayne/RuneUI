@@ -28,6 +28,45 @@ function util.tableOr(value)
   return type(value) == "table" and value or {}
 end
 
+-- Moves the entry at from, nil for none, to place to in list, clamped to it. Returns whether it moved.
+function util.move(list, from, to)
+  to = from and util.whole(clamp(to, 1, #list))
+  if from == nil or to == from then
+    return false
+  end
+  table.insert(list, to, table.remove(list, from))
+  return true
+end
+
+-- What list holds, in one new list: without its nil, false and empty entries, and with each list of tables among them
+-- opened out.
+function util.flat(list, out)
+  out = out or {}
+  local last = 0
+  for i in pairs(list) do
+    last = math.max(last, i)
+  end
+  for i = 1, last do
+    local value = list[i] or {}
+    local key = next(value)
+    if type(key) == "number" then
+      util.flat(value, out)
+    elseif key ~= nil then
+      out[#out + 1] = value
+    end
+  end
+  return out
+end
+
+-- A copy of record, a table or nil, whose fields can be set without changing record's.
+function util.copy(record)
+  local out = {}
+  for field, value in pairs(record or {}) do
+    out[field] = value
+  end
+  return out
+end
+
 -- A name the player typed, cut to max characters without surrounding spaces, control characters or the < and > the
 -- game reads as markup, or nil when nothing is left.
 function util.title(value, max)
@@ -36,6 +75,11 @@ function util.title(value, max)
   end
   local name = value:gsub("[%c<>]", ""):match("^%s*(.*)$"):sub(1, max):match("^(.-)%s*$")
   return name ~= "" and name or nil
+end
+
+-- What a copy of something the player titled is called, in max characters.
+function util.copyTitle(title, max)
+  return util.title(title, max - 5) .. " copy"
 end
 
 -- line cut at a word to fit chars, ending "..." when cut.

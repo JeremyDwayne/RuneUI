@@ -1,0 +1,197 @@
+-- The one popup everything is looked up in: abilities, buffs and debuffs, pictures, windows and settings. It has a
+-- search field, or lists under one of its owner's, over two lists: the groups that hold what was found, and the rows of
+-- the group chosen, each of which a click picks.
+local controls = require("src/ui/controls")
+local draw = require("src/ui/draw")
+local labels = require("src/settings/labels")
+local panel = require("src/ui/panel")
+local rowlist = require("src/ui/rowlist")
+local search = require("src/options/search")
+local util = require("src/lib/util")
+
+local finder = {}
+
+local W = draw.WINDOW
+local LEFT, RIGHT = ui.AlignMode.TOPLEFT, ui.AlignMode.BOTTOMRIGHT
+local WIDTH, PAD, ROW_PAD, LIST_H = 576, panel.PAD, controls.ROW_PAD, 304
+local LIST_Y = controls.H + 2 * PAD
+local GROUPS_W, GROUP_H, COUNT_W = 206, 28, 34
+local ROW_H, ICON, BUTTON_W = 38, 26, 58
+local MOST_TYPED = 30
+
+-- The popup, on parent, which spans the window. closed, optional, runs as it closes. Returns { open(what, under,
+-- typed), type(typed), isOpen(), close(), frame() }. open opens it in the middle of the window. With under, a box
+-- { x, y, w, h }, it opens under that and as wide, without a title or a field, and lists what typed finds, then what
+-- each type gives it does. what is
+--
+-- { title, empty, rows,       empty is what its field reads while empty, and rows are src/options/search rows
+--   picked(row),              whether a row is picked already
+--   pick(row, on),            picks it, or puts it back, and returns why not when it cannot
+--
+-- and, each optional,
+--
+--   action, done, once,       the button's label and the one it has once picked, Add and Added when nil, and whether
+--                             the first pick closes the popup
+--   groups, start,            the group names in the order they list, none for no groups, and the one listed first
+--   more(query), reading(),   further rows for a query of search.FIND_ONLY characters or more, and whether those are
+--                             still being read
+--   about(row), needs(row) }  a second line, and one for a row the player has yet to unlock
+function finder.create(parent, closed)
+  -- What open was given.
+  local what = nil
+  -- What is typed, the name of the group chosen, and whether the game's items were still being read at the last look.
+  local query, group, wasReading = "", nil, false
+  -- The src/ui/rowlist of the groups and that of what was found, and the text for no match.
+  local groups, results, nothing = nil, nil, nil
+  -- The row that could not be picked, with why, { row, why }.
+  local refused = nil
+  local box = panel.create(parent, function()
+    if groups ~= nil then
+      groups.destroy()
+    end
+    results.destroy()
+    groups, results = nil, nil
+    if closed ~= nil then
+      closed()
+    end
+  end)
+  local f = { isOpen = box.isOpen, close = box.close }
+
+  -- Lists what the query finds.
+  local function find()
+    local found = search.find(what.rows, query)
+    if what.more ~= nil and #query >= search.FIND_ONLY then
+      for _, row in ipairs(what.more(search.meaning(query))) do
+        found[#found + 1] = row
+      end
+    end
+    if groups ~= nil then
+      local listed, has = search.groups(found, what.groups), false
+      for _, each in ipairs(listed) do
+        has = has or each.name == group
+      end
+      group = has and group or search.ALL
+      groups.show(listed)
+    end
+    wasReading = what.reading ~= nil and what.reading()
+    draw.set(nothing, "content", wasReading and "Still reading the game's items" or "Nothing by that name")
+    draw.set(nothing, "hidden", #found > 0)
+    results.show(search.inGroup(found, group or search.ALL))
+  end
+
+  function f.type(typed)
+    query, refused, results.first = typed:lower(), nil, 0
+    find()
+  end
+
+  local function press(row)
+    local item = row.item
+    local why = what.pick(item, not what.picked(item))
+    if what.once and why == nil then
+      f.close()
+      return
+    end
+    refused = why and { row = item, why = why }
+    results.refill()
+  end
+
+  local function buildGroup(row, w)
+    row.bg = draw.hitArea(draw.rect(row.layer, W.sidebar, 0, 0, w, GROUP_H))
+    row.face = draw.rect(row.layer, W.sidebar, 1, 1, w - 2, GROUP_H - 2)
+    row.nameW = w - COUNT_W - 8
+    row.name = draw.windowText(row.layer, draw.FONTS.row, LEFT, ROW_PAD, 0, row.nameW, GROUP_H)
+    row.count = draw.windowText(row.layer, draw.FONTS.small, RIGHT, w - COUNT_W - 6, 0, COUNT_W, GROUP_H)
+    draw.on(row.bg, "ONCLICK", function()
+      group, results.first = row.item.name, 0
+      find()
+    end)
+  end
+
+  local function fillGroup(row, item)
+    controls.paintChosen(row.bg, row.face, item.name == group, W.sidebar)
+    draw.set(row.name, "content", labels.windowCut(item.name, row.nameW, draw.POINTS.row))
+    draw.set(row.count, "content", tostring(item.count))
+  end
+
+  local function buildResult(row, w)
+    row.bg = draw.hitArea(draw.rect(row.layer, W.row, 0, 0, w, ROW_H))
+    draw.on(row.bg, "ONCLICK", function()
+      press(row)
+    end)
+    row.icon = draw.new(ui.Sprite, row.layer)
+    draw.pos(row.icon, ROW_PAD, (ROW_H - ICON) // 2)
+    draw.size(row.icon, ICON, ICON)
+    row.lock = draw.padlock(row.layer, ROW_PAD, (ROW_H - ICON) // 2, ICON)
+    row.name = draw.windowText(row.layer, draw.FONTS.body, LEFT, 0, 0, 0, 0)
+    row.about = draw.windowText(row.layer, draw.FONTS.small, LEFT, 0, 0, 0, 0)
+    row.right = w - BUTTON_W
+    local top = (ROW_H - controls.H) // 2
+    row.button = controls.button(row.layer, "", row.right, top, BUTTON_W, controls.H, "dark", function()
+      press(row)
+    end)
+  end
+
+  local function fillResult(row, item)
+    local needs, picked = what.needs and what.needs(item), what.picked(item)
+    local x = ROW_PAD + (item.sprite and ICON + 8 or 0)
+    local w = row.right - 8 - x
+    draw.set(row.icon, "hidden", item.sprite == nil)
+    draw.set(row.lock, "hidden", needs == nil)
+    if item.sprite ~= nil then
+      draw.icon(row.icon, item.sprite)
+      draw.set(row.icon, "alpha", needs and draw.LOCKED_ALPHA or 1)
+    end
+    local why = refused ~= nil and refused.row == item and refused.why
+    local line = why or needs or what.about and what.about(item) or ""
+    draw.set(row.about, "content", labels.windowCut(util.firstLine(line), w, draw.POINTS.small))
+    draw.set(row.about, "rgb", why and W.accent or W.mutedText)
+    draw.set(row.name, "content", labels.windowCut(item.name, w, draw.POINTS.body))
+    -- One with no second line has its name down the middle.
+    draw.pos(row.name, x, line == "" and 0 or 3)
+    draw.size(row.name, w, line == "" and ROW_H or 18)
+    draw.pos(row.about, x, 20)
+    draw.size(row.about, w, 15)
+    draw.set(row.button.label, "content", picked and (what.done or "Added") or what.action or "Add")
+    draw.set(row.button.label, "rgb", picked and W.accent or W.text)
+  end
+
+  function f.open(opened, under, typedFirst)
+    f.close()
+    what, query, group = opened, (typedFirst or ""):lower(), opened.groups and (opened.start or search.ALL)
+    refused = nil
+    local width, y = under and under.w or WIDTH, under and PAD or LIST_Y
+    local layer = box.open(under == nil and what.title or nil, width, y + LIST_H + PAD, under)
+    if under == nil then
+      local field = controls.inputField(layer, PAD, PAD, width - 2 * PAD, controls.H, MOST_TYPED, true)
+      draw.set(field, "emptyText", what.empty)
+      -- The field can report once more after the popup has closed.
+      controls.onEdit(field, function(_, reason, typed)
+        if opened == what and f.isOpen() and reason == ui.InputFieldActionResult.CONTENT_CHANGE then
+          f.type(typed)
+        end
+      end)
+    end
+    local x, right = PAD, width - PAD
+    if what.groups ~= nil then
+      draw.rect(layer, W.sidebar, x, y, GROUPS_W, LIST_H)
+      local area = { x = x, y = y, w = GROUPS_W, rows = LIST_H // GROUP_H }
+      groups = rowlist.create(layer, area, GROUP_H, true, buildGroup, fillGroup)
+      x = x + GROUPS_W
+    end
+    local area = { x = x, y = y, w = right - x, rows = LIST_H // ROW_H }
+    results = rowlist.create(layer, area, ROW_H, true, buildResult, fillResult)
+    nothing = draw.windowText(layer, draw.FONTS.body, ui.AlignMode.CENTRE, x, y, right - x, LIST_H)
+    find()
+  end
+
+  -- Runs every frame. The items the game names are read a few at a time, so once they are the query finds more.
+  function f.frame()
+    if results ~= nil and wasReading and not what.reading() then
+      find()
+    end
+  end
+
+  return f
+end
+
+return finder

@@ -4,19 +4,17 @@ local fields = require("src/settings/fields")
 local LIMITS = { min = 10, max = 90, step = 5 }
 
 describe("fields", function()
-  it("clamps a number, rounds it too, or refuses one out of range or off its steps", function()
-    local clamped, rounded, strict =
-      fields.number(LIMITS).check, fields.rounded(LIMITS).check, fields.strict(LIMITS).check
-    assert.are.same({ 90, 12.5, 40 }, { clamped(200), clamped(12.5), clamped(40.0) })
-    assert.are.same({ 90, 13, 40 }, { rounded(200), rounded(12.5), rounded(40.0) })
+  it("clamps and rounds a number, or refuses one out of range or off its steps", function()
+    local number, strict = fields.number(LIMITS).check, fields.strict(LIMITS).check
+    assert.are.same({ 90, 13, 40 }, { number(200), number(12.5), number(40.0) })
     assert.are.same({ nil, nil, nil, 40 }, { strict(200), strict(12.5), strict(12), strict(40.0) })
-    assert.is_nil(clamped("40"))
+    assert.is_nil(number("40"))
   end)
 
-  it("takes an id or a colour, and refuses a rule that never shows", function()
+  it("takes an id or a colour, and refuses any other", function()
     local check = fields.colour({ { id = "red", label = "Red" }, "all" }).check
     assert.are.same({ "red", "all", 0x123456 }, { check("red"), check("all"), check(0x123456) })
-    assert.are.same({}, { check("blue"), check(-1), check(101 << 24), fields.rule().check({ show = "never" }) })
+    assert.are.same({}, { check("blue"), check(-1), check(101 << 24) })
   end)
 
   it("takes a see-through colour, and one that follows the combat style where a field offers that", function()
