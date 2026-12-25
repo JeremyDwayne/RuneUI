@@ -77,7 +77,7 @@ pnpm dev
 pnpm check && pnpm test && pnpm build
 ```
 
-Cloudflare builds and publishes it when `site`, `CHANGELOG.md` or `plugin.json` changes on main.
+On each merge to main, Cloudflare runs `pnpm build` in `site` and publishes the result with `npx cf deploy ./dist`. `cloudflare.config.ts` holds the settings.
 
 ## Release
 
