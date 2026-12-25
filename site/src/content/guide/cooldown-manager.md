@@ -1,0 +1,43 @@
+---
+title: Cooldown manager
+description: Bars of icons for your abilities, spells and weapon specials.
+group: HUD
+order: 3
+picture: rotation
+---
+
+Cooldown bars show the time left on your abilities, spells and weapon specials. Make as many bars as you want, and set which combat styles and weapons each one shows with.
+
+## Read an icon
+
+| On the icon | What it means |
+| --- | --- |
+| Number in the middle | Seconds until it is ready. In gold, the time left on its buff, or on its debuff on your target, as with Bloat. |
+| Letter or number in a corner | Its keybind on your action bar, at the bottom left in a new profile. Its charges or stacks are at the top right. |
+| Small bars along an edge | Its charges, stacks or running buff. |
+| Clock sweeping over it | The global cooldown. |
+| Gold border | It is queued, or its key is pressed. |
+| Two lights running round the edge | Its buff is active. |
+
+## Change a bar
+
+| To | Do this |
+| --- | --- |
+| Add an ability | Press **+** in the preview and search by any of its names. |
+| Move an icon | Drag it along the preview. |
+| Remove an icon | Click it and press **Remove**. |
+| Change one icon | Click it to set its picture, zoom, border, name and each of its texts. |
+| Copy a bar | Press the copy mark beside it in the list of bars. |
+| Start a new bar | Press **New bar** in the list of bars. |
+| Choose when it shows | Under Visibility, pick Always, In combat or With a target, the combat styles, and two-handed or dual wield. |
+| Show timer bars in place of icons | Set **Display mode** to Bars. |
+
+## An ability is missing
+
+An ability you have not unlocked is faded with a padlock in the options and stays off your HUD. The line under it says what it needs, such as a level, a codex or a quest.
+
+Weapon Special Attack, Essence of Finality and the vulnerability bomb show only while one of your action bars holds them.
+
+## Ammo and spells
+
+The **Ammo** tab shows the ammo or magic spell in use as an icon, a line of text, or both.

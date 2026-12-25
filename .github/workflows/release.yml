@@ -2,7 +2,8 @@ name: Release
 
 # Pushing a tag such as v0.1.0, as tools/release.sh does, runs the checks, then publishes a GitHub release with
 # runeui-010.zip from tools/build-zip.sh: main.lua and plugin.json at the top level, src/ and resources/, and
-# nothing else. The notes list the changes since the previous tag.
+# nothing else. The notes list the changes since the previous tag. Then runeui.com is built again, so it says the version
+# is out, and the changelog's headlines go to the Discord channel. Each is skipped while its secret is not set.
 on:
   push:
     tags: ["v*"]
@@ -32,3 +33,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" "$ZIP" --title "RuneUI $GITHUB_REF_NAME" --generate-notes
+
+  announce:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build runeui.com again
+        env:
+          HOOK: ${{ secrets.SITE_DEPLOY_HOOK }}
+        run: if [ -n "$HOOK" ]; then curl -fsS -o /dev/null -X POST "$HOOK"; fi
+      - name: Post the changelog to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
+        run: if [ -n "$WEBHOOK" ]; then node site/scripts/announce.ts | curl -fsS -o /dev/null --json @- "$WEBHOOK?wait=true"; fi

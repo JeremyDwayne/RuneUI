@@ -16,6 +16,8 @@ if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
   exit 1
 fi
 
+grep -qF "The next release is ${tag#v}." CHANGELOG.md || { echo "CHANGELOG.md is not about $tag" >&2; exit 1; }
+
 tools/build-zip.sh >/dev/null
 git tag "$tag"
 git push origin "$tag"

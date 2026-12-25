@@ -1,0 +1,31 @@
+name: Discord
+
+# Posts what a merge adds to CHANGELOG.md in the Discord changelog channel, under the pull request's title. The release
+# workflow posts each release there.
+on:
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md]
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Post the new entries
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
+          BEFORE: ${{ github.event.before }}
+          COMMIT: ${{ github.event.head_commit.message }}
+        run: |
+          git show "$BEFORE:CHANGELOG.md" > before.md
+          node site/scripts/announce.ts before.md "$COMMIT" > post.json
+          jq -r .content post.json
+          if [ -n "$WEBHOOK" ] && [ -s post.json ]; then
+            curl -fsS -o /dev/null --json @post.json "$WEBHOOK?wait=true"
+          fi

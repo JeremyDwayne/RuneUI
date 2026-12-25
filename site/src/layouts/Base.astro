@@ -1,0 +1,69 @@
+---
+/** The page around every route: its head, the links along the top and the legal line at the bottom. */
+import "../styles/global.css";
+import { Image } from "astro:assets";
+import wordmark from "../assets/wordmark.png";
+import { DISCORD, GITHUB, LATEST } from "../lib/links";
+
+type Props = { title: string; description: string };
+const { title, description } = Astro.props;
+const links = [
+  { name: "Guide", href: "/guide/" },
+  { name: "Changelog", href: "/changelog/" },
+  { name: "Discord", href: DISCORD },
+  { name: "GitHub", href: GITHUB },
+];
+const url = new URL(Astro.url.pathname, Astro.site);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#0e0c09" />
+    <link rel="canonical" href={url} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content={new URL("/share.png", Astro.site)} />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <a href="#content" class="sr-only bg-teal px-4 py-2 font-bold text-dark focus:not-sr-only focus:absolute">Skip to content</a>
+    <nav aria-label="Main" class="wrap flex flex-wrap items-center gap-x-8 gap-y-1 py-4">
+      <a href="/" aria-label="RuneUI home" class="flex items-center gap-2.5">
+        <img src="/favicon.svg" alt="" width="23" height="30" class="h-[30px] w-auto" />
+        <Image src={wordmark} alt="RuneUI" height={40} loading="eager" class="h-5 w-auto" />
+      </a>
+      <ul class="flex flex-wrap gap-x-7 text-base max-sm:order-3 max-sm:w-full sm:ml-auto">
+        {links.map(({ name, href }) => {
+          const here = Astro.url.pathname.startsWith(href);
+          return (
+            <li>
+              <a
+                href={href}
+                aria-current={here ? "page" : undefined}
+                class:list={["block py-3 font-semibold decoration-2 underline-offset-8", { underline: here }]}
+              >
+                {name}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+      <a href={LATEST} class="cut bg-teal px-5 py-3 font-bold text-dark hover:bg-white hover:text-dark max-sm:ml-auto">Download</a>
+    </nav>
+    <main id="content"><slot /></main>
+    <footer class="border-t border-line text-sm text-soft">
+      <p class="wrap py-6">
+        RuneScape is a trademark of Jagex Ltd. RuneUI is a fan-made plugin, not affiliated with or endorsed by Jagex. Game icons are Jagex's, from
+        the RuneScape Wiki.
+      </p>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,44 @@
+---
+/** The playable HUD: the weapons to pick from over the canvas, in the brand's corner brackets. */
+import { STYLES } from "../sim/abilities";
+---
+
+<section aria-label="RuneUI simulator" class="flex flex-col gap-3">
+  <div class="flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
+    <p class="font-semibold">
+      <span class="pointer-coarse:hidden">Try it. The keys on the icons work on your keyboard.</span>
+      <span class="hidden pointer-coarse:inline">Try it. Tap an icon to cast.</span>{" "}
+      <span class="font-normal text-soft">The target is a dummy.</span>
+    </p>
+    <fieldset id="weapons" class="flex border border-line max-sm:w-full">
+      <legend class="sr-only">Weapon</legend>
+      {STYLES.map((style) => (
+        <label class="flex-auto cursor-pointer px-4 py-2 text-center font-semibold max-sm:px-2 capitalize hover:text-teal has-checked:bg-teal has-checked:text-dark has-focus-visible:outline-3">
+          <input type="radio" name="weapon" value={style} checked={style === "necromancy"} class="sr-only" />
+          {style}
+        </label>
+      ))}
+    </fieldset>
+  </div>
+  <div class="relative sm:p-3">
+    {["", "right-0 -scale-x-100", "bottom-0 -scale-y-100", "right-0 bottom-0 -scale-100"].map((corner) => (
+      <svg aria-hidden="true" viewBox="0 0 80 60" class:list={["absolute h-[60px] w-20 max-sm:hidden", corner.includes("bottom") ? "" : "top-0", corner.includes("right") ? "" : "left-0", corner]}>
+        <path d="M1 60V12L12 1H80" fill="none" stroke="#05d1a0" stroke-width="2" />
+      </svg>
+    ))}
+    <canvas
+      id="simulator"
+      role="img"
+      aria-label="RuneUI's HUD in a fight with a training dummy: party frames, player and target frames, cooldown icons with their keys, adrenaline, buffs, debuffs and a damage meter."
+      class="block w-full touch-manipulation select-none"
+      style="aspect-ratio: 1120 / 516"
+    ></canvas>
+  </div>
+</section>
+
+<script>
+  import { play } from "../sim/play";
+  const canvas = document.querySelector<HTMLCanvasElement>("#simulator");
+  const weapons = document.querySelector<HTMLElement>("#weapons");
+  if (canvas && weapons) void play(canvas, weapons);
+</script>

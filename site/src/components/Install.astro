@@ -1,0 +1,29 @@
+---
+/** The three steps to install RuneUI, for the landing page and the guide. */
+import { LATEST } from "../lib/links";
+
+const code = "block bg-well px-3.5 py-2.5 font-mono text-[15px] leading-normal wrap-anywhere text-ink";
+const steps = ["Download and extract", "Put the folder in dev_plugins", "Turn it on"];
+---
+
+<ol>
+  {steps.map((title, i) => (
+    <li class="grid grid-cols-[44px_minmax(0,1fr)] border-t border-line py-4.5">
+      <span aria-hidden="true" class="font-head text-[26px] leading-none font-bold text-teal">{i + 1}</span>
+      <div class="flex flex-col gap-2.5 text-soft">
+        <strong class="text-lg leading-tight text-ink">{title}</strong>
+        {i === 0 && <p>Get the zip from the <a href={LATEST} class="text-ink underline underline-offset-4">latest release</a> and extract it to a folder named runeui.</p>}
+        {i === 1 && (
+          <p>Windows</p>
+          <code class={code}>C:\ProgramData\Jagex\RuneScape-BETA\dev_plugins\runeui</code>
+          <p>macOS</p>
+          <code class={code}>~/Jagex/RuneScape-BETA/dev_plugins/runeui</code>
+        )}
+        {i === 2 && (
+          <p>Log in, press Alt and the key under Esc, then enter</p>
+          <code class={code}>prf<br />pon runeui</code>
+        )}
+      </div>
+    </li>
+  ))}
+</ol>
