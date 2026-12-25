@@ -274,11 +274,6 @@ function optionswindow.create(root, deps)
     end
   end
 
-  -- Puts back what is being dragged: the window, or an icon, a list's entry or a colour. Returns whether something was.
-  function w.cancel()
-    return window ~= nil and (window.cancel() or dropList.cancel() or popups.cancel() or page.cancel())
-  end
-
   function w.closePopups()
     if window ~= nil then
       popups.close()

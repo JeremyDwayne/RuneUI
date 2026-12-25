@@ -143,9 +143,8 @@ function meterhandles.create(root, layer, panelArea, deps)
     deps.setLocked(not locked)
   end)
 
-  -- follow runs every frame to move a held panel, and returns before reading the mouse unless one is held. cancel puts
-  -- one back, and returns whether it was held.
-  handles.follow, handles.cancel = holds.follow, holds.cancel
+  -- Runs every frame to move a held panel, and returns before reading the mouse unless one is held.
+  handles.follow = holds.follow
 
   -- Frees what is not on the panel's layer.
   function handles.destroy()

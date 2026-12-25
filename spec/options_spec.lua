@@ -98,6 +98,21 @@ describe("options", function()
     assert.is_false(r.window.configuring())
   end)
 
+  it("puts back what is held on Esc, before anything closes", function()
+    local r = rig.create({
+      escape = function()
+        return true
+      end,
+    })
+    r.saved.profiles().add("Zuk")
+    r.window.open("profiles")
+    local y = rig.row("Default").y
+    rig.holdRow("Default", 28)
+    assert.are.equal(y + 28, rig.row("Default").y)
+    rig.escape()
+    assert.are.equal(y, rig.row("Default").y)
+  end)
+
   it("marks the box of a colour while its popup is open", function()
     local r = rig.create()
     r.window.open("frames")
@@ -150,7 +165,7 @@ describe("options", function()
       r.window.open("global")
       rig.press("Default copy", 2)
       local heading, last = samples.label("Bossing"), samples.label("Default")
-      assert.is_true(samples.place(heading).y < samples.place(last).y)
+      assert.is_true(fake.place(heading).y < fake.place(last).y)
     end
   )
 

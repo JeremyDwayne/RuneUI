@@ -2,6 +2,7 @@ local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local mouse = require("spec/support/mouse")
 local samples = require("spec/support/samples")
+local grab = require("src/ui/grab")
 local settings = require("src/settings/settings")
 local stackpanel = require("src/editmode/stackpanel")
 
@@ -58,7 +59,7 @@ end
 
 -- Presses the dots of the row reading name and moves the mouse down by down rows.
 local function hold(h, name, down)
-  local at = samples.place(fake.parentOf(samples.label(name)))
+  local at = fake.place(fake.parentOf(samples.label(name)))
   mouse.pull(at.x + 14, at.y + 13, at.x + 14, at.y + 13 + down * 26, h.panel.follow)
 end
 
@@ -88,11 +89,11 @@ describe("stackpanel", function()
     hold(h, "Death Spark", -2)
     assert.are.same({ "sparks", "souls", "necrosis", "reave" }, order(h.saved))
     assert.are.same({ "Death Spark", "Residual souls", "Necrosis", "Soul Reave, not worn" }, (rows()))
-    assert.is_true(h.panel.cancel())
+    assert.is_true(grab.cancel())
     assert.are.same({ "souls", "necrosis", "sparks", "reave" }, order(h.saved))
     assert.are.same(order(h.saved), order(settings.load(store)))
     assert.are.same({ "Residual souls", "Necrosis", "Death Spark", "Soul Reave, not worn" }, (rows()))
-    assert.is_false(h.panel.cancel())
+    assert.is_false(grab.cancel())
     mouse.up()
     hold(h, "Death Spark", -2)
     mouse.up()

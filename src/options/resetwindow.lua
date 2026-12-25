@@ -29,7 +29,7 @@ local H = popupwindow.TITLE_H + BUTTONS_Y + BUTTON_H + PAD + popupwindow.BORDER
 
 -- Opens the dialog on parent. options: { title, cancelLabel, onPick(template, chosen), onCancel }. A template's button
 -- runs onPick with chosen, { [module id] = true } for each one ticked, and does nothing with none ticked. The cancel
--- button or the X runs onCancel. Returns { destroy, follow, cancel }, as src/ui/popupwindow's confirm does.
+-- button or the X runs onCancel. Returns { destroy, follow }, as src/ui/popupwindow's confirm does.
 function resetwindow.open(parent, options)
   options.body = "Ticked modules are reset."
   local win, w, _, destroy = popupwindow.dialog(parent, options, W, H, controls.H + 2 * PAD, ui.AlignMode.TOPLEFT)
@@ -86,7 +86,7 @@ function resetwindow.open(parent, options)
   end
   controls.gameButton(content, options.cancelLabel, right - CANCEL_W, BUTTONS_Y, CANCEL_W, BUTTON_H, win.close)
   tickAll(true)()
-  return { follow = win.follow, cancel = win.cancel, destroy = destroy }
+  return { follow = win.follow, destroy = destroy }
 end
 
 return resetwindow

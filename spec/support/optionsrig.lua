@@ -209,7 +209,7 @@ end
 
 -- Presses the middle of c with the mouse and moves that by dx, dy between two drawn frames.
 function rig.hold(c, dx, dy)
-  local at = samples.place(c)
+  local at = fake.place(c)
   local x, y = at.x + c.width // 2, at.y + c.height // 2
   mouse.pull(x, y, x + dx, y + dy, rig.frame)
 end
@@ -232,7 +232,7 @@ end
 -- Presses the dots of the row reading name with the mouse and moves that down by dy between two drawn frames.
 function rig.holdRow(name, dy)
   local row = rig.row(name)
-  local at = samples.place(row)
+  local at = fake.place(row)
   local x, y = at.x + listdrag.TEXT_X // 2, at.y + row.height // 2
   mouse.pull(x, y, x, y + dy, rig.frame)
 end

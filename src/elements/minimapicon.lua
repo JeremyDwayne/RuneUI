@@ -235,9 +235,8 @@ function minimapicon.create(root, deps)
     end
   end
 
-  -- follow moves a held button, run every frame, and cancel puts one back, returning whether one was held.
+  -- Runs every frame to move a held button.
   icon.follow = hold.follow
-  icon.cancel = hold.cancel
 
   function icon.destroy()
     icon.mark(false)

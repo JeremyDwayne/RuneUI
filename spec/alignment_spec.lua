@@ -47,13 +47,13 @@ end
 -- window.
 local function shownAfter(count)
   local found, setup = {}, samples.label("Guided setup")
-  local sidebarEnd = setup and samples.place(setup).x + setup.width or 0
+  local sidebarEnd = setup and fake.place(setup).x + setup.width or 0
   for i = count + 1, #fake.created do
     local c = fake.created[i]
     local kind = fake.shown(c) and kindOf(c)
     if kind then
       -- The client draws a check box a pixel inside its component.
-      local at, inset = samples.place(c), kind == "check box" and 1 or 0
+      local at, inset = fake.place(c), kind == "check box" and 1 or 0
       found[#found + 1] = {
         kind = kind,
         name = c.label or c.content or "",
@@ -117,7 +117,7 @@ local function uneven(where, rows)
     local label = fake.find(function(_, d)
       return d.content == row.label and d.font == draw.FONTS.row
     end)
-    local y = label and samples.place(label).y
+    local y = label and fake.place(label).y
     first = first or y
     if y and (y - first) % ROW_H ~= 0 then
       found[#found + 1] = ("%s: the row %q is %d down"):format(where, row.label, (y - first) % ROW_H)

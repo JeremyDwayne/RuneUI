@@ -1,9 +1,10 @@
 local fake = require("spec/support/fake_ui")
 local draw = require("src/ui/draw")
+local grab = require("src/ui/grab")
 local popupwindow = require("src/ui/popupwindow")
 
--- A 400 by 300 window on a 1000 by 800 root, centred at 300, 250. Returns the window, the root and its title
--- grab, the one component a release ends a press on.
+-- A 400 by 300 window on a 1000 by 800 root, centred at 300, 250. Returns the window, the root and the hit area over
+-- its title, the one component a release ends a press on.
 local function open(onClose)
   local root = fake.component()
   root:SetSize(1000, 800)
@@ -13,44 +14,44 @@ local function open(onClose)
   end)
 end
 
--- Presses the title grab with the cursor at x, y.
-local function press(grab, x, y)
+-- Presses the title with the cursor at x, y.
+local function press(title, x, y)
   fake.mouse.x, fake.mouse.y = x, y
-  fake.hook(grab, "ONCLICK", x - grab.x, y - grab.y)
+  fake.hook(title, "ONCLICK", x - title.x, y - title.y)
 end
 
 describe("popupwindow", function()
   before_each(fake.reset)
 
   it("follows the cursor while its title is held, inside its parent, and stays where it is released", function()
-    local window, _, grab = open()
-    press(grab, 400, 260)
+    local window, _, title = open()
+    press(title, 400, 260)
     fake.mouse.x, fake.mouse.y = 450, 300
     window.follow()
     assert.are.same({ 350, 290 }, { window.root.x, window.root.y })
     fake.mouse.x, fake.mouse.y = 5000, -50
     window.follow()
     assert.are.same({ 600, 0 }, { window.root.x, window.root.y })
-    fake.hook(grab, "ONRELEASE")
-    assert.are.same({ 600, 0, 32 }, { grab.x, grab.y, grab.height })
+    fake.hook(title, "ONRELEASE")
+    assert.are.same({ 600, 0, 32 }, { title.x, title.y, title.height })
     fake.mouse.x = 0
     window.follow()
     assert.are.equal(600, window.root.x)
   end)
 
   it("goes back where the drag began on cancel, and reports no drag when none is held", function()
-    local window, _, grab = open()
-    assert.is_false(window.cancel())
-    press(grab, 400, 260)
+    local window, _, title = open()
+    assert.is_false(grab.cancel())
+    press(title, 400, 260)
     fake.mouse.x = 700
     window.follow()
-    assert.is_true(window.cancel())
+    assert.is_true(grab.cancel())
     assert.are.same({ 300, 250 }, { window.root.x, window.root.y })
   end)
 
   it("lets go of its title as it is freed, so the next click on anything else works", function()
-    local window, root, grab = open()
-    press(grab, 400, 260)
+    local window, root, title = open()
+    press(title, 400, 260)
     window.destroy()
     local clicks = 0
     local button = fake.component(root)

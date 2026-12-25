@@ -111,7 +111,7 @@ describe("ammoicon", function()
       local c = fake.find(function(c, d)
         return match(d) and fake.shown(c)
       end)
-      local at = samples.place(c)
+      local at = fake.place(c)
       return { at.x, at.y, c.width, c.height }
     end
     local inside = { 1, 1, 43, 43 }

@@ -64,11 +64,6 @@ function optionsdialogs.create(root, saved, opening, positionsReset, defaultsRes
     return open ~= nil
   end
 
-  -- Puts a dragged dialog back where the drag began. Returns whether one was held.
-  function dialogs.cancel()
-    return open ~= nil and open.cancel()
-  end
-
   function dialogs.follow()
     if open ~= nil then
       open.follow()

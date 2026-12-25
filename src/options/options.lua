@@ -2,6 +2,7 @@
 -- src/editmode/editmode it opens, the dialogs over them and the src/options/setup a new character gets, with the
 -- profile switches any of them makes.
 local editmode = require("src/editmode/editmode")
+local grab = require("src/ui/grab")
 local optionsdialogs = require("src/options/optionsdialogs")
 local optionswindow = require("src/options/optionswindow")
 local ribbon = require("src/options/ribbon")
@@ -18,7 +19,7 @@ local options = {}
 -- inCombat()          whether the player is in a fight
 -- markMinimap(on)     rings the minimap button for the guided setup
 -- readItem            as src/options/itemindex takes it
--- escape()            optional, run first on Esc and true when it took the key
+-- escape()            optional, run on Esc with nothing held, and true when it took the key
 -- typed()             optional, how many characters wait in chat
 function options.create(root, deps)
   local saved = deps.saved
@@ -193,14 +194,13 @@ function options.create(root, deps)
   end)
 
   Event.KeyDown.Subscribe("runeuiOptions", function(e)
-    if e.gameKey ~= GameKey.ESCAPE or (deps.escape ~= nil and deps.escape()) then
+    if e.gameKey ~= GameKey.ESCAPE then
       return
     end
-    -- Esc first puts a dragged window back.
-    if dialogs.cancel() or window.cancel() or guided.cancel() then
+    -- What is held goes back before anything closes, whatever of the plugin it is.
+    if grab.cancel() or (deps.escape ~= nil and deps.escape()) then
       return
-    end
-    if dialogs.isOpen() then
+    elseif dialogs.isOpen() then
       dialogs.close()
     elseif editing() then
       editMode.escape()

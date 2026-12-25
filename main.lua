@@ -376,9 +376,9 @@ optionsWindow = options.create(top, {
   markMinimap = minimapIcon.mark,
   configured = showHud,
   reloadHud = reloadHud,
-  -- What Esc closes or cancels before the options window takes it.
+  -- What Esc closes before the options window takes it.
   escape = function()
-    return partyHud.closePicker() or minimapIcon.cancel() or damageMeter.escape()
+    return partyHud.closePicker() or damageMeter.escape()
   end,
 })
 

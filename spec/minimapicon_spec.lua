@@ -1,5 +1,6 @@
 local fake = require("spec/support/fake_ui")
 local draw = require("src/ui/draw")
+local grab = require("src/ui/grab")
 local minimapicon = require("src/elements/minimapicon")
 local mouse = require("spec/support/mouse")
 
@@ -180,9 +181,9 @@ describe("minimapicon", function()
     local icon, calls, press, dragBy = shown()
     press()
     dragBy(-300, 200)
-    assert.is_true(icon.cancel())
+    assert.is_true(grab.cancel())
     assert.are.same({ 1384, 104, nil }, { icon.layer.x, icon.layer.y, calls.moved })
-    assert.is_false(icon.cancel())
+    assert.is_false(grab.cancel())
   end)
 
   it("draws a ring round the button that moves with it, until it is no longer pointed out", function()
@@ -201,7 +202,7 @@ describe("minimapicon", function()
     assert.are.same({ 16, 16, true }, round())
     icon.mark(false)
     assert.are.equal(before, fake.live(root))
-    icon.cancel()
+    grab.cancel()
     -- It hides with the button, as the world map opens or the player turns the button off.
     icon.mark(true)
     ring = fake.created[#fake.created]

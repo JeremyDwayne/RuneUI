@@ -65,7 +65,7 @@ describe("icon strip", function()
     rig.hold(icons[1], 2 * step + step // 2, 0)
     local lines, faint = marks()
     assert.are.same({ 1, 2, icons[4].x - 2, size + 8 }, { #lines, faint, lines[1].x, lines[1].height })
-    local third = samples.place(icons[3])
+    local third = fake.place(icons[3])
     mouse.to(third.x + size // 2, third.y + size // 2)
     rig.frame()
     assert.are.same({ 4, icons[3].x - 2 }, { #marks(), marks()[1].x })
@@ -84,7 +84,7 @@ describe("icon strip", function()
 
   it("names the icon under the mouse", function()
     for i = 2, 3 do
-      local at = samples.place(rig.icons()[i])
+      local at = fake.place(rig.icons()[i])
       mouse.to(at.x + 5, at.y + 5)
       assert.is_true(rig.shows(r.deps.tracker.name(before[i])))
     end

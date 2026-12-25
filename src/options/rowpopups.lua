@@ -73,9 +73,6 @@ function rowpopups.create(parent, w, h, saved, toggled)
     colour.follow()
   end
 
-  -- Puts back a colour being dragged.
-  popups.cancel = colour.cancel
-
   -- Closes the one on top. Returns whether one was open.
   function popups.closeTop()
     local open = colour.isOpen() and colour or gear.isOpen() and gear

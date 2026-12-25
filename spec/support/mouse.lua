@@ -3,7 +3,6 @@
 -- shows of it. One that hides under a press hears nothing. A component hears the mouse reach it and leave it unless a
 -- hit area is over it.
 local fake = require("spec/support/fake_ui")
-local samples = require("spec/support/samples")
 
 local mouse = {}
 
@@ -14,7 +13,7 @@ local function on(c, x, y)
   end
   local part = c
   while part ~= nil do
-    local at = samples.place(part)
+    local at = fake.place(part)
     local w, h = part.width or 0, part.height or 0
     local inside = x >= at.x and x < at.x + w and y >= at.y and y < at.y + h
     -- A layer it is in with no size of its own spans the one that is on.
@@ -97,7 +96,7 @@ function mouse.down()
   local c = top(x, y)
   fake.mouse.held = c
   if c ~= nil and fake.hasHook(c, "ONCLICK") then
-    local at = samples.place(c)
+    local at = fake.place(c)
     fake.hook(c, "ONCLICK", x - at.x, y - at.y)
   end
 end

@@ -327,12 +327,6 @@ function meter.create(root, deps)
     handles.follow()
   end
 
-  -- Lets go of a held panel or thumb, for Esc. Returns whether the panel was held.
-  function element.cancel()
-    rows.cancel()
-    return handles.cancel()
-  end
-
   -- Frees what is not on its layer.
   function element.destroy()
     rows.destroy()

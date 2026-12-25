@@ -93,7 +93,7 @@ describe("finder", function()
     local function none() end
     f.open({ rows = ROWS, picked = none, pick = none }, { x = 300, y = 40, w = 400, h = 26 }, "Wild")
     assert.are.same({ true, false, nil }, { shows("Wild Magic"), shows("Sunshine"), field() })
-    local at = samples.place(samples.label("Wild Magic"))
+    local at = fake.place(samples.label("Wild Magic"))
     assert.is_true(at.x > 300 and at.x < 700 and at.y > 66)
     f.type("sun")
     assert.are.same({ true, 0 }, { shows("Sunshine"), closed })

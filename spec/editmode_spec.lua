@@ -1323,6 +1323,23 @@ describe("edit mode", function()
     assert.are.same({ false, false }, { window.editing(), shows("Displays at the click") })
   end)
 
+  it("puts back a row held in the stack bars panel as edit mode is built again", function()
+    local elements, saved, window = openOptions(nil, {})
+    elements.stacks.inUse = true
+    fake.press("Edit mode")
+    shiftClick(elements.stacks)
+    local order = saved.stackOrder()
+    rig.holdRow("Necrosis", -24)
+    assert.are_not.same(order, saved.stackOrder())
+    elements.custom1.destroy()
+    elements.custom1 = nil
+    saved.deleteCooldownBar("custom1")
+    window.placeAll()
+    assert.are.same({ order, true }, { saved.stackOrder(), window.editing() })
+    fake.press("Done")
+    assert.is_false(window.editing())
+  end)
+
   it("locks onto an element from a Shift click, which moves nothing, keeping its header over it", function()
     local elements, saved = enterEditMode()
     local x = elements.major.layer.x

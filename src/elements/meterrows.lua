@@ -175,15 +175,10 @@ function meterrows.create(layer, redraw)
     scrollTo(scroll + scrollbar.turned(delta))
   end
 
-  -- Moves a held thumb, each frame, and lets go of it.
+  -- Moves a held thumb, each frame.
   function rows.follow()
     if bar ~= nil then
       bar.follow()
-    end
-  end
-  function rows.cancel()
-    if bar ~= nil then
-      bar.cancel()
     end
   end
 

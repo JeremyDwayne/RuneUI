@@ -248,11 +248,6 @@ function setup.create(root, deps)
     end
   end
 
-  -- Puts a dragged window back where the drag began. Returns whether one was held.
-  function s.cancel()
-    return window ~= nil and window.cancel()
-  end
-
   -- Closes the colour popup, or the setup with none open. Returns whether the window was there to close.
   function s.escape()
     if window == nil then

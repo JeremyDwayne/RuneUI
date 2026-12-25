@@ -31,8 +31,8 @@ local function call(method)
       data.alignVertical = b or a
     end
     if method == "SetPos" then
-      data.x = a
-      data.y = b
+      data.x, data.y = a, b
+      data.anchorX, data.anchorY = ...
     end
     if method == "SetSize" then
       data.width = a
@@ -144,6 +144,18 @@ function fake.live(root)
   return n
 end
 
+-- c's place on the screen, { x, y }. Each layer it is in adds the share of its size that what is on it is anchored at.
+function fake.place(c)
+  local x, y, d = 0, 0, dataOf[c]
+  while d ~= nil do
+    local on = dataOf[d.parent] or {}
+    x = x + d.x + (d.anchorX or 0) * (on.width or 0)
+    y = y + d.y + (d.anchorY or 0) * (on.height or 0)
+    d = dataOf[d.parent]
+  end
+  return { x = x, y = y }
+end
+
 function fake.component(parent)
   if parent ~= nil and fake.limit ~= nil then
     local top = parent
@@ -156,7 +168,7 @@ function fake.component(parent)
   end
   local data = { hooks = {}, parent = parent, x = 0, y = 0 }
   local c = setmetatable({}, {
-    __index = function(_, key)
+    __index = function(self, key)
       if key == "Subscribe" then
         return subscribe
       end
@@ -164,13 +176,7 @@ function fake.component(parent)
         return data[key]
       end
       if key == "xyGlobal" and fake.global then
-        local at = { x = 0, y = 0 }
-        local d = data
-        while d ~= nil do
-          at.x, at.y = at.x + d.x, at.y + d.y
-          d = dataOf[d.parent]
-        end
-        return at
+        return fake.place(self)
       end
       if type(key) == "string" and key:match("^%u") then
         return call(key)

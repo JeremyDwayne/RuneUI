@@ -157,23 +157,13 @@ function damagemeter.create(hud, top, deps)
     history.follow()
   end
 
-  -- Takes Esc: lets go of a held meter, else closes the quick list, else puts back a dragged history window, else
-  -- closes it. Returns whether there was one to take it.
+  -- Takes Esc: closes the quick list, or else the history window. Returns whether there was one.
   function s.escape()
-    if element.cancel() then
-      return true
+    local open = list.isOpen() and list or history.isOpen() and history
+    if open then
+      open.close()
     end
-    if list.isOpen() then
-      list.close()
-      return true
-    end
-    if history.isOpen() then
-      if not history.cancel() then
-        history.close()
-      end
-      return true
-    end
-    return false
+    return open ~= false
   end
 
   function s.destroy()

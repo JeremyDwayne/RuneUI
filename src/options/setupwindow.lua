@@ -308,7 +308,7 @@ end
 -- pickTemplate(template), pickProfile(id), pickLook(id, own), pickText(field, value), useProfile(), save(move)
 --                                run by the controls
 --
--- Returns the functions below with the popupwindow's position, follow and cancel.
+-- Returns the functions below with the popupwindow's position.
 function setupwindow.open(parent, step, position, deps)
   local popup, size
   -- Lets go of what a click outside it still reports to, before the window goes.
@@ -331,7 +331,6 @@ function setupwindow.open(parent, step, position, deps)
   return {
     show = show,
     position = win.position,
-    cancel = win.cancel,
     follow = function()
       win.follow()
       if popup ~= nil then

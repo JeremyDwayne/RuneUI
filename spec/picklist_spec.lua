@@ -73,7 +73,7 @@ end
 
 -- Presses the dots of the entry reading label and moves the mouse down by rows, two pixels under where it was in one.
 local function hold(list, label, rows)
-  local at = samples.place(fake.parentOf(samples.label(label)))
+  local at = fake.place(fake.parentOf(samples.label(label)))
   local x, y = at.x + 14, at.y + 14
   mouse.pull(x, y, x, y + rows * 28 + 2, list.follow)
 end

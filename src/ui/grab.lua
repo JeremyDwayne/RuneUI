@@ -1,7 +1,7 @@
 -- Drags that go on with the cursor anywhere in the game window. The client lets go of a press as the cursor leaves
 -- the pressed component, or the layer it is in, so a hit area straight on a root layer covers that layer while it is
--- held. grab.hold makes a hit area do that, and grab.over does it for handles inside other layers. Another mouse button
--- pressed meanwhile, on anything of the plugin, or the game's right click menu opening, puts back what is held.
+-- held. grab.hold makes a hit area do that, and grab.over does it for handles inside other layers. Esc, another mouse
+-- button pressed meanwhile on anything of the plugin, or the game's right click menu opening puts back what is held.
 local draw = require("src/ui/draw")
 
 local grab = {}
@@ -12,6 +12,11 @@ local set = draw.set
 local function menuOpen()
   local ok, open = pcall(MiniMenu.IsOpen)
   return ok and open == true
+end
+
+-- Puts back what is held, whatever holds it. Returns whether something was.
+function grab.cancel()
+  return draw.held ~= nil and draw.held.cancel()
 end
 
 -- A group for grab.holds beside each other, of which one is held at a time: held is that one, or nil, and follow and

@@ -209,19 +209,9 @@ function samples.marks(bar, height)
   return { dark, light }
 end
 
--- c's place on the page, { x, y }.
-function samples.place(c)
-  local x, y = 0, 0
-  while c ~= nil do
-    x, y = x + (c.x or 0), y + (c.y or 0)
-    c = c.parent
-  end
-  return { x = x, y = y }
-end
-
 -- Every shown component right of label on its row for which matches(c) holds, by x.
 function samples.onRow(label, matches)
-  local place = samples.place
+  local place = fake.place
   local at = place(samples.label(label))
   local out = {}
   for _, c in ipairs(fake.created) do
