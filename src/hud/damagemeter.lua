@@ -2,6 +2,7 @@
 -- src/elements/meter's element, saves each boss fight and what a drag of the meter changes, and opens the quick list
 -- and the history window that show the fights.
 local adapter = require("src/game/adapter")
+local draw = require("src/ui/draw")
 local fightlist = require("src/hud/fightlist")
 local fights = require("src/track/fights")
 local historywindow = require("src/hud/historywindow")
@@ -10,11 +11,12 @@ local view = require("src/elements/view")
 
 local damagemeter = {}
 
--- hud is the layer the meter draws on and top the one its windows open on. deps: { saved = src/settings/settings,
--- store = the store fights are saved in, character = whose fights to list, a src/settings/profiles characterKey or
--- nil, placeAll() placing the HUD's elements, refresh() redrawing the HUD }. Returns the functions below,
--- element = the src/elements/meter element and openHistory(id) = src/hud/historywindow's open.
-function damagemeter.create(hud, top, deps)
+-- hud is the layer the meter draws on, over the one its quick list opens on, both at the HUD's scale, and top the one
+-- the history window opens on. deps: { saved = src/settings/settings, store = the store fights are saved in, character
+-- = whose fights to list, a src/settings/profiles characterKey or nil, placeAll() placing the HUD's elements,
+-- refresh() redrawing the HUD }. Returns the functions below, element = the src/elements/meter element and
+-- openHistory(id) = src/hud/historywindow's open.
+function damagemeter.create(hud, over, top, deps)
   local saved = deps.saved
   -- The character's saved boss fights, empty and saving nothing while the character is nil.
   local log = savedfights.load(deps.store, deps.character)
@@ -36,8 +38,8 @@ function damagemeter.create(hud, top, deps)
       list.close()
       return
     end
-    local bounds = element.bounds
-    list.open({ x = at.x, y = at.y, w = bounds.w, h = bounds.h }, log.list(), saved.appearance().meterRate)
+    local x, y, bounds = draw.px(over, at.x), draw.px(over, at.y), element.bounds
+    list.open({ x = x, y = y, w = bounds.w, h = bounds.h }, log.list(), saved.appearance().meterRate)
   end
 
   -- A drag of the meter's place, as src/elements/meter takes one: how far it has gone, in whole pixels. It moves the
@@ -86,7 +88,7 @@ function damagemeter.create(hud, top, deps)
       return saved.appearance().meterRate
     end,
   })
-  list = fightlist.create(top, { pick = history.open, changed = element.setListOpen })
+  list = fightlist.create(over, { pick = history.open, changed = element.setListOpen })
 
   local s = { element = element, openHistory = history.open }
 

@@ -67,6 +67,16 @@ describe("minimapicon", function()
     return icon, calls, press, dragBy, far
   end
 
+  it("keeps its size and its spot on the border at any HUD scale, and drags with the mouse", function()
+    local icon, _, press, dragBy = shown()
+    draw.scale(draw.screen(icon.layer), 2)
+    icon.update(settings(), BOX)
+    assert.are.same({ 1384, 104, minimapicon.SIZE }, { icon.layer.x, icon.layer.y, icon.layer.width })
+    press()
+    dragBy(100, -90)
+    assert.are.same({ 1484, 4 }, { icon.layer.x, icon.layer.y })
+  end)
+
   it("finds a point round a box's border and the border point nearest another", function()
     assert.are.same({ 1400, 20 }, { minimapicon.point(BOX, 0) })
     assert.are.same({ 1600, 120 }, { minimapicon.point(BOX, 0.375) })

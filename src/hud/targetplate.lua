@@ -23,7 +23,7 @@ targetplate.TEXT_ROOM = 9
 local PERCENT_SHARE = 3.2
 -- The space between the bar and the icons.
 local ICON_GAP = 3
--- The side of the padlock at the panel's top left, and the space between it and the bar.
+-- The side in pixels of the padlock at the panel's top left, and the space between it and the bar.
 targetplate.LOCK = 16
 local LOCK_GAP = 2
 -- The way a row of icons runs from the end it starts at, and rows stack away from the bar, as src/lib/grows ids say.
@@ -128,7 +128,7 @@ function targetplate.create(root, deps)
   end
 
   -- Puts the icons where the look says round a bar whose top left is at left, top. Those beside it start at its end, or
-  -- past lead pixels before its left one, with their first row level with it.
+  -- past lead before its left one, with their first row level with it.
   local function placeIcons(left, top, lead)
     local b, o = icons.bounds, icons.origin
     local x, y = left + targetplate.W // 2 - b.w // 2, top + height + gap
@@ -157,19 +157,22 @@ function targetplate.create(root, deps)
       deps.leaveOutName(nil)
       return
     end
-    local left, top = math.floor(x) + targetplate.LOCK + LOCK_GAP, math.floor(y) + (targetplate.LOCK - height) // 2
+    -- The game's places are in pixels, as the bar's are here until it is put there.
+    local across, down = draw.pixels(layer, targetplate.W), draw.pixels(layer, height)
+    local left, top = math.floor(x) + targetplate.LOCK + LOCK_GAP, math.floor(y) + (targetplate.LOCK - down) // 2
     if docked then
       local foot = math.floor(y + h + 0.5)
-      left, top = math.floor(x + (w - targetplate.W) / 2 + 0.5), foot - height
-      deps.leaveOutName(name, left + targetplate.W // 2, foot)
+      left, top = math.floor(x + (w - across) / 2 + 0.5), foot - down
+      deps.leaveOutName(name, left + across // 2, foot)
     else
       deps.leaveOutName(nil)
     end
     if not live then
       return
     end
+    left, top = draw.px(layer, left), draw.px(layer, top)
     draw.pos(bar.layer, left, top)
-    placeIcons(left, top, docked and 0 or targetplate.LOCK + LOCK_GAP)
+    placeIcons(left, top, docked and 0 or draw.px(layer, targetplate.LOCK + LOCK_GAP))
   end
 
   p.setLook(hudparts.DEFAULT_LOOK)

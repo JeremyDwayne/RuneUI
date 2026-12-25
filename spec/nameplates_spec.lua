@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local draw = require("src/ui/draw")
 local samples = require("spec/support/samples")
 local nameplates = require("src/hud/nameplates")
 local plate = require("src/elements/plate")
@@ -62,6 +63,17 @@ describe("nameplates", function()
     oakhelm.entity.at = { 410, 300 }
     n.frame()
     assert.are.equal(170, label("Oakhelm").x)
+  end)
+
+  it("keeps a name over the same head at any HUD scale", function()
+    local n, client = create()
+    n.add(player("Oakhelm", 1, 400, 300))
+    for _, scale in ipairs({ 1, 0.5, 1.5 }) do
+      draw.scale(client.root, scale)
+      n.frame()
+      local name = label("Oakhelm")
+      assert.are.same({ 400, 283 }, { name.x + name.width / 2, name.y + name.height })
+    end
   end)
 
   it("follows the game window's size, naming a player the window grew to take in", function()

@@ -38,6 +38,7 @@ function fightlist.create(parent, deps)
     box.place(at, at.w, h)
     local canvas = draw.new(ui.Canvas, layer)
     draw.size(canvas, at.w, h)
+    local line = draw.px(canvas, 1)
 
     local left = draw.textConfig(draw.FONTS.small, ui.AlignMode.TOPLEFT, draw.COLOURS.text)
     local right = draw.textConfig(draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, draw.COLOURS.text)
@@ -50,7 +51,7 @@ function fightlist.create(parent, deps)
       x = x - DAMAGE_W
       paint.text(canvas, x, rowY, DAMAGE_W, ROW, fights.short(fight.damage), right)
       paint.text(canvas, PAD, rowY, x - PAD, ROW, fight.boss, left)
-      paint.rect(canvas, 1, rowY + ROW - 1, at.w - 2, 1, opaque(LINE))
+      paint.rect(canvas, line, rowY + ROW - line, at.w - 2 * line, line, opaque(LINE))
     end
     local lastY = 1 + #rows * ROW
     local last = count == 0 and fightlist.NONE or ("All " .. count .. " fights")

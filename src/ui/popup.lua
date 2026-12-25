@@ -44,8 +44,8 @@ function popup.create(parent, face, edge, closed)
   -- parts from closing it.
   function p.open(shade)
     p.close()
-    screenW = draw.px(parent, tonumber(parent.width) or 0)
-    screenH = draw.px(parent, tonumber(parent.height) or 0)
+    local w, h = draw.window(parent)
+    screenW, screenH = w or 0, h or 0
     sheet = draw.hitArea(draw.rect(parent, draw.WINDOW.border, 0, 0, screenW, screenH))
     draw.set(sheet, "alpha", shade or 0)
     draw.on(sheet, "ONCLICK", p.close)
