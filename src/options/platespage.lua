@@ -2,7 +2,6 @@
 -- other players and one for enemies.
 local frames = require("src/track/frames")
 local labels = require("src/settings/labels")
-local modules = require("src/data/modules")
 local platespreview = require("src/options/platespreview")
 local rows = require("src/options/rows")
 local savedappearance = require("src/settings/savedappearance")
@@ -81,11 +80,9 @@ local function target(ctx)
     label = "Target",
     group = "nameplates",
     enable = ctx.switch("Enable nameplate", "targetPlate"),
-    -- It is drawn over the game's panel, which hides only while RuneUI's target frame is on.
+    -- It is drawn where the game has its panel.
     waits = function(state)
-      if not modules.shows(saved, "targetFrame") then
-        return "the target frame is off"
-      elseif not saved.appearance().hideTargetPanel then
+      if not saved.appearance().hideTargetPanel then
         return "the game's target panel shows"
       end
       return not state.hasTarget and "no target" or nil

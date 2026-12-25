@@ -113,8 +113,8 @@ describe("modules", function()
     assert.are.same({ "effects", "target" }, wanted(modules.reads(only("buffRows"), {}, true)))
     assert.are.same({ "effects", "target" }, wanted(modules.reads(only("cooldownBars"), {}, false, true)))
     assert.are.same({}, wanted(modules.reads(only(), {}, true, true)))
-    assert.are.same({ "effects", "target" }, wanted(modules.reads(only("targetFrame", "targetPlate"), {})))
-    assert.are.same({}, wanted(modules.reads(only("targetPlate"), {})))
+    assert.are.same({ "target" }, wanted(modules.reads(only("targetFrame"), {})))
+    assert.are.same({ "effects", "target" }, wanted(modules.reads(only("targetPlate"), {})))
     -- The target's own name over its head goes while the game's panel names it.
     assert.are.same({ "target" }, wanted(modules.reads(only("enemyNames"), {})))
   end)
@@ -131,6 +131,10 @@ describe("modules", function()
     look.hideDebuffBars = false
     assert.are.same(none, modules.hides(only("playerDebuffs"), look, {}))
     assert.is_true(modules.hides(only("runningBuffs"), look, {}).buffs)
+    -- The target's frame and its nameplate each stand in for its panel, whether or not the other is on.
+    for _, id in ipairs({ "targetFrame", "targetPlate" }) do
+      assert.is_true(modules.hides(only(id), look, {}).targetPanel)
+    end
   end)
 
   it("leaves an undocked target panel's padlock in sight while RuneUI's nameplate stands beside it", function()

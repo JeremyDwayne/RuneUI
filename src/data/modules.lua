@@ -96,15 +96,13 @@ end
 -- buff row the player added holds a debuff on the target, and barTarget whether a cooldown bar shows one's time.
 function modules.reads(on, into, rowTarget, barTarget)
   local iconShowsIt = on.buffRows and rowTarget or on.cooldownBars and barTarget
-  -- The target's nameplate shows only while the target frame has the game's panel hidden.
-  local plate = on.targetPlate and on.targetFrame
   -- Lifepoints, prayer and name, which the party grid's own cell and the names over heads use too.
   into.player = on.playerFrame or on.party or on.nameplates
   -- The target's name, which the names over heads leave out while its panel shows it, lifepoints and panel. Whether
   -- there is a target is always read.
-  into.target = on.targetFrame or on.targetDebuffs or on.meter or on.enemyNames or iconShowsIt
+  into.target = on.targetFrame or on.targetPlate or on.targetDebuffs or on.meter or on.enemyNames or iconShowsIt
   -- The target's debuffs and their timers.
-  into.effects = on.targetDebuffs or plate or iconShowsIt
+  into.effects = on.targetDebuffs or on.targetPlate or iconShowsIt
   -- Adrenaline, stacks and the familiar. Cooldown icons count stacks too.
   into.resources = on.anyResourceBar or on.anyCooldownBar
   -- The action bars' slots, and the ability being channelled.
@@ -120,10 +118,11 @@ end
 
 -- Fills into with which game interfaces src/game/gameui holds transparent, from on, a modules.state result, and the
 -- appearance's settings for hiding them, look, and returns it: { targetPanel, targetLock, castBar, buffs, debuffs }.
--- Each is held only while what stands in for it is on. targetLock is the target panel's padlock, which stays in sight
--- beside RuneUI's nameplate while the panel is not docked to the target, so the player can dock it.
+-- Each is held only while what stands in for it is on, for the target's panel its frame or its nameplate. targetLock is
+-- the panel's padlock, which stays in sight beside RuneUI's nameplate while the panel is not docked to the target, so
+-- the player can dock it.
 function modules.hides(on, look, into, docked)
-  into.targetPanel = look.hideTargetPanel and on.targetFrame
+  into.targetPanel = look.hideTargetPanel and (on.targetFrame or on.targetPlate)
   into.targetLock = docked ~= false or not on.targetPlate
   into.castBar = look.hideCastBar and on.castBar
   into.buffs = look.hideBuffBars and on.runningBuffs

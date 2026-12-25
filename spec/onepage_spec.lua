@@ -61,6 +61,24 @@ describe("one page of the options", function()
     assert.are.same({ true, false }, { rig.shows("Hide game target panel"), rig.shows("Undocked") })
   end)
 
+  it("keeps the target's nameplate showing with the target's frame off, but not over the game's own panel", function()
+    local _, saved = open("plates", {
+      state = function()
+        return { hasTarget = true }
+      end,
+    })
+    -- Whether the page says the nameplate shows, or that the game's panel does, with the setting called field off.
+    local function says(field)
+      saved.setAppearance(field, false)
+      rig.press("Enemies")
+      rig.press("Target")
+      return rig.shows("Showing"), rig.shows("Hidden: the game's target panel shows")
+    end
+    assert.are.same({ true, false }, { says("targetFrame") })
+    assert.are.same({ true, false }, { says("unitFrames") })
+    assert.are.same({ false, true }, { says("hideTargetPanel") })
+  end)
+
   it("opens the fight history on its list, not on a fight", function()
     local given = nil
     open("meter", {
