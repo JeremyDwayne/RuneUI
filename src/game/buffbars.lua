@@ -22,6 +22,7 @@ function buffbars.hold(bar)
     id = bar.id,
     last = bar.lastStatic,
     watched = { { 0 } },
+    tips = { bar.first, bar.last },
     hides = function(staticID, category, dynamic)
       return category == 0 and (dynamic == 0 or dynamic == 2) and staticID >= bar.first and staticID <= bar.last
     end,

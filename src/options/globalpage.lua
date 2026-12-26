@@ -81,6 +81,7 @@ function globalpage.create(ctx)
         }),
         rows.when("Out of combat", mode ~= "show", { hudRows.tick("Show with a target", "showWithTarget") }),
         hudRows.tick("Minimap button", "minimapButton"),
+        hudRows.tick("Hide tooltips of hidden bars", "hideTooltips"),
       },
       style = {
         hudRows.pick("Bar texture", "texture", style.TEXTURES),

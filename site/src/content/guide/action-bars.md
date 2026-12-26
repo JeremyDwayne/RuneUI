@@ -15,7 +15,7 @@ All five bars are on one page. Under **Visibility**, pick when each one shows:
 | Faded | The bar stays faded. |
 | Mouseover | The bar is faded until your mouse is over it. |
 
-- The opacity beside a bar that fades, such as **Main bar opacity**, sets how faint it gets. At 0% it is invisible.
+- The opacity beside a bar that fades, such as **Main bar opacity**, sets how faint it gets. At 0% it is invisible, and the game shows no tooltip over it. **Hide tooltips of hidden bars** in Global settings brings the tooltips back.
 - **Show all bars on mouseover** brings every faded bar back when you point at one.
 
 While a bar is faded its keybinds and item counts are hidden, because the game draws both at full strength. They come back with the bar.

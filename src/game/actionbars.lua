@@ -3,6 +3,8 @@
 -- rendered frame and writes them back, and nothing while no bar is faded. Every change has a restore path: fade with
 -- the option off, or restore on shutdown.
 local barfade = require("src/game/barfade")
+local hovers = require("src/game/hovers")
+local hovertips = require("src/game/hovertips")
 local interfaces = require("src/game/interfaces")
 
 local actionbars = {}
@@ -20,10 +22,8 @@ local WINDOWS = interfaces.WINDOWS
 local STAT_BARS = interfaces.STAT_BARS
 local MAIN_LOCK = interfaces.MAIN_LOCK
 
--- The rendered frames after each server tick in which keepFaded checks every prayer glow, and the name RuneUI's hooks
--- on game components go by.
+-- The rendered frames after each server tick in which keepFaded checks every prayer glow.
 local KEEP_FRAMES = 2
-local FADE_HOOK = "runeuiFade"
 -- Server ticks a bar stays shown after a press on one of its slots, so a drag off the bar finishes before it
 -- fades: the client gives no sign of a drag ending.
 local HOLD_TICKS = 3
@@ -261,15 +261,6 @@ local function unfadeWindow(fade)
   end
 end
 
--- Drops each static of bar number i that the mouse left without RuneUI seeing its ONMOUSELEAVE, or that closed.
-local function dropLeft(i, fade)
-  for staticID in pairs(fade.hovered) do
-    if read(component(ACTION_BARS[i].id, staticID), "isMouseOver") ~= true then
-      fade.hovered[staticID] = nil
-    end
-  end
-end
-
 -- Whether the mouse is over any faded bar.
 local function anyHovered()
   for _, fade in pairs(fades) do
@@ -278,6 +269,14 @@ local function anyHovered()
     end
   end
   return false
+end
+
+-- Tells src/game/hovertips which bars the mouse is over while nothing of them draws.
+local function noteHovers()
+  for i, bar in ipairs(ACTION_BARS) do
+    local fade = fades[i]
+    hovertips.over(bar.rootKey, fade ~= nil and fade.level == 0 and next(fade.hovered) ~= nil)
+  end
 end
 
 -- Records the mouse entering or leaving static of bar number i, and moves each faded bar to the level it draws at
@@ -304,37 +303,21 @@ local function hover(i, staticID, over)
       end
     end
   end
+  noteHovers()
 end
 
--- The hooks on a hover static that report the mouse over it, and off it.
-local HOVER_HOOKS = { ONMOUSEOVER = true, ONMOUSELEAVE = false }
-
--- Subscribes fn to hook on the game component c under RuneUI's name, or unsubscribes it when fn is nil or false.
--- A component that cannot be read is skipped.
-local function hookGame(c, hook, fn)
-  pcall(function()
-    if fn then
-      c:Subscribe(ui.Hook[hook], FADE_HOOK, fn)
-    else
-      c:Unsubscribe(ui.Hook[hook], FADE_HOOK)
-    end
-  end)
-end
-
--- Subscribes or unsubscribes the mouse over, leave and press hooks on bar number i's hover statics. A press
--- starts the bar's hold.
+-- Subscribes or unsubscribes the mouse over, leave and press hooks on bar number i's hover statics. A press starts
+-- the bar's hold, but not on a bar at 0%, which shows nothing to drag and hides the game's tooltips while held.
 local function hoverHooks(i, on)
   local bar, fade = ACTION_BARS[i], fades[i]
   fade.hovered, fade.hold = {}, 0
   for _, staticID in ipairs(bar.hoverStatics) do
     local c = component(bar.id, staticID)
-    for hook, over in pairs(HOVER_HOOKS) do
-      hookGame(c, hook, on and function()
-        hover(i, staticID, over)
-      end)
-    end
-    hookGame(c, "ONCLICK", on and function()
-      fade.hold = HOLD_TICKS
+    fade.hovered[staticID] = hovers.follow(c, on and function(over)
+      hover(i, staticID, over)
+    end)
+    hovers.hook(c, "ONCLICK", on and function()
+      fade.hold = fade.level > 0 and HOLD_TICKS or 0
     end)
   end
 end
@@ -343,11 +326,11 @@ end
 local function resizeHook()
   if next(fades) ~= nil and resizeLayer == nil then
     resizeLayer = component(interfaces.PLUGIN_LAYER)
-    hookGame(resizeLayer, "ONRESIZE", function()
+    hovers.hook(resizeLayer, "ONRESIZE", function()
       resized = true
     end)
   elseif next(fades) == nil and resizeLayer ~= nil then
-    hookGame(resizeLayer, "ONRESIZE")
+    hovers.hook(resizeLayer, "ONRESIZE")
     resizeLayer = nil
   end
 end
@@ -362,7 +345,7 @@ function actionbars.fade(appearance)
     if fade.hold > 0 then
       fade.hold = fade.hold - 1
     else
-      dropLeft(i, fade)
+      hovers.dropLeft(ACTION_BARS[i].id, fade.hovered)
     end
   end
   local any = anyHovered()
@@ -394,6 +377,7 @@ function actionbars.fade(appearance)
       end
     end
   end
+  noteHovers()
   resizeHook()
 end
 
@@ -454,6 +438,7 @@ function actionbars.restore()
     hoverHooks(i, false)
   end
   fades = {}
+  noteHovers()
   resizeHook()
 end
 

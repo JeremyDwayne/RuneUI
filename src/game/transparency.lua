@@ -1,6 +1,8 @@
 -- Holds a game interface transparent with alpha 0 while RuneUI stands in for it, since hiding its components stops
 -- them updating. The client reloads an interface and rebuilds parts of it on any frame, showing them again, so a few
 -- watched components are read each rendered frame while it is held.
+local hovers = require("src/game/hovers")
+local hovertips = require("src/game/hovertips")
 local interfaces = require("src/game/interfaces")
 
 local transparency = {}
@@ -33,12 +35,35 @@ end
 --   the last two for a static.
 -- - hides(staticID, category, dynamic), whether a component whose alpha the client sets itself takes hidden instead.
 --   nil for none.
+-- - tips, the { first, last } static ids the game shows tooltips over, which src/game/hovertips hides while the part is
+--   held. nil for none.
 function transparency.hold(part)
   -- What RuneUI changed, by "static" or "static:category:dynamic": each alpha as the client had it, and which are
   -- hidden by RuneUI. nil while the part shows.
   local alphas, hid = nil, nil
   -- The static left as the client shows it.
   local left = nil
+  -- The statics in part.tips that the mouse is over.
+  local hovered = {}
+
+  -- The tooltip of the static left shows, as the static does.
+  local function noteHover()
+    hovertips.over(part.id, next(hovered) ~= nil and not hovered[left])
+  end
+
+  -- Follows the mouse over each static in part.tips, or stops.
+  local function follow(on)
+    if part.tips == nil then
+      return
+    end
+    for staticID = part.tips[1], part.tips[2] do
+      hovered[staticID] = hovers.follow(component(part.id, staticID), on and function(over)
+        hovered[staticID] = over or nil
+        noteHover()
+      end)
+    end
+    noteHover()
+  end
 
   -- Calls fn(key, component, category, dynamic, staticID) for one static and its dynamic children, since a component's
   -- alpha does not reach its children.
@@ -70,6 +95,12 @@ function transparency.hold(part)
     end
   end
 
+  -- Holds the whole part, whose hooks went with whatever the client loaded again.
+  local function holdAll()
+    eachStatic(holdOne)
+    follow(true)
+  end
+
   local function putBack(key, c)
     if hid[key] then
       write(c, "hidden", false)
@@ -97,7 +128,7 @@ function transparency.hold(part)
     end
     for _, at in ipairs(part.watched) do
       if transparency.opaque(component(part.id, at[1], at[2], at[3])) then
-        eachStatic(holdOne)
+        holdAll()
         return
       end
     end
@@ -107,12 +138,15 @@ function transparency.hold(part)
   function t.hide(hidden)
     if hidden and alphas == nil then
       alphas, hid = {}, {}
-      eachStatic(holdOne)
+      holdAll()
     elseif hidden then
       t.keep()
+      hovers.dropLeft(part.id, hovered)
+      noteHover()
     elseif alphas ~= nil then
       eachStatic(putBack)
       alphas, hid = nil, nil
+      follow(false)
     end
   end
 

@@ -55,6 +55,9 @@ interfaces.FRAME_CONTENTS = pieces(
   id.Sprite.RS3_LEGACY_CHILD_CONTENT_TILE
 )
 
+-- The layer the game shows its hover tooltips in, above every window, or nil when the client lacks it.
+interfaces.TOOLTIPS = id.Component.TOPLEVEL_V2__TOOLTIPS_LAYER
+
 -- The client's ids, for the rest of this file, which note in interfaces.missing each name the client lacks.
 local id = {
   Component = recorded("Component"),
