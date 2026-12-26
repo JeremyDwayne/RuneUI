@@ -33,8 +33,8 @@ function barfade.level(appearance, bar, hovered, anyHovered)
 end
 
 -- Whether a component of part, a SLOT_PARTS value or "other", is hidden at level percent, and the scale for the
--- alpha the client gave it. At 100 nothing is hidden and the scale is 1. The scale stays at 1% or more, too faint
--- to see, so a component the client sets transparent reads apart from one RuneUI faded.
+-- alpha the client gave it. At 100 nothing is hidden and the scale is 1. At 0 the scale is 0, since even 1% shows as a
+-- faint outline over a light background, and the bar still takes the mouse and its keybinds.
 function barfade.state(part, level)
   if level >= 100 then
     return false, 1
@@ -42,7 +42,7 @@ function barfade.state(part, level)
   if HIDDEN[part] or (level == 0 and barfade.RESET[part]) then
     return true, 1
   end
-  return false, math.max(level, 1) / 100
+  return false, level / 100
 end
 
 return barfade

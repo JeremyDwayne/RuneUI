@@ -6,7 +6,7 @@ local actionbars = require("src/game/actionbars")
 -- hidden write and component lookup. load(interfaceID) opens a bar, or rebuilds it at its first alphas. With
 -- roundAlpha set, an alpha written is held in a byte, as the client holds it.
 local BAR_LAYOUTS = {
-  [1430] = { last = 270, content = 72 },
+  [1430] = { last = 282, content = 72 },
   [1670] = { last = 198, content = 77 },
   [1671] = { last = 198, content = 82 },
 }
@@ -153,20 +153,22 @@ describe("actionbars.fade", function()
     })
   end)
 
-  it(
-    "hides keybinds as well at 0%, and reads only the watched window frame and stat bar in the frames after a tick",
-    function()
-      local stub = loadActionBars(1430)
-      actionbars.fade(look({ fadeBar1 = true, barOpacity1 = 0 }))
-      assert.are.same(
-        { true, 0.005, 0.01 },
-        { stub.bars[1430][73].hidden, stub.bars[1430][62].alpha, stub.window[71].alpha }
-      )
-      stub.lookups = 0
-      framesAfterTick()
-      assert.are.equal(6, stub.lookups)
+  it("draws nothing at 0%, and reads only the watched window frame and stat bar in the frames after a tick", function()
+    local stub = loadActionBars(1430)
+    actionbars.fade(look({ fadeBar1 = true, barOpacity1 = 0 }))
+    local shown = {}
+    for _, statics in ipairs({ stub.bars[1430], stub.window }) do
+      for staticID, static in pairs(statics) do
+        for _, c in ipairs({ static, table.unpack(static.children) }) do
+          shown[#shown + 1] = not c.hidden and c.alpha > 0 and staticID or nil
+        end
+      end
     end
-  )
+    assert.are.same({}, shown)
+    stub.lookups = 0
+    framesAfterTick()
+    assert.are.equal(6, stub.lookups)
+  end)
 
   it("fades what RuneUI draws on a faded bar's window, and gives it its own alpha back", function()
     local stub = loadActionBars(1430)
@@ -355,15 +357,12 @@ describe("actionbars.fade", function()
     local background, border, stat = stub.window[70].children[1], stub.window[71].children[1], stub.bars[1430][9]
     actionbars.fade(look({ fadeBar1 = true, barOpacity1 = 0 }))
     framesAfterTick()
-    -- The client draws the frame transparent or opaque between server ticks, as locking the interface does.
-    background.alpha, border.alpha = 0, 0
+    -- The client sets the frame opaque between server ticks, as locking the interface does.
+    background.alpha, border.alpha, stat.children[1].alpha = 0.8, 1, 1
     actionbars.keepFaded()
+    assert.are.same({ 0, 0, 0 }, { background.alpha, border.alpha, stat.children[1].alpha })
     stub.hook(1430, "ONMOUSEOVER")
-    assert.are.same({ 0, 0 }, { background.alpha, border.alpha })
-    stub.hook(1430, "ONMOUSELEAVE")
-    background.alpha, border.alpha, stat.children[1].alpha = 1, 1, 1
-    actionbars.keepFaded()
-    assert.are.same({ 0.01, 0.01, 0.01 }, { background.alpha, border.alpha, stat.children[1].alpha })
+    assert.are.same({ 0.8, 1, 1 }, { background.alpha, border.alpha, stat.children[1].alpha })
   end)
 
   it("fades the main bar's stat bars again after a window resize rebuilds them", function()

@@ -63,6 +63,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - The first ability you channelled after a reload had no icon on the cast bar, and the wrong colour.
 - A group member who logged in or teleported in beside you could stay marked Far.
 - The glow of an active prayer stayed on a faded action bar.
+- An action bar at 0% opacity still showed as a faint outline over a light background. Now nothing of it draws. It still takes your clicks and keybinds, as before.
 - Surge and Escape time each charge by how long it takes you, 20.4 seconds or 10.2 with the Mobile perk or Shadow's Grace.
 - Spectral Scythe and Dismember count only the casts you have unlocked, such as 2/2.
 - Sunshine, Death's Swiftness, Concentrated Blast, Chain, Sonic Wave and Ricochet show their greater form's name and icon once you have it, and a tooltip describes the form shown.

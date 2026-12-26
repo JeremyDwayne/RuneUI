@@ -55,8 +55,8 @@ describe("barfade.state", function()
     assert.are.same({ false, 0.25 }, state("prayer", 25))
   end)
 
-  it("draws at 1% at 0, and hides the prayer glow", function()
-    assert.are.same({ false, 0.01 }, state("other", 0))
+  it("draws nothing at 0, and hides the prayer glow", function()
+    assert.are.same({ false, 0 }, state("other", 0))
     assert.are.same({ true, 1 }, state("prayer", 0))
   end)
 
