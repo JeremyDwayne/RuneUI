@@ -908,23 +908,24 @@ function adapter.clockText()
   end
 end
 
--- The most fine units over the bottom of its bounding box that a name goes. The top of a large boss's box can be off
--- the screen while the player fights it: the Arch-Glacor's starts 7 tiles over its feet and ends 17 over them.
+-- The most fine units up an enemy that its name goes. The top of a large boss can be off the screen while the player
+-- fights it: the game has Telos's health bar nearly 7 tiles over its feet, and the Arch-Glacor's bounding box starts 7
+-- tiles over its feet and ends 17 over them.
 local TALLEST = 5 * TILE
 
 -- Where on screen a player or NPC entity's name goes: over its position, whatever its model reaches past its tile,
 -- overlay fine units over its feet, where the game has its health bar. One with no overlay takes the top of its
--- bounding box, or TALLEST over the bottom of a taller one. nil once the entity is gone or the point cannot be placed.
--- Runs for every plate in view on every rendered frame while plates are shown, and for the target's.
+-- bounding box. Neither goes more than TALLEST over the feet or the bottom of the box. nil once the entity is gone or
+-- the point cannot be placed. Runs for every plate in view on every rendered frame while plates are shown, and for the
+-- target's.
 adapter.headPosition = guarded(function(entity, overlay)
   local feet = entity.position
-  local y
-  if overlay ~= nil and overlay >= 0 then
-    y = feet.y + overlay
-  else
+  local bottom, height = feet.y, overlay
+  if overlay == nil or overlay < 0 then
     local body = entity.aabb
-    y = math.min(body.maxY, body.minY + TALLEST)
+    bottom, height = body.minY, body.maxY - body.minY
   end
+  local y = bottom + math.min(height, TALLEST)
   local at = ScreenConvert.Vector3ToScreen(Vector3.new(feet.x, y, feet.z))
   return at.x, at.y
 end)

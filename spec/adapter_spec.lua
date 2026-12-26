@@ -926,6 +926,8 @@ describe("adapter.headPosition", function()
       -- The Arch-Glacor stands under the bridge the player fights it from, its box starting about level with that.
       local glacor = { position = { x = 512, y = 0, z = 7 }, aabb = { minY = 3500, maxY = 9000 } }
       assert.are.same({ 512, 3500 + 5 * 512 }, { adapter.headPosition(glacor, -1) })
+      -- Telos has a height of its own, of nearly 7 tiles.
+      assert.are.same({ 512, 100 + 5 * 512 }, { adapter.headPosition(kree, 3500) })
       assert.is_nil(adapter.headPosition(standing(8)))
       assert.is_nil(adapter.headPosition({}))
     end
