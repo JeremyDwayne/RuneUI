@@ -252,7 +252,8 @@ function partyframe.create(root, tooltip)
       local wide = c.away and p.numberBox and c.text and labels.cut(c.text, p.numberBox.w, number.points) ~= c.text
       p.text, p.shownText = c.text, wide and "Far" or c.text
     end
-    hudparts.colourHealth(p, p.fill, p.track, own.rgb, own.health, c.fill, own.auto)
+    local left, missing = style.healthRgb(own.rgb, own.health, c.fill)
+    hudparts.colourHealth(p, p.fill, p.track, left, missing, own.auto)
     local nameDark = name.rgb == nil and darkOver(p, c.fill, w, p.nameBox, p.shownName, name.points)
     local numberDark = number.rgb == nil
       and c.text ~= nil

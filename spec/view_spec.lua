@@ -25,6 +25,7 @@ local function hud()
   local elements = {
     player = view.playerFrame(root),
     target = view.targetFrame(root),
+    boss = view.bossFrame(root, tooltip),
   }
   for name, bar in pairs(view.resourceBars(root)) do
     elements[name] = bar

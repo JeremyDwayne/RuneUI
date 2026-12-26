@@ -44,6 +44,7 @@ local function fullBounds()
     party = { x = 0, y = 0, w = 428, h = 40 },
     meter = { x = 0, y = 0, w = 272, h = 64 },
     sidebar = { x = 0, y = 0, w = 64, h = 88 },
+    boss = { x = 0, y = 0, w = 300, h = 40 },
     ammoIcon = none,
     ammoText = none,
   }
@@ -313,12 +314,13 @@ describe("layout", function()
       end
     end
     assert.are.equal(count, #targets)
-    -- All but the ammo icon and text, the sidebar, the damage meter and the party grid hangs off the major group.
+    -- All but the ammo icon and text, the sidebar, the damage meter, the boss frame and the party grid hangs off the
+    -- major group.
     local free = layout.snapTargets(rects, savedlayout.DEFAULT_ANCHORS, "major")
     table.sort(free, function(a, b)
       return a.w < b.w
     end)
-    assert.are.same({ rects.ammoIcon, rects.ammoText, rects.sidebar, rects.meter, rects.party }, free)
+    assert.are.same({ rects.ammoIcon, rects.ammoText, rects.sidebar, rects.meter, rects.boss, rects.party }, free)
   end)
 
   -- The top left of each cell of g from its layer's.

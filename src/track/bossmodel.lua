@@ -12,8 +12,9 @@ local FILLS = { "shield", "secondary", "health" }
 local FALLEN = { "The first to fall.", "The second to fall.", "The third to fall.", "The last to fall." }
 
 -- The model of a bar as src/elements/unitframe takes it, holding value of max, from what the game shows on it, part.
+-- trails is whether damage leaves a trail on it.
 -- One with no most shows no fill or number, and one whose number the game leaves off has only the fill.
-local function barModel(id, part, value, max, format, hidesNumber)
+local function barModel(id, part, value, max, format, hidesNumber, trails)
   local model = {
     hidden = false,
     id = id,
@@ -22,6 +23,7 @@ local function barModel(id, part, value, max, format, hidesNumber)
     colour = part.colour,
     missing = part.missing,
     marks = part.marks,
+    trails = trails,
   }
   if max > 0 then
     model.fill = clamp(value / max, 0, 1)
@@ -119,8 +121,8 @@ function bossmodel.create()
     end
     return {
       hidden = false,
-      main = barModel(id, reads.main, filling.value, filling.max, format, reads.hidesNumber),
-      second = second and barModel(struct, second, second.value, second.max, format, reads.hidesNumber) or nil,
+      main = barModel(id, reads.main, filling.value, filling.max, format, reads.hidesNumber, true),
+      second = second and barModel(struct, second, second.value, second.max, format, reads.hidesNumber, true) or nil,
       bars = bars,
       lines = reads.lines,
       icons = iconModels(reads.icons),

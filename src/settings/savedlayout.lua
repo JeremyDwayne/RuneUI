@@ -28,6 +28,8 @@ savedlayout.DEFAULT_POSITIONS = {
   rotation = spot(-188, -357),
   player = spot(-408, -357),
   target = spot(188, -357),
+  -- In a 1710 by 1041 window, BOSS_LEFT of its width right of the middle and BOSS_TOP of the way down it.
+  boss = spot(171, -854),
   globalbar = spot(-188, -315),
   resource = spot(-188, -311),
   stacks = spot(-188, -297),
@@ -93,6 +95,9 @@ local WINDOW_H = 1041
 local MAJOR_HEIGHT = 0.315
 -- The default sidebar's top sits this fraction of the window height below its top.
 local SIDEBAR_TOP = 0.3
+-- The default boss frame's left side is this fraction of the window width right of its middle, and its top this one of
+-- the height below its top, clear of the game's messages.
+local BOSS_LEFT, BOSS_TOP = 0.1, 0.18
 -- How far the default party grid's top sits above the window's middle, about half a column of five party cells.
 local PARTY_HALF = 104
 -- How far its top sits above the Conjures bar's at least: a column of seven party cells and a gap.
@@ -263,8 +268,9 @@ local function readPositions(saved)
 end
 
 -- DEFAULT_POSITIONS raised or lowered together so the major bar sits MAJOR_HEIGHT of windowHeight above the
--- bottom, with the sidebar on the left edge of a window windowWidth wide and the party grid a quarter of it in,
--- centred down it or higher to clear the Conjures bar. With no window size they are DEFAULT_POSITIONS as written.
+-- bottom, with the sidebar on the left edge of a window windowWidth wide, the boss frame up right of its middle and the
+-- party grid a quarter of it in, centred down it or higher to clear the Conjures bar. With no window size they are
+-- DEFAULT_POSITIONS as written.
 function savedlayout.start(windowHeight, windowWidth)
   if windowHeight == nil then
     return savedlayout.DEFAULT_POSITIONS
@@ -277,6 +283,8 @@ function savedlayout.start(windowHeight, windowWidth)
   if windowWidth ~= nil then
     out.sidebar.x = -math.floor(windowWidth / 2)
     out.sidebar.y = -math.floor(windowHeight * (1 - SIDEBAR_TOP))
+    out.boss.x = math.floor(windowWidth * BOSS_LEFT)
+    out.boss.y = -math.floor(windowHeight * (1 - BOSS_TOP))
     out.party.x = math.floor(windowWidth / 4) - math.floor(windowWidth / 2)
     out.party.y = math.min(-math.floor(windowHeight / 2) - PARTY_HALF, out.custom2.y - PARTY_COLUMN)
   end

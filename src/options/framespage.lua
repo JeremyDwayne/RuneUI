@@ -1,4 +1,4 @@
--- The Unit frames page: a tab for the player's frame and one for the target's.
+-- The Unit frames page: a tab for the player's frame, one for the target's and one for the boss's.
 local frames = require("src/track/frames")
 local framespreview = require("src/options/framespreview")
 local rows = require("src/options/rows")
@@ -9,10 +9,21 @@ local tilelook = require("src/options/tilelook")
 
 local framespage = {}
 
--- A frame's part. name, "player" or "target", starts the names of its fields.
+-- What each frame's part says while the HUD has nothing to show on it, and whether it has, by the frame's name.
+local WAITS = {
+  target = function(state)
+    return not state.hasTarget and "no target" or nil
+  end,
+  boss = function(state)
+    return not state.hasBoss and "no boss" or nil
+  end,
+}
+
+-- A frame's part. name, "player", "target" or "boss", starts the names of its fields. A boss's health keeps the game's
+-- colours, so its part has none to set.
 local function unit(ctx, name, label)
   local saved, hudRows = ctx.saved, ctx.hudRows
-  local isPlayer = name == "player"
+  local isPlayer, isBoss = name == "player", name == "boss"
 
   local function rgbOf(field)
     return function(value)
@@ -39,9 +50,10 @@ local function unit(ctx, name, label)
         hudRows.number("Width", name .. "Width", savedappearance.FRAME_WIDTH),
         hudRows.number("Height", name .. "Height", savedappearance.FRAME_HEIGHT),
         isPlayer and hudRows.number("Prayer bar height", "prayerHeight", savedappearance.PRAYER_HEIGHT),
+        isBoss and hudRows.number("Icon size", "bossIcon", savedappearance.BUFF_ICON),
       },
       style = {
-        hudRows.healthColour("Lifepoints colour", colour, health, style.BAR_COLOURS, rgbOf(colour)),
+        not isBoss and hudRows.healthColour("Lifepoints colour", colour, health, style.BAR_COLOURS, rgbOf(colour)),
         isPlayer and hudRows.colour("Prayer colour", "prayerColour", style.BAR_COLOURS, rgbOf("prayerColour")),
         tilelook.box(hudRows, name .. "Border", appearance.hudBorder, { side = side, game = true }),
         hudRows.tick("Reverse fill", name .. "Reversed"),
@@ -51,7 +63,10 @@ local function unit(ctx, name, label)
         format("Lifepoints text", name .. "Value", name .. "Lifepoints", frames.LIFEPOINTS),
         isPlayer and format("Prayer text", "playerPrayer", "prayerText", frames.PRAYER),
       },
-      visibility = { rows.onGlobal(ctx, "Out of combat") },
+      visibility = {
+        isBoss and hudRows.tick("Hide game boss bar", "hideBossBar"),
+        rows.onGlobal(ctx, "Out of combat"),
+      },
     }
   end
 
@@ -62,10 +77,8 @@ local function unit(ctx, name, label)
     element = name,
     enable = ctx.switch("Enable frame", name .. "Frame"),
     fades = true,
-    waits = function(state)
-      return not isPlayer and not state.hasTarget and "no target" or nil
-    end,
-    preview = framespreview.create,
+    waits = WAITS[name],
+    preview = isBoss and framespreview.boss or framespreview.create,
     sections = sections,
   }
 end
@@ -78,6 +91,7 @@ function framespage.create(ctx)
     tabs = {
       { id = "player", label = "Player", parts = { unit(ctx, "player", "Player") } },
       { id = "target", label = "Target", parts = { unit(ctx, "target", "Target") } },
+      { id = "boss", label = "Boss", parts = { unit(ctx, "boss", "Boss") } },
     },
   }
 end

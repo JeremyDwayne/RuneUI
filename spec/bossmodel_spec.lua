@@ -38,18 +38,15 @@ describe("bossmodel", function()
     local health = boss.update(reads()).main
     assert.are.same({ 0.5, "500 | 50%", 0x0a9900 }, { health.fill, health.valueText, health.colour })
     local secondary = boss.update(reads({ secondary = { value = 1, max = 4 } })).main
-    assert.are.same(
-      { 0.25, "1 / 4" },
-      {
-        secondary.fill,
-        boss.update(
-          reads({
-            secondary = { value = 1, max = 4 },
-          }),
-          "max"
-        ).main.valueText,
-      }
-    )
+    assert.are.same({ 0.25, "1 / 4" }, {
+      secondary.fill,
+      boss.update(
+        reads({
+          secondary = { value = 1, max = 4 },
+        }),
+        "max"
+      ).main.valueText,
+    })
     local shield = boss.update(reads({ secondary = { value = 1, max = 4 }, shield = { value = 3, max = 4 } })).main
     assert.are.equal(0.75, shield.fill)
     -- Each is a bar of its own, so none eases from the last or trails it.

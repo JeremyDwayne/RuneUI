@@ -3,6 +3,7 @@
 -- cast bar draw.
 local hudparts = {}
 
+local colours = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local labels = require("src/settings/labels")
 local savedappearance = require("src/settings/savedappearance")
@@ -136,11 +137,11 @@ function hudparts.placeLabel(label, setting, spot, bx, by, bw, bh)
   return x, w, column
 end
 
--- Colours bar, a src/ui/fillbar of health over track, as src/settings/style healthRgb does at fill, and keeps on parts
+-- Colours bar, a src/ui/fillbar of health over track, in left with the health missing in missing, and keeps on parts
 -- whether Auto wants dark text over the health left, bright, over the missing health, open, and across the two, across.
--- auto says whether the text is Auto's. Nothing is written for the colours it shows.
-function hudparts.colourHealth(parts, bar, track, rgb, health, fill, auto)
-  local left, missing = style.healthRgb(rgb, health, fill)
+-- auto says whether the text is Auto's. Nothing is written for the colours it shows. A bar with parts.clear leaves its
+-- empty part see-through, for what is under it to show.
+function hudparts.colourHealth(parts, bar, track, left, missing, auto)
   if left == parts.leftRgb and missing == parts.missingRgb and auto == parts.auto then
     return
   end
@@ -148,7 +149,7 @@ function hudparts.colourHealth(parts, bar, track, rgb, health, fill, auto)
   parts.bright, parts.open = auto and style.dark(left), auto and style.dark(missing)
   parts.across = auto and style.darkAcross(left, missing)
   bar.setColour(left)
-  bar.setTrack(missing)
+  bar.setTrack(parts.clear and colours.with(missing, 0) or missing)
   set(track, "rgb", missing)
 end
 

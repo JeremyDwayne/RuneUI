@@ -1,9 +1,11 @@
--- The player and target frames: a health bar with the name and value on it, and a prayer bar under the player's.
+-- The player, target and boss frames: a health bar with the name and value on it, a prayer bar under the player's, and
+-- a trail after damage and phase marks on a boss's.
 local unitframe = {}
 
 local boxborder = require("src/elements/boxborder")
 local draw = require("src/ui/draw")
 local fillbar = require("src/ui/fillbar")
+local healthmarks = require("src/elements/healthmarks")
 local hudparts = require("src/elements/hudparts")
 local labels = require("src/settings/labels")
 local style = require("src/settings/style")
@@ -75,26 +77,30 @@ local VALUE_WIDTH = 95
 local VALUE_GAP = 15
 local LABEL_PAD = 6
 local NO_MODEL = {}
+-- What trails a boss's health after damage, the game's red as dark as it draws that.
+local TRAIL = 0x8e1b12
 
--- A unit frame for kind, "player" or "target": a health bar with the name and value on it, the player's over a prayer
--- bar with a label of its own. What a look's frames holds for kind says its size, its border, a src/settings/tileborder
--- or "game" for the game's window border, and whether its bars empty from the left. Its value is the value label's
--- least width, VALUE_WIDTH when nil.
+-- A unit frame for kind, "player", "target" or "boss": a health bar with the name and value on it, the player's over a
+-- prayer bar with a label of its own. A boss's takes its colours from its model and not the look. What a look's frames
+-- holds for kind says its size, its border, a src/settings/tileborder or "game" for the game's window border, and
+-- whether its bars empty from the left. Its value is the value label's least width, VALUE_WIDTH when nil.
 local function unitFrame(root, kind)
-  local hasPrayer = kind == "player"
+  local hasPrayer, isBoss = kind == "player", kind == "boss"
   local layer = draw.new(ui.Layer, root)
   local border = boxborder.create(layer)
   local track = rect(layer, COLOURS.healthTrack, 1, 1, 0, 0)
+  local trail = isBoss and fillbar.create(layer, TRAIL, COLOURS.healthTrack, 1, 1, 0, 0) or nil
   local health = fillbar.create(layer, style.FRAME_COLOURS[kind], COLOURS.healthTrack, 1, 1, 0, 0)
   local prayerTrack = hasPrayer and rect(layer, COLOURS.healthTrack, 1, 0, 0, 0)
   local prayer = hasPrayer and fillbar.create(layer, style.FRAME_COLOURS.prayer, COLOURS.healthTrack, 1, 0, 0, 0)
+  local marks = isBoss and healthmarks.create(layer) or nil
   border.cover()
   local game = gameFrame(layer)
   local name = draw.edgedText(layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, 0, 0)
   local value = draw.edgedText(layer, FONTS.body, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
   -- The bars labels sit on, each with its top, height, the fill shown and whether that wants Auto's dark text. The
   -- health bar's last two are hudparts.colourHealth's, for the last model's fill, goal.
-  local healthBar = { y = 0, h = 0, bright = false }
+  local healthBar = { y = 0, h = 0, bright = false, clear = isBoss }
   local prayerBar = { y = 0, h = 0, bright = false }
   -- Each label with its saved setting's id, its bar, its text role and its box at the HUD's size; see labels.place.
   local namePart = {
@@ -163,6 +169,10 @@ local function unitFrame(root, kind)
     pos(track, edge, edge)
     draw.size(track, inner, healthBar.h)
     health.setBox(edge, edge, inner, healthBar.h)
+    if isBoss then
+      trail.setBox(edge, edge, inner, healthBar.h)
+      marks.setBox(edge, edge, inner, healthBar.h)
+    end
     game.place(w, h)
     if hasPrayer then
       pos(prayerTrack, edge, prayerBar.y)
@@ -209,9 +219,32 @@ local function unitFrame(root, kind)
     end
   end
 
-  -- Colours the health bar for the last model's fill, once as it changes and not as the bar eases to it.
+  -- Colours the health bar for the last model, once as it changes and not as the bar eases to it.
   local function colourHealth()
-    hudparts.colourHealth(healthBar, health, track, shown[kind], shown.health[kind], healthBar.goal, shown.auto)
+    local left, missing
+    if isBoss then
+      left = healthBar.colour or style.FRAME_COLOURS.boss
+      missing = healthBar.missing or COLOURS.healthTrack
+    else
+      left, missing = style.healthRgb(shown[kind], shown.health[kind], healthBar.goal)
+    end
+    hudparts.colourHealth(healthBar, health, track, left, missing, shown.auto)
+  end
+
+  -- Moves the health to fill, at once for jump. One with a trail drops at once, for that to ease down after it.
+  local function moveHealth(fill, jump, trails)
+    local dropped = trails and fill ~= nil and healthBar.fill ~= nil and fill < healthBar.fill
+    if jump or dropped or healthBar.fill == nil or fill == nil then
+      healthBar.fill = fill
+      health.setFill(fill)
+    else
+      health.easeTo(fill)
+    end
+    if isBoss then
+      trail[jump and "setFill" or "easeTo"](trails and fill or nil)
+      marks.update(healthBar.marks, fill, shown.frames[kind].reversed)
+    end
+    healthBar.goal = fill
   end
 
   local function showText(part, content)
@@ -245,8 +278,8 @@ local function unitFrame(root, kind)
     return namePart.spot.w
   end
 
-  -- Shows a src/track/frames model. The bars ease to its fills, or jump to them when the frame was hidden or model.id
-  -- is new.
+  -- Shows a src/track/frames model, or a boss's src/track/bossmodel bar. The bars ease to its fills, or jump to them
+  -- when the frame was hidden or model.id is new.
   function frame.update(model)
     set(layer, "hidden", model.hidden)
     local jump = not live or model.id ~= shownID
@@ -254,13 +287,8 @@ local function unitFrame(root, kind)
     if model.hidden then
       return
     end
-    if jump or healthBar.fill == nil or model.fill == nil then
-      healthBar.fill = model.fill
-      health.setFill(model.fill)
-    else
-      health.easeTo(model.fill)
-    end
-    healthBar.goal = model.fill
+    healthBar.colour, healthBar.missing, healthBar.marks = model.colour, model.missing, model.marks
+    moveHealth(model.fill, jump, model.trails)
     colourHealth()
     frame.fit(model.id, model.valueText)
     showName(model.name)
@@ -284,6 +312,9 @@ local function unitFrame(root, kind)
       return
     end
     local now = health.step(seconds)
+    if isBoss then
+      trail.step(seconds)
+    end
     local prayerNow = hasPrayer and prayer.step(seconds) or nil
     if now ~= nil or prayerNow ~= nil then
       healthBar.fill = now or healthBar.fill
@@ -307,6 +338,10 @@ local function unitFrame(root, kind)
     colourHealth()
     health.setTexture(look.texture)
     health.setReversed(size.reversed == true)
+    if isBoss then
+      trail.setReversed(size.reversed == true)
+      marks.update(healthBar.marks, healthBar.goal, size.reversed)
+    end
     if hasPrayer then
       prayerBar.bright = look.auto and style.dark(look.prayer)
       prayer.setColour(look.prayer)
@@ -334,6 +369,11 @@ end
 -- The target's frame: health with name and "6,800 | 58%".
 function unitframe.target(root)
   return unitFrame(root, "target")
+end
+
+-- One of a boss's bars: its health with name and "1.2M | 58%", phase marks, and a trail where damage took some.
+function unitframe.boss(root)
+  return unitFrame(root, "boss")
 end
 
 return unitframe
