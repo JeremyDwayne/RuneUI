@@ -7,7 +7,7 @@ local gameui = require("src/game/gameui")
 -- close(interface, static) takes one away, both with the mouse on it. writes counts the writes to the tooltip layer.
 local function loadClient(statics)
   local client = { writes = 0, layer = { hidden = false } }
-  local parts = {}
+  local parts, mouseX = {}, 0
   for interfaceID, list in pairs(statics) do
     parts[interfaceID] = {}
     for _, staticID in ipairs(list) do
@@ -32,6 +32,7 @@ local function loadClient(statics)
     return function(interfaceID, staticID)
       local part = parts[interfaceID][staticID]
       part.isMouseOver = over
+      mouseX = hook == "ONCLICK" and mouseX or mouseX + 1
       if part.hooks[hook] then
         part.hooks[hook]()
       end
@@ -46,6 +47,14 @@ local function loadClient(statics)
   function client.close(interfaceID, staticID)
     parts[interfaceID][staticID] = nil
   end
+  _G.Mouse = {
+    GetX = function()
+      return mouseX
+    end,
+    GetY = function()
+      return 0
+    end,
+  }
   _G.ui = {
     Hook = { ONMOUSEOVER = "ONMOUSEOVER", ONMOUSELEAVE = "ONMOUSELEAVE", ONCLICK = "ONCLICK", ONRESIZE = "ONRESIZE" },
     ObjectQuantityDisplayMode = { NEVER = 0 },

@@ -7,6 +7,7 @@
 local actionbars = require("src/game/actionbars")
 local buffbars = require("src/game/buffbars")
 local groupwindow = require("src/game/groupwindow")
+local hovers = require("src/game/hovers")
 local hovertips = require("src/game/hovertips")
 local interfaces = require("src/game/interfaces")
 local transparency = require("src/game/transparency")
@@ -63,6 +64,12 @@ end
 function gameui.watch()
   HELD.buffs.watch()
   HELD.debuffs.watch()
+end
+
+-- Runs as the player picks an entry of the game's menu, which a left click does with the top one.
+function gameui.clicked()
+  hovers.clicked()
+  gameui.watch()
 end
 
 -- Whether a held buff bar has filled a slot since the last call.

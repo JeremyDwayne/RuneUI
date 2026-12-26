@@ -453,7 +453,7 @@ Event.VarTransmit.Subscribe("vars", function(e)
 end)
 
 Event.KeyDown.Subscribe("gameui", gameui.watch)
-Event.MiniMenuEntrySelected.Subscribe("gameui", gameui.watch)
+Event.MiniMenuEntrySelected.Subscribe("gameui", gameui.clicked)
 
 Event.InventoryAdded.Subscribe("gear", adapter.inventoryChanged)
 Event.InventoryUpdated.Subscribe("gear", adapter.inventoryChanged)

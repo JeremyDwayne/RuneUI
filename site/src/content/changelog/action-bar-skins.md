@@ -18,4 +18,4 @@ Turned an action bar down to 0% and could still see its outline over snow or san
 
 ### Fixed
 
-- An action bar at 0% opacity no longer shows a faint outline over a light background. Its keybinds and clicks still work
+- An action bar at 0% opacity no longer shows a faint outline over a light background. Its keybinds still work

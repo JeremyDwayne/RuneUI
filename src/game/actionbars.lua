@@ -2,6 +2,7 @@
 -- counts and sets each window frame opaque between server ticks, so keepFaded reads a few watched components each
 -- rendered frame and writes them back, and nothing while no bar is faded. Every change has a restore path: fade with
 -- the option off, or restore on shutdown.
+local barclicks = require("src/game/barclicks")
 local barfade = require("src/game/barfade")
 local hovers = require("src/game/hovers")
 local hovertips = require("src/game/hovertips")
@@ -21,6 +22,11 @@ local SLOT_ICON = interfaces.SLOT_ICON
 local WINDOWS = interfaces.WINDOWS
 local STAT_BARS = interfaces.STAT_BARS
 local MAIN_LOCK = interfaces.MAIN_LOCK
+-- The same statics as STAT_BARS, as { [static] = true }.
+local IS_STAT_BAR = {}
+for _, staticID in ipairs(STAT_BARS) do
+  IS_STAT_BAR[staticID] = true
+end
 
 -- The rendered frames after each server tick in which keepFaded checks every prayer glow.
 local KEEP_FRAMES = 2
@@ -185,11 +191,12 @@ local function windowStatics(root)
 end
 
 -- Fades every component of bar at its fade's level, then the background, border and settings button of the window
--- holding it. Watches the first child of the window's background and of the main bar's first stat bar.
+-- holding it. Watches the first child of the window's background and of each of the main bar's stat bars, as the client
+-- builds a stat bar again on its own when it is clicked.
 local function fadeBar(bar, fade, root, check)
   fade.watch = {}
   for staticID = 0, bar.last do
-    local watched = bar.id == MAIN_BAR and staticID == STAT_BARS[1]
+    local watched = bar.id == MAIN_BAR and IS_STAT_BAR[staticID]
     fadeStatic(fade, bar.id, staticID, barPart(bar, staticID), check, watched)
   end
   fade.window = windowStatics(root) or fade.window
@@ -280,11 +287,11 @@ local function noteHovers()
 end
 
 -- Records the mouse entering or leaving static of bar number i, and moves each faded bar to the level it draws at
--- once the mouse is over any of bar i's hover statics or none. A leave during the bar's hold is left for the
--- tick the hold ends on.
+-- once the mouse is over any of bar i's hover statics or none. A leave during the bar's hold is left for the tick the
+-- hold ends on, and one with the mouse at rest, which a click may have sent, for the next tick.
 local function hover(i, staticID, over)
   local bar = fades[i]
-  if bar == nil or (not over and bar.hold > 0) then
+  if bar == nil or (not over and (bar.hold > 0 or hovers.unmoved())) then
     return
   end
   local was = next(bar.hovered) ~= nil
@@ -317,6 +324,7 @@ local function hoverHooks(i, on)
       hover(i, staticID, over)
     end)
     hovers.hook(c, "ONCLICK", on and function()
+      hovers.clicked()
       fade.hold = fade.level > 0 and HOLD_TICKS or 0
     end)
   end
@@ -344,7 +352,7 @@ function actionbars.fade(appearance)
   for i, fade in pairs(fades) do
     if fade.hold > 0 then
       fade.hold = fade.hold - 1
-    else
+    elseif not hovers.resting() then
       hovers.dropLeft(ACTION_BARS[i].id, fade.hovered)
     end
   end
@@ -370,6 +378,12 @@ function actionbars.fade(appearance)
         fade.level = level
         fade.away = nil
         fadeBar(bar, fade, root, again)
+      end
+      -- A bar that stays at 0% with the mouse on it takes no clicks.
+      if barfade.level(appearance, i, true, true) == 0 then
+        barclicks.pass(bar.id, bar.last, fade.window, again)
+      else
+        barclicks.restore(bar.id)
       end
       if not wanted then
         hoverHooks(i, false)
@@ -397,9 +411,11 @@ end
 
 -- Runs on every rendered frame, with no reads while no bar fades. The client sets parts of a faded bar back between
 -- server ticks, so this reads the few watched and fades them again: the window frame and stat bars, the count on each
--- item, and for a few frames after each server tick the glow of an active prayer.
+-- item, and for a few frames after each server tick the glow of an active prayer. While the mouse is on a bar it also
+-- reads where, to tell a leave the client sends for a click from a real one.
 function actionbars.keepFaded()
   for i, fade in pairs(fades) do
+    hovers.track(ACTION_BARS[i].id, fade.hovered)
     if fade.level < 100 then
       hideCounts(ACTION_BARS[i], fade)
       if shellsChanged(fade) then
@@ -435,6 +451,7 @@ function actionbars.restore()
   for i, fade in pairs(fades) do
     fade.level = 100
     fadeBar(ACTION_BARS[i], fade, component(ACTION_BARS[i].id, 0))
+    barclicks.restore(ACTION_BARS[i].id)
     hoverHooks(i, false)
   end
   fades = {}

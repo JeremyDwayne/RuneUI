@@ -1,24 +1,29 @@
 _G.log = function() end
 local actionbars = require("src/game/actionbars")
+local hovers = require("src/game/hovers")
 
--- Action bars as the client builds them: every static of each bar, a child under the stat bar :9 and each
--- window frame static, and the main bar's root in window 1477 at :72. Writes and lookups count every alpha or
+-- Action bars as the client builds them: every static of each bar, a child under each stat bar and each window frame
+-- static, and the main bar's root in window 1477 at :72. The window's own static and each bar's settings button and bar
+-- number stop clicks, which clickthrough false says, and nothing else does. Writes and lookups count every alpha or
 -- hidden write and component lookup. load(interfaceID) opens a bar, or rebuilds it at its first alphas. With
 -- roundAlpha set, an alpha written is held in a byte, as the client holds it.
 local BAR_LAYOUTS = {
-  [1430] = { last = 282, content = 72 },
-  [1670] = { last = 198, content = 77 },
-  [1671] = { last = 198, content = 82 },
+  [1430] = { last = 282, content = 72, buttons = { 255, 257 } },
+  [1670] = { last = 198, content = 77, buttons = { 2, 4 } },
+  [1671] = { last = 198, content = 82, buttons = { 2, 4 } },
 }
 
 local function loadActionBars(...)
-  local stub = { writes = 0, lookups = 0, bars = {}, window = {} }
+  local stub = { writes = 0, lookups = 0, bars = {}, window = {}, mouse = { x = 100, y = 100 } }
   local function component(fields)
     local data = fields or {}
     data.alpha = data.alpha or 1
     data.hidden = data.hidden == true
     data.hooks = {}
     data.children = data.children or {}
+    if data.clickthrough == nil then
+      data.clickthrough = true
+    end
     function data.IterateDynamicComponents(_, fn)
       for _, child in ipairs(data.children) do
         fn(child)
@@ -52,9 +57,15 @@ local function loadActionBars(...)
     rawset(getmetatable(bar[0]).__index, "parentStatic", { interfaceID = 1477, staticID = layout.content })
     getmetatable(bar[62]).__index.alpha = 0.5
     getmetatable(bar[72]).__index.hidden = true
-    bar[9] = component({ children = { component({ categoryID = 0, dynamicID = 8 }) } })
+    for _, staticID in ipairs({ 9, 16, 22, 57 }) do
+      bar[staticID] = component({ children = { component({ categoryID = 0, dynamicID = 8 }) } })
+    end
     for _, staticID in ipairs({ layout.content - 2, layout.content - 1, layout.content + 1 }) do
       stub.window[staticID] = component({ children = { component({ categoryID = 0, dynamicID = 0 }) } })
+    end
+    stub.window[layout.content - 3] = component({ clickthrough = false })
+    for _, staticID in ipairs(layout.buttons) do
+      bar[staticID] = component({ clickthrough = false })
     end
     stub.bars[interfaceID] = bar
     return bar
@@ -68,6 +79,14 @@ local function loadActionBars(...)
   for _, interfaceID in ipairs({ ... }) do
     stub.load(interfaceID)
   end
+  _G.Mouse = {
+    GetX = function()
+      return stub.mouse.x
+    end,
+    GetY = function()
+      return stub.mouse.y
+    end,
+  }
   _G.ui = {
     ObjectQuantityDisplayMode = { NEVER = 0, ALWAYS = 1, MULTIPLE = 2 },
     Hook = { ONMOUSEOVER = "ONMOUSEOVER", ONMOUSELEAVE = "ONMOUSELEAVE", ONCLICK = "ONCLICK", ONRESIZE = "ONRESIZE" },
@@ -126,6 +145,78 @@ local function framesAfterTick()
   end
 end
 
+-- The clickthrough of the window of the bar at interfaceID, its two buttons and its first slot's button.
+local function clickthroughs(stub, interfaceID, slotButton)
+  local layout, bar = BAR_LAYOUTS[interfaceID], stub.bars[interfaceID]
+  return {
+    stub.window[layout.content - 3].clickthrough,
+    bar[layout.buttons[1]].clickthrough,
+    bar[layout.buttons[2]].clickthrough,
+    bar[slotButton].clickthrough,
+  }
+end
+
+local TAKEN, PASSED = { false, false, false, true }, { true, true, true, true }
+
+describe("clicks on a faded action bar", function()
+  after_each(function()
+    actionbars.restore()
+  end)
+
+  it("pass a bar at 0% that hovering does not show, and no other", function()
+    local stub = loadActionBars(1430, 1670, 1671)
+    actionbars.fade(look({
+      fadeBar1 = true,
+      barOpacity1 = 0,
+      hoverBar1 = false,
+      fadeBar2 = true,
+      barOpacity2 = 0,
+      fadeBar3 = true,
+      hoverBar3 = false,
+    }))
+    assert.are.same(PASSED, clickthroughs(stub, 1430, 65))
+    assert.are.same(TAKEN, clickthroughs(stub, 1670, 20))
+    assert.are.same(TAKEN, clickthroughs(stub, 1671, 20))
+  end)
+
+  it(
+    "keep passing it as the client puts a part back or builds the bar again, with no writes on a steady tick",
+    function()
+      local stub = loadActionBars(1430)
+      local hidden = look({ fadeBar1 = true, barOpacity1 = 0, hoverBar1 = false })
+      actionbars.fade(hidden)
+      stub.window[69].clickthrough = false
+      actionbars.fade(hidden)
+      assert.are.same(PASSED, clickthroughs(stub, 1430, 65))
+      stub.writes = 0
+      actionbars.fade(hidden)
+      framesAfterTick()
+      assert.are.equal(0, stub.writes)
+      stub.load(1430)
+      actionbars.fade(hidden)
+      assert.are.same(PASSED, clickthroughs(stub, 1430, 65))
+    end
+  )
+
+  it("reach the bar again once it shows on hover, fades less or is not faded, and on shutdown", function()
+    local stub = loadActionBars(1430)
+    local changes = { { hoverBar1 = true }, { barOpacity1 = 25 }, { fadeBar1 = false }, { fadeBars = false } }
+    for _, change in ipairs(changes) do
+      local hidden = look({ fadeBar1 = true, barOpacity1 = 0, hoverBar1 = false })
+      actionbars.fade(hidden)
+      assert.are.same(PASSED, clickthroughs(stub, 1430, 65))
+      for field, value in pairs(change) do
+        hidden[field] = value
+      end
+      actionbars.fade(hidden)
+      assert.are.same(TAKEN, clickthroughs(stub, 1430, 65))
+    end
+    actionbars.fade(look({ fadeBar1 = true, barOpacity1 = 0, hoverBar1 = false }))
+    actionbars.restore()
+    assert.are.same(TAKEN, clickthroughs(stub, 1430, 65))
+  end)
+end)
+
 describe("actionbars.fade", function()
   after_each(function()
     actionbars.restore()
@@ -158,9 +249,11 @@ describe("actionbars.fade", function()
     })
   end)
 
-  it("draws nothing at 0%, and reads only the watched window frame and stat bar in the frames after a tick", function()
+  it("draws nothing at 0%, and reads only the watched window frame and stat bars in the frames after a tick", function()
     local stub = loadActionBars(1430)
     actionbars.fade(look({ fadeBar1 = true, barOpacity1 = 0 }))
+    -- The window's own static is a layer, which draws nothing itself.
+    stub.window[69] = nil
     local shown = {}
     for _, statics in ipairs({ stub.bars[1430], stub.window }) do
       for staticID, static in pairs(statics) do
@@ -172,7 +265,7 @@ describe("actionbars.fade", function()
     assert.are.same({}, shown)
     stub.lookups = 0
     framesAfterTick()
-    assert.are.equal(6, stub.lookups)
+    assert.are.equal(3 * 5, stub.lookups)
   end)
 
   it("fades what RuneUI draws on a faded bar's window, and gives it its own alpha back", function()
@@ -342,6 +435,7 @@ describe("actionbars.fade", function()
     actionbars.fade(look({ fadeBar1 = true }))
     stub.hook(1430, "ONMOUSEOVER")
     stub.hook(1430, "ONCLICK", 65)
+    stub.mouse.y = stub.mouse.y - 40
     stub.hook(1430, "ONMOUSELEAVE")
     assert.are.equal(1, main[1].alpha)
     for _ = 1, 3 do
@@ -350,6 +444,44 @@ describe("actionbars.fade", function()
     end
     actionbars.fade(look({ fadeBar1 = true }))
     assert.are.equal(0.25, main[1].alpha)
+  end)
+
+  it("keeps a bar shown after a click on it, which drops its hover, until the mouse moves off it", function()
+    local stub = loadActionBars(1430)
+    local main, faded = stub.bars[1430], look({ fadeBar1 = true })
+    actionbars.fade(faded)
+    -- A slot's button tells of the press before the leave, and the click event of one on any other part after it.
+    for _, pressed in ipairs({ "slot", "stat bar" }) do
+      stub.mouse.x = stub.mouse.x + 1
+      stub.hook(1430, "ONMOUSEOVER")
+      framesAfterTick()
+      if pressed == "slot" then
+        stub.hook(1430, "ONCLICK", 65)
+      end
+      stub.hook(1430, "ONMOUSELEAVE")
+      if pressed == "stat bar" then
+        hovers.clicked()
+      end
+      for _ = 1, 5 do
+        actionbars.fade(faded)
+        framesAfterTick()
+      end
+      assert.are.equal(1, main[1].alpha)
+      stub.mouse.x = stub.mouse.x + 1
+      actionbars.fade(faded)
+      assert.are.equal(0.25, main[1].alpha)
+    end
+  end)
+
+  it("fades a bar by the next tick when its hover drops with the mouse still and no click", function()
+    local stub = loadActionBars(1430)
+    actionbars.fade(look({ fadeBar1 = true }))
+    stub.mouse.x = stub.mouse.x + 1
+    stub.hook(1430, "ONMOUSEOVER")
+    framesAfterTick()
+    stub.hook(1430, "ONMOUSELEAVE")
+    actionbars.fade(look({ fadeBar1 = true }))
+    assert.are.equal(0.25, stub.bars[1430][1].alpha)
   end)
 
   it("fades a hovered bar again on the tick after the mouse left it without a leave hook", function()
@@ -398,6 +530,18 @@ describe("actionbars.fade", function()
     stub.topData.hooks.ONRESIZE()
     actionbars.keepFaded()
     assert.are.equal(0.25, main[9].children[1].alpha)
+  end)
+
+  it("fades a stat bar again on the frame after a click on it, which has the client build it again", function()
+    local stub = loadActionBars(1430)
+    actionbars.fade(look({ fadeBar1 = true, barOpacity1 = 0, hoverBar1 = false }))
+    framesAfterTick()
+    for _, staticID in ipairs({ 9, 16, 22, 57 }) do
+      local built = stub.bars[1430][staticID].children[1]
+      built.alpha = 1
+      actionbars.keepFaded()
+      assert.are.equal(0, built.alpha)
+    end
   end)
 
   it("holds a bar at 0% while the client keeps alphas in a byte, shows it at full on hover and restores it", function()
@@ -453,7 +597,7 @@ describe("actionbars.fade", function()
   end)
 
   it(
-    "makes no writes on a steady tick, reads two components on frames long after it, and none while no bar fades",
+    "makes no writes on a steady tick, reads five components on frames long after it, and none while no bar fades",
     function()
       local stub = loadActionBars(1430)
       actionbars.fade(look())
@@ -467,7 +611,7 @@ describe("actionbars.fade", function()
       assert.are.equal(0, stub.writes)
       stub.lookups = 0
       actionbars.keepFaded()
-      assert.are.equal(2, stub.lookups)
+      assert.are.equal(5, stub.lookups)
     end
   )
 end)

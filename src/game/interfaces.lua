@@ -144,7 +144,7 @@ interfaces.QUEUED_BARS = {
 interfaces.QUEUED_SLOT_OFFSET = -1
 
 -- The window frames every action bar sits in: a bar root's parentStatic is its window's content static, with
--- the background two statics before it, the border one before and the settings button one after.
+-- the window itself three statics before it, the background two, the border one, and the settings button one after.
 interfaces.WINDOWS = id.Interface.TOPLEVEL_V2
 -- A window tab's background sprites, selected and not.
 interfaces.TAB_SPRITES = pieces(id.Sprite.RS3_CHILD_TAB_SELECTED, id.Sprite.RS3_CHILD_TAB_UNSELECTED)

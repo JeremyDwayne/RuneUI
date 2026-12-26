@@ -6,6 +6,10 @@ local hovers = {}
 
 -- The name RuneUI's hooks on game components go by.
 local HOOK_NAME = "runeui"
+-- Where the mouse was when hovers.track last found it on a part, and at the player's last click, in the display's
+-- pixels.
+local lastX, lastY = nil, nil
+local clickX, clickY = nil, nil
 
 -- Subscribes fn to hook on the game component c, or unsubscribes it when fn is nil or false. A component that cannot
 -- be read is skipped.
@@ -29,6 +33,31 @@ function hovers.follow(c, fn)
     fn(false)
   end)
   return fn and interfaces.read(c, "isMouseOver") == true or nil
+end
+
+-- Notes where the mouse is while it is on any of hovered, a set of statics of interfaceID, for hovers.unmoved.
+function hovers.track(interfaceID, hovered)
+  for staticID in pairs(hovered) do
+    if interfaces.read(interfaces.component(interfaceID, staticID), "isMouseOver") == true then
+      lastX, lastY = Mouse.GetX(), Mouse.GetY()
+      return
+    end
+  end
+end
+
+-- Whether the mouse is still where hovers.track last found it on a part, so a leave may be a click's.
+function hovers.unmoved()
+  return lastX ~= nil and Mouse.GetX() == lastX and Mouse.GetY() == lastY
+end
+
+-- Notes a click, for hovers.resting.
+function hovers.clicked()
+  clickX, clickY = Mouse.GetX(), Mouse.GetY()
+end
+
+-- Whether the mouse has not moved since the last click. The client counts it as off the part it clicked until it does.
+function hovers.resting()
+  return clickX ~= nil and Mouse.GetX() == clickX and Mouse.GetY() == clickY
 end
 
 -- Drops from hovered, a set of statics of interfaceID, each that the mouse left without an ONMOUSELEAVE, or that
