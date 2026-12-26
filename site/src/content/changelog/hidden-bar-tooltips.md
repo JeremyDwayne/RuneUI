@@ -19,4 +19,4 @@ Hid an action bar or the game's buff bars, and a tooltip still popped up out of 
 ### Fixed
 
 - Clicking the lifepoints, prayer, familiar or adrenaline bar on a faded main action bar no longer leaves it stuck on screen
-- An action bar set to Mouseover stays up after you click it while your mouse is on it, and fades as soon as your mouse leaves
+- An action bar set to Mouseover stays up after you click it, for as long as your mouse is on it
