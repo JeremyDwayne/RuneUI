@@ -49,6 +49,28 @@ describe("one page of the options", function()
     assert.is_true(rig.shows("All windows", "Frame colour"))
   end)
 
+  it("leaves out the background colour of a window whose rows cover its background, and does not preview it", function()
+    local _, saved = open("windows")
+    saved.setAppearance("windowBackgroundColour", 0x123456)
+    saved.addWindow("TELEMETRY_WINDOW")
+    local function previewed()
+      return fake.find(function(_, d)
+        return d.fill and d.rgb == 0x123456 and d.width > 200
+      end) ~= nil
+    end
+    rig.press("All windows")
+    rig.press("Metrics")
+    assert.are.same(
+      { true, false },
+      { rig.shows("Frame colour", "Background opacity"), rig.shows("Background colour") }
+    )
+    assert.is_false(previewed())
+    -- The sample window over it has the name in its title too.
+    rig.press("Metrics", 2)
+    rig.press("All windows")
+    assert.is_true(previewed())
+  end)
+
   it("goes back to all windows when the window it shows is taken off in Add a window", function()
     local _, saved = open("windows")
     rig.press("All windows")

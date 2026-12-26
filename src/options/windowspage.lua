@@ -34,8 +34,8 @@ function windowspage.create(ctx)
 
   -- The rows of one window's style, or of the one all windows share. over is the src/options/rows makers for its fields
   -- and choices the colours it can have. A colour has a brightness, but for the game's own and one that follows all
-  -- windows.
-  local function styleRows(over, choices)
+  -- windows. covered is a src/data/windowframes window's, whose background keeps the game's colour.
+  local function styleRows(over, choices, covered)
     local function percent(label, field)
       return over.number(label, field, savedappearance.OPACITY, {
         get = function()
@@ -65,7 +65,7 @@ function windowspage.create(ctx)
     end
     return {
       painted("Frame", "windowFrame"),
-      painted("Background", "windowBackground"),
+      not covered and painted("Background", "windowBackground"),
       percent("Background opacity", "windowOpacity"),
     }
   end
@@ -76,7 +76,7 @@ function windowspage.create(ctx)
     end, ctx.saves("setWindowStyle", frame.name))
     local own = part(frame.name, frame.label, function()
       return {
-        styleRows(over, style.OWN_WINDOW_COLOURS),
+        styleRows(over, style.OWN_WINDOW_COLOURS, frame.covered),
         over.tick("Inherit opacity from All", "windowOpacity", {
           get = function()
             return over.get("windowOpacity") == "hud"
@@ -88,6 +88,7 @@ function windowspage.create(ctx)
         }),
       }
     end)
+    own.covered = frame.covered
     own.remove = {
       run = function()
         ctx.saves("removeWindow", frame.name)()

@@ -43,8 +43,9 @@ function windowspreview.create(layer, stage)
         end
       end
       draw.set(back, "alpha", opacity / 100)
-      draw.set(wash, "hidden", tint == nil)
-      if tint ~= nil then
+      local tinted = tint ~= nil and not part.covered
+      draw.set(wash, "hidden", not tinted)
+      if tinted then
         draw.set(wash, "rgb", tint)
         draw.set(wash, "alpha", alpha)
       end
