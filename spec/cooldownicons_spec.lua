@@ -6,7 +6,6 @@ local labels = require("src/settings/labels")
 local presets = require("src/data/presets")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
-local util = require("src/lib/util")
 
 describe("cooldown icons", function()
   local r, saved, needs, room
@@ -170,20 +169,6 @@ describe("cooldown icons", function()
     -- Timer bars with no names have nothing to set for one icon's.
     saved.setCooldownBarTimer("major", "name", false)
     assert.are.same({}, { rows() })
-  end)
-
-  it("shows the icon being set in a state that has the text the player set last", function()
-    saved.addAbility("major", "magic", "WEAPON_ENERGY_DRAIN")
-    saved.addAbility("major", "magic", ids.AMMO_KEY)
-    local listed = saved.barAbilities("major", "magic")
-    for key, time in pairs({ [listed[2]] = "22", WEAPON_ENERGY_DRAIN = "22", [ids.AMMO_KEY] = "7" }) do
-      r.window.open("cooldowns")
-      rig.drag(rig.icons()[util.indexOf(listed, key)], 0, 0)
-      for _, text in ipairs({ "Cooldown text", "Duration text" }) do
-        rig.pick(text, "On")
-        assert.are.equal(text == "Duration text", rig.shows(time), key .. " " .. text)
-      end
-    end
   end)
 
   it("turns an icon's name on as one is typed, and has it follow the bar again once that is cleared", function()

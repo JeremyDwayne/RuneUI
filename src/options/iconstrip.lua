@@ -1,6 +1,7 @@
--- The preview of a bar of icons, which shows them as the HUD draws them: a click shows the settings of one, a drag
--- moves it along the bar or swaps two, and the "+" after the last adds more. Timer bars show only as many as have room
--- for their names, with the one being set among them. The part of the bar has icons,
+-- The preview of a bar of icons, for telling what is on it: it draws them in their borders with no text, time or bar
+-- over them. A click shows the settings of one, a drag moves it along the bar or swaps two, and the "+" after the last
+-- adds more. Timer bars show only as many as have room for their names, with the one being set among them. The part of
+-- the bar has icons,
 --
 -- { list(), name(key), picture(key),     what is on it, each by the key its settings are saved under, with its name
 --                                        and its small picture, { icon, initials, background }
@@ -13,6 +14,7 @@ local draw = require("src/ui/draw")
 local editor = require("src/lib/editor")
 local labels = require("src/settings/labels")
 local previewstage = require("src/options/previewstage")
+local tileicon = require("src/settings/tileicon")
 local timerlist = require("src/elements/timerlist")
 local util = require("src/lib/util")
 
@@ -109,16 +111,33 @@ local function addFeedback(layer)
   return show
 end
 
+-- What the strip draws texts by in place of settings, src/settings/labels ones by id: the same beside timer bars, and
+-- with each off on icons. asBars is whether it shows timer bars.
+function iconstrip.labels(settings, asBars)
+  if asBars then
+    return settings
+  end
+  local out = {}
+  for id, setting in pairs(settings) do
+    out[id] = labels.with(setting, "on", false)
+  end
+  return out
+end
+
+-- And an icon in place of art, its src/settings/tileicon record or nil, which may turn texts of its own on.
+function iconstrip.art(art, asBars)
+  return asBars and art or tileicon.with(art, "labels", nil)
+end
+
 -- Draws the strip on layer for the part on stage, as src/options/previewstage gives them. bar draws the icons:
 --
 -- element                        the src/elements/view element, whose box(i) is where the ith icon was drawn
 -- timers()                       its src/settings/timerbars record, which says whether it shows timer bars
--- icons()                        the bar's own icon size, and the texts on its icons, as src/settings/labels' strip
---                                takes those
+-- size()                         the bar's own icon size
 -- gaps(size)                     the space between two icons beside each other and between two lines of them, each size
 --                                pixels square
--- show(keys, icon, w, h, per)    draws keys, the one called icon as the one being set, as icons w pixels square or as
---                                timer bars w by h, per to a line, the lines running right and then down
+-- show(keys, w, h, per)          draws keys as icons w pixels square or as timer bars w by h, per to a line, the lines
+--                                running right and then down
 function iconstrip.create(layer, stage, bar)
   local ctx, icons = stage.ctx, stage.part.icons
   local boxW = stage.w - 2 * SIDE
@@ -209,7 +228,7 @@ function iconstrip.create(layer, stage, bar)
 
   -- Draws the icons in all, the keys of the bar's, in the middle of the strip, or as timer bars those with room.
   local function lay(all, icon)
-    local keys, above, below, timers = all, 0, 0, bar.timers()
+    local keys, timers = all, bar.timers()
     -- The size of each, the space beside it and under it, and how many go in a line.
     local w, h, beside, under, per
     skipped = 0
@@ -222,12 +241,10 @@ function iconstrip.create(layer, stage, bar)
       skipped = math.max(0, (util.indexOf(all, icon) or 0) - most)
       keys = { table.unpack(all, skipped + 1, skipped + most) }
     else
-      local size, texts = bar.icons()
-      size, above, below = labels.strip(texts, size, BOX_H)
-      w, per = fit(#keys, size, bar.gaps, boxW)
+      w, per = fit(#keys, bar.size(), bar.gaps, boxW)
       h, beside, under = w, bar.gaps(w)
     end
-    bar.show(keys, icon, w, h, per)
+    bar.show(keys, w, h, per)
     local b, o = bar.element.bounds, bar.element.origin
     -- The "+" goes on the end of the only line, or starts another under a full one.
     local long, tall = b.w, b.h
@@ -238,7 +255,7 @@ function iconstrip.create(layer, stage, bar)
     elseif #keys % per == 0 then
       tall = b.h + under + h
     end
-    local x, y = SIDE + (boxW - long) // 2, TOP + above + (BOX_H - above - below - tall) // 2
+    local x, y = SIDE + (boxW - long) // 2, TOP + (BOX_H - tall) // 2
     previewstage.put(bar.element, x, y)
     count, boxes = 0, {}
     for i, key in ipairs(keys) do

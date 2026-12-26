@@ -21,8 +21,6 @@ local cooldownicons = {}
 
 local INHERIT = { id = "bar", label = "Inherit (Bar)" }
 local ESSENCE = { { id = false, label = "Equipped weapon" }, { id = true, label = "Essence of Finality" } }
--- What Ammo in use shows in the preview once the player sets one of its texts, by the text's id.
-local AMMO_SAMPLES = { buff = ammo.SAMPLE_EARNED, seconds = ammo.SAMPLE_COOLING, count = ammo.SAMPLE }
 -- Said of an empty list for some weapons, in place of which a bar shows the one for any.
 local SHOWS_ANY = "Empty, so the bar shows the list for any weapon. Click the + to start one for this weapon type."
 -- The longest list of bars a found ability names before it counts them.
@@ -126,8 +124,6 @@ end
 function cooldownicons.create(ctx, name, listShown)
   local saved = ctx.saved
   local icons = {}
-  -- The icon whose text was set last, by its key, and the id of that text.
-  local lastKey, lastText = nil, nil
 
   local function bar()
     return saved.cooldownBar(name)
@@ -152,19 +148,13 @@ function cooldownicons.create(ctx, name, listShown)
     return not anyHands() and SHOWS_ANY or nil
   end
 
-  -- The id of the text of the icon under key that the player set last, or nil. The preview shows an icon in a state
-  -- that has that text, as one with its effect running has no cooldown on it.
-  function icons.textSet(key)
-    return lastKey == key and lastText or nil
-  end
-
   -- The src/track/cooldowns tile models of the abilities under keys, the Ammo in use one showing a sample.
   function icons.models(keys)
-    local abilities, sample = {}, AMMO_SAMPLES[icons.textSet(ammo.KEY)] or ammo.sample(listShown.style)
+    local abilities = {}
     for i, key in ipairs(keys) do
       abilities[i] = shown(key)
     end
-    return ctx.tracker.tiles(abilities, {}, nil, nil, { [ammo.KEY] = ammo.tile(sample) })
+    return ctx.tracker.tiles(abilities, {}, nil, nil, { [ammo.KEY] = ammo.tile(ammo.sample(listShown.style)) })
   end
   local function model(key)
     return icons.models({ key })[1]
@@ -280,13 +270,9 @@ function cooldownicons.create(ctx, name, listShown)
     -- The text the icon's name draws in.
     local named = item and "itemName" or "name"
     local texts = timerrows.named(cooldownicons.texts(ctx, name), timers, named, "name")
-    local saveLabel = ctx.saves("setTileLabel", ability)
     local text = textrows.icon(texts, function()
       return saved.tileIcon(ability)
-    end, function(id, ...)
-      lastKey, lastText = key, id
-      saveLabel(id, ...)
-    end)
+    end, ctx.saves("setTileLabel", ability))
     local background, border = table.unpack(tilelook.rows({
       follow = { background = INHERIT, border = INHERIT },
       onBar = not asIcons,

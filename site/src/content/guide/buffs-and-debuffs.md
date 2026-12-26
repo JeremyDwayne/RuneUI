@@ -36,7 +36,7 @@ While that buff is missing, its icon stays on the bar with a dashed gold border.
 | Sort by time | Timer bars with the longest or the shortest first. |
 | Hide game buff bars, Hide game debuff bars | Hides the game's own, which RuneUI stands in for. |
 
-Click any icon in the preview to give it its own picture, border, name and text.
+Click any icon in the preview to give it its own picture, border, name and text. The preview leaves out times, stacks and names, so that you can tell the icons apart. Those show on your HUD.
 
 ## Hide a buff
 

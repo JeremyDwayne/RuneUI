@@ -57,10 +57,18 @@ local function try(part, check)
   end
 end
 
+-- The paths of list as a set.
+local function setOf(list)
+  local set = {}
+  for _, path in ipairs(list) do
+    set[path] = true
+  end
+  return set
+end
+
 -- The paths of the settings whose change a preview does not show, besides those for when a part shows: flashes, where
 -- things go on the HUD, and what the samples have no case of.
-local UNSEEN = {}
-for _, path in ipairs({
+local UNSEEN = setOf({
   "Expiring flash",
   "Ready flash",
   "Frames per column",
@@ -82,9 +90,21 @@ for _, path in ipairs({
   "Combat style colours: Magic",
   "Combat style colours: Melee",
   "Combat style colours: Defensive",
-}) do
-  UNSEEN[path] = true
-end
+})
+-- And those the preview of a bar of icons does not, as it shows nothing running, cooling or stacked. Its icons have no
+-- text at all.
+local UNSEEN_ON_STRIPS = setOf({
+  "Active buff",
+  "Charge bars",
+  "Duration bar",
+  "Expiring border",
+  "Expiring border: Border size",
+  "Global cooldown swipe: Swipe opacity",
+  "Opacity on cooldown",
+  "Stacks text",
+  "Stacks text: Text colour",
+  "Stacks text: Text size",
+})
 
 describe("options pages", function()
   local r, saved, parts, ctx
@@ -451,12 +471,14 @@ describe("options pages", function()
           local name = table.concat({ id, where.mode, where.icon and "icon" or "bar", path }, " ")
           -- Trying Text size before it left the text with Global's size as its own.
           local tried = seen[name] or row.label == "Inherit size from Global"
-          if where.section ~= "visibility" and where.shown and not tried then
+          local onIcons = where.mode == "icons" and (where.section == "text" or path == "Custom name")
+          if where.section ~= "visibility" and where.shown and not tried and not onIcons then
             writes(where.icon)
             local steady = writes(where.icon)
             row.set(value)
             seen[name] = writes(where.icon) ~= steady
-            wrong[name] = seen[name] == (UNSEEN[path] or false) or nil
+            local unseen = UNSEEN[path] or at.part.icons ~= nil and UNSEEN_ON_STRIPS[path] or false
+            wrong[name] = seen[name] == unseen or nil
           end
         end)
       end
