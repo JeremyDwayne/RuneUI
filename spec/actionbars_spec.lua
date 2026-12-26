@@ -1,6 +1,5 @@
 _G.log = function() end
 local actionbars = require("src/game/actionbars")
-local hovers = require("src/game/hovers")
 
 -- Action bars as the client builds them: every static of each bar, a child under each stat bar and each window frame
 -- static, and the main bar's root in window 1477 at :72. Writes and lookups count every alpha or
@@ -364,22 +363,20 @@ describe("actionbars.fade", function()
     assert.are.equal(0.25, main[1].alpha)
   end)
 
-  it("keeps a bar shown after a click on it, which drops its hover, until the mouse moves off it", function()
+  it("keeps a bar shown when the client drops its hover under a still mouse, until the mouse moves off it", function()
     local stub = loadActionBars(1430)
     local main, faded = stub.bars[1430], look({ fadeBar1 = true })
     actionbars.fade(faded)
-    -- A slot's button tells of the press before the leave, and the click event of one on any other part after it.
-    for _, pressed in ipairs({ "slot", "stat bar" }) do
+    -- A press on a slot can come as soon as the mouse is on it. A queued ability going off drops the hover with none.
+    for _, cause in ipairs({ "press", "queued ability" }) do
       stub.mouse.x = stub.mouse.x + 1
       stub.hook(1430, "ONMOUSEOVER")
-      framesAfterTick()
-      if pressed == "slot" then
+      if cause == "press" then
         stub.hook(1430, "ONCLICK", 65)
+      else
+        framesAfterTick()
       end
       stub.hook(1430, "ONMOUSELEAVE")
-      if pressed == "stat bar" then
-        hovers.clicked()
-      end
       for _ = 1, 5 do
         actionbars.fade(faded)
         framesAfterTick()
@@ -391,32 +388,14 @@ describe("actionbars.fade", function()
     end
   end)
 
-  it("fades a bar after a click on it when the mouse then clicks and rests somewhere else", function()
+  it("fades a bar the mouse flicked off and stopped beside, with the client a frame late to say so", function()
     local stub = loadActionBars(1430)
-    local faded = look({ fadeBar1 = true })
-    actionbars.fade(faded)
-    stub.mouse.x = stub.mouse.x + 1
+    actionbars.fade(look({ fadeBar1 = true }))
     stub.hook(1430, "ONMOUSEOVER")
     framesAfterTick()
-    stub.hook(1430, "ONCLICK", 65)
     stub.mouse.x = stub.mouse.x + 400
+    actionbars.keepFaded()
     stub.hook(1430, "ONMOUSELEAVE")
-    hovers.clicked()
-    for _ = 1, 4 do
-      actionbars.fade(faded)
-      framesAfterTick()
-    end
-    assert.are.equal(0.25, stub.bars[1430][1].alpha)
-  end)
-
-  it("fades a bar by the next tick when its hover drops with the mouse still and no click", function()
-    local stub = loadActionBars(1430)
-    actionbars.fade(look({ fadeBar1 = true }))
-    stub.mouse.x = stub.mouse.x + 1
-    stub.hook(1430, "ONMOUSEOVER")
-    framesAfterTick()
-    stub.hook(1430, "ONMOUSELEAVE")
-    actionbars.fade(look({ fadeBar1 = true }))
     assert.are.equal(0.25, stub.bars[1430][1].alpha)
   end)
 
@@ -427,6 +406,7 @@ describe("actionbars.fade", function()
     actionbars.fade(look({ fadeBar1 = true }))
     assert.are.equal(1, stub.bars[1430][1].alpha)
     getmetatable(stub.bars[1430][65]).__index.isMouseOver = false
+    stub.mouse.x = stub.mouse.x + 1
     actionbars.fade(look({ fadeBar1 = true }))
     assert.are.equal(0.25, stub.bars[1430][1].alpha)
   end)

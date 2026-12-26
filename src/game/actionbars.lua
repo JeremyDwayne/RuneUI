@@ -287,10 +287,10 @@ end
 
 -- Records the mouse entering or leaving static of bar number i, and moves each faded bar to the level it draws at
 -- once the mouse is over any of bar i's hover statics or none. A leave during the bar's hold is left for the tick the
--- hold ends on, and one with the mouse at rest, which a click may have sent, for the next tick.
+-- hold ends on, and one with the mouse at rest for the first tick after it moves.
 local function hover(i, staticID, over)
   local bar = fades[i]
-  if bar == nil or (not over and (bar.hold > 0 or hovers.unmoved())) then
+  if bar == nil or (not over and (bar.hold > 0 or hovers.resting())) then
     return
   end
   local was = next(bar.hovered) ~= nil
@@ -323,7 +323,7 @@ local function hoverHooks(i, on)
       hover(i, staticID, over)
     end)
     hovers.hook(c, "ONCLICK", on and function()
-      hovers.clicked()
+      hovers.pressed()
       fade.hold = fade.level > 0 and HOLD_TICKS or 0
     end)
   end
@@ -405,7 +405,7 @@ end
 -- Runs on every rendered frame, with no reads while no bar fades. The client sets parts of a faded bar back between
 -- server ticks, so this reads the few watched and fades them again: the window frame and stat bars, the count on each
 -- item, and for a few frames after each server tick the glow of an active prayer. While the mouse is on a bar it also
--- reads where, to tell a leave the client sends for a click from a real one.
+-- reads where, to tell a leave the client sends for a still mouse from a real one.
 function actionbars.keepFaded()
   for i, fade in pairs(fades) do
     hovers.track(ACTION_BARS[i].id, fade.hovered)

@@ -6,10 +6,10 @@ local hovers = {}
 
 -- The name RuneUI's hooks on game components go by.
 local HOOK_NAME = "runeui"
--- Where the mouse was when hovers.track last found it on a part, and at the player's last click, in the display's
+-- Where the mouse was when hovers.track last found it on a part, and where it last rested on one, in the display's
 -- pixels.
-local lastX, lastY = nil, nil
-local clickX, clickY = nil, nil
+local seenX, seenY = nil, nil
+local restX, restY = nil, nil
 
 -- Subscribes fn to hook on the game component c, or unsubscribes it when fn is nil or false. A component that cannot
 -- be read is skipped.
@@ -35,30 +35,31 @@ function hovers.follow(c, fn)
   return fn and interfaces.read(c, "isMouseOver") == true or nil
 end
 
--- Notes where the mouse is while it is on any of hovered, a set of statics of interfaceID, for hovers.unmoved.
+-- Notes where the mouse rests while it is on any of hovered, a set of statics of interfaceID, for hovers.resting. Runs
+-- each rendered frame, and takes the same place on two of them as rest, as the mouse can be off a part a frame before
+-- the client says so.
 function hovers.track(interfaceID, hovered)
   for staticID in pairs(hovered) do
     if interfaces.read(interfaces.component(interfaceID, staticID), "isMouseOver") == true then
-      lastX, lastY = Mouse.GetX(), Mouse.GetY()
+      local x, y = Mouse.GetX(), Mouse.GetY()
+      if x == seenX and y == seenY then
+        restX, restY = x, y
+      end
+      seenX, seenY = x, y
       return
     end
   end
 end
 
--- Whether the mouse is still where hovers.track last found it on a part, so a leave may be a click's.
-function hovers.unmoved()
-  return lastX ~= nil and Mouse.GetX() == lastX and Mouse.GetY() == lastY
+-- Notes a press on a part, which the mouse is on for certain.
+function hovers.pressed()
+  restX, restY = Mouse.GetX(), Mouse.GetY()
 end
 
--- Notes a click, for hovers.resting.
-function hovers.clicked()
-  clickX, clickY = Mouse.GetX(), Mouse.GetY()
-end
-
--- Whether the mouse has not moved since it clicked the part hovers.track last found it on. The client counts it as off
--- that part until it does.
+-- Whether the mouse has not moved since it rested on a part. The client can say it left all the same, after a click or
+-- with an ability queued, and says it is back once the mouse moves.
 function hovers.resting()
-  return clickX == lastX and clickY == lastY and hovers.unmoved()
+  return restX ~= nil and Mouse.GetX() == restX and Mouse.GetY() == restY
 end
 
 -- Drops from hovered, a set of statics of interfaceID, each that the mouse left without an ONMOUSELEAVE, or that
