@@ -125,30 +125,30 @@ describe("combathud", function()
     assert.are.same({ 2, false, nil }, { count, state.hasBoss, samples.label("Nex") })
   end)
 
-  it("reads the boss bar once more within a tick, as the game fills its icons after the tick's first frame", function()
+  it("reads the boss bar once more within a tick, with the icons the game fills after its first frame", function()
     local read = bossbar.read
     finally(function()
       bossbar.read = read
     end)
-    local reads, count = nil, 0
-    function bossbar.read()
-      count = count + 1
+    local reads, settled = nil, nil
+    function bossbar.read(whole)
+      settled[#settled + 1] = whole == true
       return reads
     end
     local combat = hud(settings.load(fakeStore()), { bossFrame = true })
-    -- How many times the bar is read in a server tick.
+    -- Whether each read of the bar in a server tick takes in its icons.
     local function readsInTick()
-      count = 0
+      settled = {}
       combat.tick()
       combat.update()
       for _ = 1, 30 do
         combat.step()
       end
-      return count
+      return settled
     end
-    assert.are.equal(1, readsInTick())
+    assert.are.same({ false }, readsInTick())
     reads = samplefight.BOSS
-    assert.are.equal(2, readsInTick())
+    assert.are.same({ false, true }, readsInTick())
   end)
 
   it("draws a sample fight that stands still and saves nothing, and the client's own once it ends", function()

@@ -47,6 +47,38 @@ describe("bossmodel", function()
     assert.is_true(health.id ~= secondary.id and secondary.id ~= shield.id and health.id ~= shield.id)
   end)
 
+  it("makes a bar whose most changes another, as Zamorak's does when it turns from grey to red", function()
+    local function id(value, max)
+      return boss.update(reads({ secondary = { value = value, max = max, colour = 0x606060 } })).main.id
+    end
+    local grey = id(42923, 75000)
+    assert.are.equal(grey, id(41000, 75000))
+    assert.is_true(grey ~= id(37896, 37896))
+  end)
+
+  it("waits a tick with a new boss, whose values the game sets over two", function()
+    -- The bar as it is on a server tick, before its icons fill.
+    local function tick(fields)
+      local r = reads(fields)
+      r.icons = nil
+      return boss.update(r)
+    end
+    assert.are.same({ hidden = true }, tick())
+    assert.are.same({ hidden = true }, boss.update(reads()))
+    assert.is_false(tick().hidden)
+    assert.is_false(tick().hidden)
+    assert.are.same({ hidden = true }, tick({ struct = 10 }))
+  end)
+
+  it("keeps the last icons while the game still fills the bar's", function()
+    local icons = { { sprite = 5, label = "3" } }
+    boss.update(reads({ icons = icons }))
+    local r = reads()
+    r.icons = nil
+    assert.are.same(icons, boss.update(r).icons)
+    assert.are.same({}, boss.update(reads()).icons)
+  end)
+
   it("keeps a sliver of colour on a bar with next to nothing left, as the game does", function()
     local broken = { value = 1, max = 85000, colour = 0x992121 }
     assert.are.equal(0.01, boss.update(reads({ secondary = broken })).main.fill)

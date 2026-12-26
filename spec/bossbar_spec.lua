@@ -185,7 +185,8 @@ describe("bossbar", function()
     show("RAID1_BEASTMASTER_BUFFBAR__RAID1_BEASTMASTER_DISTANCE", { spriteID = 66 })
     show("RAID1_BEASTMASTER_BUFFBAR__RAID1_BEASTMASTER_DISTANCE_TEXT", { content = "9" })
     show("RAID1_BEASTMASTER_BUFFBAR__RAID1_BEASTMASTER_PET1_DEAD", { spriteID = 77, visibleGlobal = false })
-    local reads = bossbar.read()
+    assert.is_nil(bossbar.read().icons)
+    local reads = bossbar.read(true)
     assert.are.same({ "Edicts active: 2", "Enrage: 300%" }, reads.lines)
     assert.are.same({
       { text = "30%", value = 3, max = 10, colour = 0x123456 },
@@ -203,7 +204,7 @@ describe("bossbar", function()
       c.children = { [0] = { spriteID = at[1] }, [1] = { content = "", visibleGlobal = true } }
     end
     local sprites = {}
-    for i, icon in ipairs(bossbar.read().icons) do
+    for i, icon in ipairs(bossbar.read(true).icons) do
       sprites[i] = icon.sprite
     end
     assert.are.same({ 22, 44, 11, 33 }, sprites)

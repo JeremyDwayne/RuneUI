@@ -198,9 +198,10 @@ end
 -- - struct, the boss's, and whether the game leaves the number off its bar, as hidesNumber
 -- - health, secondary and shield, each { value, max, colour }, one of which fills the bar
 -- - main, and second for a second boss or nil, each { name, missing, marks }, second with value, max and colour too
--- - lines, the texts beside the bar, bars under it, each { text, value, max, colour }, and icons, each
---   { sprite, label } with minus an item's id for one that shows an item
-function bossbar.read()
+-- - lines, texts beside the bar, bars under it, each { text, value, max, colour }, and icons, each
+--   { sprite, label } with minus an item's id for one that shows an item, nil unless filled says the game has
+--   filled them
+function bossbar.read(filled)
   local struct = activeStruct()
   if struct == nil then
     return nil
@@ -228,7 +229,7 @@ function bossbar.read()
     second = second,
     lines = linesNow(),
     bars = barsNow(),
-    icons = iconsNow(),
+    icons = filled and iconsNow() or nil,
   }
 end
 

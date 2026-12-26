@@ -19,8 +19,8 @@ local combathud = {}
 -- Event.Logic runs 50 times a second, so each of its ticks is 0.02 s.
 combathud.LOGIC_SECONDS = 0.02
 
--- The logic tick after a server tick by which the game has filled the boss bar's icons and text, which it does up to 4
--- frames after the tick's first.
+-- The logic tick after a server tick by which the game has filled the boss bar's icons, which it does up to 4 frames
+-- after the tick's first. Read before that, some are missing.
 local BOSS_SETTLED = 10
 
 -- The elements whose bars ease to a new fill.
@@ -213,9 +213,10 @@ function combathud.create(hud, deps)
   end
 
   -- Shows what the game's boss bar says, or the sample fight's boss, on the boss frame. Runs with the server tick's
-  -- redraw, by when its vars are in, and BOSS_SETTLED logic ticks after it. Returns whether the frame's bounds changed.
-  local function updateBoss()
-    local reads = on.bossFrame and (state.sample and samplefight.BOSS or bossbar.read()) or nil
+  -- redraw, by when its vars are in, and BOSS_SETTLED logic ticks after it with filled, for the icons. Returns whether
+  -- the frame's bounds changed.
+  local function updateBoss(filled)
+    local reads = on.bossFrame and (state.sample and samplefight.BOSS or bossbar.read(filled)) or nil
     local model = bosses.update(reads, saved.appearance().bossLifepoints)
     state.hasBoss, elements.boss.inUse = reads ~= nil, on.bossFrame
     drawn.boss = model.main
@@ -288,7 +289,7 @@ function combathud.create(hud, deps)
     end
     local moved = tracker.changed() and s.updateCooldowns()
     if state.hasBoss and logicTicks == BOSS_SETTLED then
-      moved = updateBoss() or moved
+      moved = updateBoss(true) or moved
     end
     local since = logicTicks * seconds
     elements.globalbar.step(since)

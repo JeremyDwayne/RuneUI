@@ -65,18 +65,22 @@ end
 -- src/game/bossbar read's result or nil, with lifepoints as a frames.LIFEPOINTS format, as { hidden, main, second,
 -- bars, lines, icons }: main, second, nil for none, and each of bars as src/elements/unitframe takes a model, and icons
 -- as { sprite, label, order, name, info }, name and info only where the icon alone does not say what it is.
+-- Reads without icons keep the last ones. A new boss is hidden for its first server tick, since the game sets its
+-- values over two while its own bar fades in.
 function bossmodel.create()
   -- The boss last seen, and the order Zamorak's runes were charged in.
   local struct = nil
   local order = {}
   -- Whether his runes were in the last read.
   local runesSeen = false
+  -- The icon models of the last read that had icons, and whether the boss waits for its second server tick.
+  local icons, appearing = {}, false
 
-  local function iconModels(icons)
+  local function iconModels(list)
     local out, charged = {}, {}
     local mages, rune = 0, 0
     local runes = {}
-    for i, icon in ipairs(icons) do
+    for i, icon in ipairs(list) do
       local model = { sprite = icon.sprite, label = icon.label }
       out[i] = model
       if bossicons.MAGES[icon.sprite] then
@@ -108,8 +112,19 @@ function bossmodel.create()
       struct = nil
       return { hidden = true }
     end
+    -- Only a server tick's first read has no icons.
+    local first = reads.icons == nil
     if reads.struct ~= struct then
-      struct, order, runesSeen = reads.struct, {}, false
+      struct, order, runesSeen, icons = reads.struct, {}, false, {}
+      appearing = first
+    elseif first then
+      appearing = false
+    end
+    if not first then
+      icons = iconModels(reads.icons)
+    end
+    if appearing then
+      return { hidden = true }
     end
     local at = #FILLS
     for i, name in ipairs(FILLS) do
@@ -119,8 +134,8 @@ function bossmodel.create()
       end
     end
     local filling = reads[FILLS[at]]
-    -- A bar that changes what it shows is another, so that its fill jumps and nothing trails it.
-    local id = struct * #FILLS + at
+    -- A bar that changes what it shows, or the most of it, is another, so that its fill jumps and nothing trails it.
+    local id = ("%d %d %d"):format(struct, at, filling.max)
     local second = reads.second
     local bars = {}
     for i, bar in ipairs(reads.bars) do
@@ -136,7 +151,7 @@ function bossmodel.create()
       second = second and barModel(struct, second, second.value, second.max, format, reads.hidesNumber, true) or nil,
       bars = bars,
       lines = reads.lines,
-      icons = iconModels(reads.icons),
+      icons = icons,
     }
   end
 
