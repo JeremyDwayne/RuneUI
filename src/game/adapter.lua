@@ -790,6 +790,16 @@ function adapter.mapOpen()
   return type(focus) == "number" and focus > 0
 end
 
+-- Whether the player can move the game's windows, by the game's own test: the interface is unlocked or in the game's
+-- edit mode, and is not the Legacy one, whose windows stay put.
+function adapter.windowsUnlocked()
+  return varValue("VarPlayer", "TOPLEVEL_V2_LEGACY_INTERFACE") ~= 1
+    and (
+      varValue("VarPlayer", "TOPLEVEL_V2_CUSTOMIZATION_LOCK") == 0
+      or varValue("VarClient", "TOPLEVEL_V2_EDIT_MODE") == 1
+    )
+end
+
 -- The Metrics statistic whose column holds the damage dealt.
 local DAMAGE_STATISTIC = 15
 -- Calls that read nothing after a walk of the combat row found no damage column, before it is walked again.

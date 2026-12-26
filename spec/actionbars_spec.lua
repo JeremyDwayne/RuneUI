@@ -296,6 +296,25 @@ describe("actionbars.fade", function()
     assert.are.equal(0, glow.alpha)
   end)
 
+  it("shows every bar at full while the game's windows are unlocked, and fades them again once locked", function()
+    local stub = loadActionBars(1430, 1670)
+    local faded = look({ fadeBar1 = true, barOpacity1 = 0, fadeBar2 = true, hoverBar2 = false })
+    local function shown()
+      local main = stub.bars[1430]
+      return { main[1].alpha, main[63].hidden, stub.window[71].alpha, stub.bars[1670][1].alpha }
+    end
+    actionbars.fade(faded)
+    assert.are.same({ 0, true, 0, 0.25 }, shown())
+    actionbars.fade(faded, true)
+    assert.are.same({ 1, false, 1, 1 }, shown())
+    stub.writes = 0
+    actionbars.fade(faded, true)
+    framesAfterTick()
+    assert.are.equal(0, stub.writes)
+    actionbars.fade(faded, false)
+    assert.are.same({ 0, true, 0, 0.25 }, shown())
+  end)
+
   it("shows a hovered bar at full while Show on hover is on, and fades it again on leave", function()
     local stub = loadActionBars(1430, 1670)
     actionbars.fade(look({ fadeBar1 = true, fadeBar2 = true, hoverBar2 = false }))

@@ -343,9 +343,10 @@ local function resizeHook()
 end
 
 -- Runs each server tick, fading each open action bar to its barOpacity while its fadeBar is on and putting back every
--- component of the rest. A bar the player has not opened is skipped, and one that cannot be read this tick keeps its
--- record until it can. One the client rebuilt fades again from the alphas the client gave it.
-function actionbars.fade(appearance)
+-- component of the rest, or of every bar while unlocked, so the player sees the bars they can move. A bar the player
+-- has not opened is skipped, and one that cannot be read this tick keeps its record until it can. One the client
+-- rebuilt fades again from the alphas the client gave it.
+function actionbars.fade(appearance, unlocked)
   fadeLook = appearance
   fadeFrames = 0
   for i, fade in pairs(fades) do
@@ -357,7 +358,7 @@ function actionbars.fade(appearance)
   end
   local any = anyHovered()
   for i, bar in ipairs(ACTION_BARS) do
-    local wanted = barfade.level(appearance, i, false) < 100
+    local wanted = not unlocked and barfade.level(appearance, i, false) < 100
     local fade = fades[i]
     local root = (wanted or fade ~= nil) and component(bar.id, 0) or nil
     if root == nil then
@@ -372,7 +373,7 @@ function actionbars.fade(appearance)
         hoverHooks(i, true)
       end
       findItems(bar, fade)
-      local level = barfade.level(appearance, i, next(fade.hovered) ~= nil, any)
+      local level = wanted and barfade.level(appearance, i, next(fade.hovered) ~= nil, any) or 100
       if fade.level ~= level or again then
         fade.level = level
         fade.away = nil

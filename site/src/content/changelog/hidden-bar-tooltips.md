@@ -16,6 +16,10 @@ Hid an action bar or the game's buff bars, and a tooltip still popped up out of 
 - Clicks, keybinds and the text by your cursor work as before
 - On from the start. Turn it off in Global settings, under Visibility
 
+**Faded action bars show while you move things**
+- Unlock the game's interface or open its edit mode, and every faded action bar shows in full so you can move it
+- The bars fade again once you lock the interface and leave edit mode
+
 ### Fixed
 
 - Clicking the lifepoints, prayer, familiar or adrenaline bar on a faded main action bar no longer leaves it stuck on screen
