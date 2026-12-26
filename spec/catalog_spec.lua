@@ -20,6 +20,15 @@ describe("catalog", function()
     end
   end)
 
+  it("names an icon a buff and a debuff share by what each is", function()
+    local kinds, sprite = catalog.kinds, id.Sprite.AIF_MAGIC_LUNAR_ICONS_21
+    assert.are.equal("Vengeance", kinds.buffs[sprite].name)
+    assert.are.equal("Vengeance cooldown", kinds.player[sprite].name)
+    assert.are.equal("Pulverised", kinds.target[id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_11].name)
+    assert.are.equal("Crystal Mask", kinds.buffs[id.Sprite.MAGIC_ICON_ANCIENT_MAGICKS_31].name)
+    assert.are.equal("Toxic", catalog.structs.COMBATV2_DINO_SLAYER_TOXIC_EFFECT.name)
+  end)
+
   it("lists one row for an icon effects of one kind share under near names", function()
     local named = {}
     for _, row in ipairs(catalog.rows) do

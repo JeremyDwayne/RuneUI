@@ -1,8 +1,10 @@
 local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
 local alerts = require("src/settings/alerts")
 local draw = require("src/ui/draw")
 local labels = require("src/settings/labels")
+local savedbuffs = require("src/settings/savedbuffs")
 local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
@@ -742,5 +744,23 @@ describe("buffrow", function()
     assert.is_nil(samples.label("4% stacks"))
     hover(2)
     assert.is_not_nil(samples.label("37 stacks"))
+  end)
+
+  it("names an icon as what it is, a buff, or a debuff on the player or the target", function()
+    local asked = {}
+    local function row(def)
+      return view.buffRow(fake.component(), def, view.tooltip(fake.component(), true), function(_, kind)
+        asked[#asked + 1] = kind
+        return { name = kind }
+      end)
+    end
+    local bars = timerbars.read({ show = "bars" })
+    for _, name in ipairs({ "upkeepBuffs", "playerDebuffs", "targetDebuffs" }) do
+      row(view.BUFF_ROWS[name]).update({ { sprite = 1, text = "9" } }, bars)
+    end
+    local saved = savedbuffs.load(fakeStore())
+    local added = row({ name = "buffRow1", kind = "Buff", added = saved.addedBuffRow(saved.addBuffRow()) })
+    added.update({ { sprite = 1, text = "9" }, { sprite = 1, text = "9", kind = "target" } }, bars)
+    assert.are.same({ "buffs", "player", "target", "buffs", "target" }, asked)
   end)
 end)

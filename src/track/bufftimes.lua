@@ -133,8 +133,10 @@ local function follow(state, label)
   state.left = left
 end
 
--- Moves bar to reads, adding each buff or debuff it lacked to appeared. between is as tracker.onTick takes it.
-local function update(bar, reads, between, appeared)
+-- Moves bar to reads and returns each buff or debuff it lacked. between and what it returns are as tracker.onTick has
+-- them.
+local function update(bar, reads, between)
+  local appeared = {}
   local states = {}
   local order = {}
   for _, read in ipairs(reads) do
@@ -146,9 +148,7 @@ local function update(bar, reads, between, appeared)
         state = { sprite = sprite, still = 0 }
         follow(state, read.label)
         state.category = category(state.seconds)
-        if appeared ~= nil then
-          appeared[#appeared + 1] = { sprite = sprite, category = state.category }
-        end
+        appeared[#appeared + 1] = { sprite = sprite, category = state.category, slot = read.slot }
       elseif not between or read.label ~= state.label then
         follow(state, read.label)
       end
@@ -159,6 +159,7 @@ local function update(bar, reads, between, appeared)
   end
   bar.states = states
   bar.order = order
+  return appeared
 end
 
 -- { sprite, text, stacks, left, full, floor, fill, highlight } for state. left and full are seconds, full the
@@ -234,14 +235,12 @@ function bufftimes.tracker()
 
   local tracker = {}
 
-  -- Takes { buffs, debuffs }, each a list of { sprite, label } in bar order, once a server tick, and returns the buffs
-  -- it saw appear as { sprite, category }. between marks reads after that tick's, for a slot the game fills late, in
-  -- which an unchanged label does not count down.
+  -- Takes { buffs, debuffs }, each a list of { sprite, label, slot } in bar order, once a server tick, and returns the
+  -- buffs and the debuffs it saw appear, two lists of { sprite, category, slot }. between marks reads after that
+  -- tick's, for a slot the game fills late, in which an unchanged label does not count down.
   function tracker.onTick(reads, between)
-    local appeared = {}
-    update(bars.buffs, reads.buffs, between, appeared)
-    update(bars.debuffs, reads.debuffs, between)
-    return appeared
+    local newBuffs = update(bars.buffs, reads.buffs, between)
+    return newBuffs, update(bars.debuffs, reads.debuffs, between)
   end
 
   -- How many spirits the player can have out at once.

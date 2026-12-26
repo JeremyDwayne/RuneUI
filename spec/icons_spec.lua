@@ -7,6 +7,13 @@ local NAMES = {
 }
 local SPRITES = { [14766] = "BUFF_ICON_INCITE_FEAR", [26104] = "COMBAT_ICON_BUFF_11" }
 local INFOS = { COMBATV2_NECROMANCY_BLOAT = "Swollen." }
+local STRUCTS = {
+  SPRITE_FOCUS = "Sprite focus",
+  WISE = "Wise - Grants you extra experience per rank.",
+  DOUBLE_XP = "You are earning Double XP. All rules and caveats apply.",
+  INCENSE = "Guam Incense:",
+  BLANK = "",
+}
 local ITEMS = { [49039] = "Elder overload salve (6)", [52303] = "", [53055] = "" }
 
 -- The client lookups icons.index takes, counting description reads.
@@ -21,6 +28,9 @@ local client = {
   describe = function(struct)
     described = described + 1
     return INFOS[struct]
+  end,
+  structName = function(struct)
+    return STRUCTS[struct]
   end,
 }
 
@@ -61,7 +71,7 @@ describe("icons.index", function()
   end)
 
   it("names a catalogued icon and reads its description from its struct once", function()
-    local index = icons.index(NAMES, client)
+    local index = icons.index({ names = NAMES }, client)
     assert.are.same({ name = "Bloated", info = "Swollen." }, index.info(30098))
     assert.are.same({ name = "Stun Immune" }, index.info(26104))
     index.info(30098)
@@ -69,24 +79,63 @@ describe("icons.index", function()
   end)
 
   it("labels an icon the catalog lacks from its sprite name, or names nothing", function()
-    local index = icons.index(NAMES, client)
+    local index = icons.index({ names = NAMES }, client)
     assert.are.same({ name = "Incite Fear" }, index.info(14766))
     assert.are.same({}, index.info(99999))
     assert.are.equal(0, described)
   end)
 
   it("names an item icon from its item without its dose", function()
-    local index = icons.index(NAMES, client)
+    local index = icons.index({ names = NAMES }, client)
     assert.are.same({ name = "Elder overload salve" }, index.info(-49039))
     assert.are.same({}, index.info(-1))
   end)
 
   it("names an item icon the game leaves blank by RuneUI's own name, or nothing", function()
-    local index = icons.index(NAMES, client)
+    local index = icons.index({ names = NAMES }, client)
     assert.are.same(
       { name = "Deathspore stacks", info = "Its stacks, then the free ability they earn" },
       index.info(-52303)
     )
     assert.are.same({}, index.info(-53055))
+  end)
+
+  it("names an icon by the kind that shows it, and by any name it has for a kind with none", function()
+    local buff, debuff = { name = "Vengeance" }, { name = "Vengeance cooldown" }
+    local catalog = {
+      names = { [1] = buff, [2] = debuff },
+      kinds = { buffs = { [1] = buff }, player = { [1] = debuff } },
+    }
+    local index = icons.index(catalog, client, function() end)
+    assert.are.equal("Vengeance", index.info(1, "buffs").name)
+    assert.are.equal("Vengeance cooldown", index.info(1, "player").name)
+    assert.are.equal("Vengeance cooldown", index.info(2, "buffs").name)
+  end)
+
+  it("names an icon by the effect the game shows it for, in the catalog's words where it has any", function()
+    local effects = {}
+    local catalog = {
+      names = NAMES,
+      kinds = { buffs = { [30098] = NAMES[30098] } },
+      structs = { TOXIC = { name = "Toxic" } },
+    }
+    local index = icons.index(catalog, client, function(_, sprite)
+      return effects[sprite]
+    end)
+    local function name(sprite)
+      return index.info(sprite, "buffs").name
+    end
+    assert.are.equal("Incite Fear", name(14766))
+    effects = { [14766] = "SPRITE_FOCUS", [26104] = "WISE", [5] = "DOUBLE_XP", [6] = "INCENSE" }
+    assert.are.same(
+      { "Sprite focus", "Wise", "You are earning Double XP", "Guam Incense" },
+      { name(14766), name(26104), name(5), name(6) }
+    )
+    effects = { [14766] = "BLANK", [30098] = "WISE" }
+    assert.are.same({ "Incite Fear", "Bloated" }, { name(14766), name(30098) })
+    effects[-49039] = "BLANK"
+    assert.are.equal("Elder overload salve", name(-49039))
+    effects[30098] = "TOXIC"
+    assert.are.equal("Toxic", name(30098))
   end)
 end)

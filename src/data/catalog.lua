@@ -91,6 +91,8 @@ local rows = {
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CONCENTRATED, name = "Concentrated Blast", struct = "COMBATV2_ABILITY_MAGIC_CONCENTRATED_BLAST", source = "Magic", kind = "buff" },
   { sprite = id.Sprite.SWORLDS_ICON_02_COMBUSTION_72PX, name = "Conflagrate", struct = "COMBATV2_BUFF_SOULFIRE_COMBUST", source = "Magic", kind = "buff" },
   { sprite = id.Sprite.BUFF_ICON_COMBAT_ADRENALINE_CRIT, name = "Critical adrenaline", struct = "COMBATV2_BUFF_MAGIC_CRITICAL_STRIKE_ADRENALINE_EFFECT", source = "Magic", kind = "buff", info = "Critical hits give 8% more adrenaline, as after Tsunami" },
+  { sprite = id.Sprite.MAGIC_ICON_ANCIENT_MAGICKS_31, name = "Crystal Mask", struct = "MAGIC_SEREN_CRYSTAL_MASK", source = "Magic", kind = "buff", info = "Blocks one of Croesus's fungus attacks" },
+  { sprite = id.Sprite.MAGIC_ICON_ANCIENT_MAGICKS_26, name = "Emerald Aurora", struct = "MAGIC_SEREN_EMERALD_DART_DUMMY", source = "Magic", kind = "buff", info = "1% less damage taken per stack, up to 5" },
   { sprite = id.Sprite.DEBUFF_ICON_RAID_REBIRTH_ANCHORED, name = "Essence Corruption", struct = "COMBATV2_BUFF_MAGIC_DEVOURER_T95_PASSIVE_STACKS", source = "Magic", kind = "buff" },
   { sprite = id.Sprite.BUFF_ICON_COMBAT_ADRENALINE_INCREASED, name = "Essence Corruption: Adrenaline", struct = "COMBATV2_BUFF_MAGIC_DEVOURER_T95_PASSIVE_ADRENALINE_GAIN", source = "Magic", kind = "buff" },
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_MAGIC_SONIC_WAVE, name = "Flow", struct = "COMBATV2_BUFF_MAGIC_FLOW_STACKS", source = "Magic", kind = "buff", info = "Sonic Wave's stacks" },
@@ -104,7 +106,9 @@ local rows = {
   { sprite = item(id.Obj.EGWD_JAS_BOSS_MAGIC_WEAPON_NEW), name = "Instability", struct = "COMBATV2_EGWD_JAS_BOSS_MAGIC_WEAPON_SPECIAL_DUMMY_ABILITY", source = "Magic", kind = "buff" },
   { sprite = id.Sprite.SPELL_ICON_LUNAR_SKILLING_TEMPORAL_PARADOX, name = "Paradox", struct = "COMBATV2_BUFF_MAGIC_PARADOX", source = "Magic", kind = "buff" },
   { sprite = id.Sprite.BUFF_ICON_SPELL_STANDARD_COMBAT_PENANCE, name = "Penance", struct = "COMBATV2_BUFF_PENANCE", source = "Magic", kind = "buff" },
+  { sprite = id.Sprite.MAGIC_ICON_ANCIENT_MAGICKS_29, name = "Ruby Aurora", struct = "MAGIC_SEREN_RUBY_DART_DUMMY", source = "Magic", kind = "buff", info = "1% more damage dealt per stack, up to 3" },
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_MAGIC_RUNIC_CHARGE, name = "Runic Charge", struct = "COMBATV2_ABILITY_MAGIC_CHASTISE", source = "Magic", kind = "buff" },
+  { sprite = id.Sprite.MAGIC_ICON_ANCIENT_MAGICKS_24, name = "Shield Dome", struct = "MAGIC_SEREN_SHIELD_DOME", source = "Magic", kind = "buff", info = "Up to 50% less damage taken inside the dome" },
   { sprite = id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_15, name = "Smoke Tendrils", struct = "COMBATV2_ABILITY_MAGIC_SMOKE_TENDRILS", source = "Magic", kind = "buff" },
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_MAGIC_SONIC_WAVE, name = "Sonic Wave", struct = "COMBATV2_ABILITY_MAGIC_SONIC_BOOM", source = "Magic", kind = "buff" },
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_MAGIC_SUNSHINE, name = "Sunshine", struct = "COMBATV2_ABILITY_MAGIC_SUNSHINE", source = "Magic", kind = "buff", info = "Its buff shows under Greater Sunshine's icon" },
@@ -209,7 +213,9 @@ local rows = {
   { sprite = item(id.Obj.DOM_DREADNIP), name = "Dreadnip", struct = "COMBATV2_DREADNIP_DUMMY_ABILITY", source = "Weapons and items", kind = "buff", info = "A dreadnip is attacking your target" },
   { sprite = item(id.Obj.MCANNONBALL), name = "Dwarf multicannon ammo", struct = "COMBATV2_CANNON_AMMO", source = "Weapons and items", kind = "buff", info = "How many cannonballs your cannon has left" },
   { sprite = item(id.Obj.SEREN_CRYSTAL_ARMOUR_HELM_NEW_ADVANCED), name = "Harmonious Resonance", struct = "COMBATV2_SEREN_SET_EFFECT_DUMMY", source = "Weapons and items", kind = "buff", info = "Seren prayers do not drain and aurora spells are doubled" },
+  { sprite = item(id.Obj.LORE_ANCIENT_KALGERION_DEMON_SCROLL), name = "Kal'gerion roar", struct = "COMBATV2_LORE_ANCIENT_KALGERION_DEMON_SCROLL_DUMMY_ABILITY", source = "Weapons and items", kind = "buff", info = "5% more critical chance from Kal'gerion demon scrolls" },
   { sprite = id.Sprite.COMBAT_ICON_BUFF_6, name = "Reaper Necklace", struct = "COMBATV2_BSLAY_REAPER_NECKLACE_DUMMY_ABILITY", source = "Weapons and items", kind = "buff", info = "0.1% more accuracy per stack" },
+  { sprite = id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_13, name = "Reflecting blood essence", struct = "COMBATV2_BLOOD_ESSENCE_REFLECT_TIMER_DUMMY_ABILITY", source = "Weapons and items", kind = "buff", info = "The blood essence is activated" },
   { sprite = id.Sprite.COMBAT_ICON_BUFF_4, name = "Scrimshaw", struct = "COMBATV2_SCRIMSHAW_TIMER_DUMMY_ABILITY", source = "Weapons and items", kind = "buff" },
   { sprite = item(id.Obj.STAFF_OF_DARKNESS_CHARGED), name = "Staff of darkness", struct = "COMBATV2_STAFF_OF_DARKNESS", source = "Weapons and items", kind = "buff", info = "25% less damage taken, and 25% of it reflected" },
   { sprite = item(id.Obj.STAFF_OF_LIGHT), name = "Staff of light", struct = "COMBATV2_STAFF_OF_LIGHT", source = "Weapons and items", kind = "buff", info = "Halves melee damage taken" },
@@ -225,6 +231,7 @@ local rows = {
   { sprite = id.Sprite.COMBAT_BUFF_ICON_ARCH_RELIC_FURY_OF_THE_SMALL, name = "Fury of the Small", struct = "COMBATV2_ARCH_RELIC_FURY_OF_THE_SMALL", source = "Perks and relics", kind = "buff", info = "Basic abilities give 1% more adrenaline" },
   { sprite = id.Sprite.INVENTION_ICON_PERKS_GENOCIDAL, name = "Genocidal", struct = "COMBATV2_INVENT_GENOCIDAL", source = "Perks and relics", kind = "buff", info = "Up to 5% more damage as your slayer task nears its end" },
   { sprite = id.Sprite.INVENTION_ICON_PERKS_COMBAT_RUTHLESS, name = "Ruthless", struct = "COMBATV2_INVENT_PERK_RUTHLESS_DUMMY_ABILITY", source = "Perks and relics", kind = "buff", info = "0.5% more damage per rank for 20 s after a kill" },
+  { sprite = id.Sprite.INVENTION_ICON_PERKS_WISE, name = "Wise", struct = "INVENT_PERK_WISE", source = "Perks and relics", kind = "buff", info = "Extra experience until it reads 100%" },
   { sprite = id.Sprite.COMBAT_ICON_BUFF_2, name = "Familiar Summoned", struct = "COMBATV2_FAMILIAR_TIMER_DUMMY_ABILITY", source = "Familiars", kind = "buff", info = "A familiar is summoned" },
   { sprite = id.Sprite.PRAYER_ICON_CURSES_39, name = "Affliction", struct = "COMBATV2_CURSE_OVERHEAD_TORMENT", source = "Curses", kind = "buff", info = "Greatly raises magic and defence, and drains the target's" },
   { sprite = id.Sprite.PRAYER_ICON_CURSES_1, name = "Anguish", struct = "COMBATV2_CURSE_ANGUISH", source = "Curses", kind = "buff", info = "Raises ranged and defence, and drains the target's" },
@@ -248,6 +255,7 @@ local rows = {
   { sprite = id.Sprite.PRAYER_ICON_CURSES_9, name = "Leech Ranged Attack", struct = "COMBATV2_CURSE_LEECH_RANGED", source = "Curses", kind = "buff", info = "Steals ranged attack from your opponent over time" },
   { sprite = id.Sprite.PRAYER_ICON_CURSES_19, name = "Leech Ranged Strength", struct = "COMBATV2_CURSE_LEECH_RANGE_STRENGTH", source = "Curses", kind = "buff" },
   { sprite = id.Sprite.PRAYER_ICON_CURSES_18, name = "Leech Run Energy", struct = "COMBATV2_CURSE_LEECH_ENERGY", source = "Curses", kind = "buff" },
+  { sprite = id.Sprite.PRAYER_ICON_CURSES_29, name = "Light Form", struct = "COMBATV2_CURSE_LIGHTFORM", source = "Curses", kind = "buff", info = "Doubles the chance of Seren spell effects from abilities" },
   { sprite = id.Sprite.PRAYER_ICON_CURSES_37, name = "Malevolence", struct = "COMBATV2_CURSE_OVERHEAD_TURMOIL", source = "Curses", kind = "buff", info = "Greatly raises melee and defence, and drains the target's" },
   { sprite = id.Sprite.PRAYER_ICON_CURSES_27, name = "Protect Item", struct = "COMBATV2_CURSE_PROTECT_ITEM", source = "Curses", kind = "buff", info = "Curse: keep 1 extra item if you die" },
   { sprite = id.Sprite.CURSE_ICON_NECROMANCY_RUINATION, name = "Ruination", struct = "COMBATV2_CURSE_RUINATION", source = "Curses", kind = "buff", info = "Greatly raises necromancy and defence, drains the target's" },
@@ -348,6 +356,8 @@ local rows = {
   { sprite = id.Sprite.REXKINGS_BUFF_ICONS_0, name = "Pyroclastic Shock", struct = "COMBATV2_BUFF_REXKINGS_MELEE_THAWED", source = "Rex Matriarchs", kind = "buff", info = "Defrosted fast, giving a big adrenaline rush" },
   { sprite = id.Sprite.SWORLDS_ICON_24_HONOURABLE, name = "Challenger's Vengeance", struct = "COMBATV2_BUFF_EGWD_FUL_BOSS_CHALLENGERS_VENGEANCE", source = "TzKal-Zuk", kind = "buff", info = "You completed TzKal-Zuk's challenge" },
   { sprite = id.Sprite.ELDER_DUNGEON_ICON_BUFF_ACTION_INFERNAL_ENERGY, name = "Igneous energy", struct = "COMBATV2_BUFF_EGWD_FUL_BOSS_INFERNAL_ENERGY", source = "TzKal-Zuk", kind = "buff", info = "The energy flows through your body" },
+  { sprite = id.Sprite.BUFF_ICON_EGW_GUTHIX_RUNE_B, name = "Anima Flow", struct = "COMBATV2_EGWD_ZAMORAK_BOSS_BUFF_RUNE_ANIMA_FLOW", source = "Zamorak", kind = "buff", info = "Basic abilities give 20% more adrenaline per stack" },
+  { sprite = id.Sprite.BUFF_ICON_EGW_GUTHIX_RUNE_E, name = "Haste or Balance of Power", source = "Zamorak", kind = "buff", info = "Shorter cooldowns, or more damage below 60% lifepoints" },
   { sprite = id.Sprite.BUFF_ICON_EGW_GUTHIX_RUNE_V, name = "Cleansing Aura", struct = "COMBATV2_EGWD_ZAMORAK_BOSS_RUNE_DEFENSIVE_CLEANSING_BUFF", source = "Zamorak", kind = "buff", info = "Guards you from Chaos traps, with 5% damage reduction" },
   { sprite = id.Sprite.BUFF_ICON_EGW_GUTHIX_RUNE_A, name = "Guardian's Triumph", struct = "COMBATV2_EGWD_ZAMORAK_BOSS_BUFF_RUNE_GUARDIANS_TRIUMPH_COOLDOWN", source = "Zamorak", kind = "buff", info = "Your Guardian's Triumph is on cooldown" },
   { sprite = id.Sprite.BUFF_ICON_EGW_GUTHIX_RUNE_H, name = "Inner Chaos", struct = "COMBATV2_EGWD_ZAMORAK_BOSS_RUNE_OFFENSIVE_ZONE_BUFF", source = "Zamorak", kind = "buff", info = "Near a Hexed Rune you deal and take 5% more damage" },
@@ -357,6 +367,7 @@ local rows = {
   { sprite = id.Sprite.RS3_ICON_SKILL_BUFF_7, name = "Attack Stat Reduced", struct = "COMBATV2_ATTACK_NERFED_DUMMY_ABILITY", source = "General", kind = "debuff", info = "Your Attack level is lowered" },
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_MELEE_DISMEMBER, name = "Bleeding", struct = "COMBATV2_BLEED_DUMMY_ABILITY", source = "General", kind = "debuff" },
   { sprite = id.Sprite.AIF_MAGIC_STANDARD_ICONS_60, name = "Bound", struct = "COMBATV2_BOUND_DUMMY_ABILITY", source = "General", kind = "debuff" },
+  { sprite = id.Sprite.COMBAT_ICON_BUFF_12, name = "Cavern Chill", struct = "HLM_WYVERN_COLD_EFFECT", source = "General", kind = "debuff", info = "Living wyverns' cold, which stuns you once it is too cold" },
   { sprite = id.Sprite.COMBAT_ICON_BUFF_32, name = "Corrupted", struct = "COMBATV2_MENAPHOS_CORRUPTION", source = "General", kind = "debuff", info = "1% more damage dealt and taken per stack" },
   { sprite = id.Sprite.COMBAT_ICON_BUFF_32, name = "Corruption", struct = "COMBATV2_QUEST_DESERT_LEELA_CORRUPTION", source = "General", kind = "debuff", info = "10 damage per stack while imprisoned in the shifting tombs" },
   { sprite = id.Sprite.RS3_ICON_SKILL_BUFF_9, name = "Defence Stat Reduced", struct = "COMBATV2_DEFENCE_NERFED_DUMMY_ABILITY", source = "General", kind = "debuff", info = "Your Defence level is lowered" },
@@ -540,13 +551,15 @@ local rows = {
   { sprite = id.Sprite.SWORLDS_ICON_01_EXPLOSIVE_72PX, name = "Soulfire", struct = "COMBATV2_ABILITY_WEAPON_SOULFIRE_DOT_HIT", source = "Weapons and items", kind = "target", cause = "Roar of Awakening" },
 }
 
--- Names a tooltip gives an icon that no row does, or in place of its row's. info is RuneUI's line for an item the game
--- gives none, and the others show their struct's description.
+-- Names a tooltip gives an icon that no row does, or in place of its row's, only as kind where it says one. info is
+-- RuneUI's line for an item the game gives none, and the others show their struct's description.
 local extra = {
   { sprite = item(id.Obj.ABYSSALS_ABYSSAL_WHIP_NEW), name = "Abyssal Parasite", info = "A bleed that deals more with each stack" },
   { sprite = id.Sprite.SPELL_ICON_LUNAR_SKILLING_TEMPORAL_PARADOX, name = "Paradox", struct = "MAGIC_PARADOX" },
   { sprite = id.Sprite.AIF_ATTRIB_RANGED_ICONS_1_14, name = "Dazing Shot", struct = "COMBATV2_ABILITY_RANGED_FLASHBANG" },
   { sprite = id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_0, name = "Slice", struct = "COMBATV2_ABILITY_ATTACK_STRIKE" },
+  { sprite = id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_2, name = "Severed", struct = "COMBATV2_DEBUFF_SEVERED" },
+  { sprite = id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_4, name = "Rend", struct = "COMBATV2_ABILITY_ATTACK_ADAPTIVE_SWEEP" },
   { sprite = id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_3, name = "Havoc", struct = "COMBATV2_ABILITY_ATTACK_HAVOC" },
   { sprite = id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_6, name = "Slaughter", struct = "COMBATV2_ABILITY_ATTACK_HAEMORRHAGE" },
   { sprite = id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_10, name = "Massacre", struct = "COMBATV2_ABILITY_ATTACK_EVISCERATE" },
@@ -560,7 +573,7 @@ local extra = {
   { sprite = id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_7, name = "Quake", struct = "COMBATV2_ABILITY_STRENGTH_QUAKE" },
   { sprite = id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_8, name = "Destroy", struct = "COMBATV2_ABILITY_STRENGTH_DESTROY" },
   { sprite = id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_10, name = "Frenzy", struct = "COMBATV2_ABILITY_STRENGTH_FRENZY" },
-  { sprite = id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_11, name = "Lesser Pulverised", struct = "COMBATV2_DEBUFF_LESSER_PULVERISED" },
+  { sprite = id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_11, name = "Lesser Pulverised", struct = "COMBATV2_DEBUFF_LESSER_PULVERISED", kind = "debuff" },
   { sprite = id.Sprite.SPELL_ANCIENT_MAGICKS_ICON_ANIMATE_DEAD, name = "Animate Dead", struct = "MAGIC_ANIMATE_DEAD_MULTIPLE" },
   { sprite = id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_12, name = "Balanced Strike", struct = "COMBATV2_ABILITY_ATTACK_BALANCED_STRIKE" },
   { sprite = id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_14, name = "Blood Tendrils", struct = "COMBATV2_ABILITY_ATTACK_BLOOD_TENDRILS" },
@@ -576,27 +589,44 @@ local extra = {
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_RANGED_DEMORALISE, name = "Demoralise", struct = "COMBATV2_ABILITY_RANGED_DEMORALISE" },
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_RANGED_ROUT, name = "Rout", struct = "COMBATV2_ABILITY_RANGED_ROUT" },
   { sprite = id.Sprite.QUEST_ICON_AMASCUT, name = "Shadow Link", struct = "COMBATV2_DEBUFF_AMASCUT_BOSS_SHADOW_CLONE_EMPOWERED" },
-  { sprite = id.Sprite.BUFF_ICON_AMASCUT_BOSS_CRONDIS, name = "Modesty", struct = "COMBATV2_DEBUFF_AMASCUT_BOSS_CRONDIS_BLESSING_MODESTY" },
-  { sprite = id.Sprite.BUFF_ICON_AMASCUT_BOSS_HET, name = "Healing in Strength", struct = "COMBATV2_DEBUFF_AMASCUT_BOSS_HET_BLESSING_HEALING" },
-  { sprite = id.Sprite.BUFF_ICON_AMASCUT_BOSS_SCABARAS, name = "Carapace", struct = "COMBATV2_DEBUFF_AMASCUT_BOSS_SCABARAS_BLESSING_CARAPACE" },
-  { sprite = id.Sprite.BUFF_ICON_AMASCUT_BOSS_TUMEKEN, name = "God of Destruction", struct = "COMBATV2_DEBUFF_AMASCUT_BOSS_BLINKING_STRIKE_SOFT_ENRAGE" },
+  { sprite = id.Sprite.BUFF_ICON_AMASCUT_BOSS_CRONDIS, name = "Modesty", struct = "COMBATV2_DEBUFF_AMASCUT_BOSS_CRONDIS_BLESSING_MODESTY", kind = "debuff" },
+  { sprite = id.Sprite.BUFF_ICON_AMASCUT_BOSS_HET, name = "Healing in Strength", struct = "COMBATV2_DEBUFF_AMASCUT_BOSS_HET_BLESSING_HEALING", kind = "debuff" },
+  { sprite = id.Sprite.BUFF_ICON_AMASCUT_BOSS_SCABARAS, name = "Carapace", struct = "COMBATV2_DEBUFF_AMASCUT_BOSS_SCABARAS_BLESSING_CARAPACE", kind = "debuff" },
+  { sprite = id.Sprite.BUFF_ICON_AMASCUT_BOSS_TUMEKEN, name = "God of Destruction", struct = "COMBATV2_DEBUFF_AMASCUT_BOSS_BLINKING_STRIKE_SOFT_ENRAGE", kind = "debuff" },
   { sprite = id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_VAMPYRISM, name = "Vampyrism" },
   { sprite = id.Sprite.SPELL_ANCIENT_MAGICKS_ICON_VAMPYRISM, name = "Vampyrism", struct = "MAGIC_VAMPYRISM_MULTIPLE" },
 }
 
--- rows as above, and names, { [sprite] = { name, struct, info } }: what a tooltip calls each icon.
-local catalog = { rows = {}, names = {} }
+-- rows as above, and what a tooltip calls each icon, { [sprite] = { name, struct, info } }: names whatever it shows as,
+-- and kinds by what it shows as, "buffs" or "player" for a buff or debuff on you and "target" for one you inflict.
+-- structs has what each effect is called by its struct, since several can share an icon and a kind.
+local catalog = { rows = {}, names = {}, kinds = { buffs = {}, player = {}, target = {} }, structs = {} }
+local function byStruct(entry)
+  if entry.struct ~= nil and catalog.structs[entry.struct] == nil then
+    catalog.structs[entry.struct] = entry
+  end
+end
+local TRACKS = { buff = "buffs", debuff = "player", target = "target" }
 for _, row in ipairs(rows) do
   if row.sprite ~= nil then
     catalog.rows[#catalog.rows + 1] = row
-    if row.best or catalog.names[row.sprite] == nil then
-      catalog.names[row.sprite] = row
+    byStruct(row)
+    for _, named in ipairs({ catalog.names, catalog.kinds[TRACKS[row.kind]] }) do
+      if row.best or named[row.sprite] == nil then
+        named[row.sprite] = row
+      end
     end
   end
 end
 for _, entry in ipairs(extra) do
   if entry.sprite ~= nil then
     catalog.names[entry.sprite] = entry
+    byStruct(entry)
+    for kind, track in pairs(TRACKS) do
+      if entry.kind == nil or entry.kind == kind then
+        catalog.kinds[track][entry.sprite] = entry
+      end
+    end
   end
 end
 

@@ -25,10 +25,10 @@ end
 
 -- Adds a row to elements for each of src/data/buffrows, on hud. deps: { saved = src/settings/settings, on and wants =
 -- the src/data/modules tables main.lua refills, elements = the HUD's elements by name, tooltip = src/ui/tooltip,
--- info(sprite) naming an icon, abilities = src/hud/abilities, combat = src/hud/combathud, buffs = a src/track/bufftimes
--- tracker, effects = a src/track/targeteffects tracker, plate = src/hud/targetplate, state = main.lua's { sample },
--- rules() = what src/track/showrules checks against, adopt(element) readying one made after load }. Returns the
--- functions below, with added = src/hud/addedbuffrows.
+-- info(sprite, kind) naming an icon, abilities = src/hud/abilities, combat = src/hud/combathud, buffs = a
+-- src/track/bufftimes tracker, effects = a src/track/targeteffects tracker, plate = src/hud/targetplate, state =
+-- main.lua's { sample }, rules() = what src/track/showrules checks against, adopt(element) readying one made after
+-- load }. Returns the functions below, with added = src/hud/addedbuffrows.
 function buffhud.create(hud, deps)
   local saved, on, wants, elements = deps.saved, deps.on, deps.wants, deps.elements
   local buffs, effects, combat, unlocked = deps.buffs, deps.effects, deps.combat, deps.abilities.unlocks
@@ -119,19 +119,33 @@ function buffhud.create(hud, deps)
     end,
   }
 
+  -- Saves which effect found, a buff or debuff that bar began to show, is there as, since effects share icons. Asks the
+  -- client once each time one appears.
+  local function learn(kind, bar, found)
+    local struct = adapter.slotEffect(bar, found.slot)
+    if struct ~= nil then
+      saved.setBuffEffect(kind, found.sprite, struct)
+    end
+  end
+
   local s = { added = added }
 
   -- Reads the game's buff and debuff bars while something shows what they hold, saving each icon seen for the Buffs
-  -- page, which saves only a new one. Runs before update, once a server tick, and with between when the game fills a
-  -- slot after that.
+  -- page, which saves only a new one, and what it is called. Runs before update, once a server tick, and with between
+  -- when the game fills a slot after that.
   function s.read(between)
     local reads = (wants.buffs or combat.readsBuffs()) and adapter.buffReads() or NO_READS
-    for _, found in ipairs(buffs.onTick(reads, between)) do
+    local newBuffs, newDebuffs = buffs.onTick(reads, between)
+    for _, found in ipairs(newBuffs) do
       if saved.buffCategories()[tostring(found.sprite)] == nil then
         local first = bufflists.firstRow(found.sprite, found.category, saved.showsOtherBuffs(), isWorn)
         saved.setBuffCategory(found.sprite, first)
       end
       saved.seeBuff(found.sprite)
+      learn("buffs", "buffs", found)
+    end
+    for _, found in ipairs(newDebuffs) do
+      learn("player", "debuffs", found)
     end
     for _, debuff in ipairs(reads.debuffs) do
       saved.seeDebuff("player", debuff.sprite)

@@ -1,7 +1,8 @@
--- Names buff and debuff icons for tooltips and the Buffs and debuffs page. An icon takes its src/data/catalog name, an
--- item icon, minus its item id, the item's name, and any other sprite a label made from its sprite config name. A blank
--- name is none. The description is the game's own, read from the catalog's struct on the first ask, or the catalog's
--- line for an icon with no struct. Pure: src/game/adapter supplies the client lookups.
+-- Names buff and debuff icons for tooltips and the Buffs and debuffs page. An icon takes its src/data/catalog name, or
+-- the game's name for the effect its bar showed it for. With neither, an item icon, minus its item id, takes the item's
+-- name, and a sprite a label made from its config name, such as "Ancient Magicks 31", which rarely says what it is. A
+-- blank name is none. The description is the game's own, read from the struct on the first ask, or the catalog's line
+-- for an icon with no struct. Pure: src/game/adapter supplies the client lookups.
 local util = require("src/lib/util")
 
 local icons = {}
@@ -59,37 +60,60 @@ function icons.split(name)
   return short, (rest:gsub("^%l", string.upper))
 end
 
--- names: the catalog's names, { [sprite] = { name, struct, info } }. client: { spriteName(sprite), itemName(objID),
--- describe(struct name) }, each returning a string or nil. Returns { info }: info(sprite) gives { name, info }, each
--- nil when nothing supplies it, and the same table on every ask.
-function icons.index(names, client)
+-- What an effect is called from text, its struct's name: the name in it, or the first sentence of one that only
+-- describes, without the mark it ends on. "Wise - Grants you extra experience." gives "Wise".
+local function effectName(text)
+  local name = util.plain((icons.split(text)))
+  return name:match("^(.-)%. ") or name:gsub("[.:;]$", "")
+end
+
+-- An index of what icons are called. catalog holds { names, kinds, structs } as src/data/catalog does, and client
+-- { spriteName(sprite), itemName(objID), describe(struct name), structName(struct name) }, each giving a string or nil.
+-- effect(kind, sprite) gives the name of the struct the game last showed an icon for, or nil. Returns { info }:
+-- info(sprite, kind) gives { name, info }, each nil when nothing supplies it, and the same table on every ask. An icon
+-- takes the name of its effect or of its kind, "buffs", "player" or "target", in the catalog, then what the game calls
+-- the effect, then any name the catalog has for it, as one asked for with no kind does.
+function icons.index(catalog, client, effect)
+  -- What info gives, by where it came from: a catalog entry, a struct's name or an icon's own sprite.
   local cache = {}
   local index = {}
 
-  function index.info(sprite)
-    local entry = cache[sprite]
-    if entry ~= nil then
-      return entry
-    end
-    entry = {}
-    local known = names[sprite]
-    if known ~= nil then
-      entry.name = known.name
-      if known.struct ~= nil then
-        entry.info = client.describe(known.struct)
-      else
-        entry.info = known.info
-      end
-    elseif sprite < 0 then
+  local function label(sprite)
+    if sprite < 0 then
       local item = client.itemName(-sprite)
-      entry.name = item and (item:gsub(" %(%d+%)$", "")) or nil
-    else
-      entry.name = icons.spriteLabel(client.spriteName(sprite) or "")
+      return item and (item:gsub(" %(%d+%)$", "")) or nil
     end
-    if entry.name == "" then
-      entry.name = nil
+    return icons.spriteLabel(client.spriteName(sprite) or "")
+  end
+
+  -- The name and description source gives, either of them nil or blank for none.
+  local function read(source)
+    if type(source) == "number" then
+      return label(source)
+    elseif type(source) == "string" then
+      return effectName(client.structName(source) or ""), client.describe(source)
+    elseif source.struct ~= nil then
+      return source.name, client.describe(source.struct)
     end
-    cache[sprite] = entry
+    return source.name, source.info
+  end
+
+  function index.info(sprite, kind)
+    local struct = kind and effect(kind, sprite)
+    local source = struct and catalog.structs[struct]
+      or kind and catalog.kinds[kind][sprite]
+      or struct
+      or catalog.names[sprite]
+      or sprite
+    local entry = cache[source]
+    if entry == nil then
+      local name, info = read(source)
+      entry = { name = name ~= "" and name or nil, info = info }
+      cache[source] = entry
+    end
+    if entry.name == nil and type(source) == "string" then
+      return index.info(sprite)
+    end
     return entry
   end
 

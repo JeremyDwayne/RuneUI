@@ -60,7 +60,8 @@ function hiddenlists.create(parent, w, h, ctx)
   end
   local function fill(row, item)
     draw.icon(row.icon, item.sprite)
-    draw.set(row.name, "content", labels.windowCut(bufficons.name(ctx, item.sprite), row.nameW, draw.POINTS.body))
+    local name = bufficons.name(ctx, item.kind, item.sprite)
+    draw.set(row.name, "content", labels.windowCut(name, row.nameW, draw.POINTS.body))
     row.remove.group.set("hidden", item.kind ~= "buffs")
   end
 

@@ -70,6 +70,10 @@ local function isTable(value)
   return type(value) == "table"
 end
 
+local function isText(value)
+  return type(value) == "string"
+end
+
 local function isTrue(value)
   return value == true
 end
@@ -178,6 +182,29 @@ local function readIcons(store)
   return icons
 end
 
+-- Gives s the effects the game showed each kind's icons for, saved in store. Every profile shares them.
+local function addEffects(s, store)
+  local saved, effects = util.tableOr(store.get("buffEffects")), {}
+  for kind in pairs(ORDER_KEYS) do
+    effects[kind] = readMap(saved[kind], isText)
+  end
+
+  -- The config name of the struct for the effect the game showed sprite for as kind, "buffs", "target" or "player", or
+  -- nil.
+  function s.buffEffect(kind, sprite)
+    return effects[kind][tostring(sprite)]
+  end
+
+  -- Records struct as that effect, saving only a change.
+  function s.setBuffEffect(kind, sprite, struct)
+    local key = tostring(sprite)
+    if effects[kind][key] ~= struct then
+      effects[kind][key] = struct
+      store.set("buffEffects", effects)
+    end
+  end
+end
+
 -- Loads the choices from store, dropping malformed entries.
 function savedbuffs.load(store)
   local categories = readMap(store.get("auras"), isCategory)
@@ -222,6 +249,7 @@ function savedbuffs.load(store)
   local buffsVersion = edits.next()
 
   local s = savedbuffrows.load(store)
+  addEffects(s, store)
 
   -- { [tostring(sprite)] = "combat" | "upkeep" | "hidden" | "removed" }: the row each buff icon seen so far joins, or
   -- removed for one taken off Hidden, which stays off the HUD and the Buffs and debuffs page until tracked again.

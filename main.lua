@@ -142,8 +142,16 @@ local function configuring()
 end
 
 -- What icons are called and do, some meaning something else with the game's boss bar.
-local iconClient = { spriteName = adapter.spriteName, itemName = adapter.itemName, describe = adapter.structInfo }
-local iconNames, bossNames = icons.index(catalog.names, iconClient), icons.index(bossicons.NAMES, iconClient)
+local iconClient = {
+  spriteName = adapter.spriteName,
+  itemName = adapter.itemName,
+  describe = adapter.structInfo,
+  structName = adapter.structName,
+}
+local iconNames = icons.index(catalog, iconClient, function(...)
+  return saved.buffEffect(...)
+end)
+local bossNames = icons.index({ names = bossicons.NAMES }, iconClient)
 -- The group's roster, and which of its players are in view.
 local roster = party.tracker()
 local nearby = entities.create(bottom, { saved = saved, on = on, wants = wants, near = roster.near })
