@@ -1,3 +1,4 @@
+local bossicons = require("src/data/bossicons")
 local buffhomes = require("src/data/buffhomes")
 local catalog = require("src/data/catalog")
 local debuffs = require("src/data/debuffs")
@@ -49,6 +50,14 @@ describe("catalog", function()
     assert.are.equal("Balance of Power", structs[rune .. "BALANCE_OF_POWER"].name)
     assert.are.equal("Guardian's Triumph", structs[rune .. "GUARDIANS_TRIUMPH"].name)
     assert.are.equal("Guardian's Triumph cooldown", structs[rune .. "GUARDIANS_TRIUMPH_COOLDOWN"].name)
+  end)
+
+  it("names the combat effects the game only describes, by one name on the bars and on the boss frame", function()
+    local structs = catalog.structs
+    assert.are.equal("Zamorak healer", structs.COMBATV2_EGWD_ZAMORAK_BOSS_BUFF_HEX_HEALER.name)
+    assert.are.equal("Zamorak shielder", structs.COMBATV2_EGWD_ZAMORAK_BOSS_BUFF_HEX_SHIELDER.name)
+    assert.are.equal("Acid pool", structs.COMBATV2_BOSS_BUFF_SB_ACID.name)
+    assert.are.equal("Acid pool", bossicons.NAMES[id.Sprite.AIF_CLAN_AVATAR_BUFF_ICONS_9].name)
   end)
 
   it("lists one row for an icon effects of one kind share under near names", function()

@@ -599,13 +599,26 @@ local extra = {
   { sprite = id.Sprite.SPELL_ANCIENT_MAGICKS_ICON_VAMPYRISM, name = "Vampyrism", struct = "MAGIC_VAMPYRISM_MULTIPLE" },
 }
 
--- What an effect that no row is for is called, by its struct, where the game has no name for it or another than its
--- potion's.
+-- What an effect that no row is for is called, by its struct, where the game only describes it, leaves it blank, words it
+-- unlike its potion or gives its cooldown the same name.
 local effects = {
+  COMBATV2_BOSS_BUFF_NEX2_DAMAGE_BUFF = { name = "Pillar stones", info = "The longer Nex has the stones in her pillars, the stronger she becomes." },
+  COMBATV2_BOSS_BUFF_SB_ACID = { name = "Acid pool", info = "The acid in the pool, which absorption clears." },
+  COMBATV2_BOSS_BUFF_SB_ADDS = { name = "Spider minions", info = "They back up their leader." },
+  COMBATV2_BOSS_BUFF_SB_HEAL = { name = "Healing spiders", info = "Spiders on the roof can still heal Araxxor." },
+  COMBATV2_BUFF_LEAGUE_RELIC_COMBAT_LIGHT_STRIKE_COOLDOWN = { name = "Light Strike", info = "Currently on cooldown" },
+  COMBATV2_BUFF_LEAGUE_RELIC_COMBAT_LORD_OF_LIGHT_COOLDOWN = { name = "Lord of Light", info = "Currently on cooldown" },
+  COMBATV2_CALORIE_BOMB_DELOYED = { name = "Calorie bomb cooldown", info = "You cannot throw another one yet" },
+  COMBATV2_CALORIE_BOMB_RECIEVED_HEAL = { name = "Calorie bomb heal", info = "Another one cannot heal you yet" },
+  COMBATV2_DEBUFF_LEAGUE_RELIC_DEBUFF_SLIVER_OF_EDICTS = { name = "Sliver of Edicts cooldown" },
+  COMBATV2_EGWD_ZAMORAK_BOSS_BUFF_HEX_HEALER = { name = "Zamorak healer", info = "Her magic keeps Zamorak alive" },
+  COMBATV2_EGWD_ZAMORAK_BOSS_BUFF_HEX_SHIELDER = { name = "Zamorak shielder", info = "Each one shields Zamorak from 25% of the damage" },
   COMBATV2_EGWD_ZAMORAK_BOSS_BUFF_RUNE_BALANCE_OF_POWER = { name = "Balance of Power", info = "More damage below 60% lifepoints" },
   COMBATV2_EGWD_ZAMORAK_BOSS_BUFF_RUNE_HASTE = { name = "Haste", info = "Shorter cooldowns" },
+  COMBATV2_EGWD_ZAMORAK_BOSS_RUNE_DEFENSIVE_CLEANSING_BUFF_COOLDOWN = { name = "Cleansing Aura cooldown" },
   COMBATV2_GORAJIAN_MUSHROOM_TIMER = { name = "Gorajian mushroom cooldown" },
   COMBATV2_JAS_BOOST = { name = "Stone of Jas", info = "Its energy raises the damage you deal" },
+  COMBATV2_PIRATEFINALE_DRUNKENESS = { name = "Intoxication", info = "Too much leads to vomiting and alcohol poisoning" },
   COMBATV2_PIRATEFINALE_INSANITY = { name = "Insanity", info = "The higher it is, the more dangerous the fight" },
   COMBATV2_PRAYER_RENEW_DUMMY_ABILITY = { name = "Prayer renewal", info = "Prayer points restore slowly" },
   COMBATV2_SPIDER_BOOST_1_DUMMY_ABILITY = { name = "NopeNopeNope perk", info = "2% more damage to this spider" },
