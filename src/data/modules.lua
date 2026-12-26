@@ -128,7 +128,8 @@ end
 function modules.hides(on, look, into, docked)
   into.targetPanel = look.hideTargetPanel and (on.targetFrame or on.targetPlate)
   into.targetLock = docked ~= false or not on.targetPlate
-  into.bossBar = look.hideBossBar and on.bossFrame
+  -- In sight beside the boss frame while the two are compared in the game.
+  into.bossBar = false
   into.castBar = look.hideCastBar and on.castBar
   into.buffs = look.hideBuffBars and on.runningBuffs
   into.debuffs = look.hideDebuffBars and on.playerDebuffs

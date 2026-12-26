@@ -124,7 +124,7 @@ describe("modules", function()
     look.hideBossBar = true
     local all = modules.state(settings.load(fakeStore()), {})
     local held = { targetPanel = true, targetLock = true, castBar = true, buffs = true, debuffs = true }
-    held.bossBar = true
+    held.bossBar = false
     assert.are.same(held, modules.hides(all, look, {}))
     local none = { targetPanel = false, targetLock = true, castBar = false, buffs = false, debuffs = false }
     none.bossBar = false
