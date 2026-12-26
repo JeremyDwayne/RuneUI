@@ -9,7 +9,6 @@ local bufftimes = {}
 
 -- Buffs with a first time left of at most this many seconds default to the combat row.
 local COMBAT_SECONDS = 60
-local BONE_SHIELD = id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD
 -- The icon a weapon passive's buff counts up under, which names it in every setting, by the icon the game swaps in at
 -- full stacks.
 local STACKING = {}
@@ -86,12 +85,8 @@ function bufftimes.missingTile(sprite)
   return { sprite = sprite, missing = true, highlight = false }
 end
 
--- The row a buff joins when first seen: "upkeep" for Bone Shield, which is kept on rather than timed, else
--- "combat" or "upkeep" by its time left, or "hidden" when it has no timer.
-local function category(sprite, seconds)
-  if sprite == BONE_SHIELD then
-    return "upkeep"
-  end
+-- The row a buff first seen joins by its time left, "combat" or "upkeep", or "hidden" when it has no timer.
+local function category(seconds)
   if seconds == nil then
     return "hidden"
   end
@@ -147,7 +142,7 @@ local function update(bar, reads, between, appeared)
       if state == nil then
         state = { sprite = sprite, still = 0 }
         follow(state, read.label)
-        state.category = category(state.sprite, state.seconds)
+        state.category = category(state.seconds)
         if appeared ~= nil then
           appeared[#appeared + 1] = { sprite = sprite, category = state.category }
         end

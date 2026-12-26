@@ -152,7 +152,7 @@ describe("profiles", function()
       saved.setResourceBar("resource", "height", 20)
       local order = {}
       for sprite = 30000, 30099 do
-        saved.learnBuff(sprite)
+        saved.setBuffCategory(sprite, "upkeep")
         order[#order + 1] = sprite
       end
       saved.setOrder("buffs", order)

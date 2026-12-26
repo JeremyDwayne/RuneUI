@@ -22,19 +22,63 @@ describe("one page of the options", function()
     return r, r.saved
   end
 
-  it("gives a window an opacity of its own from + Add window, and takes it away with its mark", function()
+  it("gives a window a style of its own from + Add window, and takes it away with its mark", function()
     local _, saved = open("windows")
     saved.setAppearance("windowOpacity", 70)
     rig.press("All windows")
     rig.press("+ Add window")
     rig.press("Add")
-    assert.are.equal(70, saved.windowOpacities().CHAT_WINDOW)
     rig.escape()
-    assert.are.same({ true, false }, { rig.shows("Public chat", "Background opacity"), rig.shows("Frame colour") })
+    assert.is_true(rig.shows("Public chat", "Frame colour", "Background colour", "Background opacity", "70"))
+    assert.are.same({ true, false }, { rig.shows("Inherit (All)"), rig.shows("Frame brightness") })
+    local function own()
+      return saved.windowStyles().CHAT_WINDOW
+    end
+    rig.press("Inherit opacity from All")
+    assert.are.equal(70, own().windowOpacity)
+    rig.press("Inherit opacity from All")
+    assert.are.equal("hud", own().windowOpacity)
+    saved.setWindowStyle("CHAT_WINDOW", "windowFrameColour", "blue")
+    rig.press("Public chat", 2)
+    rig.press("Public chat", 3)
+    assert.is_true(rig.shows("Frame brightness"))
     -- The sample window over it has the name in its title too.
     rig.press("Public chat", 2)
     rig.mark("Public chat", 1)
-    assert.is_nil(saved.windowOpacities().CHAT_WINDOW)
+    assert.is_nil(own())
+    assert.is_true(rig.shows("All windows", "Frame colour"))
+  end)
+
+  it("leaves out the background colour of a window whose rows cover its background, and does not preview it", function()
+    local _, saved = open("windows")
+    saved.setAppearance("windowBackgroundColour", 0x123456)
+    saved.addWindow("TELEMETRY_WINDOW")
+    local function previewed()
+      return fake.find(function(_, d)
+        return d.fill and d.rgb == 0x123456 and d.width > 200
+      end) ~= nil
+    end
+    rig.press("All windows")
+    rig.press("Metrics")
+    assert.are.same(
+      { true, false },
+      { rig.shows("Frame colour", "Background opacity"), rig.shows("Background colour") }
+    )
+    assert.is_false(previewed())
+    -- The sample window over it has the name in its title too.
+    rig.press("Metrics", 2)
+    rig.press("All windows")
+    assert.is_true(previewed())
+  end)
+
+  it("goes back to all windows when the window it shows is taken off in Add a window", function()
+    local _, saved = open("windows")
+    rig.press("All windows")
+    rig.press("+ Add window")
+    rig.press("Add")
+    rig.press("Added")
+    rig.escape()
+    assert.are.same({}, saved.windowStyles())
     assert.is_true(rig.shows("All windows", "Frame colour"))
   end)
 

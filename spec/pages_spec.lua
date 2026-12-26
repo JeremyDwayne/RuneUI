@@ -57,10 +57,18 @@ local function try(part, check)
   end
 end
 
+-- The paths of list as a set.
+local function setOf(list)
+  local set = {}
+  for _, path in ipairs(list) do
+    set[path] = true
+  end
+  return set
+end
+
 -- The paths of the settings whose change a preview does not show, besides those for when a part shows: flashes, where
 -- things go on the HUD, and what the samples have no case of.
-local UNSEEN = {}
-for _, path in ipairs({
+local UNSEEN = setOf({
   "Expiring flash",
   "Ready flash",
   "Frames per column",
@@ -82,9 +90,21 @@ for _, path in ipairs({
   "Combat style colours: Magic",
   "Combat style colours: Melee",
   "Combat style colours: Defensive",
-}) do
-  UNSEEN[path] = true
-end
+})
+-- And those the preview of a bar of icons does not, as it shows nothing running, cooling or stacked. Its icons have no
+-- text at all.
+local UNSEEN_ON_STRIPS = setOf({
+  "Active buff",
+  "Charge bars",
+  "Duration bar",
+  "Expiring border",
+  "Expiring border: Border size",
+  "Global cooldown swipe: Swipe opacity",
+  "Opacity on cooldown",
+  "Stacks text",
+  "Stacks text: Text colour",
+  "Stacks text: Text size",
+})
 
 describe("options pages", function()
   local r, saved, parts, ctx
@@ -106,6 +126,7 @@ describe("options pages", function()
       saved.setBuffCategory(sprite, i % 2 == 0 and "upkeep" or "combat")
       saved.setInBuffRow(added, sprite, true)
     end
+    saved.addWindow("CHAT_WINDOW")
     parts, ctx = rig.open(r)
   end)
 
@@ -157,6 +178,7 @@ describe("options pages", function()
       setPartyTier = { 2, saved.partyTiers().duo },
       setPartyLabel = { 2, saved.partyTiers().duo.labels },
       setAmmo = { 2, saved.ammo().icon, saved.ammo().text },
+      setWindowStyle = { 2, saved.windowStyles().CHAT_WINDOW },
     }) do
       for i = 2, #saves do
         for field in pairs(saves[i]) do
@@ -428,6 +450,19 @@ describe("options pages", function()
     assert.are.same({ "Default", 0xffffff }, follows("duo", "Name text"))
   end)
 
+  it("sets every action bar on one page, with an opacity for each that fades", function()
+    saved.setAppearance("fadeBar1", true)
+    saved.setAppearance("fadeBar3", true)
+    saved.setAppearance("hoverBar3", false)
+    local bySection = part("bars").sections()
+    local _, visibility = listed(bySection.visibility)
+    local _, opacity = listed(bySection.style)
+    assert.are.same({
+      { "Main bar", "Action bar 2", "Action bar 3", "Action bar 4", "Action bar 5", "Show all bars on mouseover" },
+      { "Main bar opacity", "Action bar 3 opacity" },
+    }, { visibility, opacity })
+  end)
+
   it("shows each change in the preview, or is one of the few it cannot", function()
     local wrong, seen, groups = {}, {}, {}
     for _, at in ipairs(parts) do
@@ -449,14 +484,16 @@ describe("options pages", function()
         end
         try(at.part, function(row, value, path, where)
           local name = table.concat({ id, where.mode, where.icon and "icon" or "bar", path }, " ")
-          -- Trying Text size before it left the text with Global's size as its own.
-          local tried = seen[name] or row.label == "Inherit size from Global"
-          if where.section ~= "visibility" and where.shown and not tried then
+          -- Trying the number before one of these left it with the number it inherits as its own.
+          local tried = seen[name] or row.label:find("^Inherit %a+ from") ~= nil
+          local onIcons = where.mode == "icons" and (where.section == "text" or path == "Custom name")
+          if where.section ~= "visibility" and where.shown and not tried and not onIcons then
             writes(where.icon)
             local steady = writes(where.icon)
             row.set(value)
             seen[name] = writes(where.icon) ~= steady
-            wrong[name] = seen[name] == (UNSEEN[path] or false) or nil
+            local unseen = UNSEEN[path] or at.part.icons ~= nil and UNSEEN_ON_STRIPS[path] or false
+            wrong[name] = seen[name] == unseen or nil
           end
         end)
       end

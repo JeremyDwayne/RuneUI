@@ -35,6 +35,7 @@ resetmodules.LIST = {
     covers = "Bars, your own among them, icons, hidden buffs",
     keys = {
       "auras",
+      "otherBuffs",
       "trackedTarget",
       "trackedPlayer",
       "keepUp",

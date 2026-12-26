@@ -7,7 +7,7 @@ order: 1
 
 RuneUI can fade each of the game's action bars. The bars stay the game's own: your keybinds and clicks work as before.
 
-Pick a bar, then set **Visibility**:
+All five bars are on one page. Under **Visibility**, pick when each one shows:
 
 | Choice | What it does |
 | --- | --- |
@@ -15,7 +15,7 @@ Pick a bar, then set **Visibility**:
 | Faded | The bar stays faded. |
 | Mouseover | The bar is faded until your mouse is over it. |
 
-- **Faded opacity** sets how faint it gets. At 0% it is invisible.
+- The opacity beside a bar that fades, such as **Main bar opacity**, sets how faint it gets. At 0% it is invisible.
 - **Show all bars on mouseover** brings every faded bar back when you point at one.
 
 While a bar is faded its keybinds and item counts are hidden, because the game draws both at full strength. They come back with the bar.

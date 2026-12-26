@@ -126,6 +126,8 @@ style.PLATE_COLOURS = { DEFAULT, table.unpack(style.COLOURS) }
 -- Game leaves that part of a window as the game draws it, and Combat style takes the worn weapon's WINDOW_STYLES.
 style.WINDOW_COLOURS =
   { DEFAULT, { id = "game", label = "Game" }, { id = "style", label = "Combat style" }, table.unpack(style.COLOURS) }
+-- The same for one window, which can follow all of them.
+style.OWN_WINDOW_COLOURS = { { id = "hud", label = "Inherit (All)" }, table.unpack(style.WINDOW_COLOURS) }
 -- The colour each combat style gives a window. STYLE_COLOURS are too close to tell apart with red-green colour
 -- blindness, so these differ in lightness as well as hue.
 local WINDOW_STYLES = { magic = 0x4db8ff, ranged = 0x8ee65a, melee = 0xd8261f, necromancy = 0x8f3dff }
@@ -260,16 +262,27 @@ function style.windowRgb(field, saved, equippedStyle)
   return style.colourRgb(saved, default, WINDOW_STYLES[equippedStyle] or default)
 end
 
+-- The rgb of one piece of a window, saved under colourField, nil for Game, and its brightness in percent. appearance
+-- and own are as style.windowLook takes them.
+local function windowPiece(appearance, own, equippedStyle, colourField, brightnessField)
+  local from = own ~= nil and own[colourField] ~= "hud" and own or appearance
+  local rgb = style.windowRgb(colourField, from[colourField], equippedStyle)
+  return rgb, style.ownOr(from[brightnessField], appearance[brightnessField])
+end
+
 -- What appearance draws over the game's windows with a weapon of equippedStyle worn: the rgb of the lines round them,
--- and the rgb over their background with its alpha. Each rgb is nil where the game's own look stays.
-function style.windowLook(appearance, equippedStyle)
-  local line = style.windowRgb("windowFrameColour", appearance.windowFrameColour, equippedStyle)
-  local wash = style.windowRgb("windowBackgroundColour", appearance.windowBackgroundColour, equippedStyle)
+-- the rgb over their background with its alpha, and how opaque that background is in percent. Each rgb is nil where the
+-- game's own look stays. own, one window's src/settings/savedwindows style or nil, goes before appearance, and a colour
+-- it follows takes appearance's brightness too.
+function style.windowLook(appearance, equippedStyle, own)
+  local line, lineBright = windowPiece(appearance, own, equippedStyle, "windowFrameColour", "windowFrameBrightness")
+  local wash, washBright =
+    windowPiece(appearance, own, equippedStyle, "windowBackgroundColour", "windowBackgroundBrightness")
   if line ~= nil then
-    local bright = style.mix(WINDOW_DARK, line, appearance.windowFrameBrightness / 100)
-    line = colour.with(bright, colour.opacity(line))
+    line = colour.with(style.mix(WINDOW_DARK, line, lineBright / 100), colour.opacity(line))
   end
-  return line, wash, wash and WINDOW_WASH * appearance.windowBackgroundBrightness / 100
+  local opacity = style.ownOr(own and own.windowOpacity or "hud", appearance.windowOpacity)
+  return line, wash, wash and WINDOW_WASH * washBright / 100, opacity
 end
 
 -- The client's outlined copy of a font name, or nil when it has none.

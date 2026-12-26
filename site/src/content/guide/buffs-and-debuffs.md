@@ -8,6 +8,17 @@ picture: upkeep
 
 RuneUI starts with four bars: **Combat buffs**, **Upkeep buffs**, **Player debuffs** and **Target debuffs**. Add bars of your own with **New bar**, and press **+** to search for any combat buff, debuff or wearable item.
 
+## Where buffs start
+
+| Bar | What a new profile has on it |
+| --- | --- |
+| Upkeep buffs | Overloads, antifire, weapon poison, aggression, books, incense sticks, powders, a bonfire and long spells such as Darkness. In Leveling also the boosts of super and extreme potions, prayer renewal and antipoison. |
+| Combat buffs | Short effects of gear, weapon specials and abilities, adrenaline renewal and powerbursts. |
+| Player debuffs | Stuns, bleeds, poison, boss debuffs, and cooldowns such as an adrenaline potion's. |
+| Target debuffs | What you put on your target, such as Vulnerability and Bloat. |
+
+A buff shows only while you have it. What a cooldown icon or resource bar already shows starts hidden, and so do skilling and event buffs, except in the Skilling preset.
+
 ## Get a reminder
 
 1. Click a buff in the preview of its bar.
@@ -25,7 +36,7 @@ While that buff is missing, its icon stays on the bar with a dashed gold border.
 | Sort by time | Timer bars with the longest or the shortest first. |
 | Hide game buff bars, Hide game debuff bars | Hides the game's own, which RuneUI stands in for. |
 
-Click any icon in the preview to give it its own picture, border, name and text.
+Click any icon in the preview to give it its own picture, border, name and text. The preview leaves out times, stacks and names, so that you can tell the icons apart. Those show on your HUD.
 
 ## Hide a buff
 

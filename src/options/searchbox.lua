@@ -13,12 +13,12 @@ local MOST_TYPED = 30
 -- What is found lists as wide as three controls, the last of them the box.
 local LIST_W = 3 * grid.STEP - grid.GAP
 
--- The box on parent, its right edge at right, over under, a layer that spans the window for the list. groups and show
--- are as settingsearch.finder takes them. opening() runs before the list opens, to let go of what the mouse is on, as
--- no click on something else came first. Returns the src/options/finder that lists what is found.
-function searchbox.create(under, parent, right, groups, show, opening)
-  local field = nil
-  local results = finder.create(under, function()
+-- The box at the top right of parent, the window's content, whose size is room, with its list on under, a layer over
+-- it. groups and show are as settingsearch.finder takes them. opening() runs before the list opens, to let go of what
+-- the mouse is on, as no click on something else came first. Returns the src/options/finder that lists what is found.
+function searchbox.create(under, parent, room, groups, show, opening)
+  local field, right = nil, room.w - grid.PAD
+  local results = finder.create(under, room, function()
     draw.set(field, "content", "")
   end)
   field = controls.inputField(parent, right - controls.W, tabstrip.Y, controls.W, controls.H, MOST_TYPED, true)

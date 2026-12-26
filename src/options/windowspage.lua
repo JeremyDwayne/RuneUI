@@ -1,5 +1,5 @@
 -- The Window skins page: the frame and background RuneUI gives the game's own windows, with a part for all of them and
--- one for each window that has a background opacity of its own.
+-- one for each window that has a style of its own.
 local rows = require("src/options/rows")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
@@ -27,37 +27,71 @@ function windowspage.create(ctx)
     }
   end
 
-  -- The colour of one piece of every window, and how bright it is, which the game's own colour takes no notice of.
-  local function painted(label, piece)
-    local field = piece .. "Colour"
+  -- What the appearance's field called name draws as where value is saved for it.
+  local function drawn(name, value)
+    return style.ownOr(value, saved.appearance()[name])
+  end
+
+  -- The rows of one window's style, or of the one all windows share. over is the src/options/rows makers for its fields
+  -- and choices the colours it can have. A colour has a brightness, but for the game's own and one that follows all
+  -- windows. covered is a src/data/windowframes window's, whose background keeps the game's colour.
+  local function styleRows(over, choices, covered)
+    local function percent(label, field)
+      return over.number(label, field, savedappearance.OPACITY, {
+        get = function()
+          return drawn(field, over.get(field))
+        end,
+        raw = {
+          get = function()
+            return over.get(field)
+          end,
+          set = function(value)
+            over.set(field, value)
+          end,
+        },
+      })
+    end
+    local function painted(label, piece)
+      local field = piece .. "Colour"
+      local picked = over.get(field)
+      return {
+        over.colour(label .. " colour", field, choices, function(value)
+          return style.windowRgb(field, drawn(field, value), ctx.style()) or GAME[field]
+        end),
+        rows.when(label .. " colour", picked ~= "game" and picked ~= "hud", {
+          percent(label .. " brightness", piece .. "Brightness"),
+        }),
+      }
+    end
     return {
-      hudRows.colour(label .. " colour", field, style.WINDOW_COLOURS, function(value)
-        return style.windowRgb(field, value, ctx.style()) or GAME[field]
-      end),
-      rows.when(label .. " colour", saved.appearance()[field] ~= "game", {
-        hudRows.number(label .. " brightness", piece .. "Brightness", savedappearance.OPACITY),
-      }),
+      painted("Frame", "windowFrame"),
+      not covered and painted("Background", "windowBackground"),
+      percent("Background opacity", "windowOpacity"),
     }
   end
 
   local function window(frame)
-    local set = ctx.saves("setWindowOpacity", frame.name)
+    local over = rows.over(function(field)
+      return saved.windowStyles()[frame.name][field]
+    end, ctx.saves("setWindowStyle", frame.name))
     local own = part(frame.name, frame.label, function()
       return {
-        {
-          kind = "number",
-          label = "Background opacity",
-          limits = savedappearance.OPACITY,
+        styleRows(over, style.OWN_WINDOW_COLOURS, frame.covered),
+        over.tick("Inherit opacity from All", "windowOpacity", {
           get = function()
-            return saved.windowOpacities()[frame.name] or saved.appearance().windowOpacity
+            return over.get("windowOpacity") == "hud"
           end,
-          set = set,
-        },
+          set = function(follows)
+            over.set("windowOpacity", follows and "hud" or saved.appearance().windowOpacity)
+          end,
+          raw = false,
+        }),
       }
     end)
+    own.covered = frame.covered
     own.remove = {
       run = function()
-        set(nil)
+        ctx.saves("removeWindow", frame.name)()
       end,
     }
     return own
@@ -66,24 +100,20 @@ function windowspage.create(ctx)
   local function parts()
     local list = {
       part("all", "All windows", function()
-        return {
-          painted("Frame", "windowFrame"),
-          painted("Background", "windowBackground"),
-          hudRows.number("Background opacity", "windowOpacity", savedappearance.OPACITY),
-        }
+        return styleRows(hudRows, style.WINDOW_COLOURS)
       end),
     }
     for _, frame in ipairs(windowframes) do
-      if saved.windowOpacities()[frame.name] ~= nil then
+      if saved.windowStyles()[frame.name] ~= nil then
         list[#list + 1] = window(frame)
       end
     end
     return list
   end
 
-  -- Gives the window called name a background opacity of its own, which starts as that of all of them.
+  -- Gives the window called name a style of its own.
   local function add(name)
-    ctx.saves("setWindowOpacity", name)(saved.appearance().windowOpacity)
+    ctx.saves("addWindow", name)()
     return name
   end
 
@@ -101,13 +131,13 @@ function windowspage.create(ctx)
       groups = { OPEN, CLOSED },
       rows = listed,
       picked = function(row)
-        return saved.windowOpacities()[row.key] ~= nil
+        return saved.windowStyles()[row.key] ~= nil
       end,
       pick = function(row, on)
         if on then
           ctx.open("windows", "windows", add(row.key))
         else
-          ctx.saves("setWindowOpacity", row.key)(nil)
+          ctx.saves("removeWindow", row.key)()
         end
       end,
     }

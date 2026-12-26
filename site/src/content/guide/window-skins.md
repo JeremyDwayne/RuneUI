@@ -17,8 +17,13 @@ Pick **Combat style** as a colour and your windows change as you swap weapon.
 
 To give the damage meter the same look, tick **Match window skins** on the [Damage meter](/guide/damage-meter/) page.
 
-## Give one window its own opacity
+## Give one window its own look
 
-Press **Add window** and pick it from the list, which puts the windows you have open first. Then set its **Background opacity**. Every other window keeps following **All windows**.
+Press **Add window** and pick it from the list, which puts the windows you have open first. It has the same settings as **All windows**, and starts by following them.
+
+- Each colour starts on **Inherit (All)**. Pick another and its brightness shows under it.
+- Change **Background opacity** and the window keeps its own. Tick **Inherit opacity from All** and it follows again.
+
+Every other window keeps following **All windows**.
 
 Untick **Window skins** in the list at the left and the game's own colours come back.

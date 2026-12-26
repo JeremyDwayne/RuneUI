@@ -22,10 +22,10 @@ local MOST_TYPED = 30
 -- The opacity of a locked row's icon, under its padlock.
 local LOCKED_ALPHA = 0.45
 
--- The popup, on parent, which spans the window. closed, optional, runs as it closes. Returns { open(what, under,
--- typed), type(typed), isOpen(), close(), frame() }. open opens it in the middle of the window. With under, a box
--- { x, y, w, h }, it opens under that and as wide, without a title or a field, and lists what typed finds, then what
--- each type gives it does. what is
+-- The popup, on parent, a layer over the window whose size is room. closed, optional, runs as it closes. Returns
+-- { open(what, under, typed), type(typed), isOpen(), close(), frame() }. open opens it in the middle of the window.
+-- With under, a box { x, y, w, h }, it opens under that and as wide, without a title or a field, and lists what typed
+-- finds, then what each type gives it does. what is
 --
 -- { title, empty, rows,       empty is what its field reads while empty, and rows are src/options/search rows
 --   picked(row),              whether a row is picked already
@@ -39,7 +39,7 @@ local LOCKED_ALPHA = 0.45
 --   more(query), reading(),   further rows for a query of search.FIND_ONLY characters or more, and whether those are
 --                             still being read
 --   about(row), needs(row) }  a second line, and one for a row the player has yet to unlock
-function finder.create(parent, closed)
+function finder.create(parent, room, closed)
   -- What open was given.
   local what = nil
   -- What is typed, the name of the group chosen, and whether the game's items were still being read at the last look.
@@ -48,7 +48,7 @@ function finder.create(parent, closed)
   local groups, results, nothing = nil, nil, nil
   -- The row that could not be picked, with why, { row, why }.
   local refused = nil
-  local box = panel.create(parent, function()
+  local box = panel.create(parent, room, function()
     if groups ~= nil then
       groups.destroy()
     end

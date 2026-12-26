@@ -10,16 +10,23 @@ local search = {}
 search.ALL = "All"
 -- The groups of buffs and debuffs, before the bosses.
 search.GROUPS = {
-  "General",
-  "Prayers",
-  "Curses",
+  "Potions",
+  "Incense and powders",
+  "Books",
   "Abilities",
+  "Necromancy",
   "Magic",
   "Ranged",
   "Melee",
-  "Necromancy",
+  "Defensives",
   "Any style",
+  "General",
+  "Cooldowns",
   "Weapons and items",
+  "Perks and relics",
+  "Familiars",
+  "Prayers",
+  "Curses",
   "Items",
 }
 -- The short names players use, each with the name it stands for.

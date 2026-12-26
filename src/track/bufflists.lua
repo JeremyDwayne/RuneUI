@@ -1,5 +1,8 @@
--- The debuffs each debuff row tracks by default, and what each built-in buff row holds and leaves out, in order, as the
--- HUD ranks them and the Buffs and debuffs page lists them. Pure: settings supplies the saved choices.
+-- The debuffs each debuff row tracks by default, the row a new buff joins, and what each built-in row holds and leaves
+-- out, in order, as the HUD ranks them and the Buffs and debuffs page lists them. Pure: settings supplies the saved
+-- choices.
+local buffhomes = require("src/data/buffhomes")
+local catalog = require("src/data/catalog")
 local debuffs = require("src/data/debuffs")
 local editor = require("src/lib/editor")
 local ids = require("src/data/ids")
@@ -17,7 +20,8 @@ for _, debuff in ipairs(debuffs) do
   end
 end
 
--- Debuffs on the player that call for a reaction, by sprite or minus an item id, most important first.
+-- Debuffs on the player that call for a reaction, then the cooldowns the game shows as one, by sprite or minus an item
+-- id, most important first.
 bufflists.PLAYER_DEFAULTS = ids.list(
   id.Sprite.COMBAT_ICON_BUFF_10, -- Stunned
   id.Sprite.AIF_MAGIC_STANDARD_ICONS_60, -- Bound
@@ -26,11 +30,17 @@ bufflists.PLAYER_DEFAULTS = ids.list(
   id.Sprite.DEBUFF_ICON_COMBAT_ADRENALINE_REDUCED, -- Enervated
   id.Sprite.DEBUFF_ICON_POISONED, -- Poisoned
   id.Sprite.COMBAT_ABILITY_ICON_MELEE_DISMEMBER, -- Bleeding and NPC bleeds
+  id.Sprite.DEBUFF_ICON_BLEED, -- Haemorrhage, Afflicted Wound
+  id.Sprite.DEBUFF_ICON_BLOOD_KNIGHT_BOSS_SANGUINE_STRIKE,
+  id.Sprite.DEBUFF_ICON_BLOOD_KNIGHT_BOSS_EXSANGUINATED,
+  id.Sprite.DEBUFF_ICON_BLOOD_KNIGHT_BOSS_ISOLATE,
+  id.Sprite.DEBUFF_ICON_EXTREME_VULNERABILITY,
   id.Sprite.EGWD_ICON_BUFF_WEN_BOSS_FREEZING_STACK, -- Freezing Blood
   id.Sprite.REXKINGS_BUFF_ICONS_2, -- Hoary Chill, Frostbite
   id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_4, -- Flames of Zamorak, Shadow Tear
   id.Sprite.DEBUFF_ICON_EGWD_INFERNUS_CHOKING, -- Choking
   id.Sprite.BUFF_ICON_AMASCUT_BOSS_APMEKEN, -- Apmeken's Burden
+  id.Sprite.QUEST_ICON_AMASCUT, -- Inner Darkness
   id.Sprite.COMBAT_ICON_BUFF_32, -- Corruption, Corrupted
   id.Sprite.COMBAT_ICON_BUFF_15, -- Red virus
   id.Sprite.COMBAT_ICON_BUFF_16, -- Green virus
@@ -44,6 +54,8 @@ bufflists.PLAYER_DEFAULTS = ids.list(
   id.Sprite.REXKINGS_BUFF_ICONS_3, -- Corrosion
   id.Sprite.RS3_RAID1_BOSS_ICONS_0, -- Bitten
   id.Sprite.RS3_RAID1_BOSS_ICONS_1, -- Fatigued
+  ids.item(id.Obj.HOTM_SLAYER_CREATURE_SLAYERGUIDE), -- Beastmaster Durzag's rage
+  id.Sprite.AIF_ATTRIB_RANGED_ICONS_1_16, -- Trapped in mud
   id.Sprite.RS3_ICON_SKILL_BUFF_7, -- Attack Stat Reduced
   id.Sprite.RS3_ICON_SKILL_BUFF_8, -- Strength Stat Reduced
   id.Sprite.RS3_ICON_SKILL_BUFF_9, -- Defence Stat Reduced
@@ -52,7 +64,11 @@ bufflists.PLAYER_DEFAULTS = ids.list(
   id.Sprite.RS3_ICON_SKILL_BUFF_13, -- Stat Reduced
   id.Sprite.DEBUFF_ICON_NECROMANCY_SKILL, -- Necromancy Stat Reduced
   ids.item(id.Obj.DIV_SIGN_LIFE), -- Sign of life, which the debuff bar shows as its item
-  id.Sprite.DEBUFF_ICON_RESURRECTION_SICKNESS -- Resurrection Sickness
+  id.Sprite.DEBUFF_ICON_RESURRECTION_SICKNESS, -- Resurrection Sickness
+  id.Sprite.COMBAT_ICON_BUFF_1, -- Adrenaline potion cooldown
+  ids.item(id.Obj.POW_VIAL_EMPTY), -- Powerburst cooldown
+  ids.item(id.Obj.ATSEER_EXCALIBUR), -- Enhanced Excalibur's cooldown
+  ids.item(id.Obj.NATURE_BOSS_PRAYER_RESTORER) -- Ancient elven ritual shard's cooldown
 )
 
 -- { [sprite] = position } for a list of sprites.
@@ -67,6 +83,25 @@ end
 -- Each debuff kind's defaults as { [sprite] = importance }.
 local DEFAULTS = { target = positions(bufflists.TARGET_DEFAULTS), player = positions(bufflists.PLAYER_DEFAULTS) }
 local CATEGORIES = { "combat", "upkeep", "hidden" }
+
+-- The row of each src/data/buffhomes buff that has one, by sprite.
+local HOMES = {}
+for _, buff in ipairs(buffhomes.LIST) do
+  HOMES[buff.sprite] = buff.row ~= "hidden" and buff.row or nil
+end
+
+-- The row a buff joins when first seen, as a settings category: the one src/data/buffhomes has for it, else byTime, the
+-- one its time left gives. A buff that src/data/catalog lacks, such as a skilling or event one, is hidden unless
+-- showsOthers, except one that shows as something the player wears, such as a book, which isWorn(objID) says.
+function bufflists.firstRow(sprite, byTime, showsOthers, isWorn)
+  local home = HOMES[sprite]
+  if home ~= nil then
+    return home
+  elseif showsOthers or catalog.names[sprite] ~= nil or sprite < 0 and isWorn(-sprite) then
+    return byTime
+  end
+  return "hidden"
+end
 
 -- Whether a debuff row of kind, "target" or "player", shows sprite. choices: settings' { [tostring(sprite)] =
 -- true | false | "seen" }; a sprite seen but never chosen, or never seen, takes its default.

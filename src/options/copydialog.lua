@@ -25,12 +25,12 @@ local function hasAll(list)
   return true
 end
 
--- The dialogs, on parent, which spans the window. Returns { apply(name, sections, targets, run), reset(name, sections,
--- run), isOpen(), close() }. name is the part's, and sections and targets are { id, label } each. run gets the ids of
--- the ticked sections, and for apply those of the ticked targets, as sets.
-function copydialog.create(parent)
+-- The dialogs, on parent, a layer over the window whose size is room. Returns { apply(name, sections, targets, run),
+-- reset(name, sections, run), isOpen(), close() }. name is the part's, and sections and targets are { id, label }
+-- each. run gets the ids of the ticked sections, and for apply those of the ticked targets, as sets.
+function copydialog.create(parent, room)
   local lists = {}
-  local box = panel.create(parent, function()
+  local box = panel.create(parent, room, function()
     for _, list in ipairs(lists) do
       list.rows.destroy()
     end

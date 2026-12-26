@@ -25,6 +25,7 @@ local optionswindow = {}
 -- The size inside the frame: the sidebar beside a page, over the footer.
 local LIST_W, FOOTER_H = modulelist.W, 36
 local W, H = LIST_W + grid.W + 2 * grid.PAD, 584
+local ROOM = { w = W, h = H }
 local BODY_H = H - FOOTER_H
 local WIDTH, HEIGHT = W + 2 * popupwindow.BORDER, H + popupwindow.TITLE_H + popupwindow.BORDER
 -- The slider for the window's size in its title bar, between its name and its percent, all SIZE_H high.
@@ -215,7 +216,7 @@ function optionswindow.create(root, deps)
     draw.size(sidebar, LIST_W, BODY_H)
     -- What the search finds lists over the page and under every other popup.
     dialogs = {
-      search = searchbox.create(over(content), content, W - grid.PAD, groups, function(...)
+      search = searchbox.create(over(content), content, ROOM, groups, function(...)
         page.show(...)
       end, function()
         page.cancel()
@@ -224,10 +225,10 @@ function optionswindow.create(root, deps)
     popups = rowpopups.create(over(content), W, H, saved, function()
       changed = true
     end)
-    dropList = picklist.create(over(content))
-    dialogs.finder = finder.create(over(content))
-    dialogs.copying = copydialog.create(over(content))
-    dialogs.naming = namedialog.create(over(content))
+    dropList = picklist.create(over(content), ROOM)
+    dialogs.finder = finder.create(over(content), ROOM)
+    dialogs.copying = copydialog.create(over(content), ROOM)
+    dialogs.naming = namedialog.create(over(content), ROOM)
     markSidebar = modulelist.create(sidebar, BODY_H, groups, function(box)
       page.listProfiles(box)
     end, function(id)

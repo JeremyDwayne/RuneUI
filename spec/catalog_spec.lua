@@ -1,3 +1,4 @@
+local buffhomes = require("src/data/buffhomes")
 local catalog = require("src/data/catalog")
 local debuffs = require("src/data/debuffs")
 
@@ -10,6 +11,12 @@ describe("catalog", function()
     for _, row in ipairs(catalog.rows) do
       assert.is_true(row.name ~= "", row.struct)
       assert.is_true(row.info == nil or #row.info <= LINE and not row.info:find("\u{2014}"), row.name)
+    end
+  end)
+
+  it("names every buff src/data/buffhomes files that shows as a sprite, which the client names badly", function()
+    for _, buff in ipairs(buffhomes.LIST) do
+      assert.is_true(buff.sprite < 0 or catalog.names[buff.sprite] ~= nil, buff.sprite)
     end
   end)
 

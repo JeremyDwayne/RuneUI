@@ -17,6 +17,12 @@ local NONE = {}
 -- The buff bars' reads while no module wants them.
 local NO_READS = { buffs = {}, debuffs = {} }
 
+-- Whether the player can wear item objID.
+local function isWorn(objID)
+  local _, worn = adapter.readItem(objID)
+  return worn == true
+end
+
 -- Adds a row to elements for each of src/data/buffrows, on hud. deps: { saved = src/settings/settings, on and wants =
 -- the src/data/modules tables main.lua refills, elements = the HUD's elements by name, tooltip = src/ui/tooltip,
 -- info(sprite) naming an icon, abilities = src/hud/abilities, combat = src/hud/combathud, buffs = a src/track/bufftimes
@@ -121,7 +127,10 @@ function buffhud.create(hud, deps)
   function s.read(between)
     local reads = (wants.buffs or combat.readsBuffs()) and adapter.buffReads() or NO_READS
     for _, found in ipairs(buffs.onTick(reads, between)) do
-      saved.learnBuff(found.sprite, found.category)
+      if saved.buffCategories()[tostring(found.sprite)] == nil then
+        local first = bufflists.firstRow(found.sprite, found.category, saved.showsOtherBuffs(), isWorn)
+        saved.setBuffCategory(found.sprite, first)
+      end
       saved.seeBuff(found.sprite)
     end
     for _, debuff in ipairs(reads.debuffs) do

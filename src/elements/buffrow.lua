@@ -86,14 +86,16 @@ local function resolveText(settings, look, size, timeRole)
   return text
 end
 
--- Builds one icon, a src/elements/icontile with the bar under it, its labels built by placeLabel.
-local function buffTile(layer, debuffs)
-  local parts = icontile.create(layer, debuffs)
+-- The parts of the bar under an icon, a src/elements/icontile.
+local BAR_PARTS = { "track", "fill", "stripes", "cover" }
+
+-- Builds the bar under an icon, on the first use of it.
+local function addBar(parts)
+  local layer = parts.layer
   parts.track = icontile.add(parts, rect(layer, COLOURS.border, 0, 0, 0, 0))
   parts.fill = icontile.add(parts, rect(layer, COLOURS.dimText, 0, 0, 0, 0))
   parts.stripes = icontile.add(parts, draw.new(ui.Canvas, layer))
   parts.cover = icontile.add(parts, rect(layer, COLOURS.border, 0, 0, 0, 0))
-  return parts
 end
 
 -- Places an icon's label key by its resolved style r, barred while its row has a bar under each icon.
@@ -101,8 +103,16 @@ local function placeLabel(parts, key, r, barred)
   icontile.placeLabel(parts, key, r, barred and r.barred or 0)
 end
 
--- Draws the bar under a placed icon, share of it full.
-local function showBar(parts, share)
+-- Draws the bar under a placed icon, share of it full, in rgb or striped.
+local function showBar(parts, share, rgb, striped)
+  if parts.track == nil then
+    addBar(parts)
+  end
+  set(parts.track, "hidden", false)
+  set(parts.fill, "hidden", striped)
+  set(parts.fill, "rgb", rgb)
+  set(parts.stripes, "hidden", not striped)
+  set(parts.cover, "hidden", not striped)
   local pixel, size = draw.px(parts.layer, 1), parts.size
   local tall, inner = draw.trim(parts.layer, BAR_H), size - 2 * pixel
   local deep = math.max(pixel, tall - 2 * pixel)
@@ -152,17 +162,15 @@ local function showName(parts, name, typed, r, look, barred)
 end
 
 -- Shows a src/track/bufftimes model on parts, already placed, in shown, { look, size, bars }, bars drawing a bar under
--- the icon, striped near a buff's end. text holds each label's style, and name is what its name label reads, nil for
--- none, typed when the player gave it. The icon dims under its time, which always has an outline. edge is the border
--- that marks it missing, with no time then, or near its end, in the colour its time takes too, or nil. Each label stays
--- where its setting puts it, over whatever else shows there.
-local function showBuff(parts, model, shown, text, name, typed, edge)
+-- the icon in drain, striped near a buff's end. text holds each label's style, and name is what its name label reads,
+-- nil for none, typed when the player gave it. The icon dims under its time, which always has an outline. edge is the
+-- border that marks it missing, with no time then, or near its end, in the colour its time takes too, or nil. Each
+-- label stays where its setting puts it, over whatever else shows there.
+local function showBuff(parts, model, shown, text, name, typed, edge, drain)
   local look, bars = shown.look, shown.bars
   local mark, marked, width = highlight.alert(bufftimes.upkeep(model), edge)
   local ending = marked == "solid" and colours.plain(mark) or nil
   local time = model.text ~= nil and text.time.on
-  local timed = model.left ~= nil
-  local striped = ending and bars
   if parts.outline == nil then
     -- From the lowest up, as each draws over those built before it.
     highlight.canvas(parts, "outline")
@@ -183,13 +191,12 @@ local function showBuff(parts, model, shown, text, name, typed, edge)
   set(parts.stacks, "hidden", model.stacks == nil or not text.stacks.on)
   set(parts.stacks, "content", model.stacks or "")
 
-  local barShown = bars and timed
-  set(parts.track, "hidden", not barShown)
-  set(parts.fill, "hidden", not barShown or striped)
-  set(parts.stripes, "hidden", not barShown or not striped)
-  set(parts.cover, "hidden", not barShown or not striped)
-  if barShown then
-    showBar(parts, model.fill)
+  if bars and model.left ~= nil then
+    showBar(parts, model.fill, drain, ending ~= nil)
+  elseif parts.track ~= nil then
+    for _, part in ipairs(BAR_PARTS) do
+      set(parts[part], "hidden", true)
+    end
   end
 end
 
@@ -295,7 +302,7 @@ function buffrow.create(root, def, tooltip, info, colour, art)
   local function tile(i)
     local parts = tiles[i]
     if parts == nil then
-      parts = buffTile(layer, debuffs)
+      parts = icontile.create(layer, debuffs)
       tiles[i] = parts
       hover.add(parts)
     end
@@ -426,8 +433,8 @@ function buffrow.create(root, def, tooltip, info, colour, art)
       icontile.place(parts, x, y, shown.size, own and own.background or shown.background, border, debuff)
       local text, typed = textOf(own), own ~= nil and own.text or nil
       local name = text.name.on and (typed or info(models[i].sprite).name) or nil
-      showBuff(parts, models[i], shown, text, name, typed ~= nil, alertOf("alertBorder", i, own))
-      set(parts.fill, "rgb", debuff and drainOf(border) or COLOURS.dimText)
+      local edge, drain = alertOf("alertBorder", i, own), debuff and drainOf(border) or COLOURS.dimText
+      showBuff(parts, models[i], shown, text, name, typed ~= nil, edge, drain)
       local rgb = flashOf(i, own)
       if rgb ~= nil then
         flash.start(parts, rgb)

@@ -395,6 +395,28 @@ describe("options", function()
     assert.are_not.equal(10, r.saved.positions().player.x)
   end)
 
+  it("opens each of its dialogs in its middle, wherever it is on a larger game window", function()
+    local r = rig.create()
+    -- How far past the middle of the window the dialog under title is, across and down.
+    local function off(title)
+      local box = fake.parentOf(samples.label(title))
+      local over = fake.parentOf(box)
+      return { box.x - (over.width - box.width) // 2, box.y - (over.height - box.height) // 2 }
+    end
+    for title, at in pairs({
+      ["Add a window"] = { "windows", "All windows", "+ Add window" },
+      ["New group"] = { "profiles", "New group" },
+      ["Reset Major"] = { "cooldowns", "Reset" },
+      ["Apply Major to"] = { "cooldowns", "Apply to" },
+    }) do
+      r.window.open(at[1])
+      for i = 2, #at do
+        rig.press(at[i])
+      end
+      assert.are.same({ 0, 0 }, off(title), title)
+    end
+  end)
+
   it("scales the HUD once as a drag of its slider ends, and saves that for every profile", function()
     local r, seen = told()
     r.window.open("global")

@@ -254,6 +254,57 @@ describe("templates", function()
     assert.are.same(skilling, rows("Skilling", sprites))
   end)
 
+  it("shows the boosts to one stat and the overloads in Leveling, and only the overloads in Endgame", function()
+    local boosts, overloads = { "attack", "necromancy", "renewal" }, { "elder", "supreme", "overloaded" }
+    local sprites = {
+      attack = id.Sprite.RS3_ICON_SKILL_BUFF_0,
+      necromancy = id.Sprite.BUFF_ICON_NECROMANCY_SKILL,
+      renewal = id.Sprite.COMBATV2_PRAYER_RESTORE_ICON,
+      elder = -id.Obj._6DOSECOMBOELDEROVERLOAD,
+      supreme = -id.Obj._6DOSECOMBOSUPREMEOVERLOAD,
+      overloaded = id.Sprite.COMBAT_ICON_BUFF_0,
+    }
+    for name, row in pairs({ Leveling = "upkeep", Endgame = "hidden" }) do
+      local categories = loaded(name).buffCategories()
+      for _, boost in ipairs(boosts) do
+        assert.are.equal(row, categories[tostring(sprites[boost])], name .. " " .. boost)
+      end
+      for _, overload in ipairs(overloads) do
+        assert.are.equal("upkeep", categories[tostring(sprites[overload])], name .. " " .. overload)
+      end
+    end
+  end)
+
+  it("keeps an overload's name clear of its time", function()
+    local elder = -id.Obj._6DOSECOMBOELDEROVERLOAD
+    for _, name in ipairs({ "Leveling", "Endgame" }) do
+      fake.reset()
+      local s = loaded(name)
+      local row = samples.buffRow(nil, s.buffIcon, "upkeepBuffs")
+      row.setLook(style.look(s.appearance(), nil, s.resourceBars()))
+      row.update({ { sprite = elder, text = "4m", left = 240 } }, s.buffTimers("upkeepBuffs"))
+      -- The top and bottom of the capitals of the text that reads content, which draw in the middle of its box and
+      -- take three quarters of its font's points.
+      local function capitals(content)
+        local text = fake.find(function(_, d)
+          return d.parent == row.layer and d.content == content
+        end)
+        local middle, half = text.y + text.height / 2, tonumber(text.font:match("%d+")) * 0.375
+        return middle - half, middle + half
+      end
+      local _, timeEnds = capitals("4m")
+      assert.is_true(timeEnds < capitals("OVL"), name)
+    end
+  end)
+
+  it("starts new skilling and event buffs hidden in every template but Skilling", function()
+    local shows = {}
+    for _, template in ipairs(templates.LIST) do
+      shows[template.name] = loaded(template.name).showsOtherBuffs()
+    end
+    assert.are.same({ Endgame = false, Leveling = false, Essentials = false, Skilling = true }, shows)
+  end)
+
   it("hides the combat HUD in Skilling, the familiar's bars too, keeping the familiar's reminder", function()
     local defaults = settings.load(fakeStore())
     local s = loaded("Skilling")

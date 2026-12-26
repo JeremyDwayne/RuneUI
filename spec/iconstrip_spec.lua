@@ -27,7 +27,11 @@ describe("icon strip", function()
 
   before_each(function()
     fake.reset()
-    r = rig.create()
+    r = rig.create({
+      buffInfo = function()
+        return { name = "Haunted" }
+      end,
+    })
     saved = r.saved
     before = { table.unpack(saved.barAbilities("major", "magic")) }
     r.window.open("cooldowns")
@@ -82,6 +86,37 @@ describe("icon strip", function()
     assert.is_true(rig.shows(HINT, "Icon size"))
   end)
 
+  it("draws no text over an icon, whatever its bar and it have on, and names each timer bar", function()
+    -- The texts on the picture beside the "+" and the words under the icons, in reading order.
+    local function texts(page, icon)
+      local _, ctx = rig.open(r, page)
+      ctx.pick(icon)
+      rig.frame()
+      local strip, out = fake.parentOf(samples.label("+")), {}
+      for _, c in ipairs(fake.created) do
+        if (c.content or "") ~= "" and c.content ~= "+" and fake.shown(c) and fake.under(c, strip) then
+          out[#out + 1] = c.content
+        end
+      end
+      return out
+    end
+    local ability, buff, own = before[2], 301, { on = true }
+    saved.setBuffCategory(buff, "combat")
+    for _, id in ipairs({ "seconds", "keybind", "count", "name", "buff" }) do
+      saved.setCooldownBarLabel("major", id, "on", true)
+      saved.setTileLabel(ability, id, own)
+    end
+    for _, id in ipairs({ "Time", "Stacks", "Name" }) do
+      saved.setElementLabel("combatBuffs" .. id, "on", true)
+      saved.setBuffIconLabel(buff, id, own)
+    end
+    assert.are.same({ {}, {} }, { texts("cooldowns", ability), texts("buffs", buff) })
+    saved.setCooldownBarTimer("major", "show", "bars")
+    saved.setBuffTimer("combatBuffs", "show", "bars")
+    assert.are.same({ r.deps.tracker.name(ability), "24" }, { table.unpack(texts("cooldowns", ability), 3, 4) })
+    assert.are.same({ "Haunted", "12" }, texts("buffs", buff))
+  end)
+
   it("names the icon under the mouse", function()
     for i = 2, 3 do
       local at = fake.place(rig.icons()[i])
@@ -134,6 +169,15 @@ describe("icon strip", function()
       count = count + 1
     end
     assert.are.equal(2, count)
+  end)
+
+  it("keeps the + inside the strip however many icons are on it, a full line too", function()
+    for i = #before + 1, 40 do
+      saved.addAbility("major", "magic", "MAGIC_K" .. i)
+      r.window.open("cooldowns")
+      rig.frame()
+      assert.is_true(isInside(samples.label("+")), i .. " icons")
+    end
   end)
 
   it("puts the + where the next icon or timer bar would go, as big as the others", function()

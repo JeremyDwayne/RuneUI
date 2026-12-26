@@ -120,7 +120,7 @@ describe("gameui.apply holding the target panel", function()
 end)
 
 describe("gameui.apply over the game's windows", function()
-  it("hands them the look, their opacities and the worn weapon's style, and fades what they draw on a bar", function()
+  it("hands them the look, their own styles and the worn weapon's style, and fades what they draw on a bar", function()
     loadTargetPanel()
     local apply, refade, given, faded = windowskin.apply, actionbars.refadeWindows, nil, {}
     local drew = { "1477:71:0:9" }
@@ -131,12 +131,12 @@ describe("gameui.apply over the game's windows", function()
     actionbars.refadeWindows = function(keys)
       faded[#faded + 1] = keys
     end
-    local opacities = {}
-    gameui.apply(LOOK, opacities, {}, "magic")
+    local styles = {}
+    gameui.apply(LOOK, styles, {}, "magic")
     drew = nil
-    gameui.apply(LOOK, opacities, {}, "magic")
+    gameui.apply(LOOK, styles, {}, "magic")
     windowskin.apply, actionbars.refadeWindows = apply, refade
-    assert.are.same({ LOOK, opacities, "magic", false }, given)
+    assert.are.same({ LOOK, styles, "magic", false }, given)
     assert.are.same({ { "1477:71:0:9" } }, faded)
   end)
 end)

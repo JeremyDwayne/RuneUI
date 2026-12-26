@@ -21,6 +21,8 @@ Cooldown bars show the time left on your abilities, spells and weapon specials. 
 
 ## Change a bar
 
+The preview shows each icon on the bar with no times, keybinds or stacks over it. Those show on your HUD.
+
 | To | Do this |
 | --- | --- |
 | Add an ability | Press **+** in the preview and search by any of its names. |

@@ -421,7 +421,7 @@ function colourpicker.create(layer, pageW, pageH, saved, toggled)
   -- The src/ui/form cell whose row is the setting picked, the box it opened from, and what build returned.
   local cell, opener, view = nil, nil, nil
   local page = { layer = layer, w = pageW, h = pageH, saved = saved, shade = shades.create() }
-  page.panel = panel.create(layer, function()
+  page.panel = panel.create(layer, { w = pageW, h = pageH }, function()
     view.destroy()
     view = nil
     toggled()

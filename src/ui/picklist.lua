@@ -43,9 +43,9 @@ function picklist.box(parent, x, y, w, h, onClick)
   end
 end
 
--- A list on parent, which spans the window. closed, optional, runs as it closes. Returns { isOpen, close, open(at,
--- entries, options), show(entries) }: open lists entries under the box at, { x, y, w, h }, and show lists others in
--- the open one.
+-- A list on parent, a layer over the window whose size is room. closed, optional, runs as it closes. Returns { isOpen,
+-- close, open(at, entries, options), show(entries) }: open lists entries under the box at, { x, y, w, h }, and show
+-- lists others in the open one.
 --
 -- An entry is { id, label, note } and, each optional, picture { icon, initials, background }, press() in place of
 -- options.pick for one that is no choice, rename(), copy() and remove(), moves, whether it can be dragged, and inner,
@@ -53,10 +53,10 @@ end
 --
 -- options: { chosen, the id in use; most, the most rows that show at once; pick(id); move(id, to), optional, which puts
 -- an entry at another place as it is dragged there }.
-function picklist.create(parent, closed)
+function picklist.create(parent, room, closed)
   -- What the open list shows, and the src/ui/rowlist that shows it, or nil while it is closed.
   local entries, options, list = nil, nil, nil
-  local box = panel.create(parent, function()
+  local box = panel.create(parent, room, function()
     list.destroy()
     list = nil
     if closed ~= nil then
