@@ -416,7 +416,7 @@ end
 -- Target ----------------------------------------------------------------------------------------------------
 
 -- The sprite icon component c shows, minus the item id for one that shows an item, or -1 or nil for none.
-local function iconOf(c)
+function adapter.iconOf(c)
   local sprite = read(c, "spriteID")
   if sprite == -1 then
     local objID = read(c, "associatedObjectID")
@@ -448,7 +448,7 @@ function adapter.targetReads(effects, bare)
     debuffs = { table.unpack(effects.sprites) }
     for staticID = interfaces.DEBUFF_FIRST, interfaces.DEBUFF_LAST, interfaces.DEBUFF_STEP do
       local c = component(TARGET_PANEL, staticID)
-      local sprite = c and iconOf(c)
+      local sprite = c and adapter.iconOf(c)
       if sprite ~= nil and sprite ~= -1 and not effects.known[sprite] and read(c, "visibleGlobal") ~= false then
         debuffs[#debuffs + 1] = sprite
       end
@@ -509,7 +509,7 @@ function adapter.groupReads()
 end
 
 -- A component's screen box as x, y, w, h, or nil while it is not shown or has no size.
-local function box(c)
+function adapter.box(c)
   if c == nil or read(c, "visibleGlobal") ~= true then
     return nil
   end
@@ -529,7 +529,7 @@ local rowBoxes, rowBoxPool = {}, {}
 -- gets false. The list and its boxes are reused between calls.
 function adapter.groupRowBoxes(rows)
   local count = #rows
-  local _, top, _, height = box(component(GROUP_WINDOW, interfaces.GROUP_LIST_AREA))
+  local _, top, _, height = adapter.box(component(GROUP_WINDOW, interfaces.GROUP_LIST_AREA))
   for row = count + 1, #rowBoxes do
     rowBoxes[row] = nil
   end
@@ -541,8 +541,8 @@ function adapter.groupRowBoxes(rows)
   end
   for row = 1, count do
     local portrait = rows[row].first + interfaces.GROUP_ROW_PORTRAIT
-    local px, _, pw = box(component(GROUP_WINDOW, GROUP_LIST, 0, portrait))
-    local ax, ay, aw, ah = box(component(GROUP_WINDOW, interfaces.GROUP_CLICK_AREA, 0, row - 1))
+    local px, _, pw = adapter.box(component(GROUP_WINDOW, GROUP_LIST, 0, portrait))
+    local ax, ay, aw, ah = adapter.box(component(GROUP_WINDOW, interfaces.GROUP_CLICK_AREA, 0, row - 1))
     if px ~= nil and ax ~= nil and ay >= top and ay + ah <= top + height then
       local b = rowBoxPool[row] or {}
       rowBoxPool[row] = b
@@ -610,13 +610,13 @@ function adapter.groupButtons()
   local buttons = {}
   for _, button in ipairs(interfaces.GROUP_ICON_BUTTONS) do
     local staticID = button[1]
-    if box(component(GROUP_WINDOW, staticID)) ~= nil then
+    if adapter.box(component(GROUP_WINDOW, staticID)) ~= nil then
       local leave = staticID == interfaces.GROUP_LEAVE or nil
       buttons[#buttons + 1] =
         { static = staticID, sprite = spriteOf(component(GROUP_WINDOW, button[2])), leave = leave }
     end
   end
-  if box(component(GROUP_WINDOW, interfaces.GROUP_SIZE)) ~= nil then
+  if adapter.box(component(GROUP_WINDOW, interfaces.GROUP_SIZE)) ~= nil then
     buttons[#buttons + 1] = { text = label(GROUP_WINDOW, interfaces.GROUP_SIZE) }
   end
   return buttons
@@ -897,7 +897,7 @@ end
 
 -- Where the game's minimap sits on the screen as x, y, width and height, or nil while it does not show.
 function adapter.minimapBox()
-  return box(component(interfaces.MINIMAP, interfaces.MINIMAP_ROOT))
+  return adapter.box(component(interfaces.MINIMAP, interfaces.MINIMAP_ROOT))
 end
 
 -- The image resources/<name>.png, loaded, as a ui.Sprite takes it, or nil when the plugin holds none or it does
@@ -954,7 +954,7 @@ end
 -- the panel or the target's nameplate names.
 function adapter.targetPlace()
   local panel = component(TARGET_PANEL, interfaces.TARGET_WHOLE)
-  local x, y, w, h = box(panel)
+  local x, y, w, h = adapter.box(panel)
   if x ~= nil then
     local parent = read(panel, "parent")
     return x, y, w, h, parent ~= nil and read(parent, "interfaceID") == interfaces.TARGETING
@@ -1050,14 +1050,14 @@ end
 -- Buff bars -------------------------------------------------------------------------------------------------
 
 -- { sprite, label } for each shown icon on bar, a BUFF_BARS entry, stopping after EMPTY_RUN empty slots, each sprite
--- as iconOf gives it, since a slot such as an overload's shows an item. Sets the bar's watchLast.
-local function barReads(bar)
+-- as adapter.iconOf gives it, since a slot such as an overload's shows an item. Sets the bar's watchLast.
+function adapter.barReads(bar)
   local list = {}
   local empty = 0
   local filled = bar.first - 1
   for staticID = bar.first, bar.last do
     local icon = component(bar.id, staticID, 0, 0)
-    local sprite = icon and iconOf(icon)
+    local sprite = icon and adapter.iconOf(icon)
     local slotLabel = component(bar.id, staticID, 0, 1)
     local text = slotLabel and read(slotLabel, "content")
     if type(text) ~= "string" or text == "" then
@@ -1083,7 +1083,7 @@ end
 -- The game's buff and debuff bars as src/track/bufftimes reads them: { buffs, debuffs }, each a list of { sprite, label
 -- }.
 function adapter.buffReads()
-  return { buffs = barReads(BUFF_BARS.buffs), debuffs = barReads(BUFF_BARS.debuffs) }
+  return { buffs = adapter.barReads(BUFF_BARS.buffs), debuffs = adapter.barReads(BUFF_BARS.debuffs) }
 end
 
 -- Action bars -----------------------------------------------------------------------------------------------

@@ -1,0 +1,246 @@
+_G.log = function() end
+local names = require("spec/support/names")
+_G.id = names.id
+_G.config = { Param = { ACTIVITY_PROGRESS_BAR_HIDE_NAME = 8870 } }
+_G.var = { VarPlayer = {}, VarClient = {} }
+local bossbar = require("src/game/bossbar")
+local bossparts = require("src/game/bossparts")
+
+local BAR = id.Interface.ACTIVITY_PROGRESS_BAR
+local EXTENSION = id.Interface.ACTIVITY_PROGRESS_BAR_EXTENSION
+local ICONS = id.Interface.ACTIVITY_BUFF_BAR
+
+-- The game's components by combined id, and the dynamic children of each. Those not in it are not loaded.
+local loaded, lookups = {}, 0
+_G.ui = {
+  Interfaces = {
+    GetComponent = function(_, interfaceID, staticID, categoryID, dynamicID)
+      lookups = lookups + 1
+      local c = loaded[interfaceID << 16 | (staticID or 0)]
+      if categoryID == nil then
+        return c
+      end
+      return c and c.children[dynamicID]
+    end,
+  },
+}
+
+-- A component as the game shows it with fields, over what reads for any.
+local function shown(fields)
+  local c = { alpha = 1, hidden = false, visibleGlobal = true, children = {} }
+  for field, value in pairs(fields or {}) do
+    c[field] = value
+  end
+  function c.IterateDynamicComponents(_, fn)
+    for _, child in pairs(c.children) do
+      fn(child)
+    end
+  end
+  return c
+end
+
+-- Loads a whole interface up to its last static, with nothing on it shown.
+local function load(interfaceID, last)
+  for staticID = 0, last do
+    loaded[interfaceID << 16 | staticID] = shown({ visibleGlobal = false })
+  end
+end
+
+-- Shows the component called name with fields.
+local function show(name, fields)
+  loaded[id.Component[name]] = shown(fields)
+  return loaded[id.Component[name]]
+end
+
+local function box(x, y, w, h)
+  return { xyGlobal = { x = x, y = y }, width = w, height = h }
+end
+
+local function setVars(values)
+  for name, value in pairs(values) do
+    _G.var.VarPlayer[name] = { value = value }
+  end
+end
+
+-- A boss's struct, whose bar the game leaves the name off when hidesName.
+local function struct(structID, hidesName)
+  return {
+    id = structID,
+    HasParam = function(_, param)
+      return param == 8870 and hidesName
+    end,
+  }
+end
+
+describe("bossbar", function()
+  before_each(function()
+    loaded, lookups = {}, 0
+    _G.var = { VarPlayer = {}, VarClient = {} }
+    load(BAR, bossparts.MAIN.last)
+    load(EXTENSION, bossparts.SECOND.last)
+    setVars({ ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT = struct(7) })
+  end)
+
+  it("reads nothing while no boss's bar is up, or before login", function()
+    setVars({ ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT = -1 })
+    assert.is_nil(bossbar.read())
+    _G.var.VarPlayer = {}
+    assert.is_nil(bossbar.read())
+    assert.are.equal(0, lookups)
+  end)
+
+  it("reads the health from vars, and the name, colours and phase marks as the game shows them", function()
+    setVars({
+      ACTIVITY_PROGRESS_BAR_ACTIVE_PROGRESS = 400,
+      ACTIVITY_PROGRESS_BAR_ACTIVE_MAX_PROGRESS = 1000,
+      ACTIVITY_PROGRESS_BAR_ACTIVE_SHIELD = 5,
+      ACTIVITY_PROGRESS_BAR_ACTIVE_MAX_SHIELD = 50,
+      ACTIVITY_PROGRESS_BAR_HIDE_PROGRESS = 1,
+    })
+    show("ACTIVITY_PROGRESS_BAR__ACTIVITY_NAME_TEXT", { content = "<col=ffffff>Zamorak,<br>Lord of Chaos</col>" })
+    show("ACTIVITY_PROGRESS_BAR__PROGRESS_BAR_FILL", { rgb = 0xff0000 })
+    show("ACTIVITY_PROGRESS_BAR__PROGRESS_MARKERS", box(100, 20, 350, 33))
+    show("ACTIVITY_PROGRESS_BAR__MARKER1", box(100 + 0.75 * 350 - 7, 40, 15, 15))
+    show("ACTIVITY_PROGRESS_BAR__MARKER2", box(100 + 0.25 * 350 - 7, 40, 15, 15))
+    local reads = bossbar.read()
+    assert.are.same({ 7, true }, { reads.struct, reads.hidesNumber })
+    assert.are.same({ value = 400, max = 1000 }, reads.health)
+    assert.are.same({ value = 5, max = 50 }, reads.shield)
+    assert.are.same({ value = 0, max = 0 }, reads.secondary)
+    -- The picture under the tint draws it darker, and a colour the game does not show is none.
+    assert.are.same({ name = "Zamorak, Lord of Chaos", colour = 0x990000, marks = { 0.75, 0.25 } }, reads.main)
+    assert.is_nil(reads.second)
+
+    show("ACTIVITY_PROGRESS_BAR__PROGRESS_BAR_FILL_UNDERLAY", { rgb = 0x0000ff })
+    assert.are.equal(0x000099, bossbar.read().main.missing)
+  end)
+
+  it("leaves out the name of a boss whose bar the game shows without one", function()
+    show("ACTIVITY_PROGRESS_BAR__ACTIVITY_NAME_TEXT", { content = "The last boss" })
+    setVars({ ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT = struct(8, true) })
+    assert.is_nil(bossbar.read().main.name)
+  end)
+
+  it("reads a second boss's bar only while the game uses it", function()
+    show("ACTIVITY_PROGRESS_BAR_EXTENSION__ACTIVITY_NAME_TEXT", { content = "Vorkath" })
+    show("ACTIVITY_PROGRESS_BAR_EXTENSION__PROGRESS_BAR_FILL", { rgb = 0xffffff })
+    setVars({
+      ACTIVITY_PROGRESS_BAR_EXTENSION_SECOND_HEALTH_BAR_PROGRESS = -1,
+      ACTIVITY_PROGRESS_BAR_EXTENSION_SECOND_HEALTH_BAR_MAX_PROGRESS = -1,
+    })
+    assert.is_nil(bossbar.read().second)
+    setVars({
+      ACTIVITY_PROGRESS_BAR_EXTENSION_SECOND_HEALTH_BAR_PROGRESS = 0,
+      ACTIVITY_PROGRESS_BAR_EXTENSION_SECOND_HEALTH_BAR_MAX_PROGRESS = 600,
+    })
+    assert.are.same({ name = "Vorkath", colour = 0x999999, marks = {}, value = 0, max = 600 }, bossbar.read().second)
+  end)
+
+  it("reads the text, extra bars and icons the game shows, an overlay's after its own", function()
+    show("ACTIVITY_PROGRESS_BAR_EXTENSION__INFO_BOX_1_TEXT", { content = "Phase: 2" })
+    show("ACTIVITY_PROGRESS_BAR_EXTENSION__PROGRESS_BAR_CONTENT_LAYER")
+    show("ACTIVITY_PROGRESS_BAR_EXTENSION__PROGRESS_BAR_TEXT", { content = "30%" })
+    show("ACTIVITY_PROGRESS_BAR_EXTENSION__PROGRESS_BAR_FILL_RECT", { rgb = 0x123456 })
+    setVars({
+      ACTIVITY_PROGRESS_BAR_EXTENSION_PROGRESS_BAR_VALUE = 3,
+      ACTIVITY_PROGRESS_BAR_EXTENSION_PROGRESS_BAR_MAX = 10,
+    })
+    show("GWD2_SOLO_ANIMABAR__CONTAINER")
+    show("GWD2_SOLO_ANIMABAR__ENRAGE_TEXT", { content = "Enrage: 300%" })
+    show("GWD2_SOLO_ANIMABAR__FILL_BAR", { width = 40 })
+    show("ACTIVITY_BUFF_BAR__BUFF_1").children = {
+      [0] = { spriteID = 55, hidden = true },
+      [1] = { content = "4", visibleGlobal = true },
+    }
+    show("RAID1_BEASTMASTER_BUFFBAR__RAID1_BEASTMASTER_DISTANCE", { spriteID = 66 })
+    show("RAID1_BEASTMASTER_BUFFBAR__RAID1_BEASTMASTER_DISTANCE_TEXT", { content = "9" })
+    show("RAID1_BEASTMASTER_BUFFBAR__RAID1_BEASTMASTER_PET1_DEAD", { spriteID = 77, visibleGlobal = false })
+    local reads = bossbar.read()
+    assert.are.same({ "Phase: 2", "Enrage: 300%" }, reads.lines)
+    assert.are.same({
+      { text = "30%", value = 3, max = 10, colour = 0x123456 },
+      { value = 40, max = 160, colour = 0x2f6f9e },
+    }, reads.bars)
+    assert.are.same({ { sprite = 55, label = "4" }, { sprite = 66, label = "9" } }, reads.icons)
+  end)
+end)
+
+describe("bossparts", function()
+  it("leaves out what needs a name the client lacks, and keeps the rest", function()
+    local name = "GWD2_SOLO_ANIMABAR__FILL_BAR"
+    local component = names.id.Component[name]
+    names.id.Component[name] = nil
+    package.loaded["src/game/bossparts"] = nil
+    local parts = require("src/game/bossparts")
+    names.id.Component[name] = component
+    package.loaded["src/game/bossparts"] = bossparts
+    assert.are.same({ 2, 3, 3 }, { #parts.LINES, #parts.BARS, #parts.OVERLAYS })
+    assert.are.same(bossparts.MAIN, parts.MAIN)
+  end)
+end)
+
+describe("bossbar.hold", function()
+  local held
+  before_each(function()
+    loaded, lookups = {}, 0
+    _G.var = { VarPlayer = {}, VarClient = {} }
+    load(BAR, bossparts.MAIN.last)
+    setVars({ ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT = struct(7) })
+    held = bossbar.hold()
+  end)
+
+  local function alpha(name)
+    return loaded[id.Component["ACTIVITY_PROGRESS_BAR__" .. name]].alpha
+  end
+
+  it("keeps the bar out of sight on every frame of a fight, as the game fades it in", function()
+    held.hide(true)
+    assert.are.same({ 0, 0, 0 }, { alpha("CONTAINER"), alpha("PROGRESS_BAR_FILL"), alpha("MARKER1") })
+    loaded[id.Component.ACTIVITY_PROGRESS_BAR__PROGRESS_BAR_FILL].alpha = 0.3
+    held.keep(1 / 30)
+    assert.are.equal(0, alpha("PROGRESS_BAR_FILL"))
+  end)
+
+  it("reads nothing on a frame with no boss, once the last one's bar has had time to fade out", function()
+    held.hide(true)
+    setVars({ ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT = -1 })
+    held.hide(true)
+    lookups = 0
+    held.keep(1)
+    assert.is_true(lookups > 0)
+    held.keep(1)
+    lookups = 0
+    held.keep(1)
+    held.watch()
+    assert.are.equal(0, lookups)
+  end)
+
+  it("puts the bar back as the game has it once its fades end, with a boss and without", function()
+    local fill = loaded[id.Component.ACTIVITY_PROGRESS_BAR__PROGRESS_BAR_FILL]
+    fill.alpha = 0.4
+    held.hide(true)
+    held.hide(false)
+    assert.are.same({ 1, 1, 0 }, { alpha("CONTAINER"), alpha("PROGRESS_BAR_FILL"), alpha("PROGRESS_BAR_RED") })
+    held.hide(true)
+    setVars({ ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT = -1 })
+    held.hide(false)
+    assert.are.same({ 1, 0, 0 }, { alpha("CONTAINER"), alpha("PROGRESS_BAR_FILL"), alpha("PROGRESS_BAR_RED") })
+  end)
+
+  it("hides the icons again as the game fills their slots, and an overlay once it loads", function()
+    load(ICONS, bossparts.ICON_BAR.last)
+    local icon = { spriteID = 55, hidden = false, alpha = 1, categoryID = 0, dynamicID = 0 }
+    loaded[id.Component.ACTIVITY_BUFF_BAR__BUFF_1].children = { [0] = icon }
+    held.hide(true)
+    assert.is_true(icon.hidden)
+    icon.hidden = false
+    held.watch()
+    held.keep(1 / 30)
+    assert.is_true(icon.hidden)
+    local overlay = show("GWD2_SOLO_ANIMABAR__CONTAINER")
+    held.hide(true)
+    assert.are.equal(0, overlay.alpha)
+    held.hide(false)
+    assert.are.same({ false, 1 }, { icon.hidden, overlay.alpha })
+  end)
+end)

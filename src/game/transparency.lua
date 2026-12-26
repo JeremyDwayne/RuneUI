@@ -35,8 +35,8 @@ end
 --   the last two for a static.
 -- - hides(staticID, category, dynamic), whether a component whose alpha the client sets itself takes hidden instead.
 --   nil for none.
--- - tips, the { first, last } static ids the game shows tooltips over, which src/game/hovertips hides while the part is
---   held. nil for none.
+-- - rests(staticID), the alpha to put back on a static the client fades, nil from it for any other. nil for none.
+-- - tips, the { first, last } static ids whose tooltips src/game/hovertips hides while the part is held. nil for none.
 function transparency.hold(part)
   -- What RuneUI changed, by "static" or "static:category:dynamic": each alpha as the client had it, and which are
   -- hidden by RuneUI. nil while the part shows.
@@ -101,11 +101,11 @@ function transparency.hold(part)
     follow(true)
   end
 
-  local function putBack(key, c)
+  local function putBack(key, c, category, _, staticID)
     if hid[key] then
       write(c, "hidden", false)
     elseif alphas[key] ~= nil then
-      write(c, "alpha", alphas[key])
+      write(c, "alpha", part.rests and category == nil and part.rests(staticID) or alphas[key])
     end
   end
 
