@@ -5,7 +5,7 @@ group: Game interface
 order: 2
 ---
 
-Window skins recolour the game's own windows, such as your backpack, chat and minimap.
+Window skins recolour the game's own windows, such as your backpack, chat, minimap and action bars.
 
 | Setting | What it does |
 | --- | --- |
@@ -25,5 +25,7 @@ Press **Add window** and pick it from the list, which puts the windows you have 
 - Change **Background opacity** and the window keeps its own. Tick **Inherit opacity from All** and it follows again.
 
 Every other window keeps following **All windows**.
+
+Each action bar is a window of its own here, from **Main bar** to **Action bar 5**. The boxes round its abilities keep the game's look, and a bar that fades on the [Action bars](/guide/action-bars/) page fades with its colours.
 
 Untick **Window skins** in the list at the left and the game's own colours come back.

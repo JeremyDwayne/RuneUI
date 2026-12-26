@@ -114,6 +114,11 @@ local function look(fields)
   return appearance
 end
 
+-- Has draw change the main bar's window, as src/game/windowskin does, and returns what it returns.
+local function redraw(draw)
+  return actionbars.redraw(draw, { background = 1477 << 16 | 70 })
+end
+
 -- Runs the Draw handler for the frames after a server tick in which the client lights prayer glows.
 local function framesAfterTick()
   for _ = 1, 3 do
@@ -175,12 +180,12 @@ describe("actionbars.fade", function()
     actionbars.fade(look({ fadeBar1 = true }))
     local wash = { categoryID = 0, dynamicID = 9, alpha = 0.2 }
     table.insert(stub.window[71].children, wash)
-    actionbars.refadeWindows({ "1477:71:0:9" })
-    actionbars.refadeWindows({})
+    redraw(function() end)
     assert.are.same({ 0.05, 0.25 }, { wash.alpha, stub.window[71].children[1].alpha })
     -- Drawn anew at the very alpha it had faded to.
-    wash.alpha = 0.05
-    actionbars.refadeWindows({ "1477:71:0:9" })
+    redraw(function()
+      wash.alpha = 0.05
+    end)
     assert.are.equal(0.0125, wash.alpha)
     actionbars.fade(look())
     assert.are.equal(0.05, wash.alpha)
@@ -193,10 +198,29 @@ describe("actionbars.fade", function()
     table.insert(stub.window[71].children, wash)
     actionbars.fade(on)
     stub.hook(1430, "ONMOUSEOVER")
-    stub.window[71].children[2] = { categoryID = 0, dynamicID = 9, alpha = 0.4 }
-    actionbars.refadeWindows({ "1477:71:0:9" })
+    redraw(function()
+      stub.window[71].children[2] = { categoryID = 0, dynamicID = 9, alpha = 0.4 }
+    end)
     stub.hook(1430, "ONMOUSELEAVE")
     assert.are.equal(0.1, stub.window[71].children[2].alpha)
+  end)
+
+  it("shows a redraw the alphas of an unfaded bar's window, and fades and restores the ones it leaves", function()
+    local stub = loadActionBars(1430)
+    local background, border = stub.window[70].children[1], stub.window[71].children[1]
+    border.alpha = 0.8
+    actionbars.fade(look({ fadeBar1 = true, barOpacity1 = 0 }))
+    -- The client draws the background again before the redraw.
+    background.alpha = 1
+    local seen = redraw(function()
+      local alphas = { background.alpha, border.alpha }
+      background.alpha = 0.5
+      return alphas
+    end)
+    assert.are.same({ 1, 0.8 }, seen)
+    assert.are.same({ 0, 0 }, { background.alpha, border.alpha })
+    actionbars.fade(look())
+    assert.are.same({ 0.5, 0.8 }, { background.alpha, border.alpha })
   end)
 
   it("puts a closed bar's window frame back on shutdown", function()

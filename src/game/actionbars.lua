@@ -240,6 +240,27 @@ local function refadeShells(i, fade)
   end
 end
 
+-- Puts the window holding a faded bar back at the alphas the fade started from, but for those the client set since, and
+-- forgets them.
+local function unfadeWindow(fade)
+  local function putBack(key, c)
+    local written = fade.written[key]
+    if written ~= nil and interfaces.sameAlpha(read(c, "alpha") or written, written) then
+      write(c, "alpha", fade.base[key])
+    end
+  end
+  for _, staticID in ipairs(fade.window) do
+    local c, key = component(WINDOWS, staticID), WINDOWS .. ":" .. staticID
+    putBack(key, c)
+    interfaces.eachChild(c, key, putBack)
+  end
+  for key in pairs(fade.written) do
+    if key:find(WINDOWS .. ":", 1, true) == 1 then
+      fade.base[key], fade.written[key] = nil, nil
+    end
+  end
+end
+
 -- Drops each static of bar number i that the mouse left without RuneUI seeing its ONMOUSELEAVE, or that closed.
 local function dropLeft(i, fade)
   for staticID in pairs(fade.hovered) do
@@ -376,15 +397,18 @@ function actionbars.fade(appearance)
   resizeHook()
 end
 
--- Fades what src/game/windowskin has just drawn on the bars' windows. drew lists the keys of those components, each at
--- its own alpha now, whatever the bar it is on gave the last one drawn there.
-function actionbars.refadeWindows(drew)
+-- Runs draw(frame), which changes a window frame from src/data/windowframes, and returns what it does. The window of a
+-- faded bar is at the alphas of an unfaded one meanwhile, and fades again from those draw leaves.
+function actionbars.redraw(draw, frame)
   for i, fade in pairs(fades) do
-    for _, key in ipairs(drew) do
-      fade.base[key], fade.written[key] = nil, nil
+    if fade.window ~= nil and WINDOWS << 16 | fade.window[1] == frame.background then
+      unfadeWindow(fade)
+      local result = draw(frame)
+      refadeShells(i, fade)
+      return result
     end
-    refadeShells(i, fade)
   end
+  return draw(frame)
 end
 
 -- Runs on every rendered frame, with no reads while no bar fades. The client sets parts of a faded bar back between
