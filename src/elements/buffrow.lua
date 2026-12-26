@@ -200,15 +200,20 @@ local function showBuff(parts, model, shown, text, name, typed, edge, drain)
   end
 end
 
--- A model's time left, such as "20s" or "6m", with its stacks, or its count as stacks, or nil, and whether that holds a
--- time.
+-- A count as stacks, such as "5 stacks", and any other value, such as "47%", as it is.
+local function stacksOf(value)
+  return value and (value:find("%d$") and value .. " stacks" or value)
+end
+
+-- A model's time left, such as "20s" or "6m", with its stacks, or its count or other value, or nil, and whether that
+-- holds a time.
 local function statusOf(model)
-  local stacks = model.stacks and (model.stacks .. " stacks")
+  local stacks = stacksOf(model.stacks)
   if model.text == nil or model.text == "" then
     return stacks
   end
   if model.left == nil then
-    return model.text .. " stacks"
+    return stacksOf(model.text)
   end
   local time = model.text:match("%d$") and (model.text .. "s") or model.text
   return stacks and (time .. ", " .. stacks) or time, true

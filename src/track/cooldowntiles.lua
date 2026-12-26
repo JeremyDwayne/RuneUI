@@ -245,7 +245,7 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
     elseif kept and (debuff or left <= 0) then
       upkeep = bufftimes.upkeep(debuff)
     end
-    -- Only a buff with a time or a count shows on the tile.
+    -- Only a buff with a time, a count or another value shows on the tile.
     if buff ~= nil and buff.text == nil then
       buff = nil
     end

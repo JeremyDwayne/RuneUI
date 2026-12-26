@@ -143,11 +143,11 @@ describe("labels", function()
     assert.is_nil(labels.saving({ labels = { seconds = setting() } }, defaults).labels)
   end)
 
-  it("draws an icon's time smaller from three characters", function()
+  it("draws an icon's time smaller from three characters, and smaller again from four", function()
     local function points(text)
       return labels.timePoints(setting(), { step = 0 }, 40, labels.timeShare(text))
     end
-    assert.are.same({ 20, 14 }, { points("24"), points("12m") })
+    assert.are.same({ 20, 14, 11 }, { points("24"), points("12m"), points("100%") })
     assert.are.equal(11, labels.timePoints(setting({ size = 11 }), { step = 0 }, 40, "long"))
   end)
 

@@ -19,6 +19,21 @@ local function outlineOf(row)
   end)
 end
 
+-- Moves the mouse onto the edge round sprite's icon.
+local function hover(sprite)
+  local icon = fake.find(function(c, d)
+    return d.sprite == sprite and fake.shown(c)
+  end)
+  -- A bar's icon sits in a layer that clips it.
+  icon = icon.x == 0 and icon.parent or icon
+  fake.hook(
+    fake.find(function(c, d)
+      return fake.hasHook(c, "ONMOUSEOVER") and d.x == icon.x - 1 and d.y == icon.y - 1
+    end),
+    "ONMOUSEOVER"
+  )
+end
+
 -- A row's settings with a bar under each icon.
 local UNDER = timerbars.read({ iconBar = true })
 
@@ -695,20 +710,6 @@ describe("buffrow", function()
     end)
     local two = incite(12)
     two[2] = { sprite = 30093, text = "6m", left = 360, full = 360 }
-    -- Moves the mouse onto the edge round sprite's icon.
-    local function hover(sprite)
-      local icon = fake.find(function(c, d)
-        return d.sprite == sprite and fake.shown(c)
-      end)
-      -- A bar's icon sits in a layer that clips it.
-      icon = icon.x == 0 and icon.parent or icon
-      fake.hook(
-        fake.find(function(c, d)
-          return fake.hasHook(c, "ONMOUSEOVER") and d.x == icon.x - 1 and d.y == icon.y - 1
-        end),
-        "ONMOUSEOVER"
-      )
-    end
     row.update(two)
     hover(30093)
     assert.is_nil(row.hovered())
@@ -727,5 +728,19 @@ describe("buffrow", function()
     tooltip.shift(true)
     assert.is_nil(samples.label("Incite Fear"))
     draw.hideHud(false)
+  end)
+
+  it("shows a percent on its icon and in its tooltip as the game writes it, and a count as stacks", function()
+    local tooltip = view.tooltip(fake.component(), true)
+    local row = view.buffRow(fake.component(), view.BUFF_ROWS.combatBuffs, tooltip, function()
+      return { name = "Wise" }
+    end)
+    row.update({ { sprite = 1, text = "4%" }, { sprite = 2, text = "37" } })
+    tooltip.shift(true)
+    hover(1)
+    assert.is_not_nil(samples.label("4%"))
+    assert.is_nil(samples.label("4% stacks"))
+    hover(2)
+    assert.is_not_nil(samples.label("37 stacks"))
   end)
 end)

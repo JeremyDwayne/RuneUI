@@ -40,13 +40,20 @@ local function shown(tracker, row, sprite, categories)
 end
 
 describe("bufftimes.parse", function()
-  it("reads seconds, minutes to the top of the minute, hours and stacks, and no timer from other labels", function()
+  it("reads seconds, minutes to the top of the minute, hours, days and stacks", function()
     assert.are.same({ seconds = 20, low = 19, text = "20", stacks = "5" }, bufftimes.parse("20<br>(5)"))
     assert.are.same({ seconds = 20, low = 19, text = "20", stacks = "5" }, bufftimes.parse("20(5)"))
     assert.are.same({ seconds = 419, low = 360, text = "6m" }, bufftimes.parse("6m"))
-    assert.are.same({ seconds = 7199, low = 3600, text = "1h" }, bufftimes.parse("1h"))
-    assert.are.same({}, bufftimes.parse("47%"))
-    assert.are.same({}, bufftimes.parse("247/1 K"))
+    assert.are.same({ seconds = 419, low = 360, text = "6m", stacks = "5" }, bufftimes.parse("6m (5)"))
+    assert.are.same({ seconds = 21599, low = 18000, text = "5hr" }, bufftimes.parse("5hr"))
+    assert.are.same({ seconds = 259199, low = 172800, text = "2d" }, bufftimes.parse("2d"))
+  end)
+
+  it("reads any other value as the game writes it, with no timer", function()
+    for _, label in ipairs({ "47%", "247/1 K", "1.2K", "47% xp" }) do
+      assert.are.same({ text = label }, bufftimes.parse(label))
+    end
+    assert.are.same({ seconds = 20, low = 19, text = "20", stacks = "47%" }, bufftimes.parse("20<br>((47)%)"))
     assert.are.same({}, bufftimes.parse(""))
     assert.are.same({}, bufftimes.parse(nil))
   end)

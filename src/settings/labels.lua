@@ -116,9 +116,9 @@ function labels.font(setting, look, role, family)
   return labels.fontAt(family, setting.size)
 end
 
--- The share of an icon's size a time drawn large on it takes: one that reads short, and a long one, of three characters
--- or more, such as "12m".
-local TIME_SHARES = { short = 0.5, long = 0.36 }
+-- The share of an icon's size a time drawn large on it takes: one that reads short, a long one, of three characters,
+-- such as "12m", and a wide one, of more, such as "100%".
+local TIME_SHARES = { short = 0.5, long = 0.36, wide = 0.28 }
 
 -- The points a time drawn large on a size pixel icon takes in look, by its TIME_SHARES id, "short" when nil. They
 -- follow the icon until the time's setting gives a size.
@@ -137,7 +137,7 @@ end
 
 -- The TIME_SHARES id of a time reading text.
 function labels.timeShare(text)
-  return #text > 2 and "long" or "short"
+  return #text > 3 and "wide" or #text > 2 and "long" or "short"
 end
 
 -- The rgb of a label's colour setting, or nil for "hud", which follows its element's text colour.
