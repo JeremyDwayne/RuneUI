@@ -12,6 +12,7 @@ A buff called Ancient Magicks 31 tells you nothing, and neither does the Wise pe
 **Percents and other values on buffs**
 - The Wise perk, a sprite's focus and any other buff with a percent show it on the icon or timer bar
 - So do values such as 1.2K, alone or next to a time
+- As in the game, nothing shows at 0%, so the Wise perk has no percent until you use 1% of its daily experience limit
 - Nothing to turn on
 
 ### Fixed
