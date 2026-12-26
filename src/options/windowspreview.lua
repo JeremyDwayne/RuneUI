@@ -7,8 +7,9 @@ local style = require("src/settings/style")
 local windowspreview = {}
 
 local WINDOW_W, WINDOW_H, TITLE_H, SLOT, SLOT_GAP = 250, 84, 22, 30, 7
--- About what the game draws a window in: its edge, its background and its title.
-local EDGE, BACK, TITLE = 0x8a7448, 0x1f1a12, 0xe8c67c
+local EDGE, BACK = style.GAME_WINDOW.frame, style.GAME_WINDOW.background
+-- About what the game draws a window's title in.
+local TITLE = 0xe8c67c
 -- What shows through a see-through window, in place of the game world.
 local BEHIND = 0x5d7a62
 

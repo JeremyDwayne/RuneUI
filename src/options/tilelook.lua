@@ -16,7 +16,7 @@ local NONE = { id = "none", label = "None", rgb = CLEAR }
 local WHITE = { id = "white", label = "White", rgb = 0xffffff }
 -- What a frame or a bar takes while it follows Global settings, and the game's own frame, saved as those ids.
 local GLOBAL = { id = "hud", label = "Inherit (Global)" }
-local GAME = { id = "game", label = "Game frame", rgb = 0x8a7448 }
+local GAME = { id = "game", label = "Game frame", rgb = style.GAME_WINDOW.frame }
 local PLACEMENTS = { { id = false, label = "Inside" }, { id = true, label = "Outside" } }
 local CORNERS = { { id = true, label = "Rounded" }, { id = false, label = "Square" } }
 

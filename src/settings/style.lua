@@ -132,6 +132,8 @@ local WINDOW_STYLES = { magic = 0x4db8ff, ranged = 0x8ee65a, melee = 0xd8261f, n
 -- background at full brightness, which leaves the items on it easy to read.
 local WINDOW_DARK = 0x1c1814
 local WINDOW_WASH = 0.5
+-- About what the game draws a window in.
+style.GAME_WINDOW = { frame = 0x8a7448, background = 0x1f1a12 }
 -- A highlight's colours, Default reading as Gold.
 style.HIGHLIGHT_COLOURS = { { id = "default", label = "Gold" } }
 for _, choice in ipairs(style.COLOURS) do

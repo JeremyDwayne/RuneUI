@@ -9,7 +9,7 @@ local windowspreview = require("src/options/windowspreview")
 local windowspage = {}
 
 -- About what the game draws each in, for the swatch of Game.
-local GAME = { windowFrameColour = 0x8a7448, windowBackgroundColour = 0x3a2f1f }
+local GAME = { windowFrameColour = style.GAME_WINDOW.frame, windowBackgroundColour = 0x3a2f1f }
 local OPEN, CLOSED = "Open now", "Closed"
 
 function windowspage.create(ctx)
