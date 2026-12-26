@@ -7,6 +7,7 @@ local buffhomes = require("src/data/buffhomes")
 local buffmatch = require("src/track/buffmatch")
 local buffrows = require("src/data/buffrows")
 local ids = require("src/data/ids")
+local labels = require("src/settings/labels")
 local modules = require("src/data/modules")
 local presets = require("src/data/presets")
 local profiles = require("src/settings/profiles")
@@ -109,7 +110,8 @@ local function combat(s, rowOf)
   if ELDER_OVERLOAD ~= nil then
     s.setBuffIcon(ELDER_OVERLOAD, "background", GREY)
     s.setBuffIcon(ELDER_OVERLOAD, "text", "OVL")
-    s.setBuffIconLabel(ELDER_OVERLOAD, "Name", { on = true })
+    -- Small and low, clear of the time in the middle.
+    s.setBuffIconLabel(ELDER_OVERLOAD, "Name", { on = true, size = labels.SIZE.min, y = 1 })
   end
   s.setElementLabel("playerPrayer", "on", true)
 end

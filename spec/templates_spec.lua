@@ -275,6 +275,28 @@ describe("templates", function()
     end
   end)
 
+  it("keeps an overload's name clear of its time", function()
+    local elder = -id.Obj._6DOSECOMBOELDEROVERLOAD
+    for _, name in ipairs({ "Leveling", "Endgame" }) do
+      fake.reset()
+      local s = loaded(name)
+      local row = samples.buffRow(nil, s.buffIcon, "upkeepBuffs")
+      row.setLook(style.look(s.appearance(), nil, s.resourceBars()))
+      row.update({ { sprite = elder, text = "4m", left = 240 } }, s.buffTimers("upkeepBuffs"))
+      -- The top and bottom of the capitals of the text that reads content, which draw in the middle of its box and
+      -- take three quarters of its font's points.
+      local function capitals(content)
+        local text = fake.find(function(_, d)
+          return d.parent == row.layer and d.content == content
+        end)
+        local middle, half = text.y + text.height / 2, tonumber(text.font:match("%d+")) * 0.375
+        return middle - half, middle + half
+      end
+      local _, timeEnds = capitals("4m")
+      assert.is_true(timeEnds < capitals("OVL"), name)
+    end
+  end)
+
   it("starts new skilling and event buffs hidden in every template but Skilling", function()
     local shows = {}
     for _, template in ipairs(templates.LIST) do

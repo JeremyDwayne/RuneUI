@@ -29,3 +29,4 @@ No more hunting for a buff before it shows up. A new profile already knows every
 ### Fixed
 
 - The + in a bar's preview stays inside it after a full line of icons
+- In a new profile, the OVL label on an elder overload sits clear of its time
