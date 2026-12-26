@@ -1049,8 +1049,9 @@ end
 
 -- Buff bars -------------------------------------------------------------------------------------------------
 
--- { sprite, label } for each shown icon on bar, a BUFF_BARS entry, stopping after EMPTY_RUN empty slots, each sprite
--- as adapter.iconOf gives it, since a slot such as an overload's shows an item. Sets the bar's watchLast.
+-- { sprite, label, slot } for each shown icon on bar, a BUFF_BARS entry, stopping after EMPTY_RUN empty slots, each
+-- sprite as adapter.iconOf gives it, since a slot such as an overload's shows an item, and slot the static it is in.
+-- Sets the bar's watchLast.
 function adapter.barReads(bar)
   local list = {}
   local empty = 0
@@ -1072,7 +1073,7 @@ function adapter.barReads(bar)
       empty = 0
       filled = staticID
       if sprite ~= nil and sprite ~= -1 and read(slotLabel, "visibleGlobal") ~= false then
-        list[#list + 1] = { sprite = sprite, label = text }
+        list[#list + 1] = { sprite = sprite, label = text, slot = staticID }
       end
     end
   end
@@ -1080,8 +1081,7 @@ function adapter.barReads(bar)
   return list
 end
 
--- The game's buff and debuff bars as src/track/bufftimes reads them: { buffs, debuffs }, each a list of { sprite, label
--- }.
+-- The game's buff and debuff bars as src/track/bufftimes reads them: { buffs, debuffs }, each an adapter.barReads list.
 function adapter.buffReads()
   return { buffs = adapter.barReads(BUFF_BARS.buffs), debuffs = adapter.barReads(BUFF_BARS.debuffs) }
 end

@@ -303,10 +303,11 @@ shared.combat = combat
 local buffRows = buffhud.create(barLayer, shared)
 
 -- The world map draws under the HUD's layer, so the HUD hides while it is open. The Out of combat setting fades or
--- hides it too, but for these: only the world map hides the party grid, the group sidebar, the minimap button and the
--- target's nameplate, and the damage meter has an out of combat setting of its own.
+-- hides it too, but for these: only the world map hides the party grid, the group sidebar, the minimap button, the
+-- target's nameplate and the boss frame, which stands in for a bar the game also shows out of combat, and the damage
+-- meter has an out of combat setting of its own.
 view.hudLayers(elements)
-view.hudLayers({ elements.party, elements.sidebar, elements.meter, minimapIcon, plate }, true)
+view.hudLayers({ elements.party, elements.sidebar, elements.meter, elements.boss, minimapIcon, plate }, true)
 
 -- Drawing ---------------------------------------------------------------------------------------------------
 
@@ -392,7 +393,13 @@ optionsWindow = options.create(top, {
   unlocks = { needsFor = combat.needsFor, version = skills.unlocks.version },
   state = function()
     local now = rules()
-    return { style = now.style, hands = now.hands, inCombat = mayBeInCombat(), hasTarget = now.hasTarget }
+    return {
+      style = now.style,
+      hands = now.hands,
+      inCombat = mayBeInCombat(),
+      hasTarget = now.hasTarget,
+      hasBoss = state.hasBoss,
+    }
   end,
   groupSize = roster.size,
   room = function(tiles)

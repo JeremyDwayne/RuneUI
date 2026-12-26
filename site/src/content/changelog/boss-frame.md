@@ -13,7 +13,7 @@ Tired of the big green boss bar across the top of your screen? The new boss fram
 - Shows the boss's name, health and phase marks, and the enrage, phase or wave text under it
 - The bar takes the game's own colours, such as Zamorak's green, grey and red
 - A dark red trail shows the damage just dealt
-- A second boss, such as Zemouregal beside Vorkath, gets a bar under the first
+- A second boss, such as Vorkath beside Zemouregal, gets a bar under the first
 - Find it in Unit frames, on the **Boss** tab, with its size, border, text and icon size
 
 **Boss icons in order**

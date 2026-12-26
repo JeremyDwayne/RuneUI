@@ -19,12 +19,11 @@ local function within(name, build)
 end
 
 -- A health bar:
--- - fill, which the game tints, underlay, the colour behind it, hidden unless the boss has one, name and number
+-- - fill, which the game tints, underlay, the colour behind it, hidden unless the boss has one, and name
 -- - marks, its first and last phase mark, on markLayer, which is as wide as the bar
--- - faded, the statics the game fades in and out with the bar, and trail, the red it shows after damage, see-through
---   the rest of the time
--- - watched, two that read opaque once the client shows the bar again, as src/game/transparency takes them, and last,
---   the interface's highest static
+-- - faded, the statics the game fades in with the bar, plate, those of them that the name is on, and trail, the red it
+--   shows after damage, see-through the rest of the time
+-- - root, which reads opaque once the client loads the interface again, and last, the interface's highest static
 local function healthBar(at, last)
   local fill = at("PROGRESS_BAR_FILL")
   return {
@@ -49,7 +48,13 @@ local function healthBar(at, last)
       at("ACTIVITY_NAME_TEXT"),
       at("TOOLTIP_PROGRESS_AMOUNT"),
     },
-    watched = { { at("CONTAINER") }, { fill } },
+    plate = {
+      at("ACTIVITY_BACKING_LEFT"),
+      at("ACTIVITY_BACKING_TILE"),
+      at("ACTIVITY_BACKING_RIGHT"),
+      at("ACTIVITY_NAME_TEXT"),
+    },
+    root = at("CONTAINER"),
     last = last,
   }
 end

@@ -13,8 +13,8 @@ local AHEAD, PASSED = draw.opaque(draw.COLOURS.highlight), draw.opaque(0x8a8a8a)
 local EDGE = draw.opaque(draw.COLOURS.border)
 local NONE = {}
 
--- Marks on layer, over what is built on it before. setBox puts them on a bar, and update(marks, fill, reversed) shows
--- marks, shares of the bar or nil for none, against how full it is, painting only a change.
+-- Marks on layer, over what is built on it before. setBox puts them on a bar, and update(marks, left, reversed) shows
+-- marks, shares of the bar or nil for none, against the share of the boss's health left, painting only a change.
 function healthmarks.create(layer)
   local canvas = draw.new(ui.Canvas, layer)
   local width, height = 0, 0
@@ -26,12 +26,12 @@ function healthmarks.create(layer)
     width, height = w, h
   end
 
-  function m.update(marks, fill, reversed)
+  function m.update(marks, left, reversed)
     marks = marks or NONE
     -- What each mark shows, below 0 for one passed.
     local signed = {}
     for i, at in ipairs(marks) do
-      signed[i] = at > (fill or 0) and -at or at
+      signed[i] = at > (left or 0) and -at or at
     end
     if not draw.stale(canvas, width, height, reversed == true, #marks, table.unpack(signed)) then
       return

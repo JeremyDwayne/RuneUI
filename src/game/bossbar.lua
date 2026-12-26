@@ -20,8 +20,7 @@ local GREEN = 0x11ff00
 local SHADE = 0.4
 -- Phase marks are read to half a percent, about a pixel of the game's bar.
 local MARK_STEPS = 200
--- Seconds after a server tick with a boss in which the client is followed on every frame. It outlasts a tick, and the
--- 0.3 s the game takes to fade the bar out.
+-- Seconds after a server tick with a boss in which the client is followed on every frame, two ticks to leave no gap.
 local FOLLOW_SECONDS = 1.2
 
 -- The struct of the boss whose bar is up, or nil while none is.
@@ -30,18 +29,19 @@ local function activeStruct()
   return struct ~= nil and struct ~= -1 and struct or nil
 end
 
--- Whether the bar's second health bar is in use, for a second boss in the same fight.
+-- Whether the boss now fought has a second one beside it.
+local isPair = interfaces.guarded(function()
+  local struct = var.VarPlayer.ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT.value
+  return struct:HasParam(config.Param.ACTIVITY_PROGRESS_BAR_SECOND_HEALTHBAR)
+end)
+
+-- Whether the bar's second health bar is in use, with the health on it and its most. Its vars keep what they had into
+-- fights without one.
 local function hasSecond()
   local value = adapter.playerVar("ACTIVITY_PROGRESS_BAR_EXTENSION_SECOND_HEALTH_BAR_PROGRESS")
   local max = adapter.playerVar("ACTIVITY_PROGRESS_BAR_EXTENSION_SECOND_HEALTH_BAR_MAX_PROGRESS")
-  return value ~= nil and value ~= -1 and max ~= nil and max ~= -1, value, max
+  return isPair() and value ~= nil and value ~= -1 and max ~= nil and max ~= -1, value, max
 end
-
--- Whether the game leaves the name off the bar of the boss now fought, as it does for two bosses who share one.
-local hidesName = interfaces.guarded(function()
-  local struct = var.VarPlayer.ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT.value
-  return struct:HasParam(config.Param.ACTIVITY_PROGRESS_BAR_HIDE_NAME)
-end)
 
 -- The static of interface interfaceID while the game shows it, or nil.
 local function shown(interfaceID, staticID)
@@ -122,8 +122,34 @@ local function barsNow()
   return bars
 end
 
-local function iconsNow()
+-- The name of the second boss, or nil when the first bar names both, where the game leaves the second's out of sight.
+local function secondName()
+  local name = textOf(bossparts.SECOND.id, bossparts.SECOND.name)
+  local first = bossparts.MAIN and textOf(bossparts.MAIN.id, bossparts.MAIN.name)
+  return name ~= first and name or nil
+end
+
+-- The icons on the icon bar in the order the game shows them. A new one takes any free slot, which the game then moves
+-- to where it belongs.
+local function slotsNow()
   local icons = bossparts.ICON_BAR and adapter.barReads(bossparts.ICON_BAR) or {}
+  for _, icon in ipairs(icons) do
+    local x, y = adapter.box(component(bossparts.ICON_BAR.id, icon.slot))
+    icon.x, icon.y = x or 0, y or 0
+  end
+  table.sort(icons, function(a, b)
+    if a.y ~= b.y then
+      return a.y < b.y
+    elseif a.x ~= b.x then
+      return a.x < b.x
+    end
+    return a.slot < b.slot
+  end)
+  return icons
+end
+
+local function iconsNow()
+  local icons = slotsNow()
   for _, icon in ipairs(bossparts.ICONS) do
     local c = shown(icon.id, icon.icon)
     local sprite = c and adapter.iconOf(c)
@@ -134,7 +160,7 @@ local function iconsNow()
   return icons
 end
 
--- What the game's boss bar shows, as src/track/bossbar takes it, or nil while it is not up:
+-- What the game's boss bar shows, as src/track/bossmodel takes it, or nil while it is not up:
 -- - struct, the boss's, and whether the game leaves the number off its bar, as hidesNumber
 -- - health, secondary and shield, each { value, max }, one of which fills the bar
 -- - main, and second for a second boss or nil, each { name, colour, missing, marks }, second with value and max too
@@ -151,14 +177,10 @@ function bossbar.read()
       max = adapter.playerVar("ACTIVITY_PROGRESS_BAR_ACTIVE_" .. max) or 0,
     }
   end
-  local main = healthBar(bossparts.MAIN)
-  if hidesName() then
-    main.name = nil
-  end
   local both, value, max = hasSecond()
-  local second = both and healthBar(bossparts.SECOND) or nil
+  local second = both and bossparts.SECOND and healthBar(bossparts.SECOND) or nil
   if second then
-    second.value, second.max = value, max
+    second.name, second.value, second.max = secondName(), value, max
   end
   return {
     struct = struct,
@@ -166,7 +188,7 @@ function bossbar.read()
     health = pair("PROGRESS", "MAX_PROGRESS"),
     secondary = pair("SECONDARY_PROGRESS", "SECONDARY_MAX_PROGRESS"),
     shield = pair("SHIELD", "MAX_SHIELD"),
-    main = main,
+    main = healthBar(bossparts.MAIN),
     second = second,
     lines = linesNow(),
     bars = barsNow(),
@@ -174,23 +196,20 @@ function bossbar.read()
   }
 end
 
--- Holds a health bar's interface, part, transparent. The game fades some of it in as inUse becomes true and out after,
--- so what those read when RuneUI took over may be anywhere between: they go back to where the fade ends.
-local function holdHealth(part, inUse)
-  local faded = {}
-  for _, staticID in ipairs(part.faded) do
-    faded[staticID] = true
-  end
+-- Holds a health bar's interface, part, transparent. The game takes seconds to fade some of it in, so what those read
+-- when RuneUI took over may be anywhere between: they go back to where the fade ends, in sight if shows(staticID).
+local function holdHealth(part, shows)
   return transparency.hold({
     id = part.id,
     last = part.last,
-    watched = part.watched,
+    watched = { { part.root } },
+    fades = part.faded,
     tips = { 0, part.last },
     rests = function(staticID)
-      if staticID == part.trail then
-        return 0
+      if util.indexOf(part.faded, staticID) then
+        return shows(staticID) and 1 or 0
       end
-      return faded[staticID] and (inUse() and 1 or 0) or nil
+      return staticID == part.trail and 0 or nil
     end,
   })
 end
@@ -206,8 +225,10 @@ function bossbar.hold()
     end)
   end
   if bossparts.SECOND then
-    bars[#bars + 1] = holdHealth(bossparts.SECOND, function()
-      return activeStruct() ~= nil and (hasSecond())
+    -- The game fades this one in with the first, and with no second boss hides the layer it is on.
+    bars[#bars + 1] = holdHealth(bossparts.SECOND, function(staticID)
+      local nameless = util.indexOf(bossparts.SECOND.plate, staticID) and hasSecond() and secondName() == nil
+      return activeStruct() ~= nil and not nameless
     end)
   end
   for _, overlay in ipairs(bossparts.OVERLAYS) do
@@ -248,7 +269,7 @@ function bossbar.hold()
   end
 
   function b.watch()
-    if icons and following > 0 then
+    if icons then
       icons.watch()
     end
   end

@@ -242,7 +242,7 @@ local function unitFrame(root, kind)
     end
     if isBoss then
       trail[jump and "setFill" or "easeTo"](trails and fill or nil)
-      marks.update(healthBar.marks, fill, shown.frames[kind].reversed)
+      marks.update(healthBar.marks, healthBar.left, shown.frames[kind].reversed)
     end
     healthBar.goal = fill
   end
@@ -288,6 +288,7 @@ local function unitFrame(root, kind)
       return
     end
     healthBar.colour, healthBar.missing, healthBar.marks = model.colour, model.missing, model.marks
+    healthBar.left = model.left
     moveHealth(model.fill, jump, model.trails)
     colourHealth()
     frame.fit(model.id, model.valueText)
@@ -340,7 +341,7 @@ local function unitFrame(root, kind)
     health.setReversed(size.reversed == true)
     if isBoss then
       trail.setReversed(size.reversed == true)
-      marks.update(healthBar.marks, healthBar.goal, size.reversed)
+      marks.update(healthBar.marks, healthBar.left, size.reversed)
     end
     if hasPrayer then
       prayerBar.bright = look.auto and style.dark(look.prayer)

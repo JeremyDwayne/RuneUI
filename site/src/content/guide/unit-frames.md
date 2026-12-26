@@ -30,7 +30,7 @@ It starts at the top of the screen, right of the middle, and shows what the game
 
 Angel of Death's mages are numbered in the order they died, and Zamorak's runes in the order you charge them. If RuneUI loads with several runes already charged, those have no number.
 
-The game also uses this bar outside of fights, such as for a ritual, and the frame shows that too.
+The game also uses this bar outside of fights, such as for a ritual. The frame shows that too, whatever **Out of combat** is set to.
 
 To see the game's bar as well, untick **Hide game boss bar** under Visibility. Turning the frame off brings it back by itself.
 

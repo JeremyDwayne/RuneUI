@@ -11,6 +11,11 @@ local FILLS = { "shield", "secondary", "health" }
 -- What the game says of the mages of Nex: Angel of Death, by the order they died in.
 local FALLEN = { "The first to fall.", "The second to fall.", "The third to fall.", "The last to fall." }
 
+-- How full a bar at value of max is, or nil for one with no most.
+local function share(value, max)
+  return max > 0 and clamp(value / max, 0, 1) or nil
+end
+
 -- The model of a bar as src/elements/unitframe takes it, holding value of max, from what the game shows on it, part.
 -- trails is whether damage leaves a trail on it.
 -- One with no most shows no fill or number, and one whose number the game leaves off has only the fill.
@@ -24,13 +29,12 @@ local function barModel(id, part, value, max, format, hidesNumber, trails)
     missing = part.missing,
     marks = part.marks,
     trails = trails,
+    fill = share(value, max),
   }
-  if max > 0 then
-    model.fill = clamp(value / max, 0, 1)
-    if not hidesNumber then
-      model.lifepoints, model.max, model.percent = value, max, frames.percentText(value, max)
-      model.valueText = frames.lifepointsText(format, value, model.percent, max)
-    end
+  model.left = model.fill
+  if model.fill and not hidesNumber then
+    model.lifepoints, model.max, model.percent = value, max, frames.percentText(value, max)
+    model.valueText = frames.lifepointsText(format, value, model.percent, max)
   end
   return model
 end
@@ -119,9 +123,12 @@ function bossmodel.create()
     for i, bar in ipairs(reads.bars) do
       bars[i] = barModel(id, { name = bar.text, colour = bar.colour }, bar.value, bar.max, format, true)
     end
+    local main = barModel(id, reads.main, filling.value, filling.max, format, reads.hidesNumber, true)
+    -- The marks stand for the boss's health, whatever fills its bar.
+    main.left = share(reads.health.value, reads.health.max)
     return {
       hidden = false,
-      main = barModel(id, reads.main, filling.value, filling.max, format, reads.hidesNumber, true),
+      main = main,
       second = second and barModel(struct, second, second.value, second.max, format, reads.hidesNumber, true) or nil,
       bars = bars,
       lines = reads.lines,

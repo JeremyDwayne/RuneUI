@@ -1,7 +1,7 @@
 _G.log = function() end
 local names = require("spec/support/names")
 _G.id = names.id
-_G.config = { Param = { ACTIVITY_PROGRESS_BAR_HIDE_NAME = 8870 } }
+_G.config = { Param = { ACTIVITY_PROGRESS_BAR_SECOND_HEALTHBAR = 8990 } }
 _G.var = { VarPlayer = {}, VarClient = {} }
 local bossbar = require("src/game/bossbar")
 local bossparts = require("src/game/bossparts")
@@ -62,12 +62,12 @@ local function setVars(values)
   end
 end
 
--- A boss's struct, whose bar the game leaves the name off when hidesName.
-local function struct(structID, hidesName)
+-- A boss's struct, which has a second boss beside it when both.
+local function struct(structID, both)
   return {
     id = structID,
     HasParam = function(_, param)
-      return param == 8870 and hidesName
+      return param == 8990 and both == true
     end,
   }
 end
@@ -115,16 +115,11 @@ describe("bossbar", function()
     assert.are.equal(0x000099, bossbar.read().main.missing)
   end)
 
-  it("leaves out the name of a boss whose bar the game shows without one", function()
-    show("ACTIVITY_PROGRESS_BAR__ACTIVITY_NAME_TEXT", { content = "The last boss" })
-    setVars({ ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT = struct(8, true) })
-    assert.is_nil(bossbar.read().main.name)
-  end)
-
   it("reads a second boss's bar only while the game uses it", function()
     show("ACTIVITY_PROGRESS_BAR_EXTENSION__ACTIVITY_NAME_TEXT", { content = "Vorkath" })
     show("ACTIVITY_PROGRESS_BAR_EXTENSION__PROGRESS_BAR_FILL", { rgb = 0xffffff })
     setVars({
+      ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT = struct(8, true),
       ACTIVITY_PROGRESS_BAR_EXTENSION_SECOND_HEALTH_BAR_PROGRESS = -1,
       ACTIVITY_PROGRESS_BAR_EXTENSION_SECOND_HEALTH_BAR_MAX_PROGRESS = -1,
     })
@@ -134,6 +129,12 @@ describe("bossbar", function()
       ACTIVITY_PROGRESS_BAR_EXTENSION_SECOND_HEALTH_BAR_MAX_PROGRESS = 600,
     })
     assert.are.same({ name = "Vorkath", colour = 0x999999, marks = {}, value = 0, max = 600 }, bossbar.read().second)
+    -- The game names both on the first bar and leaves the second's name out of sight.
+    show("ACTIVITY_PROGRESS_BAR__ACTIVITY_NAME_TEXT", { content = "Vorkath" })
+    assert.is_nil(bossbar.read().second.name)
+    -- The vars keep what they had into a fight with a boss on its own.
+    setVars({ ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT = struct(7) })
+    assert.is_nil(bossbar.read().second)
   end)
 
   it("reads the text, extra bars and icons the game shows, an overlay's after its own", function()
@@ -161,7 +162,22 @@ describe("bossbar", function()
       { text = "30%", value = 3, max = 10, colour = 0x123456 },
       { value = 40, max = 160, colour = 0x2f6f9e },
     }, reads.bars)
-    assert.are.same({ { sprite = 55, label = "4" }, { sprite = 66, label = "9" } }, reads.icons)
+    assert.are.same({ { 55, "4" }, { 66, "9" } }, {
+      { reads.icons[1].sprite, reads.icons[1].label },
+      { reads.icons[2].sprite, reads.icons[2].label },
+    })
+  end)
+
+  it("reads the icons in the order the game shows them, which is not that of their slots", function()
+    for slot, at in ipairs({ { 11, 60, 0 }, { 22, 0, 0 }, { 33, 0, 30 }, { 44, 30, 0 } }) do
+      local c = show("ACTIVITY_BUFF_BAR__BUFF_" .. slot, box(at[2], at[3], 27, 27))
+      c.children = { [0] = { spriteID = at[1] }, [1] = { content = "", visibleGlobal = true } }
+    end
+    local sprites = {}
+    for i, icon in ipairs(bossbar.read().icons) do
+      sprites[i] = icon.sprite
+    end
+    assert.are.same({ 22, 44, 11, 33 }, sprites)
   end)
 end)
 
@@ -197,8 +213,12 @@ describe("bossbar.hold", function()
     held.hide(true)
     assert.are.same({ 0, 0, 0 }, { alpha("CONTAINER"), alpha("PROGRESS_BAR_FILL"), alpha("MARKER1") })
     loaded[id.Component.ACTIVITY_PROGRESS_BAR__PROGRESS_BAR_FILL].alpha = 0.3
+    loaded[id.Component.ACTIVITY_PROGRESS_BAR__ACTIVITY_NAME_TEXT].alpha = 0.3
+    lookups = 0
     held.keep(1 / 30)
-    assert.are.equal(0, alpha("PROGRESS_BAR_FILL"))
+    assert.are.same({ 0, 0 }, { alpha("PROGRESS_BAR_FILL"), alpha("ACTIVITY_NAME_TEXT") })
+    -- The fade runs for seconds, so only what is in it is looked up again.
+    assert.is_true(lookups <= 20)
   end)
 
   it("reads nothing on a frame with no boss, once the last one's bar has had time to fade out", function()
@@ -225,6 +245,42 @@ describe("bossbar.hold", function()
     setVars({ ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT = -1 })
     held.hide(false)
     assert.are.same({ 1, 0, 0 }, { alpha("CONTAINER"), alpha("PROGRESS_BAR_FILL"), alpha("PROGRESS_BAR_RED") })
+  end)
+
+  it("leaves the name off a second bar as the game does when it puts that back", function()
+    load(EXTENSION, bossparts.SECOND.last)
+    setVars({
+      ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT = struct(8, true),
+      ACTIVITY_PROGRESS_BAR_EXTENSION_SECOND_HEALTH_BAR_PROGRESS = 5,
+      ACTIVITY_PROGRESS_BAR_EXTENSION_SECOND_HEALTH_BAR_MAX_PROGRESS = 9,
+    })
+    show("ACTIVITY_PROGRESS_BAR__ACTIVITY_NAME_TEXT", { content = "Zemouregal & Vorkath" })
+    local second = show("ACTIVITY_PROGRESS_BAR_EXTENSION__ACTIVITY_NAME_TEXT", { alpha = 0 })
+    second.content = "Zemouregal & Vorkath"
+    local backing = show("ACTIVITY_PROGRESS_BAR_EXTENSION__ACTIVITY_BACKING_TILE", { alpha = 0 })
+    held.hide(true)
+    held.hide(false)
+    assert.are.same({ 1, 0, 0 }, { alpha("ACTIVITY_NAME_TEXT"), second.alpha, backing.alpha })
+    -- With one boss the game fades the second bar in all the same, inside a layer it hides.
+    setVars({ ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT = struct(7) })
+    held.hide(true)
+    held.hide(false)
+    assert.are.same({ 1, 1 }, { second.alpha, backing.alpha })
+  end)
+
+  it("hides an icon the game fills as a boss appears", function()
+    load(ICONS, bossparts.ICON_BAR.last)
+    local icon = { spriteID = -1, hidden = true, alpha = 1, categoryID = 0, dynamicID = 0 }
+    loaded[id.Component.ACTIVITY_BUFF_BAR__BUFF_1].children = { [0] = icon }
+    setVars({ ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT = -1 })
+    held.hide(true)
+    -- The boss's vars change, and the first frame after them redraws.
+    setVars({ ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT = struct(7) })
+    held.watch()
+    held.hide(true)
+    icon.hidden = false
+    held.keep(1 / 30)
+    assert.is_true(icon.hidden)
   end)
 
   it("hides the icons again as the game fills their slots, and an overlay once it loads", function()

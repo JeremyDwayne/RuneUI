@@ -98,6 +98,9 @@ describe("bossframe", function()
     assert.are.same({ 0x8a8a8aff, 0xffffffff }, notches())
     show(800)
     assert.are.same({ 0xffffffff, 0xffffffff }, notches())
+    -- A shield fills the bar, and the marks still stand for the boss's own health.
+    show(500, { shield = { value = 1, max = 10 } })
+    assert.are.same({ 0x8a8a8aff, 0xffffffff }, notches())
   end)
 
   it("drops at once for damage with a trail that eases after it, but not as another value fills the bar", function()

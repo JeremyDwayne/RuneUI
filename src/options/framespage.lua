@@ -63,9 +63,9 @@ local function unit(ctx, name, label)
         format("Lifepoints text", name .. "Value", name .. "Lifepoints", frames.LIFEPOINTS),
         isPlayer and format("Prayer text", "playerPrayer", "prayerText", frames.PRAYER),
       },
+      -- The boss's shows whenever the game's boss bar would, so the Out of combat setting leaves it.
       visibility = {
-        isBoss and hudRows.tick("Hide game boss bar", "hideBossBar"),
-        rows.onGlobal(ctx, "Out of combat"),
+        isBoss and hudRows.tick("Hide game boss bar", "hideBossBar") or rows.onGlobal(ctx, "Out of combat"),
       },
     }
   end
@@ -76,7 +76,7 @@ local function unit(ctx, name, label)
     group = "unit frames",
     element = name,
     enable = ctx.switch("Enable frame", name .. "Frame"),
-    fades = true,
+    fades = not isBoss,
     waits = WAITS[name],
     preview = isBoss and framespreview.boss or framespreview.create,
     sections = sections,
