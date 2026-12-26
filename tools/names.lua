@@ -11,6 +11,7 @@ local DATA = {
   "track/bufftimes",
   "data/buffhomes",
   "data/catalog",
+  "data/bossicons",
   "data/presets",
   "game/interfaces",
   "data/windowframes",
