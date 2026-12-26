@@ -1,10 +1,12 @@
--- The fight on the HUD: the player and target frames, the resource bars, the cast bar, the cooldown bars and the ammo
--- in use. All of it redraws each server tick from what the client reads. The bars also redraw on the logic tick after
--- a var they show changes, and count down between server ticks. While the guided setup shows its sample fight, the
--- client is read as ever and src/track/samplefight, which stands still, is drawn in place of what it says.
+-- The fight on the HUD: the player, target and boss frames, the resource bars, the cast bar, the cooldown bars and the
+-- ammo in use. All of it redraws each server tick from what the client reads. The bars also redraw on the logic tick
+-- after a var they show changes, and count down between server ticks. While the guided setup shows its sample fight,
+-- the client is read as ever and src/track/samplefight, which stands still, is drawn in place of what it says.
 local adapter = require("src/game/adapter")
 local ammouse = require("src/hud/ammouse")
 local bartips = require("src/hud/bartips")
+local bossbar = require("src/game/bossbar")
+local bossmodel = require("src/track/bossmodel")
 local channel = require("src/track/channel")
 local cooldownbars = require("src/hud/cooldownbars")
 local frames = require("src/track/frames")
@@ -18,7 +20,7 @@ local combathud = {}
 combathud.LOGIC_SECONDS = 0.02
 
 -- The elements whose bars ease to a new fill.
-local EASED = { "player", "target", "resource", "familiarLife", "familiarPoints" }
+local EASED = { "player", "target", "boss", "resource", "familiarLife", "familiarPoints" }
 
 -- What is drawn or read for a part whose module is off.
 local NONE = {}
@@ -30,9 +32,9 @@ local NO_RESOURCES = { byAbility = {} }
 -- hud is the layer cooldown bars are added on. deps: { saved = src/settings/settings, on and wants = the
 -- src/data/modules tables main.lua refills, elements = the HUD's elements by name, tooltip = src/ui/tooltip,
 -- abilities = src/hud/abilities, buffs = a src/track/bufftimes tracker, effects = a src/track/targeteffects tracker,
--- plate = src/hud/targetplate, state = main.lua's { hasTarget, sample }, whose hasTarget this sets, rules() = what
--- src/track/showrules checks against, adopt(element) readying one made after load, look() = the src/settings/style
--- look }.
+-- plate = src/hud/targetplate, state = main.lua's { hasTarget, hasBoss, sample }, whose first two this sets, rules() =
+-- what src/track/showrules checks against, adopt(element) readying one made after load, look() = the
+-- src/settings/style look }.
 function combathud.create(hud, deps)
   local saved, on, wants, elements = deps.saved, deps.on, deps.wants, deps.elements
   local tracker, buffs, effects, state = deps.abilities.tracker, deps.buffs, deps.effects, deps.state
@@ -73,8 +75,8 @@ function combathud.create(hud, deps)
   -- cooldown icon shows have.
   local barsChanged = false
   local iconsChanged = false
-  -- What each enemy had at 100%, for src/track/frames' target.
-  local fullHealth = {}
+  -- What each enemy had at 100%, for src/track/frames' target, and what the boss's bar has shown.
+  local fullHealth, bosses = {}, bossmodel.create()
   -- The models last drawn, which the tooltips read.
   local drawn = { bars = NO_RESOURCES }
 
@@ -206,6 +208,16 @@ function combathud.create(hud, deps)
     return moved, playerReads, targetReads, target
   end
 
+  -- Shows what the game's boss bar says, or the sample fight's boss, on the boss frame. Only the server tick's redraw
+  -- runs it, as the game's scripts have set their bar by then. Returns whether the frame's bounds changed.
+  local function updateBoss()
+    local reads = on.bossFrame and (state.sample and samplefight.BOSS or bossbar.read()) or nil
+    local model = bosses.update(reads, saved.appearance().bossLifepoints)
+    state.hasBoss, elements.boss.inUse = reads ~= nil, on.bossFrame
+    drawn.boss = model.main
+    return elements.boss.update(model)
+  end
+
   function s.onVar(name, old, new)
     if frames.VARS[name] and old ~= new then
       barsChanged = true
@@ -239,6 +251,7 @@ function combathud.create(hud, deps)
   function s.update()
     barsChanged = false
     local moved, playerReads, targetReads, target = updateBars(effects.debuffs())
+    moved = updateBoss() or moved
     if wants.effects then
       effects.observe(targetReads.target, target.debuffs or NONE)
     end

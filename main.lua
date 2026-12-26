@@ -31,6 +31,7 @@ end
 local abilities = require("src/hud/abilities")
 local adapter = require("src/game/adapter")
 local autohide = require("src/settings/autohide")
+local bossicons = require("src/data/bossicons")
 local buffhud = require("src/hud/buffhud")
 local bufftimes = require("src/track/bufftimes")
 local catalog = require("src/data/catalog")
@@ -140,11 +141,9 @@ local function configuring()
   return optionsWindow.configuring()
 end
 
-local iconNames = icons.index(catalog.names, {
-  spriteName = adapter.spriteName,
-  itemName = adapter.itemName,
-  describe = adapter.structInfo,
-})
+-- What icons are called and do, some meaning something else with the game's boss bar.
+local iconClient = { spriteName = adapter.spriteName, itemName = adapter.itemName, describe = adapter.structInfo }
+local iconNames, bossNames = icons.index(catalog.names, iconClient), icons.index(bossicons.NAMES, iconClient)
 -- The group's roster, and which of its players are in view.
 local roster = party.tracker()
 local nearby = entities.create(bottom, { saved = saved, on = on, wants = wants, near = roster.near })
@@ -161,7 +160,11 @@ local plate = targetplate.create(bottom, {
 })
 
 -- Every element edit mode places, by name.
-local elements = { player = view.playerFrame(hud), target = view.targetFrame(hud) }
+local elements = {
+  player = view.playerFrame(hud),
+  target = view.targetFrame(hud),
+  boss = view.bossFrame(hud, tooltip, bossNames.info),
+}
 local partyHud = grouphud.create(hud, over, tooltip, {
   saved = saved,
   on = on,
@@ -224,8 +227,9 @@ local minimapIcon = minimapicon.create(hud, {
 })
 
 -- Whether the world map is open, whether the player is in a fight, nil while nothing needs that read, whether the
--- player has a target, and whether the HUD draws src/track/samplefight in place of the player's own fight.
-local state = { mapOpen = adapter.mapOpen(), inCombat = nil, hasTarget = false, sample = false }
+-- player has a target, whether the game shows its boss bar, and whether the HUD draws src/track/samplefight in place of
+-- the player's own fight.
+local state = { mapOpen = adapter.mapOpen(), inCombat = nil, hasTarget = false, hasBoss = false, sample = false }
 local skills = abilities.create(saved)
 -- The combat style in hand, or while unknown the sample fight's.
 local function handStyle()

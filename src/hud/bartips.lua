@@ -1,4 +1,4 @@
--- The tooltips of the player and target frames, the resource bars, the cast bar and the ammo in use, shown while
+-- The tooltips of the player, target and boss frames, the resource bars, the cast bar and the ammo in use, shown while
 -- Shift is held: what each one is, its numbers now, and a key to its colours and marks. They state what the game
 -- shows and never what to press.
 local bartips = {}
@@ -229,6 +229,16 @@ local TIPS = {
       info = "What you are attacking and the lifepoints it has left.",
     }
   end,
+  boss = function(model)
+    local marked = model.marks ~= nil and model.marks[1] ~= nil
+    return {
+      title = model.name ~= "" and model.name or "Boss",
+      left = model.lifepoints and amount(model.lifepoints, model.max),
+      right = model.percent,
+      info = "What the game's boss bar shows: the boss's lifepoints, or a shield or another bar in their place.",
+      key = marked and { { rgb = model.colour, label = "A phase starts", mark = true } } or nil,
+    }
+  end,
   ammoIcon = ammoTip,
   ammoText = ammoTip,
   resource = adrenalineTip,
@@ -266,44 +276,45 @@ function bartips.content(name, model, look)
 end
 
 -- Every element with one of these tooltips: the frames, the ammo displays and each src/settings/bardefs bar.
-bartips.NAMES = { "player", "target", "ammoIcon", "ammoText" }
+bartips.NAMES = { "player", "target", "boss", "ammoIcon", "ammoText" }
 for _, def in ipairs(bardefs.BARS) do
   bartips.NAMES[#bartips.NAMES + 1] = def.name
 end
 
 -- Gives each element in NAMES a transparent cover that takes the hover and lets clicks through to the game. deps: {
 -- elements = the HUD's elements by name, tooltip = src/ui/tooltip, model(name) = the model an element shows or nil,
--- look() = the look it shows }. update() fits each cover to its element and redraws the tooltip showing, each server
--- tick.
+-- look() = the look it shows }. update() fits each cover to its element, or to the first part of one whose others have
+-- tooltips of their own, and redraws the tooltip showing, each server tick.
 function bartips.create(deps)
   local items = {}
   for i, name in ipairs(bartips.NAMES) do
     local element = deps.elements[name]
     local cover = draw.rect(element.layer, draw.COLOURS.border, 0, 0, 0, 0)
     draw.set(cover, "alpha", 0)
-    items[i] = { name = name, element = element, edge = cover, x = 0, y = 0 }
+    items[i] = { name = name, element = element, edge = cover, x = 0, y = 0, w = 0, h = 0 }
   end
   local hover
 
   local function show(i)
     local item = items[i]
-    local layer, bounds = item.element.layer, item.element.bounds
+    local layer = item.element.layer
     local content = not layer.hidden and bartips.content(item.name, deps.model(item.name), deps.look())
     if not content then
       hover.clear()
       return
     end
-    deps.tooltip.show(content, layer, item.x, item.y, bounds.h, bounds.w)
+    deps.tooltip.show(content, layer, item.x, item.y, item.h, item.w)
   end
   hover = deps.tooltip.hover(items, show)
 
   local tips = {}
   function tips.update()
     for _, item in ipairs(items) do
-      local bounds, origin = item.element.bounds, item.element.origin
+      local bounds, origin = item.element.bounds.first or item.element.bounds, item.element.origin
       item.x, item.y = bounds.x + (origin and origin.x or 0), bounds.y + (origin and origin.y or 0)
+      item.w, item.h = bounds.w, bounds.h
       draw.pos(item.edge, item.x, item.y)
-      draw.size(item.edge, bounds.w, bounds.h)
+      draw.size(item.edge, item.w, item.h)
     end
     if hover.index ~= nil then
       show(hover.index)
