@@ -55,9 +55,10 @@ function hovers.clicked()
   clickX, clickY = Mouse.GetX(), Mouse.GetY()
 end
 
--- Whether the mouse has not moved since the last click. The client counts it as off the part it clicked until it does.
+-- Whether the mouse has not moved since it clicked the part hovers.track last found it on. The client counts it as off
+-- that part until it does.
 function hovers.resting()
-  return clickX ~= nil and Mouse.GetX() == clickX and Mouse.GetY() == clickY
+  return clickX == lastX and clickY == lastY and hovers.unmoved()
 end
 
 -- Drops from hovered, a set of statics of interfaceID, each that the mouse left without an ONMOUSELEAVE, or that

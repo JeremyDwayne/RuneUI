@@ -3,14 +3,13 @@ local actionbars = require("src/game/actionbars")
 local hovers = require("src/game/hovers")
 
 -- Action bars as the client builds them: every static of each bar, a child under each stat bar and each window frame
--- static, and the main bar's root in window 1477 at :72. The window's own static and each bar's settings button and bar
--- number stop clicks, which clickthrough false says, and nothing else does. Writes and lookups count every alpha or
+-- static, and the main bar's root in window 1477 at :72. Writes and lookups count every alpha or
 -- hidden write and component lookup. load(interfaceID) opens a bar, or rebuilds it at its first alphas. With
 -- roundAlpha set, an alpha written is held in a byte, as the client holds it.
 local BAR_LAYOUTS = {
-  [1430] = { last = 282, content = 72, buttons = { 255, 257 } },
-  [1670] = { last = 198, content = 77, buttons = { 2, 4 } },
-  [1671] = { last = 198, content = 82, buttons = { 2, 4 } },
+  [1430] = { last = 282, content = 72 },
+  [1670] = { last = 198, content = 77 },
+  [1671] = { last = 198, content = 82 },
 }
 
 local function loadActionBars(...)
@@ -21,9 +20,6 @@ local function loadActionBars(...)
     data.hidden = data.hidden == true
     data.hooks = {}
     data.children = data.children or {}
-    if data.clickthrough == nil then
-      data.clickthrough = true
-    end
     function data.IterateDynamicComponents(_, fn)
       for _, child in ipairs(data.children) do
         fn(child)
@@ -62,10 +58,6 @@ local function loadActionBars(...)
     end
     for _, staticID in ipairs({ layout.content - 2, layout.content - 1, layout.content + 1 }) do
       stub.window[staticID] = component({ children = { component({ categoryID = 0, dynamicID = 0 }) } })
-    end
-    stub.window[layout.content - 3] = component({ clickthrough = false })
-    for _, staticID in ipairs(layout.buttons) do
-      bar[staticID] = component({ clickthrough = false })
     end
     stub.bars[interfaceID] = bar
     return bar
@@ -145,78 +137,6 @@ local function framesAfterTick()
   end
 end
 
--- The clickthrough of the window of the bar at interfaceID, its two buttons and its first slot's button.
-local function clickthroughs(stub, interfaceID, slotButton)
-  local layout, bar = BAR_LAYOUTS[interfaceID], stub.bars[interfaceID]
-  return {
-    stub.window[layout.content - 3].clickthrough,
-    bar[layout.buttons[1]].clickthrough,
-    bar[layout.buttons[2]].clickthrough,
-    bar[slotButton].clickthrough,
-  }
-end
-
-local TAKEN, PASSED = { false, false, false, true }, { true, true, true, true }
-
-describe("clicks on a faded action bar", function()
-  after_each(function()
-    actionbars.restore()
-  end)
-
-  it("pass a bar at 0% that hovering does not show, and no other", function()
-    local stub = loadActionBars(1430, 1670, 1671)
-    actionbars.fade(look({
-      fadeBar1 = true,
-      barOpacity1 = 0,
-      hoverBar1 = false,
-      fadeBar2 = true,
-      barOpacity2 = 0,
-      fadeBar3 = true,
-      hoverBar3 = false,
-    }))
-    assert.are.same(PASSED, clickthroughs(stub, 1430, 65))
-    assert.are.same(TAKEN, clickthroughs(stub, 1670, 20))
-    assert.are.same(TAKEN, clickthroughs(stub, 1671, 20))
-  end)
-
-  it(
-    "keep passing it as the client puts a part back or builds the bar again, with no writes on a steady tick",
-    function()
-      local stub = loadActionBars(1430)
-      local hidden = look({ fadeBar1 = true, barOpacity1 = 0, hoverBar1 = false })
-      actionbars.fade(hidden)
-      stub.window[69].clickthrough = false
-      actionbars.fade(hidden)
-      assert.are.same(PASSED, clickthroughs(stub, 1430, 65))
-      stub.writes = 0
-      actionbars.fade(hidden)
-      framesAfterTick()
-      assert.are.equal(0, stub.writes)
-      stub.load(1430)
-      actionbars.fade(hidden)
-      assert.are.same(PASSED, clickthroughs(stub, 1430, 65))
-    end
-  )
-
-  it("reach the bar again once it shows on hover, fades less or is not faded, and on shutdown", function()
-    local stub = loadActionBars(1430)
-    local changes = { { hoverBar1 = true }, { barOpacity1 = 25 }, { fadeBar1 = false }, { fadeBars = false } }
-    for _, change in ipairs(changes) do
-      local hidden = look({ fadeBar1 = true, barOpacity1 = 0, hoverBar1 = false })
-      actionbars.fade(hidden)
-      assert.are.same(PASSED, clickthroughs(stub, 1430, 65))
-      for field, value in pairs(change) do
-        hidden[field] = value
-      end
-      actionbars.fade(hidden)
-      assert.are.same(TAKEN, clickthroughs(stub, 1430, 65))
-    end
-    actionbars.fade(look({ fadeBar1 = true, barOpacity1 = 0, hoverBar1 = false }))
-    actionbars.restore()
-    assert.are.same(TAKEN, clickthroughs(stub, 1430, 65))
-  end)
-end)
-
 describe("actionbars.fade", function()
   after_each(function()
     actionbars.restore()
@@ -252,8 +172,6 @@ describe("actionbars.fade", function()
   it("draws nothing at 0%, and reads only the watched window frame and stat bars in the frames after a tick", function()
     local stub = loadActionBars(1430)
     actionbars.fade(look({ fadeBar1 = true, barOpacity1 = 0 }))
-    -- The window's own static is a layer, which draws nothing itself.
-    stub.window[69] = nil
     local shown = {}
     for _, statics in ipairs({ stub.bars[1430], stub.window }) do
       for staticID, static in pairs(statics) do
@@ -471,6 +389,24 @@ describe("actionbars.fade", function()
       actionbars.fade(faded)
       assert.are.equal(0.25, main[1].alpha)
     end
+  end)
+
+  it("fades a bar after a click on it when the mouse then clicks and rests somewhere else", function()
+    local stub = loadActionBars(1430)
+    local faded = look({ fadeBar1 = true })
+    actionbars.fade(faded)
+    stub.mouse.x = stub.mouse.x + 1
+    stub.hook(1430, "ONMOUSEOVER")
+    framesAfterTick()
+    stub.hook(1430, "ONCLICK", 65)
+    stub.mouse.x = stub.mouse.x + 400
+    stub.hook(1430, "ONMOUSELEAVE")
+    hovers.clicked()
+    for _ = 1, 4 do
+      actionbars.fade(faded)
+      framesAfterTick()
+    end
+    assert.are.equal(0.25, stub.bars[1430][1].alpha)
   end)
 
   it("fades a bar by the next tick when its hover drops with the mouse still and no click", function()

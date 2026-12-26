@@ -13,4 +13,10 @@ Hid an action bar or the game's buff bars, and a tooltip still popped up out of 
 - The game's tooltips stay away while your mouse is over an action bar at 0% opacity
 - The same goes for the game's buff bars, debuff bars and target panel while RuneUI hides them
 - Tooltips come straight back when your mouse leaves
+- Clicks, keybinds and the text by your cursor work as before
 - On from the start. Turn it off in Global settings, under Visibility
+
+### Fixed
+
+- Clicking the lifepoints, prayer, familiar or adrenaline bar on a faded main action bar no longer leaves it stuck on screen
+- An action bar set to Mouseover stays up after you click it, for as long as your mouse is on it

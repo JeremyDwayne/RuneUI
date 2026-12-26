@@ -2,7 +2,6 @@
 -- counts and sets each window frame opaque between server ticks, so keepFaded reads a few watched components each
 -- rendered frame and writes them back, and nothing while no bar is faded. Every change has a restore path: fade with
 -- the option off, or restore on shutdown.
-local barclicks = require("src/game/barclicks")
 local barfade = require("src/game/barfade")
 local hovers = require("src/game/hovers")
 local hovertips = require("src/game/hovertips")
@@ -379,12 +378,6 @@ function actionbars.fade(appearance)
         fade.away = nil
         fadeBar(bar, fade, root, again)
       end
-      -- A bar that stays at 0% with the mouse on it takes no clicks.
-      if barfade.level(appearance, i, true, true) == 0 then
-        barclicks.pass(bar.id, bar.last, fade.window, again)
-      else
-        barclicks.restore(bar.id)
-      end
       if not wanted then
         hoverHooks(i, false)
         fades[i] = nil
@@ -451,7 +444,6 @@ function actionbars.restore()
   for i, fade in pairs(fades) do
     fade.level = 100
     fadeBar(ACTION_BARS[i], fade, component(ACTION_BARS[i].id, 0))
-    barclicks.restore(ACTION_BARS[i].id)
     hoverHooks(i, false)
   end
   fades = {}

@@ -80,6 +80,7 @@ The client API is thinly documented. These facts came from testing in the game. 
 - A hook on a game component subscribes by name, `Subscribe(hook, name, fn)`, and `Unsubscribe(hook, name)` drops it. Drop each on shutdown.
 - A window resize rebuilds the main action bar's stat bars `:9`, `:16`, `:22` and `:57` opaque. Their own `ONRESIZE` never fires, but `ONRESIZE` on `TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP` does. A click on one, such as the familiar's points, leaves it showing at full on a faded bar too.
 - A click on an action bar has the client count the mouse as off the bar until the mouse next moves.
+- An action bar takes clicks at alpha 0 even with `clickthrough` written true on its window, such as `1477:69`, and on every part of the bar that read false.
 - Locking or unlocking the interface from the ribbon sets the background, border and settings button sprites under each action bar's window frame in 1477, the children `:0:0` of each, to alpha 1 on the frame it happens, on every open bar at once. Their statics and the bars keep their alpha.
 - The main bar's lock button `:269` and `:270` reaches past the layers whose hover reaches the root, like a slot's button. Once it is clicked, the root reads `isMouseOver` false with the mouse still on the lock.
 - Moving a native interface off screen freezes it: its labels stop counting and new icons wait until it returns.
