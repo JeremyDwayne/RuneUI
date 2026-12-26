@@ -68,6 +68,8 @@ savedappearance.FIELDS = {
     -- Keeps the HUD at full while the player has a target.
     showWithTarget = fields.bool(true),
     minimapButton = fields.bool(true),
+    -- Hides the game's hover tooltips over its action bars at 0% and over the buff bars and target panel RuneUI hides.
+    hideTooltips = fields.bool(true),
     -- The colour and border of each highlight: a running buff, a buffed next hit or cast, a ready ability, and a queued
     -- ability or pressed key, which keeps its own shapes. Then the src/settings/alerts border and flash of a buff or
     -- debuff kept up.

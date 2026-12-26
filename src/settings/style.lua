@@ -137,6 +137,12 @@ local WINDOW_DARK = 0x1c1814
 local WINDOW_WASH = 0.5
 -- About what the game draws a window in.
 style.GAME_WINDOW = { frame = 0x8a7448, background = 0x1f1a12 }
+-- What the game draws its ability tooltip in: the four lines of its edge, a pixel each from the outside in, then its
+-- background. A window's frame has the same four.
+style.GAME_TOOLTIP = { 0x2e251a, 0x665a3a, 0x59482e, 0x33281d, 0x0f0e0c }
+-- The lines a window skin colours on such an edge: the pixels between each and the edge's outside, and its share of the
+-- colour.
+style.WINDOW_LINES = { { at = 1, share = 1 }, { at = 2, share = 0.8 } }
 -- A highlight's colours, Default reading as Gold.
 style.HIGHLIGHT_COLOURS = { { id = "default", label = "Gold" } }
 for _, choice in ipairs(style.COLOURS) do
@@ -566,6 +572,43 @@ function style.barColourAt(look, value)
   return look.rgb
 end
 
+-- background, one the game draws, under a window skin's wash at alpha, as src/game/windowskin has it: at half its
+-- brightness, with the colour over it.
+local function washed(background, wash, alpha)
+  return style.mix(style.mix(0x000000, background, 0.5), wash, alpha * colour.opacity(wash) / 100)
+end
+
+-- The most luminance a tooltip's background has, which its name is 4.5 times as light as.
+local TOOLTIP_LUMINANCE = 0.085
+
+-- A tooltip's colours, laid out as style.GAME_TOOLTIP is: the game's own, or while the player skins the game's windows,
+-- the edge and the background every window has with a weapon of equippedStyle worn. So that its text stays easy to
+-- read, the background is solid at any opacity, and a light one is darker than the windows'.
+local function tooltipLook(appearance, equippedStyle)
+  if not appearance.restyleWindows then
+    return style.GAME_TOOLTIP
+  end
+  local line, wash, alpha = style.windowLook(appearance, equippedStyle)
+  local out = { table.unpack(style.GAME_TOOLTIP) }
+  if line ~= nil then
+    for i = 1, #out - 1 do
+      -- The tint src/game/windowskin darkens a frame with, before it draws the lines.
+      out[i] = style.mix(0x000000, out[i], 0x60 / 0xff)
+    end
+    for _, l in ipairs(style.WINDOW_LINES) do
+      out[l.at + 1] = style.mix(out[l.at + 1], style.mix(0x000000, line, l.share), colour.opacity(line) / 100)
+    end
+  end
+  if wash ~= nil then
+    local face = washed(out[#out], wash, alpha)
+    while luminance(face) > TOOLTIP_LUMINANCE do
+      face = style.mix(face, 0x000000, 0.1)
+    end
+    out[#out] = face
+  end
+  return out
+end
+
 -- The rgb of the frame and the background of a panel that matches the game's windows, as appearance has them drawn with
 -- a weapon of equippedStyle worn. The background is as see-through as theirs.
 local function windowPanel(appearance, equippedStyle)
@@ -578,8 +621,7 @@ local function windowPanel(appearance, equippedStyle)
     frame = style.mix(WINDOW_DARK, line, colour.opacity(line) / 100)
   end
   if wash ~= nil then
-    -- src/game/windowskin halves the game's background under the colour.
-    background = style.mix(style.mix(0x000000, background, 0.5), wash, alpha * colour.opacity(wash) / 100)
+    background = washed(background, wash, alpha)
   end
   return frame, colour.with(background, appearance.windowOpacity)
 end
@@ -661,6 +703,7 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     plates = plateLooks(appearance),
     -- { background, line, border }.
     meter = meterLook(appearance, equippedStyle),
+    tooltip = tooltipLook(appearance, equippedStyle),
   }
 end
 

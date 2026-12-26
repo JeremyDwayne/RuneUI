@@ -7,6 +7,7 @@
 local actionbars = require("src/game/actionbars")
 local buffbars = require("src/game/buffbars")
 local groupwindow = require("src/game/groupwindow")
+local hovertips = require("src/game/hovertips")
 local interfaces = require("src/game/interfaces")
 local transparency = require("src/game/transparency")
 local windowskin = require("src/game/windowskin")
@@ -20,6 +21,8 @@ local targetPanel = transparency.hold({
   id = interfaces.TARGET_PANEL,
   last = interfaces.TARGET_LAST_STATIC,
   watched = { { interfaces.TARGET_NAME }, { interfaces.TARGET_BACKGROUND, 0, 0 } },
+  -- Every part of it, since one with a tooltip can take the mouse without the panel's root seeing it.
+  tips = { 0, interfaces.TARGET_LAST_STATIC },
 })
 
 -- The game's cast bar, held transparent so the client's own showing and hiding of it is left alone and
@@ -44,13 +47,15 @@ local HELD = {
 
 -- Runs each server tick with the appearance settings and hides, a src/data/modules hides result saying which game
 -- interfaces RuneUI stands in for, hiding or showing each, the windows with a style of their own as
--- src/settings/savedwindows gives them, and the worn weapon's combat style, which can colour the windows.
-function gameui.apply(appearance, windowStyles, hides, equippedStyle)
+-- src/settings/savedwindows gives them, the worn weapon's combat style, which can colour the windows, and whether the
+-- player can move the game's windows.
+function gameui.apply(appearance, windowStyles, hides, equippedStyle, unlocked)
+  hovertips.set(appearance.hideTooltips)
   targetPanel.leave(not hides.targetLock and interfaces.TARGET_LOCK or nil)
   for name, held in pairs(HELD) do
     held.hide(hides[name])
   end
-  actionbars.fade(appearance)
+  actionbars.fade(appearance, unlocked)
   windowskin.apply(appearance, windowStyles, equippedStyle, groupwindow.isHeld())
 end
 

@@ -334,7 +334,8 @@ local function restyle()
   end
   from.version, from.bars, from.tiers, from.style = version, bars, tiers, style
   look = styling.look(saved.appearance(), style, saved.resourceBars(), saved.partyTiers())
-  partyHud.cells.setLook(look)
+  partyHud.setLook(look)
+  tooltip.setLook(look)
   names.setLook(look.plates)
   plate.setLook(look)
   return view.setLook(elements, look) or scaled
@@ -345,7 +346,7 @@ function refresh()
   state.sample = optionsWindow.sampling()
   readModules()
   local appearance = saved.appearance()
-  gameui.apply(appearance, saved.windowStyles(), hides, skills.tracker.style())
+  gameui.apply(appearance, saved.windowStyles(), hides, skills.tracker.style(), adapter.windowsUnlocked())
   local resized, restyled = saved.setWindow(windowSize()), restyle()
   local player, target, moved = combat.update()
   names.setSelf(player.name)

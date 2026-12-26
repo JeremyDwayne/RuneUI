@@ -177,6 +177,26 @@ describe("adapter.targetDocked", function()
   end)
 end)
 
+describe("adapter.windowsUnlocked", function()
+  it("tells windows the player can move from locked ones, as the game does, and says no before login", function()
+    local player, client = {}, {}
+    _G.var = { VarPlayer = player, VarClient = client }
+    assert.is_false(adapter.windowsUnlocked())
+    player.TOPLEVEL_V2_CUSTOMIZATION_LOCK = { value = 1 }
+    client.TOPLEVEL_V2_EDIT_MODE = { value = false }
+    assert.is_false(adapter.windowsUnlocked())
+    client.TOPLEVEL_V2_EDIT_MODE.value = true
+    assert.is_true(adapter.windowsUnlocked())
+    client.TOPLEVEL_V2_EDIT_MODE.value = false
+    assert.is_false(adapter.windowsUnlocked())
+    player.TOPLEVEL_V2_CUSTOMIZATION_LOCK.value = 0
+    assert.is_true(adapter.windowsUnlocked())
+    player.TOPLEVEL_V2_LEGACY_INTERFACE = { value = 1 }
+    client.TOPLEVEL_V2_EDIT_MODE.value = true
+    assert.is_false(adapter.windowsUnlocked())
+  end)
+end)
+
 describe("adapter.spriteName", function()
   it("names a sprite by id, and reads nil when the client has no name or raises", function()
     _G.id = {

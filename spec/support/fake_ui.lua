@@ -572,4 +572,17 @@ _G.id = {
 }
 _G.log = function() end
 
+-- How tall the client draws a line, by font.
+local LINE_HEIGHTS = { [id.Font.NOTOSANS_14] = 16 }
+
+-- Where the client starts the text of c, a label of one line in one of those fonts, on its parent: at the top of its
+-- box, or centred down it.
+function fake.lineTop(c)
+  local data = dataOf[c]
+  if data.alignVertical == ui.AlignMode.TOPLEFT then
+    return data.y
+  end
+  return data.y + (data.height - LINE_HEIGHTS[data.font]) / 2
+end
+
 return fake

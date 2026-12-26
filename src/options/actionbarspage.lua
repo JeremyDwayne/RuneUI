@@ -6,6 +6,8 @@ local style = require("src/settings/style")
 
 local actionbarspage = {}
 
+local UNLOCKED = "Faded bars show in full while the game's interface is unlocked or in its edit mode."
+
 -- When a bar shows at full, with whether it fades and whether the mouse over it brings it back.
 local MODES = {
   { id = "always", label = "Always", fade = false },
@@ -47,6 +49,7 @@ local function sections(ctx)
     visibility = {
       modes,
       rows.when("Main bar", anyHovers, { hudRows.tick("Show all bars on mouseover", "hoverAllBars") }),
+      { kind = "help", label = UNLOCKED },
     },
     style = opacities,
   }

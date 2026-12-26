@@ -450,7 +450,7 @@ describe("options pages", function()
     assert.are.same({ "Default", 0xffffff }, follows("duo", "Name text"))
   end)
 
-  it("sets every action bar on one page, with an opacity for each that fades", function()
+  it("sets every action bar on one page, with an opacity for each that fades and when none does", function()
     saved.setAppearance("fadeBar1", true)
     saved.setAppearance("fadeBar3", true)
     saved.setAppearance("hoverBar3", false)
@@ -458,7 +458,15 @@ describe("options pages", function()
     local _, visibility = listed(bySection.visibility)
     local _, opacity = listed(bySection.style)
     assert.are.same({
-      { "Main bar", "Action bar 2", "Action bar 3", "Action bar 4", "Action bar 5", "Show all bars on mouseover" },
+      {
+        "Main bar",
+        "Action bar 2",
+        "Action bar 3",
+        "Action bar 4",
+        "Action bar 5",
+        "Show all bars on mouseover",
+        "Faded bars show in full while the game's interface is unlocked or in its edit mode.",
+      },
       { "Main bar opacity", "Action bar 3 opacity" },
     }, { visibility, opacity })
   end)

@@ -3,6 +3,8 @@
 -- rendered frame and writes them back, and nothing while no bar is faded. Every change has a restore path: fade with
 -- the option off, or restore on shutdown.
 local barfade = require("src/game/barfade")
+local hovers = require("src/game/hovers")
+local hovertips = require("src/game/hovertips")
 local interfaces = require("src/game/interfaces")
 
 local actionbars = {}
@@ -19,13 +21,16 @@ local SLOT_ICON = interfaces.SLOT_ICON
 local WINDOWS = interfaces.WINDOWS
 local STAT_BARS = interfaces.STAT_BARS
 local MAIN_LOCK = interfaces.MAIN_LOCK
+-- The same statics as STAT_BARS, as { [static] = true }.
+local IS_STAT_BAR = {}
+for _, staticID in ipairs(STAT_BARS) do
+  IS_STAT_BAR[staticID] = true
+end
 
--- The rendered frames after each server tick in which keepFaded checks every prayer glow, and the name RuneUI's hooks
--- on game components go by.
+-- The rendered frames after each server tick in which keepFaded checks every prayer glow.
 local KEEP_FRAMES = 2
-local FADE_HOOK = "runeuiFade"
--- Server ticks a bar stays shown after a press on one of its slots, so a drag off the bar finishes before it
--- fades: the client gives no sign of a drag ending.
+-- Server ticks a bar stays shown after a press on one of its slots, so a drag to another bar finishes before it fades:
+-- the client gives no sign of a drag ending. A click also has the client take a mouse moving on the bar as gone.
 local HOLD_TICKS = 3
 -- The icon field that says when an item's stack count shows.
 local COUNT_MODE = "associatedObjectQuantityMode"
@@ -46,14 +51,14 @@ for _, bar in ipairs(ACTION_BARS) do
   end
 end
 
--- Each action bar RuneUI fades, by its number, with components keyed "interface:static" or
+-- Each action bar RuneUI fades, by number, its components keyed "interface:static" or
 -- "interface:static:category:dynamic":
 -- - level is its opacity, away whether its interface could not be read last tick, and window its window's statics.
 -- - base holds each component's alpha as the client last set it, written the alpha RuneUI wrote, and hidden whether
 --   each one RuneUI hid was hidden before.
 -- - watch lists the components read each frame, as { interface, static, category, dynamic, key }.
 -- - items lists the icons that hold an item, counts each one's count mode, and noCount the hidden mode as it reads.
--- - hovered holds the hover statics the mouse is over, and hold the ticks left after a press on a slot.
+-- - hovered holds the hover statics the mouse is over, spot where it rests, and hold the ticks left of a press.
 local fades = {}
 -- The appearance actionbars.fade last ran with, rendered frames since the last server tick, whether the window resized
 -- since the last frame, and the plugin layer while its resize hook is on.
@@ -185,11 +190,12 @@ local function windowStatics(root)
 end
 
 -- Fades every component of bar at its fade's level, then the background, border and settings button of the window
--- holding it. Watches the first child of the window's background and of the main bar's first stat bar.
+-- holding it. Watches the first child of the window's background and of each of the main bar's stat bars, as the client
+-- builds a stat bar again on its own when it is clicked.
 local function fadeBar(bar, fade, root, check)
   fade.watch = {}
   for staticID = 0, bar.last do
-    local watched = bar.id == MAIN_BAR and staticID == STAT_BARS[1]
+    local watched = bar.id == MAIN_BAR and IS_STAT_BAR[staticID]
     fadeStatic(fade, bar.id, staticID, barPart(bar, staticID), check, watched)
   end
   fade.window = windowStatics(root) or fade.window
@@ -261,15 +267,6 @@ local function unfadeWindow(fade)
   end
 end
 
--- Drops each static of bar number i that the mouse left without RuneUI seeing its ONMOUSELEAVE, or that closed.
-local function dropLeft(i, fade)
-  for staticID in pairs(fade.hovered) do
-    if read(component(ACTION_BARS[i].id, staticID), "isMouseOver") ~= true then
-      fade.hovered[staticID] = nil
-    end
-  end
-end
-
 -- Whether the mouse is over any faded bar.
 local function anyHovered()
   for _, fade in pairs(fades) do
@@ -280,12 +277,20 @@ local function anyHovered()
   return false
 end
 
+-- Tells src/game/hovertips which bars the mouse is over while nothing of them draws.
+local function noteHovers()
+  for i, bar in ipairs(ACTION_BARS) do
+    local fade = fades[i]
+    hovertips.over(bar.rootKey, fade ~= nil and fade.level == 0 and next(fade.hovered) ~= nil)
+  end
+end
+
 -- Records the mouse entering or leaving static of bar number i, and moves each faded bar to the level it draws at
--- once the mouse is over any of bar i's hover statics or none. A leave during the bar's hold is left for the
--- tick the hold ends on.
+-- once the mouse is over any of bar i's hover statics or none. A leave during the bar's hold is left for the tick the
+-- hold ends on, and one with the mouse at rest for the first tick after it moves.
 local function hover(i, staticID, over)
   local bar = fades[i]
-  if bar == nil or (not over and bar.hold > 0) then
+  if bar == nil or (not over and (bar.hold > 0 or hovers.resting(bar.spot))) then
     return
   end
   local was = next(bar.hovered) ~= nil
@@ -304,37 +309,22 @@ local function hover(i, staticID, over)
       end
     end
   end
+  noteHovers()
 end
 
--- The hooks on a hover static that report the mouse over it, and off it.
-local HOVER_HOOKS = { ONMOUSEOVER = true, ONMOUSELEAVE = false }
-
--- Subscribes fn to hook on the game component c under RuneUI's name, or unsubscribes it when fn is nil or false.
--- A component that cannot be read is skipped.
-local function hookGame(c, hook, fn)
-  pcall(function()
-    if fn then
-      c:Subscribe(ui.Hook[hook], FADE_HOOK, fn)
-    else
-      c:Unsubscribe(ui.Hook[hook], FADE_HOOK)
-    end
-  end)
-end
-
--- Subscribes or unsubscribes the mouse over, leave and press hooks on bar number i's hover statics. A press
--- starts the bar's hold.
+-- Subscribes or unsubscribes the mouse over, leave and press hooks on bar number i's hover statics. A press starts
+-- the bar's hold, but not on a bar at 0%, which shows nothing to drag and hides the game's tooltips while held.
 local function hoverHooks(i, on)
   local bar, fade = ACTION_BARS[i], fades[i]
-  fade.hovered, fade.hold = {}, 0
+  fade.hovered, fade.spot, fade.hold = {}, {}, 0
   for _, staticID in ipairs(bar.hoverStatics) do
     local c = component(bar.id, staticID)
-    for hook, over in pairs(HOVER_HOOKS) do
-      hookGame(c, hook, on and function()
-        hover(i, staticID, over)
-      end)
-    end
-    hookGame(c, "ONCLICK", on and function()
-      fade.hold = HOLD_TICKS
+    fade.hovered[staticID] = hovers.follow(c, on and function(over)
+      hover(i, staticID, over)
+    end)
+    hovers.hook(c, "ONCLICK", on and function()
+      hovers.pressed(fade.spot)
+      fade.hold = fade.level > 0 and HOLD_TICKS or 0
     end)
   end
 end
@@ -343,31 +333,32 @@ end
 local function resizeHook()
   if next(fades) ~= nil and resizeLayer == nil then
     resizeLayer = component(interfaces.PLUGIN_LAYER)
-    hookGame(resizeLayer, "ONRESIZE", function()
+    hovers.hook(resizeLayer, "ONRESIZE", function()
       resized = true
     end)
   elseif next(fades) == nil and resizeLayer ~= nil then
-    hookGame(resizeLayer, "ONRESIZE")
+    hovers.hook(resizeLayer, "ONRESIZE")
     resizeLayer = nil
   end
 end
 
 -- Runs each server tick, fading each open action bar to its barOpacity while its fadeBar is on and putting back every
--- component of the rest. A bar the player has not opened is skipped, and one that cannot be read this tick keeps its
--- record until it can. One the client rebuilt fades again from the alphas the client gave it.
-function actionbars.fade(appearance)
+-- component of the rest, or of every bar while unlocked, so the player sees the bars they can move. A bar the player
+-- has not opened is skipped, and one that cannot be read this tick keeps its record until it can. One the client
+-- rebuilt fades again from the alphas the client gave it.
+function actionbars.fade(appearance, unlocked)
   fadeLook = appearance
   fadeFrames = 0
   for i, fade in pairs(fades) do
     if fade.hold > 0 then
       fade.hold = fade.hold - 1
     else
-      dropLeft(i, fade)
+      hovers.dropLeft(ACTION_BARS[i].id, fade.hovered, fade.spot)
     end
   end
   local any = anyHovered()
   for i, bar in ipairs(ACTION_BARS) do
-    local wanted = barfade.level(appearance, i, false) < 100
+    local wanted = not unlocked and barfade.level(appearance, i, false) < 100
     local fade = fades[i]
     local root = (wanted or fade ~= nil) and component(bar.id, 0) or nil
     if root == nil then
@@ -382,7 +373,7 @@ function actionbars.fade(appearance)
         hoverHooks(i, true)
       end
       findItems(bar, fade)
-      local level = barfade.level(appearance, i, next(fade.hovered) ~= nil, any)
+      local level = wanted and barfade.level(appearance, i, next(fade.hovered) ~= nil, any) or 100
       if fade.level ~= level or again then
         fade.level = level
         fade.away = nil
@@ -394,6 +385,7 @@ function actionbars.fade(appearance)
       end
     end
   end
+  noteHovers()
   resizeHook()
 end
 
@@ -413,9 +405,11 @@ end
 
 -- Runs on every rendered frame, with no reads while no bar fades. The client sets parts of a faded bar back between
 -- server ticks, so this reads the few watched and fades them again: the window frame and stat bars, the count on each
--- item, and for a few frames after each server tick the glow of an active prayer.
+-- item, and for a few frames after each server tick the glow of an active prayer. While the mouse is on a bar it also
+-- reads where, to tell a leave the client sends for a still mouse from a real one.
 function actionbars.keepFaded()
   for i, fade in pairs(fades) do
+    hovers.track(ACTION_BARS[i].id, fade.hovered, fade.spot)
     if fade.level < 100 then
       hideCounts(ACTION_BARS[i], fade)
       if shellsChanged(fade) then
@@ -454,6 +448,7 @@ function actionbars.restore()
     hoverHooks(i, false)
   end
   fades = {}
+  noteHovers()
   resizeHook()
 end
 

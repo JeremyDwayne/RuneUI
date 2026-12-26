@@ -1,13 +1,15 @@
 local fake = require("spec/support/fake_ui")
+local draw = require("src/ui/draw")
 local samples = require("spec/support/samples")
+local style = require("src/settings/style")
 local view = require("src/elements/view")
 
 local label = samples.label
 
--- The tooltip's panel layer: the shown component on root 240 wide.
+-- The tooltip's layer: the shown component on root 342 wide.
 local function tooltipLayer(root)
   return fake.find(function(_, d)
-    return d.parent == root and d.width == 240
+    return d.parent == root and d.width == 342
   end)
 end
 
@@ -90,35 +92,69 @@ describe("tooltip", function()
     )
     local a = label(first)
     local b = label("Melts shields.")
-    assert.is_true(b.y >= a.y + 2 * 14)
+    assert.is_true(b.y >= a.y + 2 * 17)
     local twoParagraphs = tooltipLayer(root).height
     tooltip.show({ title = "Flames of Zamorak", left = "Debuff on you", info = "Melts shields." }, item, 0, 300, 42)
     assert.is_nil(label(first))
-    assert.are.equal(twoParagraphs - 2 * 14 - 4, tooltipLayer(root).height)
+    assert.are.equal(twoParagraphs - 2 * 17 - 4, tooltipLayer(root).height)
   end)
 
-  it("shows only the name and the status row for an effect with no description", function()
+  it("shows only its top, with no line under it, for an effect with no description", function()
     local root = fake.component()
     local tooltip = view.tooltip(root)
     tooltip.show({ title = "Stunned", left = "Debuff on you", right = "4s", info = "Stuck." }, item, 0, 300, 42)
     tooltip.show({ title = "Stunned", left = "Debuff on you", right = "4s" }, item, 0, 300, 42)
     assert.is_nil(label("Stuck."))
-    assert.are.equal(40, tooltipLayer(root).height)
+    assert.are.equal(5 + 40 + 5, tooltipLayer(root).height)
   end)
 
-  it("leaves out the status row when it has neither end", function()
+  it("gives a name too long for its row another, and moves what is under it down", function()
+    local tooltip = view.tooltip(fake.component())
+    tooltip.show({ title = "Sunshine", left = "Buff", right = "20s", timed = true }, item, 0, 300, 42)
+    local short = label("Buff").y
+    local long = "When mining, you have a 25% chance of getting double ore."
+    tooltip.show({ title = long, left = "Buff", right = "20s", timed = true }, item, 0, 300, 42)
+    assert.are.same({ 40, short + 20 }, { label(long).height, label("Buff").y })
+  end)
+
+  it("draws a name level with the time beside it", function()
+    local tooltip = view.tooltip(fake.component())
+    tooltip.show({ title = "Sunshine", right = "20s", timed = true }, item, 0, 300, 42)
+    assert.are.equal(fake.lineTop(label("20s")), fake.lineTop(label("Sunshine")))
+  end)
+
+  it("takes the colours of a window skin, and the game's own back", function()
     local root = fake.component()
     local tooltip = view.tooltip(root)
-    tooltip.show({ title = "Command Skeleton Warrior", info = "Rage.", foot = "Ready" }, item, 0, 300, 42)
-    assert.are.equal(24 + 4, label("Rage.").y)
-    tooltip.show(
-      { title = "Command Skeleton Warrior", left = "Cooldown 30s", info = "Rage.", foot = "Ready" },
-      item,
-      0,
-      300,
-      42
-    )
-    assert.are.equal(24 + 14 + 4, label("Rage.").y)
+    tooltip.show({ title = "Sunshine", info = "Boosts damage." }, item, 0, 300, 42)
+    -- The rectangles that span the tooltip or its inside, from the outside in, then the line across it.
+    local function colours()
+      local out = {}
+      for _, c in ipairs(fake.created) do
+        if fake.under(c, tooltipLayer(root)) and fake.shown(c) and c.fill and c.width >= 332 then
+          out[#out + 1] = c.rgb
+        end
+      end
+      return out
+    end
+    local game = style.GAME_TOOLTIP
+    assert.are.same({ game[1], game[2], game[3], game[4], game[5], game[1], game[2] }, colours())
+    tooltip.setLook({ tooltip = { 1, 2, 3, 4, 5 } })
+    assert.are.same({ 1, 2, 3, 4, 5, 1, 2 }, colours())
+  end)
+
+  it("stops shrinking where the client has no smaller font, with the outline still on the item", function()
+    local root = fake.component()
+    draw.scale(root, 0.5)
+    local tooltip = view.tooltip(root)
+    tooltip.show({ title = "Sunshine", around = true }, item, 100, 300, 42)
+    local tip = fake.find(function(_, d)
+      return d.parent == root and d.width == 342 * 0.75 + 0.5
+    end)
+    assert.are.equal(100, tip.x)
+    assert.is_not_nil(fake.find(function(_, d)
+      return d.parent == root and d.x == 98 and d.y == 298 and d.width == 46
+    end))
   end)
 
   it("lists the key's colours under the description, and drops them for the next item", function()
@@ -128,15 +164,17 @@ describe("tooltip", function()
     local bare = tooltipLayer(root).height
     local key = { { rgb = 0x9b59d0, label = "Builds" }, { rgb = 0xffb000, label = "Marker", mark = true } }
     tooltip.show({ title = "Necrosis", info = "Stacks.", key = key }, item, 0, 300, 6)
-    assert.are.equal(bare + 2 * 6 + 2 * 15, tooltipLayer(root).height)
-    assert.are.equal(15, label("Marker").y - label("Builds").y)
+    -- A line across it, 12 with the space round it, and two rows.
+    assert.are.equal(bare + 12 + 2 * 17, tooltipLayer(root).height)
+    assert.are.equal(17, label("Marker").y - label("Builds").y)
     tooltip.show({ title = "Necrosis", info = "Stacks." }, item, 0, 300, 6)
     assert.are.same({ bare, nil }, { tooltipLayer(root).height, label("Builds") })
   end)
 
   it("makes no client writes when the tooltip is shown again at the same icon", function()
     local tooltip = view.tooltip(fake.component())
-    local content = { title = "Sunshine", left = "Cooldown 60s", info = "Boosts damage.<br>Lasts 30s.", foot = "Ready" }
+    local content = { title = "Sunshine", icon = 101, right = "Ready", info = "Boosts damage.<br>Lasts 30s." }
+    content.key = { { rgb = 0x9b59d0, label = "Builds" }, { rgb = 0xffb000, label = "Marker", mark = true } }
     tooltip.show(content, item, 100, 300, 42)
     fake.writes = 0
     tooltip.show(content, item, 100, 300, 42)
@@ -150,16 +188,16 @@ describe("tooltip", function()
       return d.undrawn
     end))
     assert.is_not_nil(fake.find(function(_, d)
-      return d.fronted and d.width == 240
+      return d.fronted and d.width == 342
     end))
   end)
 
-  it("draws a cooldown's Ready line after a buff's tooltip showed first", function()
+  it("draws a part that the first tooltip shown had hidden", function()
     local tooltip = view.tooltip(fake.component())
-    tooltip.show({ title = "Sunshine", left = "Buff", right = "20s" }, item, 100, 300, 42)
-    tooltip.show({ title = "Finger of Death", right = "Key 4", foot = "Ready" }, item, 100, 300, 42)
+    tooltip.show({ title = "Sunshine" }, item, 100, 300, 42)
+    tooltip.show({ title = "Finger of Death", icon = 101, info = "Burns." }, item, 100, 300, 42)
     assert.is_not_nil(fake.find(function(_, d)
-      return d.content == "Ready" and not d.undrawn
+      return d.sprite == 101 and not d.undrawn
     end))
   end)
 
@@ -171,8 +209,15 @@ describe("tooltip", function()
       return tooltipLayer(root).x
     end
     tooltip.show({ title = "Sunshine" }, item, 950, 300, 42)
-    assert.are.equal(760, layerX())
+    assert.are.equal(658, layerX())
     tooltip.show({ title = "Sunshine" }, item, -20, 300, 42)
     assert.are.equal(0, layerX())
+    -- A width of half a pixel at this scale rounds up, and its place must not.
+    draw.scale(root, 0.75)
+    tooltip.show({ title = "Sunshine" }, item, 1300, 300, 42)
+    local tip = fake.find(function(_, d)
+      return d.parent == root and d.width == 257
+    end)
+    assert.are.equal(1000, tip.x + tip.width)
   end)
 end)

@@ -35,16 +35,16 @@ describe("bartips.content", function()
   end)
 
   it("says which adrenaline markers are passed and what each stands for", function()
-    assert.are.equal("Below both markers", bar("resource", { adrenaline = 200 }).right)
-    assert.are.equal("Past the threshold marker", bar("resource", { adrenaline = 300 }).right)
+    assert.are.equal("Below both markers", bar("resource", { adrenaline = 200 }).left)
+    assert.are.equal("Past the threshold marker", bar("resource", { adrenaline = 300 }).left)
     local content = bar("resource", { adrenaline = 820 })
-    assert.are.same({ "82%", "Past both markers" }, { content.left, content.right })
+    assert.are.same({ "Past both markers", "82%" }, { content.left, content.right })
     assert.are.same({ "Threshold marker, 25%", "Ultimate marker, 60%" }, labels(content))
   end)
 
   it("counts necrosis in stacks and whole casts, with a key to its blocks", function()
     local content = bar("necrosis", { spenders = { COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS = 8 } })
-    assert.are.same({ "8 of 12 stacks", "1 full cast" }, { content.left, content.right })
+    assert.are.same({ "1 full cast", "8 of 12 stacks" }, { content.left, content.right })
     assert.are.same({
       { rgb = GOLD, label = "Makes a full cast" },
       { rgb = LOOK.bars.necrosis.rgb, label = "Builds the next cast" },
@@ -57,8 +57,8 @@ describe("bartips.content", function()
       local spenders = { COMBATV2_BUFF_NECRO_RASIAL_ARMGUARD_T95_PASSIVE_STACKS = count }
       return bar("sparks", { spenders = spenders, wearing = { sparks = true } })
     end
-    assert.are.same({ "5 of 5 stacks", "Next hit buffed" }, { sparks(5).left, sparks(5).right })
-    assert.are.same({ "3 of 5 stacks", nil }, { sparks(3).left, sparks(3).right })
+    assert.are.same({ "Next hit buffed", "5 of 5 stacks" }, { sparks(5).left, sparks(5).right })
+    assert.are.same({ nil, "3 of 5 stacks" }, { sparks(3).left, sparks(3).right })
   end)
 
   it("says which of Essence Corruption's marks are passed and what each gives", function()
@@ -66,9 +66,9 @@ describe("bartips.content", function()
       local spenders = { COMBATV2_BUFF_MAGIC_DEVOURER_T95_PASSIVE_STACKS = count }
       return bar("corruption", { spenders = spenders, wearing = { corruption = true } })
     end
-    assert.is_nil(corruption(5).right)
-    assert.are.equal("Past the first mark", corruption(18).right)
-    assert.are.equal("Past both marks", corruption(40).right)
+    assert.is_nil(corruption(5).left)
+    assert.are.equal("Past the first mark", corruption(18).left)
+    assert.are.equal("Past both marks", corruption(40).left)
     assert.are.same(
       { "Under 25 stacks", "25 stacks or more", "10, more magic damage", "25, more adrenaline" },
       labels(corruption(18))
@@ -77,7 +77,8 @@ describe("bartips.content", function()
 
   it("shows an ammo bar's timer in place of its stacks", function()
     local row = { key = "wenStacks", count = 8, max = 10, gold = 0, timer = "buff", text = "Icy 7s" }
-    assert.are.equal("Icy 7s", bartips.content("wenStacks", row, LOOK).left)
+    local content = bartips.content("wenStacks", row, LOOK)
+    assert.are.same({ "Icy 7s", true }, { content.right, content.timed })
   end)
 
   it("adds the colour a bar changes to, once set to", function()

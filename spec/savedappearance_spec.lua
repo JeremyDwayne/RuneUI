@@ -69,6 +69,7 @@ describe("savedappearance", function()
       shortBossNames = true,
       meter = false,
       minimapButton = true,
+      hideTooltips = true,
       minimapLock = true,
       minimapSpot = 875,
       minimapX = 0,
