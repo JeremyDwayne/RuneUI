@@ -215,6 +215,42 @@ describe("buffhud", function()
     assert.are.equal("combat", saved.buffCategories()[tostring(cease)])
   end)
 
+  it("saves which effect an icon stands for as it appears, asking the client only then", function()
+    local buffReads, slotEffect = adapter.buffReads, adapter.slotEffect
+    finally(function()
+      adapter.buffReads, adapter.slotEffect = buffReads, slotEffect
+    end)
+    local asked, up = {}, true
+    function adapter.buffReads()
+      return {
+        buffs = up and { { sprite = 5, label = "4%", slot = 1 }, { sprite = 6, label = "9", slot = 2 } } or {},
+        debuffs = { { sprite = 5, label = "9", slot = 7 } },
+      }
+    end
+    function adapter.slotEffect(bar, slot)
+      asked[#asked + 1] = bar .. slot
+      return slot ~= 2 and "EFFECT_" .. slot .. #asked or nil
+    end
+    local saved = settings.load(fakeStore())
+    local rows = build(saved, modules.state(saved, {}), bufftimes.tracker(), {}, {}, nil, { buffs = true })
+    rows.read()
+    rows.read()
+    assert.are.same({ "buffs1", "buffs2", "debuffs7" }, asked)
+    local function effects()
+      return {
+        saved.buffEffect("buffs", 5) or "none",
+        saved.buffEffect("buffs", 6) or "none",
+        saved.buffEffect("player", 5),
+      }
+    end
+    assert.are.same({ "EFFECT_11", "none", "EFFECT_73" }, effects())
+    for _, now in ipairs({ false, true }) do
+      up = now
+      rows.read()
+    end
+    assert.are.same({ "EFFECT_14", "none", "EFFECT_73" }, effects())
+  end)
+
   it("shows an added row's icons by the weapons and Keep up set for each, as the rows show theirs", function()
     local saved = settings.load(fakeStore())
     local elements, worn = {}, { style = "magic", hands = "two" }

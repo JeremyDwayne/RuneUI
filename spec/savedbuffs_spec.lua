@@ -95,6 +95,18 @@ describe("savedbuffs", function()
     assert.are.same(seen, savedbuffs.load(store).seenFamilies())
   end)
 
+  it("keeps the effect each kind's icon stands for across loads, saving only a change", function()
+    local store = fakeStore({ buffEffects = { buffs = { ["5"] = "SPRITE_FOCUS", ["6"] = 3, x = "WISE" }, nope = {} } })
+    local s = savedbuffs.load(store)
+    assert.are.same({ "SPRITE_FOCUS", nil }, { s.buffEffect("buffs", 5), s.buffEffect("buffs", 6) })
+    local writes = store.writes
+    s.setBuffEffect("buffs", 5, "SPRITE_FOCUS")
+    assert.are.equal(writes, store.writes)
+    s.setBuffEffect("player", 5, "WISE")
+    s = savedbuffs.load(store)
+    assert.are.same({ "SPRITE_FOCUS", "WISE" }, { s.buffEffect("buffs", 5), s.buffEffect("player", 5) })
+  end)
+
   it("lists each debuff seen once and keeps tracked choices per kind, dropping malformed entries", function()
     local store = fakeStore({ trackedTarget = { ["1"] = 5 } })
     local s = savedbuffs.load(store)

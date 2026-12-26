@@ -73,9 +73,9 @@ function bufficons.setHome(ctx, effectKind, key, home)
   ctx.changed()
 end
 
-function bufficons.name(ctx, entry)
-  local _, key = savedbuffs.kindOf(entry)
-  local known = type(key) == "string" and ctx.ability(key) or ctx.buffInfo(key)
+-- What the buff or debuff of effectKind saved under key, its icon or an ability's key, is called.
+function bufficons.name(ctx, effectKind, key)
+  local known = type(key) == "string" and ctx.ability(key) or ctx.buffInfo(key, effectKind)
   return known.name or "Unknown effect"
 end
 
@@ -139,7 +139,9 @@ local function everyOf(ctx, effectKind)
     seen[#seen + 1] = tonumber(key)
   end
   table.sort(seen)
-  local found = search.withSeen(ctx.catalog, CATALOG[effectKind], seen, ctx.buffInfo)
+  local found = search.withSeen(ctx.catalog, CATALOG[effectKind], seen, function(sprite)
+    return ctx.buffInfo(sprite, effectKind)
+  end)
   for _, row in ipairs(found) do
     listed[row.sprite] = true
   end
@@ -212,7 +214,7 @@ function bufficons.create(ctx, name, def)
   end
 
   function icons.name(entry)
-    return bufficons.name(ctx, entry)
+    return bufficons.name(ctx, savedAs(entry))
   end
 
   function icons.picture(entry)

@@ -1,8 +1,10 @@
 local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
 local alerts = require("src/settings/alerts")
 local draw = require("src/ui/draw")
 local labels = require("src/settings/labels")
+local savedbuffs = require("src/settings/savedbuffs")
 local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
@@ -17,6 +19,21 @@ local function outlineOf(row)
   return fake.find(function(_, d)
     return d.parent == row.layer and d.rects ~= nil and d.height > 2 and d.width == d.height
   end)
+end
+
+-- Moves the mouse onto the edge round sprite's icon.
+local function hover(sprite)
+  local icon = fake.find(function(c, d)
+    return d.sprite == sprite and fake.shown(c)
+  end)
+  -- A bar's icon sits in a layer that clips it.
+  icon = icon.x == 0 and icon.parent or icon
+  fake.hook(
+    fake.find(function(c, d)
+      return fake.hasHook(c, "ONMOUSEOVER") and d.x == icon.x - 1 and d.y == icon.y - 1
+    end),
+    "ONMOUSEOVER"
+  )
 end
 
 -- A row's settings with a bar under each icon.
@@ -695,20 +712,6 @@ describe("buffrow", function()
     end)
     local two = incite(12)
     two[2] = { sprite = 30093, text = "6m", left = 360, full = 360 }
-    -- Moves the mouse onto the edge round sprite's icon.
-    local function hover(sprite)
-      local icon = fake.find(function(c, d)
-        return d.sprite == sprite and fake.shown(c)
-      end)
-      -- A bar's icon sits in a layer that clips it.
-      icon = icon.x == 0 and icon.parent or icon
-      fake.hook(
-        fake.find(function(c, d)
-          return fake.hasHook(c, "ONMOUSEOVER") and d.x == icon.x - 1 and d.y == icon.y - 1
-        end),
-        "ONMOUSEOVER"
-      )
-    end
     row.update(two)
     hover(30093)
     assert.is_nil(row.hovered())
@@ -727,5 +730,37 @@ describe("buffrow", function()
     tooltip.shift(true)
     assert.is_nil(samples.label("Incite Fear"))
     draw.hideHud(false)
+  end)
+
+  it("shows a percent on its icon and in its tooltip as the game writes it, and a count as stacks", function()
+    local tooltip = view.tooltip(fake.component(), true)
+    local row = view.buffRow(fake.component(), view.BUFF_ROWS.combatBuffs, tooltip, function()
+      return { name = "Wise" }
+    end)
+    row.update({ { sprite = 1, text = "4%" }, { sprite = 2, text = "37" } })
+    tooltip.shift(true)
+    hover(1)
+    assert.is_not_nil(samples.label("4%"))
+    assert.is_nil(samples.label("4% stacks"))
+    hover(2)
+    assert.is_not_nil(samples.label("37 stacks"))
+  end)
+
+  it("names an icon as what it is, a buff, or a debuff on the player or the target", function()
+    local asked = {}
+    local function row(def)
+      return view.buffRow(fake.component(), def, view.tooltip(fake.component(), true), function(_, kind)
+        asked[#asked + 1] = kind
+        return { name = kind }
+      end)
+    end
+    local bars = timerbars.read({ show = "bars" })
+    for _, name in ipairs({ "upkeepBuffs", "playerDebuffs", "targetDebuffs" }) do
+      row(view.BUFF_ROWS[name]).update({ { sprite = 1, text = "9" } }, bars)
+    end
+    local saved = savedbuffs.load(fakeStore())
+    local added = row({ name = "buffRow1", kind = "Buff", added = saved.addedBuffRow(saved.addBuffRow()) })
+    added.update({ { sprite = 1, text = "9" }, { sprite = 1, text = "9", kind = "target" } }, bars)
+    assert.are.same({ "buffs", "player", "target", "buffs", "target" }, asked)
   end)
 end)

@@ -93,7 +93,7 @@ end
 
 -- Hide, which hides a buff in its row as the Buffs and debuffs page does, stops tracking a debuff, or takes a buff out
 -- of a row the player added. deps: { saved = src/settings/settings, elements = the HUD's elements by name, added =
--- src/hud/addedbuffrows, info(sprite) = { name }, changed() redrawing the HUD, add }.
+-- src/hud/addedbuffrows, info(sprite, kind) = { name }, changed() redrawing the HUD, add }.
 function menus.hide(deps)
   local saved = deps.saved
   -- Each row's action by name, an added one's made on its first use.
@@ -119,8 +119,8 @@ function menus.hide(deps)
     return actions[name]
   end
 
-  local function add(e, model, action, arg)
-    deps.add(e, entryText("Hide", deps.info(model.sprite).name or "this buff"), action, arg)
+  local function add(e, model, kind, action, arg)
+    deps.add(e, entryText("Hide", deps.info(model.sprite, kind).name or "this buff"), action, arg)
   end
 
   return {
@@ -130,13 +130,13 @@ function menus.hide(deps)
         local model = row.inUse and row.hovered()
         -- A missing Keep up buff's tile is set on the Buffs and debuffs page.
         if model and not model.missing then
-          add(e, model, actions[entry.name], model.sprite)
+          add(e, model, entry.tracks, actions[entry.name], model.sprite)
           return
         end
       end
       local name, entry, model = deps.added.hovered()
       if name ~= nil and not model.missing then
-        add(e, model, addedAction(name), entry)
+        add(e, model, model.kind or "buffs", addedAction(name), entry)
       end
     end,
   }

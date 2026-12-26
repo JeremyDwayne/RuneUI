@@ -30,7 +30,7 @@ local MAX_ICONS = 10
 local NONE = {}
 -- Time is kept in tenths of a second, so a 0.6 s server tick is a whole number.
 local TICK = 6
-local UNITS = { m = 60, h = 3600 }
+local UNITS = { m = 60, hr = 3600, d = 86400 }
 -- An icon is highlighted in the last 10% of its full length, no sooner than its last 30 seconds and no later than its
 -- last 3, or its last 5 for a debuff on the target, which leaves time for a queued ability and the one that renews
 -- it.
@@ -44,22 +44,25 @@ local ARMY_SECONDS = 10
 local COUNT_REPEATS = 3
 
 -- A slot label such as "20<br>(5)", "20(5)", "6m" or "47%" as { seconds, low, text, stacks }: the most and
--- least time left the label can mean. The bars show seconds up to 60 and whole minutes above, so "6m" means
--- 360 to 419 seconds. A label with no timer, such as a percent, a count or an empty one, reads {}.
+-- least time left the label can mean. The bars show seconds up to 60, then whole minutes, hours and days, so "6m"
+-- means 360 to 419 seconds. A label with no time, such as a percent, has only its text, and an empty one reads {}.
 function bufftimes.parse(label)
-  if type(label) ~= "string" then
+  if type(label) ~= "string" or label == "" then
     return {}
   end
-  local n, unit, rest = label:match("^(%d+)([mh]?)(.*)$")
-  local stacks = rest and (rest:match("^<br>%((%d+)%)$") or rest:match("^%((%d+)%)$"))
-  if n == nil or (rest ~= "" and stacks == nil) then
-    return {}
-  end
-  local size = UNITS[unit]
+  label = label:gsub("<br>", " ")
+  local text, stacks = label:match("^(%S+) ?%((.+)%)$")
+  text, stacks = text or label, stacks and stacks:gsub("[()]", "")
+  local n, unit = text:match("^(%d+)(%a*)$")
+  local size = unit == "" and 1 or UNITS[unit]
   if size == nil then
-    return { seconds = tonumber(n), low = tonumber(n) - 1, text = n, stacks = stacks }
+    return { text = text, stacks = stacks }
   end
-  return { seconds = tonumber(n) * size + size - 1, low = tonumber(n) * size, text = n .. unit, stacks = stacks }
+  local seconds = tonumber(n) * size
+  if size == 1 then
+    return { seconds = seconds, low = seconds - 1, text = text, stacks = stacks }
+  end
+  return { seconds = seconds + size - 1, low = seconds, text = text, stacks = stacks }
 end
 
 -- Whether a buff or debuff with left of full to go, in tenths of a second, is highlighted, by latest seconds from its
@@ -130,8 +133,10 @@ local function follow(state, label)
   state.left = left
 end
 
--- Moves bar to reads, adding each buff or debuff it lacked to appeared. between is as tracker.onTick takes it.
-local function update(bar, reads, between, appeared)
+-- Moves bar to reads and returns each buff or debuff it lacked. between and what it returns are as tracker.onTick has
+-- them.
+local function update(bar, reads, between)
+  local appeared = {}
   local states = {}
   local order = {}
   for _, read in ipairs(reads) do
@@ -143,9 +148,7 @@ local function update(bar, reads, between, appeared)
         state = { sprite = sprite, still = 0 }
         follow(state, read.label)
         state.category = category(state.seconds)
-        if appeared ~= nil then
-          appeared[#appeared + 1] = { sprite = sprite, category = state.category }
-        end
+        appeared[#appeared + 1] = { sprite = sprite, category = state.category, slot = read.slot }
       elseif not between or read.label ~= state.label then
         follow(state, read.label)
       end
@@ -156,6 +159,7 @@ local function update(bar, reads, between, appeared)
   end
   bar.states = states
   bar.order = order
+  return appeared
 end
 
 -- { sprite, text, stacks, left, full, floor, fill, highlight } for state. left and full are seconds, full the
@@ -231,14 +235,12 @@ function bufftimes.tracker()
 
   local tracker = {}
 
-  -- Takes { buffs, debuffs }, each a list of { sprite, label } in bar order, once a server tick, and returns the buffs
-  -- it saw appear as { sprite, category }. between marks reads after that tick's, for a slot the game fills late, in
-  -- which an unchanged label does not count down.
+  -- Takes { buffs, debuffs }, each a list of { sprite, label, slot } in bar order, once a server tick, and returns the
+  -- buffs and the debuffs it saw appear, two lists of { sprite, category, slot }. between marks reads after that
+  -- tick's, for a slot the game fills late, in which an unchanged label does not count down.
   function tracker.onTick(reads, between)
-    local appeared = {}
-    update(bars.buffs, reads.buffs, between, appeared)
-    update(bars.debuffs, reads.debuffs, between)
-    return appeared
+    local newBuffs = update(bars.buffs, reads.buffs, between)
+    return newBuffs, update(bars.debuffs, reads.debuffs, between)
   end
 
   -- How many spirits the player can have out at once.

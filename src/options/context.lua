@@ -18,7 +18,7 @@ local context = {}
 -- windows()                src/game/windowskin's list of the game's windows, split by which are open
 -- barAway(name)            whether the resource bar called name has nothing to show
 -- room(n)                  whether the client has room for n more icons
--- buffInfo(sprite)         a buff's or debuff's { name, info } by its icon, either of which may be nil
+-- buffInfo(sprite, kind)   the { name, info } of a buff, or a "player" or "target" debuff, either of which may be nil
 -- describe(struct)         what the game says the ability with that struct does, or nil
 -- cooldown(struct)         its cooldown in seconds, or nil
 --

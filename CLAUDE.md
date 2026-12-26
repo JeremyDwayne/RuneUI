@@ -11,6 +11,8 @@ RuneUI is a combat HUD plugin for RuneScape 3, written in Lua 5.4 and loaded by 
 
 ## Ready to launch
 
+Open a pull request only when the owner tells you to for that work. When the work is done, push its branch, say what is ready and what is left to check in the game, and wait.
+
 Every pull request can go live the day it merges. Jagex's moderators read all of the code against the last approved version, and reject what breaks a rule or is hard to follow. There is no cleanup pass later, so a pull request is ready when:
 
 - All four checks pass, with their output pasted. "Should pass" is not a result.

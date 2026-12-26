@@ -73,6 +73,17 @@ describe("timerlist", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("writes a name whole where it fits its bar and cut with dots where it does not, with room for stacks", function()
+    local list = timerlist.create(host())
+    local shown = { { icon = 1, name = "Enhanced Excalibur", stacks = "12", left = 120, full = 300, rank = 1 } }
+    list.update(shown, 1, settings({ width = 220, height = 20 }))
+    assert.is_not_nil(label("Enhanced Excalibur"))
+    list.update(shown, 1, settings({ width = 150, height = 20 }))
+    assert.is_not_nil(label("Enhanced Exc.."))
+    list.update(shown, 1, settings({ width = 150, height = 20, icon = false }))
+    assert.is_not_nil(label("Enhanced E.. (12)"))
+  end)
+
   it("gives each bar its icon's border, a square one sharing the line between the two", function()
     local list = timerlist.create(host())
     local own = settings({ height = 22, width = 200 })

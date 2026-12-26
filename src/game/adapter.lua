@@ -1086,6 +1086,14 @@ function adapter.buffReads()
   return { buffs = adapter.barReads(BUFF_BARS.buffs), debuffs = adapter.barReads(BUFF_BARS.debuffs) }
 end
 
+-- The config name of the struct for the effect that slot of bar, "buffs" or "debuffs", shows, or nil. The client keeps
+-- the struct's id in a param of the slot's component.
+adapter.slotEffect = guarded(function(bar, slot)
+  local structID = component(BUFF_BARS[bar].id, slot).paramsConfig:Get(config.Param.COMBATV2_BUFF_STRUCT.id)
+  local struct = type(structID) == "number" and config.Struct.FromID(structID)
+  return struct and struct.configName or nil
+end)
+
 -- Action bars -----------------------------------------------------------------------------------------------
 
 -- Each bar's slots as last read, { [bar id] = { [slot] = { sprite, icon, keybind } } }, icon being sprite or minus
@@ -1287,6 +1295,16 @@ end
 -- The description of the struct with config name name, for src/data/icons, or nil.
 function adapter.structInfo(name)
   return text(readStructInfo, name)
+end
+
+local function readStructName(name)
+  local struct, param = config.Struct[name], config.Param.COMBATV2_ABILITY_NAME
+  return struct:HasParam(param) and struct:GetParamValue(param)
+end
+
+-- The COMBATV2_ABILITY_NAME text of the struct with config name name, for src/data/icons, or nil.
+function adapter.structName(name)
+  return text(readStructName, name)
 end
 
 local function readAbilityInfo(key)

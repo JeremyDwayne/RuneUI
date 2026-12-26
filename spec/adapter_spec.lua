@@ -500,6 +500,37 @@ describe("adapter.buffReads", function()
   end)
 end)
 
+describe("adapter.slotEffect", function()
+  it("reads the struct of the effect a buff bar slot shows, or nil where the client gives none", function()
+    local effects = { [284] = { [20] = 35991 }, [291] = { [4] = 50 } }
+    _G.config = {
+      Param = { COMBATV2_BUFF_STRUCT = { id = 8106 } },
+      Struct = {
+        FromID = function(structID)
+          return structID == 35991 and { configName = "COMBATV2_ARCH_EXCAVATION_FOCUS_DUMMY_ABILITY" } or nil
+        end,
+      },
+    }
+    _G.ui = {
+      Interfaces = {
+        GetComponent = function(_, interfaceID, staticID)
+          local effect = effects[interfaceID][staticID]
+          return {
+            paramsConfig = effect and {
+              Get = function(_, paramID)
+                return paramID == 8106 and effect or nil
+              end,
+            },
+          }
+        end,
+      },
+    }
+    assert.are.equal("COMBATV2_ARCH_EXCAVATION_FOCUS_DUMMY_ABILITY", adapter.slotEffect("buffs", 20))
+    assert.is_nil(adapter.slotEffect("buffs", 21))
+    assert.is_nil(adapter.slotEffect("debuffs", 4))
+  end)
+end)
+
 describe("adapter.structInfo", function()
   it("reads a struct's description, or nil when it has none", function()
     local info = { id = 3 }
@@ -530,7 +561,7 @@ describe("adapter.structInfo", function()
         return params[p] ~= nil
       end,
       GetParamValue = function(_, p)
-        return params[p]
+        return params[p] or error("no such param")
       end,
     }
     _G.config = {
@@ -540,6 +571,10 @@ describe("adapter.structInfo", function()
     assert.are.equal("Each stack slows you.", adapter.structInfo("DRENCHED"))
     params[name] = "Stunned"
     assert.is_nil(adapter.structInfo("DRENCHED"))
+    assert.are.equal("Stunned", adapter.structName("DRENCHED"))
+    params[name] = nil
+    assert.is_nil(adapter.structName("DRENCHED"))
+    assert.is_nil(adapter.structName("MISSING"))
   end)
 end)
 

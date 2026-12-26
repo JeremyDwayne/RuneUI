@@ -15,21 +15,24 @@ local function name(sprite, words, struct, info)
     bossicons.NAMES[sprite] = { name = words, struct = struct, info = info }
   end
 end
+
+-- As name, for an effect src/data/catalog names by its struct.
+local function effect(sprite, struct)
+  if sprite ~= nil then
+    bossicons.NAMES[sprite] = catalog.structs[struct]
+  end
+end
+
 -- Gregorovic.
 name(id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_7, "Mania", "COMBATV2_BOSS_BUFF_SLISKE_MANIA")
 name(id.Sprite.DEBUFF_ICON_POISONED, "Delirium", "COMBATV2_BOSS_BUFF_SLISKE_DELIRIUM")
 name(id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_9, "Rage", "COMBATV2_BOSS_BUFF_SLISKE_RAGE")
 -- Nex: Angel of Death.
-name(
-  id.Sprite.EASTER2015_DISTRACTION_ZAROS_SYMBOL,
-  "Pillar stones",
-  nil,
-  "The longer Nex has the stones in her pillars, the stronger she becomes."
-)
+effect(id.Sprite.EASTER2015_DISTRACTION_ZAROS_SYMBOL, "COMBATV2_BOSS_BUFF_NEX2_DAMAGE_BUFF")
 -- Araxxor and Araxxi.
-name(id.Sprite.AIF_CLAN_AVATAR_BUFF_ICONS_17, "Spider minions", nil, "They back up their leader.")
-name(id.Sprite.AIF_CLAN_AVATAR_BUFF_ICONS_9, "Acid", nil, "The acid in the pool, which absorption clears.")
-name(id.Sprite.AIF_CLAN_AVATAR_BUFF_ICONS_0, "Healing spiders", nil, "Spiders on the roof can still heal Araxxor.")
+effect(id.Sprite.AIF_CLAN_AVATAR_BUFF_ICONS_17, "COMBATV2_BOSS_BUFF_SB_ADDS")
+effect(id.Sprite.AIF_CLAN_AVATAR_BUFF_ICONS_9, "COMBATV2_BOSS_BUFF_SB_ACID")
+effect(id.Sprite.AIF_CLAN_AVATAR_BUFF_ICONS_0, "COMBATV2_BOSS_BUFF_SB_HEAL")
 -- Beastmaster Durzag.
 name(id.Sprite.RS3_ICON_SKILL_BUFF_0, "Accuracy", nil, "The closer Durzag's pets are, the more accurate he is.")
 name(id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_8, "Attack speed")
@@ -45,6 +48,18 @@ name(id.Sprite.COMBAT_BUFF_ICON_WATER_BOSS_NO_STUN_32PX, "No stun")
 name(id.Sprite.ORTHEN_BOSS_ICON_BUFF_INCOMING_DAMAGE, "Shadow infused hide", "COMBATV2_BOSS_BUFF_DINO_INCOMING_DAMAGE")
 name(id.Sprite.ORTHEN_BOSS_ICON_BUFF_OUTGOING_DAMAGE, "Shadow infused power", "COMBATV2_BOSS_BUFF_DINO_OUTGOING_DAMAGE")
 name(id.Sprite.ORTHEN_BOSS_ICON_BUFF_SIPHONED_ENERGY, "Siphoned energy", "COMBATV2_BOSS_BUFF_DINO_SIPHONED_ENERGY")
+-- The Ghrazi Blood Knights and Zamorak's Cerberus.
+name(id.Sprite.RS3_ICON_SKILL_BUFF_2, "Close Formation", "COMBATV2_BUFF_BLOOD_KNIGHT_BOSS_CLOSE_FORMATION")
+name(
+  id.Sprite.DEBUFF_ICON_BLOOD_KNIGHT_BOSS_BLOOD_BOUND,
+  "Sanguine Influence",
+  "COMBATV2_BUFF_BLOOD_KNIGHT_TEMP_ENRAGE"
+)
+name(
+  id.Sprite.INVENTION_ICON_PERKS_COMBAT_ENRAGING,
+  "Smouldering Hide",
+  "COMBATV2_EGWD_ZAMORAK_BOSS_CERBERUS_DEFENSIVE_BUFF"
+)
 -- The Sanctum of Rebirth.
 name(
   id.Sprite.BOSS_BUFF_ICON_RAID_REBIRTH_DEVOURERS_CORRUPTION,

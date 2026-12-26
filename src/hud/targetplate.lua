@@ -41,7 +41,7 @@ local function within(at, length, room)
 end
 
 -- The nameplate on root, hidden until there is a target. deps: { saved = src/settings/settings, on and hides = the
--- src/data/modules tables main.lua refills, info(sprite) naming an icon, place = src/game/adapter's targetPlace,
+-- src/data/modules tables main.lua refills, info(sprite, kind) naming an icon, place = src/game/adapter's targetPlace,
 -- standIn = src/hud/nameplates' standIn }.
 function targetplate.create(root, deps)
   local saved, on, hides = deps.saved, deps.on, deps.hides

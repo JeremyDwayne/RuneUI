@@ -141,15 +141,14 @@ local function showSeconds(s, since)
   end
 end
 
--- name with stacks after it, as a bar with no icon shows them, cut to w pixels at points, and left out with no room for
--- a letter; kept until one changes.
+-- name with stacks after it, as a bar with no icon shows them, shortened to w pixels at points, and left out with no
+-- room for a letter; kept until one changes.
 local function nameText(s, name, stacks, w, points)
   if draw.stale(s, name, stacks, w, points) then
-    local line = name ~= nil and w >= points and labels.fit(name, w, points) or ""
-    if stacks ~= nil then
-      line = line == "" and ("(" .. stacks .. ")") or (line .. " (" .. stacks .. ")")
-    end
-    s.nameText = line
+    local after = stacks ~= nil and "(" .. stacks .. ")" or ""
+    local room = w - labels.width(after, points)
+    local line = name ~= nil and room >= points and labels.shorten(name, room, points) or ""
+    s.nameText = line .. (line ~= "" and after ~= "" and " " or "") .. after
   end
   return s.nameText
 end

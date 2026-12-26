@@ -200,15 +200,20 @@ local function showBuff(parts, model, shown, text, name, typed, edge, drain)
   end
 end
 
--- A model's time left, such as "20s" or "6m", with its stacks, or its count as stacks, or nil, and whether that holds a
--- time.
+-- A count as stacks, such as "5 stacks", and any other value, such as "47%", as it is.
+local function stacksOf(value)
+  return value and (value:find("%d$") and value .. " stacks" or value)
+end
+
+-- A model's time left, such as "20s" or "6m", with its stacks, or its count or other value, or nil, and whether that
+-- holds a time.
 local function statusOf(model)
-  local stacks = model.stacks and (model.stacks .. " stacks")
+  local stacks = stacksOf(model.stacks)
   if model.text == nil or model.text == "" then
     return stacks
   end
   if model.left == nil then
-    return model.text .. " stacks"
+    return stacksOf(model.text)
   end
   local time = model.text:match("%d$") and (model.text .. "s") or model.text
   return stacks and (time .. ", " .. stacks) or time, true
@@ -244,7 +249,7 @@ end
 -- its src/settings/savedbuffrows record. Its bounds span the shown icons, at least one, so edit mode can drag an empty
 -- row, and lineH is how tall one line of them is.
 --
--- - info(sprite) is a src/data/icons index for the tooltips.
+-- - info(sprite, kind) is a src/data/icons index for the names and tooltips.
 -- - colour(sprite, colourBy, entry) gives the rgb of a buff's timer bar, or nil for the row's, asked while the row's
 --   record colours them per buff or by style. entry is what an added row holds the buff by.
 -- - art(sprite, entry) gives the src/settings/tileicon record of how the player changed an icon, or nil.
@@ -286,13 +291,18 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     return def.debuff or model.kind ~= nil
   end
 
+  -- What model is called and does, as what it is: a buff, or a debuff on the player or the target.
+  local function infoOf(model)
+    return info(model.sprite, model.kind or def.tracks or "buffs")
+  end
+
   -- Shows model's tooltip over its icon, at x, y in the layer and h tall, or hides it for no model or a hidden row.
   local function showModel(model, x, y, h)
     if model == nil or layer.hidden then
       tooltip.hide()
       return
     end
-    tooltip.show(tooltipOf(model, info(model.sprite), def.kind, isDebuff(model)), layer, x, y, h)
+    tooltip.show(tooltipOf(model, infoOf(model), def.kind, isDebuff(model)), layer, x, y, h)
   end
 
   local function showTooltip(i)
@@ -379,7 +389,7 @@ function buffrow.create(root, def, tooltip, info, colour, art)
       e.rgb = t.colourBy ~= "row" and colour ~= nil and colour(m.sprite, t.colourBy, entries and entries[i]) or nil
       e.left, e.full, e.floor, e.missing, e.rank = m.left, m.full, m.floor, m.missing, i
       e.art = artOf(i)
-      e.name, e.labels = t.name and (e.art and e.art.text or info(m.sprite).name) or nil, textOf(e.art).bars
+      e.name, e.labels = t.name and (e.art and e.art.text or infoOf(m).name) or nil, textOf(e.art).bars
       e.edge, e.debuff = borderOf(i, e.art), isDebuff(m)
       e.mark, e.border, e.width = highlight.alert(bufftimes.upkeep(m), alertOf("alertBorder", i, e.art))
       e.flash = flashOf(i, e.art)
@@ -441,7 +451,7 @@ function buffrow.create(root, def, tooltip, info, colour, art)
       local x, y = layout.at(line, i)
       icontile.place(parts, x, y, shown.size, own and own.background or shown.background, border, debuff)
       local text, typed = textOf(own), own ~= nil and own.text or nil
-      local name = text.name.on and (typed or info(models[i].sprite).name) or nil
+      local name = text.name.on and (typed or infoOf(models[i]).name) or nil
       local edge, drain = alertOf("alertBorder", i, own), debuff and drainOf(border) or COLOURS.dimText
       showBuff(parts, models[i], shown, text, name, typed ~= nil, edge, drain)
       local rgb = flashOf(i, own)
