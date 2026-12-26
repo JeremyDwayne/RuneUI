@@ -16,8 +16,9 @@ local BUBBLE = id.Sprite.ORTHEN_BOSS_ICON_BUFF_SIPHONED_ENERGY
 -- What src/game/bossbar reads for a boss at health of 1,000, with fields changed.
 local function reads(health, fields)
   local none = { value = 0, max = 0 }
-  local out = { struct = 5, health = { value = health, max = 1000 }, secondary = none, shield = none }
-  out.main = { name = "Zamorak", colour = GREEN, marks = { 0.75, 0.25 } }
+  local out = { struct = 5, secondary = none, shield = none }
+  out.health = { value = health, max = 1000, colour = GREEN }
+  out.main = { name = "Zamorak", marks = { 0.75, 0.25 } }
   out.lines, out.bars, out.icons = {}, {}, {}
   for field, value in pairs(fields or {}) do
     out[field] = value
@@ -75,7 +76,8 @@ describe("bossframe", function()
     local _, show = boss({ texture = "flat", targetColour = "gold", playerColour = "gold" })
     show(500)
     assert.are.equal(149, filled(GREEN).width)
-    show(500, { main = { name = "Zamorak", colour = RED, missing = GREY } })
+    local health = { value = 500, max = 1000, colour = RED }
+    show(500, { health = health, main = { name = "Zamorak", missing = GREY } })
     assert.is_nil(filled(GREEN))
     assert.are.equal(149, filled(RED).width)
     assert.are.equal(298, filled(GREY).width)

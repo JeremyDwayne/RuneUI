@@ -1,7 +1,14 @@
 _G.log = function() end
 local names = require("spec/support/names")
 _G.id = names.id
-_G.config = { Param = { ACTIVITY_PROGRESS_BAR_SECOND_HEALTHBAR = 8990 } }
+_G.config = {
+  Param = {
+    ACTIVITY_PROGRESS_BAR_SECOND_HEALTHBAR = 8990,
+    ACTIVITY_PROGRESS_BAR_COLOUR = 8860,
+    ACTIVITY_PROGRESS_BAR_SECONDARY_COLOUR = 8861,
+    ACTIVITY_PROGRESS_BAR_SHIELD_COLOUR = 8862,
+  },
+}
 _G.var = { VarPlayer = {}, VarClient = {} }
 local bossbar = require("src/game/bossbar")
 local bossparts = require("src/game/bossparts")
@@ -62,12 +69,16 @@ local function setVars(values)
   end
 end
 
--- A boss's struct, which has a second boss beside it when both.
-local function struct(structID, both)
+-- A boss's struct with params by id, 8990 being the boss beside it.
+local function struct(structID, params)
+  params = params or {}
   return {
     id = structID,
     HasParam = function(_, param)
-      return param == 8990 and both == true
+      return params[param] ~= nil
+    end,
+    GetParamValue = function(_, param)
+      return params[param]
     end,
   }
 end
@@ -89,7 +100,7 @@ describe("bossbar", function()
     assert.are.equal(0, lookups)
   end)
 
-  it("reads the health from vars, and the name, colours and phase marks as the game shows them", function()
+  it("reads the health from vars, and the name and phase marks as the game shows them", function()
     setVars({
       ACTIVITY_PROGRESS_BAR_ACTIVE_PROGRESS = 400,
       ACTIVITY_PROGRESS_BAR_ACTIVE_MAX_PROGRESS = 1000,
@@ -98,28 +109,46 @@ describe("bossbar", function()
       ACTIVITY_PROGRESS_BAR_HIDE_PROGRESS = 1,
     })
     show("ACTIVITY_PROGRESS_BAR__ACTIVITY_NAME_TEXT", { content = "<col=ffffff>Zamorak,<br>Lord of Chaos</col>" })
-    show("ACTIVITY_PROGRESS_BAR__PROGRESS_BAR_FILL", { rgb = 0xff0000 })
     show("ACTIVITY_PROGRESS_BAR__PROGRESS_MARKERS", box(100, 20, 350, 33))
     show("ACTIVITY_PROGRESS_BAR__MARKER1", box(100 + 0.75 * 350 - 7, 40, 15, 15))
     show("ACTIVITY_PROGRESS_BAR__MARKER2", box(100 + 0.25 * 350 - 7, 40, 15, 15))
     local reads = bossbar.read()
     assert.are.same({ 7, true }, { reads.struct, reads.hidesNumber })
-    assert.are.same({ value = 400, max = 1000 }, reads.health)
-    assert.are.same({ value = 5, max = 50 }, reads.shield)
-    assert.are.same({ value = 0, max = 0 }, reads.secondary)
-    -- The picture under the tint draws it darker, and a colour the game does not show is none.
-    assert.are.same({ name = "Zamorak, Lord of Chaos", colour = 0x990000, marks = { 0.75, 0.25 } }, reads.main)
+    assert.are.same({ 400, 1000 }, { reads.health.value, reads.health.max })
+    assert.are.same({ 5, 50 }, { reads.shield.value, reads.shield.max })
+    assert.are.same({ 0, 0 }, { reads.secondary.value, reads.secondary.max })
+    -- A colour the game does not show is none.
+    assert.are.same({ name = "Zamorak, Lord of Chaos", marks = { 0.75, 0.25 } }, reads.main)
     assert.is_nil(reads.second)
 
     show("ACTIVITY_PROGRESS_BAR__PROGRESS_BAR_FILL_UNDERLAY", { rgb = 0x0000ff })
     assert.are.equal(0x000099, bossbar.read().main.missing)
   end)
 
+  it("colours each value by its boss, not by the bar, which the game paints as health while it fades in", function()
+    local function colours()
+      local reads = bossbar.read()
+      return { reads.health.colour, reads.secondary.colour, reads.shield.colour }
+    end
+    show("ACTIVITY_PROGRESS_BAR__PROGRESS_BAR_FILL", { rgb = 0x123456 })
+    -- The picture under the tint draws it darker. These are what the game gives a boss with no colours of its own.
+    assert.are.same({ 0x0a9900, 0x221d1d, 0x219999 }, colours())
+    local params = { [8860] = 0xff0000, [8861] = 0x00ff00, [8862] = 0x0000ff }
+    setVars({
+      ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT = struct(7, params),
+      ACTIVITY_PROGRESS_BAR_ACTIVE_SECONDARY_PROGRESS_BAR_COLOUR_OVERRIDE = -1,
+    })
+    assert.are.same({ 0x990000, 0x009900, 0x000099 }, colours())
+    -- Zamorak's bar is grey until a rune pad charges, then the red of his struct.
+    setVars({ ACTIVITY_PROGRESS_BAR_ACTIVE_SECONDARY_PROGRESS_BAR_COLOUR_OVERRIDE = 0xffffff })
+    assert.are.same({ 0x990000, 0x999999, 0x000099 }, colours())
+  end)
+
   it("reads a second boss's bar only while the game uses it", function()
     show("ACTIVITY_PROGRESS_BAR_EXTENSION__ACTIVITY_NAME_TEXT", { content = "Vorkath" })
     show("ACTIVITY_PROGRESS_BAR_EXTENSION__PROGRESS_BAR_FILL", { rgb = 0xffffff })
     setVars({
-      ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT = struct(8, true),
+      ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT = struct(8, { [8990] = 9 }),
       ACTIVITY_PROGRESS_BAR_EXTENSION_SECOND_HEALTH_BAR_PROGRESS = -1,
       ACTIVITY_PROGRESS_BAR_EXTENSION_SECOND_HEALTH_BAR_MAX_PROGRESS = -1,
     })
@@ -138,7 +167,7 @@ describe("bossbar", function()
   end)
 
   it("reads the text, extra bars and icons the game shows, an overlay's after its own", function()
-    show("ACTIVITY_PROGRESS_BAR_EXTENSION__INFO_BOX_1_TEXT", { content = "Phase: 2" })
+    show("ACTIVITY_PROGRESS_BAR_EXTENSION__INFO_BOX_1_TEXT", { content = "Edicts active: <br>2" })
     show("ACTIVITY_PROGRESS_BAR_EXTENSION__PROGRESS_BAR_CONTENT_LAYER")
     show("ACTIVITY_PROGRESS_BAR_EXTENSION__PROGRESS_BAR_TEXT", { content = "30%" })
     show("ACTIVITY_PROGRESS_BAR_EXTENSION__PROGRESS_BAR_FILL_RECT", { rgb = 0x123456 })
@@ -157,7 +186,7 @@ describe("bossbar", function()
     show("RAID1_BEASTMASTER_BUFFBAR__RAID1_BEASTMASTER_DISTANCE_TEXT", { content = "9" })
     show("RAID1_BEASTMASTER_BUFFBAR__RAID1_BEASTMASTER_PET1_DEAD", { spriteID = 77, visibleGlobal = false })
     local reads = bossbar.read()
-    assert.are.same({ "Phase: 2", "Enrage: 300%" }, reads.lines)
+    assert.are.same({ "Edicts active: 2", "Enrage: 300%" }, reads.lines)
     assert.are.same({
       { text = "30%", value = 3, max = 10, colour = 0x123456 },
       { value = 40, max = 160, colour = 0x2f6f9e },
@@ -250,7 +279,7 @@ describe("bossbar.hold", function()
   it("leaves the name off a second bar as the game does when it puts that back", function()
     load(EXTENSION, bossparts.SECOND.last)
     setVars({
-      ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT = struct(8, true),
+      ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT = struct(8, { [8990] = 9 }),
       ACTIVITY_PROGRESS_BAR_EXTENSION_SECOND_HEALTH_BAR_PROGRESS = 5,
       ACTIVITY_PROGRESS_BAR_EXTENSION_SECOND_HEALTH_BAR_MAX_PROGRESS = 9,
     })

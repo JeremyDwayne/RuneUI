@@ -125,6 +125,32 @@ describe("combathud", function()
     assert.are.same({ 2, false, nil }, { count, state.hasBoss, samples.label("Nex") })
   end)
 
+  it("reads the boss bar once more within a tick, as the game fills its icons after the tick's first frame", function()
+    local read = bossbar.read
+    finally(function()
+      bossbar.read = read
+    end)
+    local reads, count = nil, 0
+    function bossbar.read()
+      count = count + 1
+      return reads
+    end
+    local combat = hud(settings.load(fakeStore()), { bossFrame = true })
+    -- How many times the bar is read in a server tick.
+    local function readsInTick()
+      count = 0
+      combat.tick()
+      combat.update()
+      for _ = 1, 30 do
+        combat.step()
+      end
+      return count
+    end
+    assert.are.equal(1, readsInTick())
+    reads = samplefight.BOSS
+    assert.are.equal(2, readsInTick())
+  end)
+
   it("draws a sample fight that stands still and saves nothing, and the client's own once it ends", function()
     local store = fakeStore()
     local saved = settings.load(store)

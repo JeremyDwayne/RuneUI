@@ -19,6 +19,10 @@ local combathud = {}
 -- Event.Logic runs 50 times a second, so each of its ticks is 0.02 s.
 combathud.LOGIC_SECONDS = 0.02
 
+-- The logic tick after a server tick by which the game has filled the boss bar's icons and text, which it does up to 4
+-- frames after the tick's first.
+local BOSS_SETTLED = 10
+
 -- The elements whose bars ease to a new fill.
 local EASED = { "player", "target", "boss", "resource", "familiarLife", "familiarPoints" }
 
@@ -208,8 +212,8 @@ function combathud.create(hud, deps)
     return moved, playerReads, targetReads, target
   end
 
-  -- Shows what the game's boss bar says, or the sample fight's boss, on the boss frame. Only the server tick's redraw
-  -- runs it, as the game's scripts have set their bar by then. Returns whether the frame's bounds changed.
+  -- Shows what the game's boss bar says, or the sample fight's boss, on the boss frame. Runs with the server tick's
+  -- redraw, by when its vars are in, and BOSS_SETTLED logic ticks after it. Returns whether the frame's bounds changed.
   local function updateBoss()
     local reads = on.bossFrame and (state.sample and samplefight.BOSS or bossbar.read()) or nil
     local model = bosses.update(reads, saved.appearance().bossLifepoints)
@@ -270,9 +274,9 @@ function combathud.create(hud, deps)
 
   -- Shows a channel, cooldown or queue change on the logic tick after its vars arrive, and counts down every logic
   -- tick: the cast bar, cooling tiles, the global cooldown and the queued tile's border, and eases the health,
-  -- prayer, adrenaline and familiar bars to their new fills. Makes no client call while none of it runs. The sample
-  -- fight stays at the start of its tick. Returns the seconds since the server tick and whether an element's bounds
-  -- changed.
+  -- prayer, adrenaline and familiar bars to their new fills. Makes no client call while none of it runs, but for one
+  -- more read of a boss's bar in each server tick. The sample fight stays at the start of its tick. Returns the seconds
+  -- since the server tick and whether an element's bounds changed.
   function s.step()
     local seconds = combathud.LOGIC_SECONDS
     logicTicks = state.sample and 0 or logicTicks + 1
@@ -283,6 +287,9 @@ function combathud.create(hud, deps)
       elements.castbar.step(seconds)
     end
     local moved = tracker.changed() and s.updateCooldowns()
+    if state.hasBoss and logicTicks == BOSS_SETTLED then
+      moved = updateBoss() or moved
+    end
     local since = logicTicks * seconds
     elements.globalbar.step(since)
     for _, name in ipairs(EASED) do

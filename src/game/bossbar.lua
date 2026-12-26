@@ -1,6 +1,7 @@
 -- The game's boss bar, which it shows at the top of the screen in a boss fight: read gives what it shows now for
 -- RuneUI's boss frame, and hold keeps it out of sight while that frame stands in for it. How full each bar is comes
--- from vars, and the colours, phase marks, text and icons from the bar's own components.
+-- from vars, the boss's colours from its struct, and the phase marks, text, icons and the rest of the colours from the
+-- bar's own components.
 local adapter = require("src/game/adapter")
 local bossparts = require("src/game/bossparts")
 local buffbars = require("src/game/buffbars")
@@ -16,6 +17,17 @@ local component = interfaces.component
 
 -- The colour of a health bar the game gives none.
 local GREEN = 0x11ff00
+-- For each value that can fill the bar, the param of the boss's struct with its colour and what the game takes for a
+-- boss without one. override is the var that stands in for it while it is not -1.
+local COLOURS = {
+  health = { param = "ACTIVITY_PROGRESS_BAR_COLOUR", rgb = GREEN },
+  secondary = {
+    param = "ACTIVITY_PROGRESS_BAR_SECONDARY_COLOUR",
+    rgb = 0x383030,
+    override = "ACTIVITY_PROGRESS_BAR_ACTIVE_SECONDARY_PROGRESS_BAR_COLOUR_OVERRIDE",
+  },
+  shield = { param = "ACTIVITY_PROGRESS_BAR_SHIELD_COLOUR", rgb = 0x37ffff },
+}
 -- How much of black the picture the game tints for a health bar mixes into the tint.
 local SHADE = 0.4
 -- Phase marks are read to half a percent, about a pixel of the game's bar.
@@ -33,6 +45,13 @@ end
 local isPair = interfaces.guarded(function()
   local struct = var.VarPlayer.ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT.value
   return struct:HasParam(config.Param.ACTIVITY_PROGRESS_BAR_SECOND_HEALTHBAR)
+end)
+
+-- The colour the boss now fought has for param, a param's name, or nil.
+local ownColour = interfaces.guarded(function(param)
+  local struct = var.VarPlayer.ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT.value
+  local colour = config.Param[param]
+  return struct:HasParam(colour) and struct:GetParamValue(colour) or nil
 end)
 
 -- Whether the bar's second health bar is in use, with the health on it and its most. Its vars keep what they had into
@@ -53,15 +72,31 @@ end
 local function textOf(interfaceID, staticID)
   local c = staticID and shown(interfaceID, staticID)
   local text = c and read(c, "content")
-  text = type(text) == "string" and util.plain(text:gsub("<br>", " ")):match("^%s*(.-)%s*$") or ""
+  text = type(text) == "string" and util.plain(text:gsub("<br>", " ")):gsub("%s+", " "):match("^ ?(.-) ?$") or ""
   return text ~= "" and text or nil
+end
+
+-- rgb as dark as the game draws a health bar tinted with it.
+local function shade(rgb)
+  return style.mix(rgb, 0x000000, SHADE)
 end
 
 -- The colour a component shows, as dark as the game draws it where shaded, or nil while it is not shown.
 local function colourOf(interfaceID, staticID, shaded)
   local c = shown(interfaceID, staticID)
   local rgb = c and read(c, "rgb")
-  return rgb and (shaded and style.mix(rgb, 0x000000, SHADE) or rgb)
+  return rgb and (shaded and shade(rgb) or rgb)
+end
+
+-- The colour the bar takes while name, a COLOURS key, fills it. The bar itself does not say: for the seconds it fades
+-- in, the game paints it in the health's colour on every frame, whatever fills it.
+local function fillColour(name)
+  local colour = COLOURS[name]
+  local rgb = colour.override and adapter.playerVar(colour.override)
+  if rgb == nil or rgb == -1 then
+    rgb = ownColour(colour.param) or colour.rgb
+  end
+  return shade(math.tointeger(rgb))
 end
 
 -- Where the phase marks on part, a src/game/bossparts health bar, sit, as shares of the bar.
@@ -78,15 +113,14 @@ local function marksOf(part)
   return marks
 end
 
--- What part, a src/game/bossparts health bar or nil, shows beside how full it is, as { name, colour, missing, marks }:
--- missing is the colour behind the fill, nil for the game's black.
+-- What part, a src/game/bossparts health bar or nil, shows beside its fill, as { name, missing, marks }: missing is the
+-- colour behind the fill, nil for the game's black.
 local function healthBar(part)
   if part == nil then
-    return { colour = style.mix(GREEN, 0x000000, SHADE), marks = {} }
+    return { marks = {} }
   end
   return {
     name = textOf(part.id, part.name),
-    colour = colourOf(part.id, part.fill, true) or style.mix(GREEN, 0x000000, SHADE),
     missing = colourOf(part.id, part.underlay, true),
     marks = marksOf(part),
   }
@@ -162,8 +196,8 @@ end
 
 -- What the game's boss bar shows, as src/track/bossmodel takes it, or nil while it is not up:
 -- - struct, the boss's, and whether the game leaves the number off its bar, as hidesNumber
--- - health, secondary and shield, each { value, max }, one of which fills the bar
--- - main, and second for a second boss or nil, each { name, colour, missing, marks }, second with value and max too
+-- - health, secondary and shield, each { value, max, colour }, one of which fills the bar
+-- - main, and second for a second boss or nil, each { name, missing, marks }, second with value, max and colour too
 -- - lines, the texts beside the bar, bars under it, each { text, value, max, colour }, and icons, each
 --   { sprite, label } with minus an item's id for one that shows an item
 function bossbar.read()
@@ -171,23 +205,25 @@ function bossbar.read()
   if struct == nil then
     return nil
   end
-  local function pair(value, max)
+  local function filling(name, value, max)
     return {
       value = adapter.playerVar("ACTIVITY_PROGRESS_BAR_ACTIVE_" .. value) or 0,
       max = adapter.playerVar("ACTIVITY_PROGRESS_BAR_ACTIVE_" .. max) or 0,
+      colour = fillColour(name),
     }
   end
   local both, value, max = hasSecond()
   local second = both and bossparts.SECOND and healthBar(bossparts.SECOND) or nil
   if second then
     second.name, second.value, second.max = secondName(), value, max
+    second.colour = colourOf(bossparts.SECOND.id, bossparts.SECOND.fill, true) or shade(GREEN)
   end
   return {
     struct = struct,
     hidesNumber = (adapter.playerVar("ACTIVITY_PROGRESS_BAR_HIDE_PROGRESS") or 0) ~= 0,
-    health = pair("PROGRESS", "MAX_PROGRESS"),
-    secondary = pair("SECONDARY_PROGRESS", "SECONDARY_MAX_PROGRESS"),
-    shield = pair("SHIELD", "MAX_SHIELD"),
+    health = filling("health", "PROGRESS", "MAX_PROGRESS"),
+    secondary = filling("secondary", "SECONDARY_PROGRESS", "SECONDARY_MAX_PROGRESS"),
+    shield = filling("shield", "SHIELD", "MAX_SHIELD"),
     main = healthBar(bossparts.MAIN),
     second = second,
     lines = linesNow(),

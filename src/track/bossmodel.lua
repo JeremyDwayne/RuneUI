@@ -11,9 +11,12 @@ local FILLS = { "shield", "secondary", "health" }
 -- What the game says of the mages of Nex: Angel of Death, by the order they died in.
 local FALLEN = { "The first to fall.", "The second to fall.", "The third to fall.", "The last to fall." }
 
+-- The least of a bar that one with anything left shows, as the game's does, so that its colour stays in sight.
+local SLIVER = 0.01
+
 -- How full a bar at value of max is, or nil for one with no most.
 local function share(value, max)
-  return max > 0 and clamp(value / max, 0, 1) or nil
+  return max > 0 and clamp(value / max, value > 0 and SLIVER or 0, 1) or nil
 end
 
 -- The model of a bar as src/elements/unitframe takes it, holding value of max, from what the game shows on it, part.
@@ -124,6 +127,7 @@ function bossmodel.create()
       bars[i] = barModel(id, { name = bar.text, colour = bar.colour }, bar.value, bar.max, format, true)
     end
     local main = barModel(id, reads.main, filling.value, filling.max, format, reads.hidesNumber, true)
+    main.colour = filling.colour
     -- The marks stand for the boss's health, whatever fills its bar.
     main.left = share(reads.health.value, reads.health.max)
     return {

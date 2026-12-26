@@ -24,10 +24,10 @@ samplefight.TARGET = { target = 1, name = "Rasial", lifepointsLabel = "58,000", 
 -- What src/track/bossmodel takes as reads of the boss bar: Nex partway through, with three mages fallen.
 samplefight.BOSS = {
   struct = 0,
-  health = { value = 1040000, max = 2000000 },
+  health = { value = 1040000, max = 2000000, colour = 0x0a9900 },
   secondary = { value = 0, max = 0 },
   shield = { value = 0, max = 0 },
-  main = { name = "Nex", colour = 0x0a9900, marks = { 0.8, 0.6, 0.4, 0.2 } },
+  main = { name = "Nex", marks = { 0.8, 0.6, 0.4, 0.2 } },
   lines = { "Phase: 3" },
   bars = {},
   icons = {},

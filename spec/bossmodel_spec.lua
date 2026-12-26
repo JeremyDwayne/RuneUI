@@ -10,10 +10,10 @@ local NONE = { value = 0, max = 0 }
 local function reads(fields)
   local r = {
     struct = 9,
-    health = { value = 500, max = 1000 },
+    health = { value = 500, max = 1000, colour = 0x0a9900 },
     secondary = NONE,
     shield = NONE,
-    main = { name = "Zamorak", colour = 0x0a9900, marks = { 0.5 } },
+    main = { name = "Zamorak", marks = { 0.5 } },
     lines = {},
     bars = {},
     icons = {},
@@ -37,20 +37,20 @@ describe("bossmodel", function()
   it("fills the bar with a shield before a second value and either before the boss's health", function()
     local health = boss.update(reads()).main
     assert.are.same({ 0.5, "500 | 50%", 0x0a9900 }, { health.fill, health.valueText, health.colour })
-    local secondary = boss.update(reads({ secondary = { value = 1, max = 4 } })).main
-    assert.are.same({ 0.25, "1 / 4" }, {
-      secondary.fill,
-      boss.update(
-        reads({
-          secondary = { value = 1, max = 4 },
-        }),
-        "max"
-      ).main.valueText,
-    })
-    local shield = boss.update(reads({ secondary = { value = 1, max = 4 }, shield = { value = 3, max = 4 } })).main
-    assert.are.equal(0.75, shield.fill)
+    local grey = { value = 1, max = 4, colour = 0x606060 }
+    local secondary = boss.update(reads({ secondary = grey })).main
+    assert.are.same({ 0.25, 0x606060 }, { secondary.fill, secondary.colour })
+    assert.are.equal("1 / 4", boss.update(reads({ secondary = grey }), "max").main.valueText)
+    local shield = boss.update(reads({ secondary = grey, shield = { value = 3, max = 4, colour = 0x219999 } })).main
+    assert.are.same({ 0.75, 0x219999 }, { shield.fill, shield.colour })
     -- Each is a bar of its own, so none eases from the last or trails it.
     assert.is_true(health.id ~= secondary.id and secondary.id ~= shield.id and health.id ~= shield.id)
+  end)
+
+  it("keeps a sliver of colour on a bar with next to nothing left, as the game does", function()
+    local broken = { value = 1, max = 85000, colour = 0x992121 }
+    assert.are.equal(0.01, boss.update(reads({ secondary = broken })).main.fill)
+    assert.are.equal(0, boss.update(reads({ health = { value = 0, max = 1000 } })).main.fill)
   end)
 
   it("keeps the fill of a boss whose number the game leaves off, and shows neither with no most", function()
