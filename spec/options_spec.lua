@@ -397,9 +397,13 @@ describe("options", function()
 
   it("opens each of its dialogs in its middle, wherever it is on a larger game window", function()
     local r = rig.create()
-    -- How far past the middle of the window the dialog under title is, across and down.
+    -- How far past the middle of the window the dialog under title is, across and down. The button that opens a dialog
+    -- can read the same, and is made before it.
     local function off(title)
-      local box = fake.parentOf(samples.label(title))
+      local titles = rig.all(function(c)
+        return c.content == title
+      end)
+      local box = fake.parentOf(titles[#titles])
       local over = fake.parentOf(box)
       return { box.x - (over.width - box.width) // 2, box.y - (over.height - box.height) // 2 }
     end
