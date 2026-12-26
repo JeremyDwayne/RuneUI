@@ -6,10 +6,6 @@ local hovers = {}
 
 -- The name RuneUI's hooks on game components go by.
 local HOOK_NAME = "runeui"
--- Where the mouse was when hovers.track last found it on a part, and where it last rested on one, in the display's
--- pixels.
-local seenX, seenY = nil, nil
-local restX, restY = nil, nil
 
 -- Subscribes fn to hook on the game component c, or unsubscribes it when fn is nil or false. A component that cannot
 -- be read is skipped.
@@ -35,38 +31,40 @@ function hovers.follow(c, fn)
   return fn and interfaces.read(c, "isMouseOver") == true or nil
 end
 
--- Notes where the mouse rests while it is on any of hovered, a set of statics of interfaceID, for hovers.resting. Runs
--- each rendered frame, and takes the same place on two of them as rest, as the mouse can be off a part a frame before
--- the client says so.
-function hovers.track(interfaceID, hovered)
+-- Notes in spot, a table the caller keeps for one interface, where the mouse rests while it is on any of hovered, a set
+-- of statics of interfaceID, for hovers.resting. Runs each rendered frame, and takes the same place on two of them as
+-- rest, as the mouse can be off a part a frame before the client says so.
+function hovers.track(interfaceID, hovered, spot)
   for staticID in pairs(hovered) do
     if interfaces.read(interfaces.component(interfaceID, staticID), "isMouseOver") == true then
       local x, y = Mouse.GetX(), Mouse.GetY()
-      if x == seenX and y == seenY then
-        restX, restY = x, y
+      if x == spot.seenX and y == spot.seenY then
+        spot.restX, spot.restY = x, y
       end
-      seenX, seenY = x, y
+      spot.seenX, spot.seenY = x, y
       return
     end
   end
 end
 
--- Notes a press on a part, which the mouse is on for certain.
-function hovers.pressed()
-  restX, restY = Mouse.GetX(), Mouse.GetY()
+-- Notes in spot a press on a part, which the mouse is on for certain.
+function hovers.pressed(spot)
+  spot.restX, spot.restY = Mouse.GetX(), Mouse.GetY()
 end
 
--- Whether the mouse has not moved since it rested on a part. The client can say it left all the same, after a click or
--- with an ability queued, and says it is back once the mouse moves.
-function hovers.resting()
-  return restX ~= nil and Mouse.GetX() == restX and Mouse.GetY() == restY
+-- Whether the mouse has not moved since it rested where spot says. The client can say it left all the same, as it does
+-- after a click, and says it is back once the mouse moves.
+function hovers.resting(spot)
+  return spot.restX ~= nil and Mouse.GetX() == spot.restX and Mouse.GetY() == spot.restY
 end
 
--- Drops from hovered, a set of statics of interfaceID, each that the mouse left without an ONMOUSELEAVE, or that
--- closed. Reads only the statics in it.
-function hovers.dropLeft(interfaceID, hovered)
+-- Drops from hovered, a set of statics of interfaceID, each that closed, and each that the mouse left without an
+-- ONMOUSELEAVE unless it rests at spot, when one is given. Reads only the statics in it.
+function hovers.dropLeft(interfaceID, hovered, spot)
+  local still = spot ~= nil and hovers.resting(spot)
   for staticID in pairs(hovered) do
-    if interfaces.read(interfaces.component(interfaceID, staticID), "isMouseOver") ~= true then
+    local over = interfaces.read(interfaces.component(interfaceID, staticID), "isMouseOver")
+    if over == nil or (over == false and not still) then
       hovered[staticID] = nil
     end
   end

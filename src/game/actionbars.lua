@@ -51,14 +51,14 @@ for _, bar in ipairs(ACTION_BARS) do
   end
 end
 
--- Each action bar RuneUI fades, by its number, with components keyed "interface:static" or
+-- Each action bar RuneUI fades, by number, its components keyed "interface:static" or
 -- "interface:static:category:dynamic":
 -- - level is its opacity, away whether its interface could not be read last tick, and window its window's statics.
 -- - base holds each component's alpha as the client last set it, written the alpha RuneUI wrote, and hidden whether
 --   each one RuneUI hid was hidden before.
 -- - watch lists the components read each frame, as { interface, static, category, dynamic, key }.
 -- - items lists the icons that hold an item, counts each one's count mode, and noCount the hidden mode as it reads.
--- - hovered holds the hover statics the mouse is over, and hold the ticks left after a press on a slot.
+-- - hovered holds the hover statics the mouse is over, spot where it rests, and hold the ticks left of a press.
 local fades = {}
 -- The appearance actionbars.fade last ran with, rendered frames since the last server tick, whether the window resized
 -- since the last frame, and the plugin layer while its resize hook is on.
@@ -290,7 +290,7 @@ end
 -- hold ends on, and one with the mouse at rest for the first tick after it moves.
 local function hover(i, staticID, over)
   local bar = fades[i]
-  if bar == nil or (not over and (bar.hold > 0 or hovers.resting())) then
+  if bar == nil or (not over and (bar.hold > 0 or hovers.resting(bar.spot))) then
     return
   end
   local was = next(bar.hovered) ~= nil
@@ -316,14 +316,14 @@ end
 -- the bar's hold, but not on a bar at 0%, which shows nothing to drag and hides the game's tooltips while held.
 local function hoverHooks(i, on)
   local bar, fade = ACTION_BARS[i], fades[i]
-  fade.hovered, fade.hold = {}, 0
+  fade.hovered, fade.spot, fade.hold = {}, {}, 0
   for _, staticID in ipairs(bar.hoverStatics) do
     local c = component(bar.id, staticID)
     fade.hovered[staticID] = hovers.follow(c, on and function(over)
       hover(i, staticID, over)
     end)
     hovers.hook(c, "ONCLICK", on and function()
-      hovers.pressed()
+      hovers.pressed(fade.spot)
       fade.hold = fade.level > 0 and HOLD_TICKS or 0
     end)
   end
@@ -351,8 +351,8 @@ function actionbars.fade(appearance)
   for i, fade in pairs(fades) do
     if fade.hold > 0 then
       fade.hold = fade.hold - 1
-    elseif not hovers.resting() then
-      hovers.dropLeft(ACTION_BARS[i].id, fade.hovered)
+    else
+      hovers.dropLeft(ACTION_BARS[i].id, fade.hovered, fade.spot)
     end
   end
   local any = anyHovered()
@@ -408,7 +408,7 @@ end
 -- reads where, to tell a leave the client sends for a still mouse from a real one.
 function actionbars.keepFaded()
   for i, fade in pairs(fades) do
-    hovers.track(ACTION_BARS[i].id, fade.hovered)
+    hovers.track(ACTION_BARS[i].id, fade.hovered, fade.spot)
     if fade.level < 100 then
       hideCounts(ACTION_BARS[i], fade)
       if shellsChanged(fade) then

@@ -324,6 +324,7 @@ describe("actionbars.fade", function()
       assert.are.same({ 0.25, 0.25, 0.25 }, alphas())
       -- Action bar 2 closes with the mouse over it, so its leave never comes.
       stub.hook(1670, "ONMOUSEOVER", 20)
+      framesAfterTick()
       stub.bars[1670] = nil
       actionbars.fade(faded)
       assert.are.equal(0.25, stub.bars[1430][1].alpha)
@@ -367,8 +368,8 @@ describe("actionbars.fade", function()
     local stub = loadActionBars(1430)
     local main, faded = stub.bars[1430], look({ fadeBar1 = true })
     actionbars.fade(faded)
-    -- A press on a slot can come as soon as the mouse is on it. A queued ability going off drops the hover with none.
-    for _, cause in ipairs({ "press", "queued ability" }) do
+    -- A press on a slot can come as soon as the mouse is on it. Without one, the mouse has rested there first.
+    for _, cause in ipairs({ "press", "rest" }) do
       stub.mouse.x = stub.mouse.x + 1
       stub.hook(1430, "ONMOUSEOVER")
       if cause == "press" then
@@ -386,6 +387,22 @@ describe("actionbars.fade", function()
       actionbars.fade(faded)
       assert.are.equal(0.25, main[1].alpha)
     end
+  end)
+
+  it("fades a bar the mouse left for another right after a click, with the mouse at rest on the other", function()
+    local stub = loadActionBars(1430, 1670)
+    local faded = look({ fadeBar1 = true, fadeBar2 = true })
+    actionbars.fade(faded)
+    stub.hook(1430, "ONMOUSEOVER")
+    stub.hook(1430, "ONCLICK", 65)
+    stub.mouse.y = stub.mouse.y - 40
+    stub.hook(1430, "ONMOUSELEAVE")
+    stub.hook(1670, "ONMOUSEOVER")
+    for _ = 1, 4 do
+      framesAfterTick()
+      actionbars.fade(faded)
+    end
+    assert.are.same({ 0.25, 1 }, { stub.bars[1430][1].alpha, stub.bars[1670][1].alpha })
   end)
 
   it("fades a bar the mouse flicked off and stopped beside, with the client a frame late to say so", function()
@@ -406,7 +423,6 @@ describe("actionbars.fade", function()
     actionbars.fade(look({ fadeBar1 = true }))
     assert.are.equal(1, stub.bars[1430][1].alpha)
     getmetatable(stub.bars[1430][65]).__index.isMouseOver = false
-    stub.mouse.x = stub.mouse.x + 1
     actionbars.fade(look({ fadeBar1 = true }))
     assert.are.equal(0.25, stub.bars[1430][1].alpha)
   end)
