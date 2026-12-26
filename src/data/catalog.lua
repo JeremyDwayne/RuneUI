@@ -610,6 +610,8 @@ local effects = {
   COMBATV2_PRAYER_RENEW_DUMMY_ABILITY = { name = "Prayer renewal", info = "Prayer points restore slowly" },
   COMBATV2_SPIDER_BOOST_1_DUMMY_ABILITY = { name = "NopeNopeNope perk", info = "2% more damage to this spider" },
   COMBATV2_SPIDER_BOOST_2_DUMMY_ABILITY = { name = "NopeNopeNope perk", info = "3% more damage to this spider" },
+  SWORLDS_MUTATOR_CHARGED = { name = "Charged", info = "Damages the enemies around you, more with each stack" },
+  SWORLDS_MUTATOR_FEELING_PUMPED = { name = "Feeling Pumped", info = "Your adrenaline does not run out" },
 }
 
 -- rows as above, and what a tooltip calls each icon, { [sprite] = { name, struct, info } }: names whatever it shows as,
