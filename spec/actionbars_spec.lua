@@ -6,7 +6,7 @@ local actionbars = require("src/game/actionbars")
 -- hidden write and component lookup. load(interfaceID) opens a bar, or rebuilds it at its first alphas. With
 -- roundAlpha set, an alpha written is held in a byte, as the client holds it.
 local BAR_LAYOUTS = {
-  [1430] = { last = 270, content = 72 },
+  [1430] = { last = 282, content = 72 },
   [1670] = { last = 198, content = 77 },
   [1671] = { last = 198, content = 82 },
 }
@@ -114,6 +114,11 @@ local function look(fields)
   return appearance
 end
 
+-- Has draw change the main bar's window, as src/game/windowskin does, and returns what it returns.
+local function redraw(draw)
+  return actionbars.redraw(draw, { background = 1477 << 16 | 70 })
+end
+
 -- Runs the Draw handler for the frames after a server tick in which the client lights prayer glows.
 local function framesAfterTick()
   for _ = 1, 3 do
@@ -153,32 +158,34 @@ describe("actionbars.fade", function()
     })
   end)
 
-  it(
-    "hides keybinds as well at 0%, and reads only the watched window frame and stat bar in the frames after a tick",
-    function()
-      local stub = loadActionBars(1430)
-      actionbars.fade(look({ fadeBar1 = true, barOpacity1 = 0 }))
-      assert.are.same(
-        { true, 0.005, 0.01 },
-        { stub.bars[1430][73].hidden, stub.bars[1430][62].alpha, stub.window[71].alpha }
-      )
-      stub.lookups = 0
-      framesAfterTick()
-      assert.are.equal(6, stub.lookups)
+  it("draws nothing at 0%, and reads only the watched window frame and stat bar in the frames after a tick", function()
+    local stub = loadActionBars(1430)
+    actionbars.fade(look({ fadeBar1 = true, barOpacity1 = 0 }))
+    local shown = {}
+    for _, statics in ipairs({ stub.bars[1430], stub.window }) do
+      for staticID, static in pairs(statics) do
+        for _, c in ipairs({ static, table.unpack(static.children) }) do
+          shown[#shown + 1] = not c.hidden and c.alpha > 0 and staticID or nil
+        end
+      end
     end
-  )
+    assert.are.same({}, shown)
+    stub.lookups = 0
+    framesAfterTick()
+    assert.are.equal(6, stub.lookups)
+  end)
 
   it("fades what RuneUI draws on a faded bar's window, and gives it its own alpha back", function()
     local stub = loadActionBars(1430)
     actionbars.fade(look({ fadeBar1 = true }))
     local wash = { categoryID = 0, dynamicID = 9, alpha = 0.2 }
     table.insert(stub.window[71].children, wash)
-    actionbars.refadeWindows({ "1477:71:0:9" })
-    actionbars.refadeWindows({})
+    redraw(function() end)
     assert.are.same({ 0.05, 0.25 }, { wash.alpha, stub.window[71].children[1].alpha })
     -- Drawn anew at the very alpha it had faded to.
-    wash.alpha = 0.05
-    actionbars.refadeWindows({ "1477:71:0:9" })
+    redraw(function()
+      wash.alpha = 0.05
+    end)
     assert.are.equal(0.0125, wash.alpha)
     actionbars.fade(look())
     assert.are.equal(0.05, wash.alpha)
@@ -191,10 +198,29 @@ describe("actionbars.fade", function()
     table.insert(stub.window[71].children, wash)
     actionbars.fade(on)
     stub.hook(1430, "ONMOUSEOVER")
-    stub.window[71].children[2] = { categoryID = 0, dynamicID = 9, alpha = 0.4 }
-    actionbars.refadeWindows({ "1477:71:0:9" })
+    redraw(function()
+      stub.window[71].children[2] = { categoryID = 0, dynamicID = 9, alpha = 0.4 }
+    end)
     stub.hook(1430, "ONMOUSELEAVE")
     assert.are.equal(0.1, stub.window[71].children[2].alpha)
+  end)
+
+  it("shows a redraw the alphas of an unfaded bar's window, and fades and restores the ones it leaves", function()
+    local stub = loadActionBars(1430)
+    local background, border = stub.window[70].children[1], stub.window[71].children[1]
+    border.alpha = 0.8
+    actionbars.fade(look({ fadeBar1 = true, barOpacity1 = 0 }))
+    -- The client draws the background again before the redraw.
+    background.alpha = 1
+    local seen = redraw(function()
+      local alphas = { background.alpha, border.alpha }
+      background.alpha = 0.5
+      return alphas
+    end)
+    assert.are.same({ 1, 0.8 }, seen)
+    assert.are.same({ 0, 0 }, { background.alpha, border.alpha })
+    actionbars.fade(look())
+    assert.are.same({ 0.5, 0.8 }, { background.alpha, border.alpha })
   end)
 
   it("puts a closed bar's window frame back on shutdown", function()
@@ -355,15 +381,12 @@ describe("actionbars.fade", function()
     local background, border, stat = stub.window[70].children[1], stub.window[71].children[1], stub.bars[1430][9]
     actionbars.fade(look({ fadeBar1 = true, barOpacity1 = 0 }))
     framesAfterTick()
-    -- The client draws the frame transparent or opaque between server ticks, as locking the interface does.
-    background.alpha, border.alpha = 0, 0
+    -- The client sets the frame opaque between server ticks, as locking the interface does.
+    background.alpha, border.alpha, stat.children[1].alpha = 0.8, 1, 1
     actionbars.keepFaded()
+    assert.are.same({ 0, 0, 0 }, { background.alpha, border.alpha, stat.children[1].alpha })
     stub.hook(1430, "ONMOUSEOVER")
-    assert.are.same({ 0, 0 }, { background.alpha, border.alpha })
-    stub.hook(1430, "ONMOUSELEAVE")
-    background.alpha, border.alpha, stat.children[1].alpha = 1, 1, 1
-    actionbars.keepFaded()
-    assert.are.same({ 0.01, 0.01, 0.01 }, { background.alpha, border.alpha, stat.children[1].alpha })
+    assert.are.same({ 0.8, 1, 1 }, { background.alpha, border.alpha, stat.children[1].alpha })
   end)
 
   it("fades the main bar's stat bars again after a window resize rebuilds them", function()

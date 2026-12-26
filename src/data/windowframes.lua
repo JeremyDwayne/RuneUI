@@ -4,16 +4,17 @@
 -- frame. of names the interface they are in for a window that draws its own frame, and the rest are in the game's top
 -- level interface.
 --
--- held marks one whose alpha RuneUI holds elsewhere, as the action bars' fade does. covered marks one whose own solid
--- rows hide its background but for gaps, which keeps the game's background colour.
+-- bar marks an action bar's, which src/game/actionbars can fade as a whole. held marks one whose alpha RuneUI holds
+-- elsewhere, which takes no opacity and no style of its own. covered marks one whose own solid rows hide its background
+-- but for gaps, which keeps the game's background colour.
 -- stylua: ignore
 local frames = {
   { name = "BUTTONS_WINDOW", label = "Ribbon", window = "BUTTONS_WINDOW", background = "BUTTONS_WINDOW_BACKGROUND", border = "BUTTONS_WINDOW_BORDER" },
-  { name = "ACTION_WINDOW", label = "Main bar", window = "ACTION_WINDOW", background = "ACTION_WINDOW_BACKGROUND", border = "ACTION_WINDOW_BORDER", held = true },
-  { name = "ACTION_WINDOW_2", label = "Action bar 2", window = "ACTION_WINDOW_2", background = "ACTION_WINDOW_BACKGROUND_2", border = "ACTION_WINDOW_BORDER_2", held = true },
-  { name = "ACTION_WINDOW_3", label = "Action bar 3", window = "ACTION_WINDOW_3", background = "ACTION_WINDOW_BACKGROUND_3", border = "ACTION_WINDOW_BORDER_3", held = true },
-  { name = "ACTION_WINDOW_4", label = "Action bar 4", window = "ACTION_WINDOW_4", background = "ACTION_WINDOW_BACKGROUND_4", border = "ACTION_WINDOW_BORDER_4", held = true },
-  { name = "ACTION_WINDOW_5", label = "Action bar 5", window = "ACTION_WINDOW_5", background = "ACTION_WINDOW_BACKGROUND_5", border = "ACTION_WINDOW_BORDER_5", held = true },
+  { name = "ACTION_WINDOW", label = "Main bar", window = "ACTION_WINDOW", background = "ACTION_WINDOW_BACKGROUND", border = "ACTION_WINDOW_BORDER", bar = true },
+  { name = "ACTION_WINDOW_2", label = "Action bar 2", window = "ACTION_WINDOW_2", background = "ACTION_WINDOW_BACKGROUND_2", border = "ACTION_WINDOW_BORDER_2", bar = true },
+  { name = "ACTION_WINDOW_3", label = "Action bar 3", window = "ACTION_WINDOW_3", background = "ACTION_WINDOW_BACKGROUND_3", border = "ACTION_WINDOW_BORDER_3", bar = true },
+  { name = "ACTION_WINDOW_4", label = "Action bar 4", window = "ACTION_WINDOW_4", background = "ACTION_WINDOW_BACKGROUND_4", border = "ACTION_WINDOW_BORDER_4", bar = true },
+  { name = "ACTION_WINDOW_5", label = "Action bar 5", window = "ACTION_WINDOW_5", background = "ACTION_WINDOW_BACKGROUND_5", border = "ACTION_WINDOW_BORDER_5", bar = true },
   { name = "MINIMAP_WINDOW", label = "Minimap", window = "MINIMAP_WINDOW", background = "MINIMAP_WINDOW_BACKGROUND", border = "MINIMAP_WINDOW_BORDER" },
   { name = "INVENTORY_WINDOW", label = "Backpack", window = "INVENTORY_WINDOW", background = "INVENTORY_WINDOW_BACKGROUND", border = "INVENTORY_WINDOW_BORDER", tabs = "INVENTORY_WINDOW_TAB_BACKGROUND" },
   { name = "WORN_WINDOW", label = "Worn equipment", window = "WORN_WINDOW", background = "WORN_WINDOW_BACKGROUND", border = "WORN_WINDOW_BORDER", tabs = "WORN_WINDOW_TAB_BACKGROUND" },

@@ -1,7 +1,6 @@
 -- Saved window styles: the game windows with a style of their own over the appearance's, by src/data/windowframes name.
--- Each of a window's settings is "hud" while it follows the one all windows share. A held frame, whose alpha the action
--- bar fade or the group window hold owns, takes no style. Pure: reads and writes go through a store with get(key) and
--- set(key, table), so specs use a fake.
+-- Each of a window's settings is "hud" while it follows the one all windows share. A held frame, the group window's,
+-- takes no style. Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
 local edits = require("src/settings/edits")
 local fields = require("src/settings/fields")
 local savedappearance = require("src/settings/savedappearance")

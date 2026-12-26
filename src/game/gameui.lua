@@ -51,10 +51,7 @@ function gameui.apply(appearance, windowStyles, hides, equippedStyle)
     held.hide(hides[name])
   end
   actionbars.fade(appearance)
-  local drew = windowskin.apply(appearance, windowStyles, equippedStyle, groupwindow.isHeld())
-  if drew then
-    actionbars.refadeWindows(drew)
-  end
+  windowskin.apply(appearance, windowStyles, equippedStyle, groupwindow.isHeld())
 end
 
 -- Watches the held buff bars for a slot filling. Runs on whatever the client can fill one after: each server tick and
@@ -78,10 +75,7 @@ function gameui.onFrame(e)
   end
   groupwindow.keep()
   actionbars.keepFaded()
-  local drew = windowskin.onFrame()
-  if drew then
-    actionbars.refadeWindows(drew)
-  end
+  windowskin.onFrame()
 end
 
 -- Puts every game interface back as the client drew it, on shutdown.

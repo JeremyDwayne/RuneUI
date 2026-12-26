@@ -98,7 +98,7 @@ interfaces.ACTION_BARS = {
   {
     id = id.Interface.TOPLEVEL_V2_COMBAT_BAR,
     first = static(id.Component.TOPLEVEL_V2_COMBAT_BAR__PRAYER_BG_1),
-    last = interfaces.MAIN_LOCK[2],
+    last = static(id.Component.TOPLEVEL_V2_COMBAT_BAR__AUTO_REVOLUTION_RESERVED_12),
   },
   {
     id = id.Interface.TOPLEVEL_V2_COMBAT_BAR2,

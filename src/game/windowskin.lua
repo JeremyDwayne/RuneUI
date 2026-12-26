@@ -9,6 +9,7 @@
 --
 -- Each window looks as all of them do unless it has a style of its own, from src/settings/savedwindows. Game for both
 -- colours of every window with all at 100, or restore on shutdown, writes the game's look back.
+local actionbars = require("src/game/actionbars")
 local interfaces = require("src/game/interfaces")
 local style = require("src/settings/style")
 local windowframes = require("src/data/windowframes")
@@ -48,10 +49,8 @@ local idle = true
 local painted = {}
 -- What trim drew on each of those frames by name, as { border, tabs, background }, each nil while there is none.
 local drawn = {}
--- Whether the group window is held transparent, which leaves its frame undrawn, and the keys of what trim drew on the
--- action bars' windows since the last call from src/game/gameui, or nil.
+-- Whether the group window is held transparent, which leaves its frame undrawn.
 local groupHeld = false
-local drewOnBars = nil
 -- Each open frame's probe by name, a src/game/windowsprites one whose look says whether the frame is still restyled, or
 -- false for a frame left in the game's look. nil until the frame is painted, and while the client has built no sprite
 -- under it, so the next check tries again.
@@ -92,33 +91,20 @@ local BUILD = {
   end,
 }
 
--- Adds the keys of shapes, on the static combinedID of an action bar's window, to drewOnBars.
-local function noteDrawn(shapes, combinedID)
-  drewOnBars = drewOnBars or {}
-  for _, shape in ipairs(shapes) do
-    local category, dynamic = read(shape.c, "categoryID"), read(shape.c, "dynamicID")
-    drewOnBars[#drewOnBars + 1] =
-      table.concat({ combinedID >> 16, combinedID & 0xFFFF, tostring(category), tostring(dynamic) }, ":")
-  end
-end
-
 -- Draws rgb at alpha on part of frame, or nothing when rgb is nil. What is drawn there already takes the colour, unless
 -- anew is true, which draws it again along the edges as they are now.
 local function drawPart(frame, part, rgb, alpha, anew)
-  local combinedID, parts = frame[part], drawn[frame.name]
+  local parts = drawn[frame.name]
   local shapes = parts[part]
   if shapes ~= nil and (anew or rgb == nil) then
     trim.drop(shapes)
     shapes = nil
   end
   if rgb ~= nil and shapes == nil then
-    local c = component(combinedID)
+    local c = component(frame[part])
     shapes = c and BUILD[part](c, frame) or nil
   end
   if shapes ~= nil then
-    if frame.held and shapes.alpha ~= alpha then
-      noteDrawn(shapes, combinedID)
-    end
     trim.paint(shapes, rgb, alpha)
   end
   parts[part] = shapes
@@ -139,7 +125,8 @@ end
 
 -- Restyles every sprite of frame, draws the colours over them and returns its probe: a background sprite while the
 -- background is coloured or faded, a border sprite while only the frame is coloured or the background has no sprite
--- yet, and false for a frame left in the game's look, which reads the same before and after a lock.
+-- yet, and false for a frame left in the game's look, which reads the same before and after a lock. An action bar's
+-- probe leaves out its alpha, which changes as the bar fades. Runs through actionbars.redraw, as drawFrame does.
 local function paint(frame)
   local look, percent = lookOf(frame), opacityOf(frame)
   local alpha = percent and percent / 100
@@ -158,7 +145,7 @@ local function paint(frame)
   drawFrame(frame, true)
   painted[frame.name] = frame
   local behind = coloured or alpha ~= nil
-  local probe = behind and windowsprites.probe(frame.background, backgroundTint, alpha ~= nil)
+  local probe = behind and windowsprites.probe(frame.background, backgroundTint, alpha ~= nil and not frame.bar)
   if probe or look.line == nil then
     return probe
   end
@@ -176,7 +163,7 @@ local function refresh(frame)
   end
   local probe = probes[frame.name]
   if probe == nil or (probe and windowsprites.stale(probe)) then
-    probes[frame.name] = paint(frame)
+    probes[frame.name] = actionbars.redraw(paint, frame)
   end
   return true
 end
@@ -250,19 +237,11 @@ local function allGames()
   return isGames(sharedLook)
 end
 
--- The keys of what trim drew on the action bars' windows since the last call, or nil.
-local function takeDrewOnBars()
-  local drew = drewOnBars
-  drewOnBars = nil
-  return drew
-end
-
 -- Runs each server tick with the appearance settings, the windows with a style of their own, { [name] = own } as
 -- src/settings/savedwindows gives them, the worn weapon's combat style, and whether the group window is held
 -- transparent. With restyleWindows false every window takes the game's look. A new colour is drawn on every frame
 -- restyled so far, open or closed, and any other change repaints the open frames, and a closed one as it opens; with
--- nothing to restyle nothing more is read until a setting changes. Returns the keys of what it drew on action bars'
--- windows, as "interface:static:category:dynamic", whose fade then has to reach them, or nil.
+-- nothing to restyle nothing more is read until a setting changes.
 function windowskin.apply(appearance, styles, equippedStyle, held)
   held = held == true
   if appearance.restyleWindows == false then
@@ -275,28 +254,27 @@ function windowskin.apply(appearance, styles, equippedStyle, held)
     idle = allGames()
     if idle then
       for _, frame in pairs(painted) do
-        paint(frame)
+        actionbars.redraw(paint, frame)
       end
       painted, drawn = {}, {}
     end
   elseif recolour then
     for _, frame in pairs(painted) do
-      drawFrame(frame)
+      actionbars.redraw(drawFrame, frame)
     end
   end
   if not idle then
     paintOpen()
   end
-  return takeDrewOnBars()
 end
 
 -- Runs on every rendered frame: one lookup and two reads for the probe while a frame is restyled, one of each per open
 -- window with tabs and per window that draws its own frame while anything is, with that one's probe while it is open,
 -- and nothing otherwise. Locking the interface replaces every frame's sprites at once, so one probe reading otherwise
--- repaints every open frame. Returns what apply does.
+-- repaints every open frame.
 function windowskin.onFrame()
   if idle then
-    return nil
+    return
   end
   if (watch ~= nil and windowsprites.stale(watch)) or tabHidden() then
     paintOpen()
@@ -305,7 +283,6 @@ function windowskin.onFrame()
       refresh(frame)
     end
   end
-  return takeDrewOnBars()
 end
 
 -- The frames the Window skins page lists, every one whose alpha RuneUI does not hold elsewhere, in

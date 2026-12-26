@@ -1,4 +1,5 @@
 -- src/game reads the client's ids at load, before the fake client puts names in their place.
+local actionbars = require("src/game/actionbars")
 local interfaces = require("src/game/interfaces")
 require("src/data/windowframes")
 require("spec/support/fake_ui")
@@ -168,6 +169,10 @@ local function loadWindows()
     Interfaces = {
       GetComponent = function(_, interfaceID, staticID, _, dynamicID)
         stub.lookups = stub.lookups + 1
+        -- A plugin layer, looked up by its combined id alone.
+        if staticID == nil then
+          return nil
+        end
         staticID = (interfaceID - 1477 << 16) + staticID
         if stub.windows[staticID] then
           return stub.windows[staticID]
@@ -453,16 +458,45 @@ describe("windowskin", function()
     assert.are.same({ { GREY, 0.15 } }, stub.drawn(104, "rgb", "alpha"))
   end)
 
-  it("says once when it drew on an action bar's window, whose fade has to reach it", function()
+  it("draws an action bar's window at the bar's fade over the window's opacity, whatever changes either", function()
     local stub, windowskin = loadWindows()
-    assert.are.equal(9, #windowskin.apply(SKIN))
-    assert.is_nil(windowskin.apply(SKIN))
-    assert.is_nil(windowskin.apply(look({ windowFrameColour = "red", windowBackgroundColour = GREY })))
-    local dimmer = look({ windowFrameColour = "red", windowBackgroundColour = GREY, windowBackgroundBrightness = 10 })
-    assert.are.same({ "1477:70:0:1" }, windowskin.apply(dimmer))
+    -- The main bar, whose root sits in the content of its window.
+    stub.windows[1430 - 1477 << 16] = { alpha = 1, parentStatic = { interfaceID = 1477, staticID = 72 } }
+    local function tick(barOpacity, changes)
+      actionbars.fade({ fadeBar1 = true, barOpacity1 = barOpacity })
+      windowskin.apply(look(changes))
+    end
+    local function frame()
+      actionbars.keepFaded()
+      windowskin.onFrame()
+    end
+    -- The alpha of the background's sprite, its wash and the border's sprite and first line.
+    local function alphas()
+      local wash, line = stub.drawn(70, "alpha")[1], stub.drawn(71, "alpha")[1]
+      return { stub.rgbs(70, "alpha")[1], wash and wash[1], stub.rgbs(71, "alpha")[1], line and line[1] }
+    end
+    local colours = { windowFrameColour = "blue", windowBackgroundColour = GREY, windowBackgroundBrightness = 100 }
+    local seeThrough = { windowFrameColour = "blue", windowBackgroundColour = GREY, windowOpacity = 50 }
+    seeThrough.windowBackgroundBrightness = 100
+    tick(50, colours)
+    assert.are.same({ 0.5, 0.25, 0.5, 0.5 }, alphas())
+    tick(50, seeThrough)
+    assert.are.same({ 0.25, 0.125, 0.5, 0.5 }, alphas())
+    tick(0, seeThrough)
+    assert.are.same({ 0, 0, 0, 0 }, alphas())
     stub.lock()
-    assert.are.equal(9, #windowskin.onFrame())
-    assert.is_nil(windowskin.onFrame())
+    frame()
+    assert.are.same({ 0, 0, 0, 0 }, alphas())
+    stub.writes = 0
+    frame()
+    tick(0, seeThrough)
+    assert.are.equal(0, stub.writes)
+    tick(100, seeThrough)
+    assert.are.same({ 0.5, 0.25, 1, 1 }, alphas())
+    tick(0, seeThrough)
+    actionbars.restore()
+    windowskin.restore()
+    assert.are.same({ 1, nil, 1, nil }, alphas())
   end)
 
   it("fades the window a tab switch shows with both colours at Game", function()
@@ -552,7 +586,7 @@ describe("windowskin", function()
     assert.are.equal(0, stub.lookups)
   end)
 
-  it("fades a window's background sprites to its opacity, leaving its border and held frames at full", function()
+  it("fades a window's background sprites to its opacity, an action bar's too, leaving its border at full", function()
     local stub, windowskin = loadWindows()
     windowskin.apply(
       SKIN,
@@ -560,7 +594,7 @@ describe("windowskin", function()
     )
     assert.are.same({ 0.4, 0.4, 0.4 }, stub.rgbs(104, "alpha"))
     assert.are.same({ 1, 1, 1 }, stub.rgbs(108, "alpha"))
-    assert.are.same({ 1 }, stub.rgbs(70, "alpha"))
+    assert.are.same({ 0.4 }, stub.rgbs(70, "alpha"))
   end)
 
   it("fades the background sprites a lock replaced, with both colours at Game", function()
@@ -620,7 +654,7 @@ describe("windowskin", function()
     assert.are.same({ BACK, BACK, BACK }, stub.rgbs(104))
   end)
 
-  it("splits the windows the Windows page lists into open and closed, leaving out held frames", function()
+  it("splits the windows the Windows page lists into open and closed, leaving out the group window", function()
     local stub, windowskin = loadWindows()
     stub.open()
     local split = windowskin.windows()
@@ -631,9 +665,9 @@ describe("windowskin", function()
       end
       return out
     end
-    assert.are.same({ LOOT_WINDOW = true, INVENTORY_WINDOW = true }, names(split.open))
+    assert.are.same({ LOOT_WINDOW = true, INVENTORY_WINDOW = true, ACTION_WINDOW = true }, names(split.open))
     local closed = names(split.closed)
-    assert.are.same({ true, nil, nil }, { closed.WORN_WINDOW, closed.ACTION_WINDOW, closed.INVENTORY_WINDOW })
+    assert.are.same({ true, nil, nil }, { closed.WORN_WINDOW, closed.GROUP_LIST_WINDOW, closed.INVENTORY_WINDOW })
   end)
 
   it("fades every window's background and tab strip to the global opacity, and its tabs no lower than half", function()
@@ -643,7 +677,7 @@ describe("windowskin", function()
     assert.are.same({ 0.4, 0.4, 0.4 }, stub.rgbs(110, "alpha"))
     assert.are.same({ 0.5, 1, 0.5 }, stub.rgbs(111, "alpha"))
     assert.are.same({ 1, 1, 1 }, stub.rgbs(108, "alpha"))
-    assert.are.same({ 1 }, stub.rgbs(70, "alpha"))
+    assert.are.same({ 0.4 }, stub.rgbs(70, "alpha"))
     windowskin.apply(look({ windowOpacity = 80 }))
     assert.are.same({ 0.7, 1, 0.7 }, stub.rgbs(111, "alpha"))
     windowskin.restore()
