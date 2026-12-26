@@ -448,6 +448,19 @@ describe("options pages", function()
     assert.are.same({ "Default", 0xffffff }, follows("duo", "Name text"))
   end)
 
+  it("sets every action bar on one page, with an opacity for each that fades", function()
+    saved.setAppearance("fadeBar1", true)
+    saved.setAppearance("fadeBar3", true)
+    saved.setAppearance("hoverBar3", false)
+    local bySection = part("bars").sections()
+    local _, visibility = listed(bySection.visibility)
+    local _, opacity = listed(bySection.style)
+    assert.are.same({
+      { "Main bar", "Action bar 2", "Action bar 3", "Action bar 4", "Action bar 5", "Show all bars on mouseover" },
+      { "Main bar opacity", "Action bar 3 opacity" },
+    }, { visibility, opacity })
+  end)
+
   it("shows each change in the preview, or is one of the few it cannot", function()
     local wrong, seen, groups = {}, {}, {}
     for _, at in ipairs(parts) do
