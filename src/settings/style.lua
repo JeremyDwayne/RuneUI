@@ -7,6 +7,7 @@ local bardefs = require("src/settings/bardefs")
 local buffrows = require("src/data/buffrows")
 local colour = require("src/lib/colour")
 local party = require("src/track/party")
+local tileborder = require("src/settings/tileborder")
 
 local style = {}
 
@@ -120,7 +121,7 @@ style.COLOURS = {
 local DEFAULT = { id = "default", label = "Default" }
 -- Combat style takes the worn style's colour on a unit frame and each channel's style on the cast bar.
 style.BAR_COLOURS = { DEFAULT, { id = "style", label = "Combat style" }, table.unpack(style.COLOURS) }
--- Nameplate colours have no Combat style.
+-- The colours of nameplates and of the damage meter's background have no Combat style.
 style.PLATE_COLOURS = { DEFAULT, table.unpack(style.COLOURS) }
 -- Game leaves that part of a window as the game draws it, and Combat style takes the worn weapon's WINDOW_STYLES.
 style.WINDOW_COLOURS =
@@ -164,6 +165,7 @@ style.DEFAULT_COLOURS = {
   prayerColour = style.FRAME_COLOURS.prayer,
   windowFrameColour = 0x3a8dde,
   windowBackgroundColour = 0x404040,
+  meterBackground = 0x111417,
   -- Bosses' names in the game's overhead yellow, every other name in white.
   plateNameColour = 0xffffff,
   plateBossColour = 0xffff00,
@@ -551,6 +553,39 @@ function style.barColourAt(look, value)
   return look.rgb
 end
 
+-- The rgb of the frame and the background of a panel that matches the game's windows, as appearance has them drawn with
+-- a weapon of equippedStyle worn. The background is as see-through as theirs.
+local function windowPanel(appearance, equippedStyle)
+  local frame, background = style.GAME_WINDOW.frame, style.GAME_WINDOW.background
+  if not appearance.restyleWindows then
+    return frame, background
+  end
+  local line, wash, alpha = style.windowLook(appearance, equippedStyle)
+  if line ~= nil then
+    frame = style.mix(WINDOW_DARK, line, colour.opacity(line) / 100)
+  end
+  if wash ~= nil then
+    -- src/game/windowskin halves the game's background under the colour.
+    background = style.mix(style.mix(0x000000, background, 0.5), wash, alpha * colour.opacity(wash) / 100)
+  end
+  return frame, colour.with(background, appearance.windowOpacity)
+end
+
+-- What the damage meter's panel draws in: the rgb of its background and of the line over its abilities, and the
+-- src/settings/tileborder round it. One that matches the game's windows has an edge as wide as theirs, with its corners
+-- cut.
+local function meterLook(appearance, equippedStyle)
+  if appearance.meterMatchWindows then
+    local frame, background = windowPanel(appearance, equippedStyle)
+    return { background = background, line = frame, border = tileborder.new(frame, 2, false, true) }
+  end
+  return {
+    background = style.barRgb("meterBackground", appearance.meterBackground),
+    line = tileborder.METER.colour,
+    border = appearance.meterBorder,
+  }
+end
+
 -- The look every element's setLook takes, from src/settings/settings appearance, the worn weapon's combat style,
 -- src/settings/savedresourcebars bars and src/settings/savedparty tiers, each at its defaults when nil. Build it only
 -- when one of them changes, as setLook skips a look it already shows. A label with a size of its own takes its font
@@ -611,6 +646,8 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     alerts = alerts.shared(appearance),
     -- By kind of nameplate, with whether a boss has its short name.
     plates = plateLooks(appearance),
+    -- { background, line, border }.
+    meter = meterLook(appearance, equippedStyle),
   }
 end
 

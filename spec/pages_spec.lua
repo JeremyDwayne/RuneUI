@@ -393,6 +393,16 @@ describe("options pages", function()
     assert.are.same({ 1, false }, room("souls"))
   end)
 
+  it("leaves out the damage meter's own background and border while it matches the windows", function()
+    local function style()
+      return listed(part("meter").sections().style)
+    end
+    local byLabel, names = style()
+    assert.are.same({ "Ability breakdown", "Match window skins", "Background", "Border" }, names)
+    byLabel["Match window skins"].set(true)
+    assert.are.same({ "Ability breakdown", "Match window skins" }, select(2, style()))
+  end)
+
   it("has Default give the line its shape starts with, the shape changed in the same popup too", function()
     local row = listed(part("global").sections().style).Border
     util.flat(row.gear())[2].set(false)

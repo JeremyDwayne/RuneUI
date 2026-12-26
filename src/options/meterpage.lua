@@ -23,7 +23,13 @@ function meterpage.create(ctx)
       },
       style = {
         hudRows.tick("Ability breakdown", "meterAbilities"),
-        tilelook.box(hudRows, "meterBorder", nil, { start = tileborder.METER }),
+        hudRows.tick("Match window skins", "meterMatchWindows"),
+        rows.when("Match window skins", not saved.appearance().meterMatchWindows, {
+          hudRows.colour("Background", "meterBackground", style.PLATE_COLOURS, function(value)
+            return style.barRgb("meterBackground", value)
+          end),
+          tilelook.box(hudRows, "meterBorder", nil, { start = tileborder.METER }),
+        }),
       },
       text = {
         text.tick("Name text", "meterName"),

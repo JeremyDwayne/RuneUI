@@ -15,6 +15,8 @@ Window skins recolour the game's own windows, such as your backpack, chat and mi
 
 Pick **Combat style** as a colour and your windows change as you swap weapon.
 
+To give the damage meter the same look, tick **Match window skins** on the [Damage meter](/guide/damage-meter/) page.
+
 ## Give one window its own opacity
 
 Press **Add window** and pick it from the list, which puts the windows you have open first. Then set its **Background opacity**. Every other window keeps following **All windows**.
