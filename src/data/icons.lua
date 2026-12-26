@@ -60,19 +60,27 @@ function icons.split(name)
   return short, (rest:gsub("^%l", string.upper))
 end
 
--- What an effect is called from text, its struct's name: the name in it, or the first sentence of one that only
--- describes, without the mark it ends on. "Wise - Grants you extra experience." gives "Wise".
+-- The most words an item's effect has in its name. One with more only describes.
+local MOST_WORDS = 5
+
+-- What an effect is called from text, its struct's name, and whether that is a sentence: the name in it, without the
+-- mark or "Active" it ends on, or the first sentence of one that only describes. "Wise - Grants you extra experience."
+-- gives "Wise".
 local function effectName(text)
-  local name = util.plain((icons.split(text)))
-  return name:match("^(.-)%. ") or name:gsub("[.:;]$", "")
+  local name = util.plain((icons.split((text:gsub("<col=%x+>", "")))))
+  name = name:match("^(.-)%. ") or name:gsub("[.:;]$", "")
+  if select(2, name:gsub("%S+", "")) > MOST_WORDS then
+    return name, true
+  end
+  return (name:gsub(" [Aa]ctive$", "")), false
 end
 
 -- An index of what icons are called. catalog holds { names, kinds, structs } as src/data/catalog does, and client
 -- { spriteName(sprite), itemName(objID), describe(struct name), structName(struct name) }, each giving a string or nil.
 -- effect(kind, sprite) gives the name of the struct the game last showed an icon for, or nil. Returns { info }:
 -- info(sprite, kind) gives { name, info }, each nil when nothing supplies it, and the same table on every ask. An icon
--- takes the name of its effect or of its kind, "buffs", "player" or "target", in the catalog, then what the game calls
--- the effect, then any name the catalog has for it, as one asked for with no kind does.
+-- takes the name of its effect or of its kind, "buffs", "player" or "target", in the catalog, then the game's for the
+-- effect, unless it is an item with only a sentence, then any the catalog has, as one with no kind does.
 function icons.index(catalog, client, effect)
   -- What info gives, by where it came from: a catalog entry, a struct's name or an icon's own sprite.
   local cache = {}
@@ -86,12 +94,13 @@ function icons.index(catalog, client, effect)
     return icons.spriteLabel(client.spriteName(sprite) or "")
   end
 
-  -- The name and description source gives, either of them nil or blank for none.
+  -- The name and description source gives, either of them nil or blank for none, and whether the name is a sentence.
   local function read(source)
     if type(source) == "number" then
       return label(source)
     elseif type(source) == "string" then
-      return effectName(client.structName(source) or ""), client.describe(source)
+      local name, sentence = effectName(client.structName(source) or "")
+      return name, client.describe(source), sentence
     elseif source.struct ~= nil then
       return source.name, client.describe(source.struct)
     end
@@ -107,12 +116,13 @@ function icons.index(catalog, client, effect)
       or sprite
     local entry = cache[source]
     if entry == nil then
-      local name, info = read(source)
-      entry = { name = name ~= "" and name or nil, info = info }
+      local name, info, sentence = read(source)
+      entry = { name = name ~= "" and name or nil, info = info, sentence = sentence }
       cache[source] = entry
     end
-    if entry.name == nil and type(source) == "string" then
-      return index.info(sprite)
+    if type(source) == "string" and (entry.name == nil or sprite < 0 and entry.sentence) then
+      local own = index.info(sprite)
+      return own.name ~= nil and own or entry
     end
     return entry
   end

@@ -12,9 +12,12 @@ local STRUCTS = {
   WISE = "Wise - Grants you extra experience per rank.",
   DOUBLE_XP = "You are earning Double XP. All rules and caveats apply.",
   INCENSE = "Guam Incense:",
+  JUJU = "Juju Mining Potion Active",
+  STATIC = "<col=f91b1b>Static:<col=ffffff> Your damage taken is increased by the percentage shown.",
+  PORTER = "Your sign of the porter is active, banking specific items, using a charge each time.",
   BLANK = "",
 }
-local ITEMS = { [49039] = "Elder overload salve (6)", [52303] = "", [53055] = "" }
+local ITEMS = { [29293] = "Sign of the porter VII", [49039] = "Elder overload salve (6)", [52303] = "", [53055] = "" }
 
 -- The client lookups icons.index takes, counting description reads.
 local described = 0
@@ -133,9 +136,21 @@ describe("icons.index", function()
     )
     effects = { [14766] = "BLANK", [30098] = "WISE" }
     assert.are.same({ "Incite Fear", "Bloated" }, { name(14766), name(30098) })
+    effects[7], effects[8] = "JUJU", "STATIC"
+    assert.are.same({ "Juju Mining Potion", "Static" }, { name(7), name(8) })
     effects[-49039] = "BLANK"
     assert.are.equal("Elder overload salve", name(-49039))
     effects[30098] = "TOXIC"
     assert.are.equal("Toxic", name(30098))
+  end)
+
+  it("gives an item its own name over a sentence, which it keeps for one with none", function()
+    local index = icons.index({ names = {}, kinds = { buffs = {} }, structs = {} }, client, function()
+      return "PORTER"
+    end)
+    assert.are.equal("Sign of the porter VII", index.info(-29293, "buffs").name)
+    local sentence = "Your sign of the porter is active, banking specific items, using a charge each time"
+    assert.are.equal(sentence, index.info(-52303, "buffs").name)
+    assert.are.equal(sentence, index.info(8, "buffs").name)
   end)
 end)
