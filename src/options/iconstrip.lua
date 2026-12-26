@@ -230,13 +230,15 @@ function iconstrip.create(layer, stage, bar)
     bar.show(keys, icon, w, h, per)
     local b, o = bar.element.bounds, bar.element.origin
     -- The "+" goes on the end of the only line, or starts another under a full one.
-    local long = b.w
+    local long, tall = b.w, b.h
     if #keys == 0 then
-      long = w
+      long, tall = w, h
     elseif #keys < per then
       long = b.w + beside + w
+    elseif #keys % per == 0 then
+      tall = b.h + under + h
     end
-    local x, y = SIDE + (boxW - long) // 2, TOP + above + (BOX_H - above - below - math.max(b.h, h)) // 2
+    local x, y = SIDE + (boxW - long) // 2, TOP + above + (BOX_H - above - below - tall) // 2
     previewstage.put(bar.element, x, y)
     count, boxes = 0, {}
     for i, key in ipairs(keys) do

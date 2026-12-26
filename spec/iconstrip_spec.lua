@@ -136,6 +136,15 @@ describe("icon strip", function()
     assert.are.equal(2, count)
   end)
 
+  it("keeps the + inside the strip however many icons are on it, a full line too", function()
+    for i = #before + 1, 40 do
+      saved.addAbility("major", "magic", "MAGIC_K" .. i)
+      r.window.open("cooldowns")
+      rig.frame()
+      assert.is_true(isInside(samples.label("+")), i .. " icons")
+    end
+  end)
+
   it("puts the + where the next icon or timer bar would go, as big as the others", function()
     assert.are.same({ 0, 0, 0, 0 }, addIsOff())
     saved.setCooldownBarTimer("major", "show", "bars")
