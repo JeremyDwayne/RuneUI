@@ -2,6 +2,7 @@ local bardefs = require("src/settings/bardefs")
 local colour = require("src/lib/colour")
 local party = require("src/track/party")
 local samples = require("spec/support/samples")
+local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
 
@@ -298,5 +299,41 @@ describe("style.look", function()
   it("reads the edge and text colour", function()
     local look = style.look(appearance({ edge = "outlineShadow", textColour = "yellow" }), nil)
     assert.are.same({ true, true, false, 0xffea00 }, { look.outline, look.shadow, look.auto, look.text })
+  end)
+
+  it("gives the damage meter its own background and border until it matches the game's windows", function()
+    -- The meter's background with its opacity, and its border.
+    local function panel(changes, equippedStyle)
+      local settings = savedappearance.defaults()
+      for field, value in pairs(changes) do
+        settings[field] = value
+      end
+      local meter = style.look(settings, equippedStyle).meter
+      return { colour.plain(meter.background), colour.opacity(meter.background), meter.border }
+    end
+    local function edge(rgb)
+      return tileborder.new(rgb, 2, false, true)
+    end
+    assert.are.same({ 0x111417, 100, tileborder.METER }, panel({ restyleWindows = true, windowOpacity = 60 }))
+    assert.are.same(
+      { 0x3a3a3a, 100, edge(0xffffff) },
+      panel({ meterBackground = "charcoal", meterBorder = edge(0xffffff) })
+    )
+    local game = style.GAME_WINDOW
+    assert.are.same({ game.background, 100, edge(game.frame) }, panel({ meterMatchWindows = true, windowOpacity = 60 }))
+    local skin = {
+      meterMatchWindows = true,
+      restyleWindows = true,
+      windowFrameColour = "style",
+      windowFrameBrightness = 100,
+      windowBackgroundColour = "game",
+      windowOpacity = 60,
+    }
+    assert.are.same({ game.background, 60, edge(0x8f3dff) }, panel(skin, "necromancy"))
+    assert.are.same({ game.background, 60, edge(0x4db8ff) }, panel(skin, "magic"))
+    -- A see-through frame colour shows the dark frame under it, and the background's colour is half as strong at most.
+    skin.windowFrameColour = colour.with(0xffffff, 0)
+    skin.windowBackgroundColour, skin.windowBackgroundBrightness = 0xffffff, 100
+    assert.are.same({ 0x888684, 60, edge(0x1c1814) }, panel(skin))
   end)
 end)

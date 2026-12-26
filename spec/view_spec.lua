@@ -2,6 +2,7 @@ local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local mouse = require("spec/support/mouse")
 local samples = require("spec/support/samples")
+local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local grab = require("src/ui/grab")
 local savedappearance = require("src/settings/savedappearance")
@@ -232,7 +233,7 @@ describe("view.meter", function()
   it("draws the border it is given round its panel, and none with no width", function()
     local meter = placedMeter()
     local function drawn(border)
-      meter.update(meterSettings({ meterBorder = border }), fightModel(9), true)
+      meter.setLook(look({ meterBorder = border }))
       local line = fake.find(function(_, d)
         return d.parent == meter.layer and d.rects ~= nil and d.rects[1].w == 272
       end)
@@ -241,6 +242,23 @@ describe("view.meter", function()
     assert.are.same({ 0, 0, 1, tileborder.METER.colour }, drawn())
     assert.are.same({ 0, 0, 4, 0xffffff }, drawn(tileborder.new(0xffffff, 4, false)))
     assert.are.equal("none", drawn(tileborder.new(0xffffff, 0, false)))
+  end)
+
+  it("shows the game through a see-through background, with no black under it", function()
+    local meter = placedMeter()
+    -- The colour and alpha of what shows behind the meter's middle.
+    local function behind(background)
+      meter.setLook(look({ meterBackground = background }))
+      local out = {}
+      for _, c in ipairs(fake.created) do
+        if c.parent == meter.layer and c.width == 270 and c.height == 169 and fake.shown(c) and c.alpha ~= 0 then
+          out[#out + 1] = { c.rgb, c.alpha or 1 }
+        end
+      end
+      return out
+    end
+    assert.are.same({ { 0x111417, 1 } }, behind())
+    assert.are.same({ { 0x16324f, 0.6 } }, behind(colour.with(0x16324f, 60)))
   end)
 
   it("hides while it is put away and stays in use", function()

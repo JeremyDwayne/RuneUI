@@ -13,7 +13,6 @@ local meterhandles = require("src/elements/meterhandles")
 local meterrows = require("src/elements/meterrows")
 local paint = require("src/ui/paint")
 local savedappearance = require("src/settings/savedappearance")
-local tileborder = require("src/settings/tileborder")
 local set = draw.set
 local pos = draw.pos
 local size = draw.size
@@ -40,8 +39,6 @@ local TOTAL_W = 100
 -- The fights button beside the time.
 local BUTTON_W = 24
 local BUTTON_H = 20
--- The line over the abilities.
-local LINE = tileborder.METER.colour
 local TRACK = 0x2a3238
 -- The edge of the fights button.
 local TILE_EDGE = 0x8a94a0
@@ -133,9 +130,12 @@ function meter.create(root, deps)
   local panelArea = meterhandles.area(root)
   local layer = draw.new(ui.Layer, root)
   local border = boxborder.create(layer)
+  -- A see-through background shows the game, not the border's black.
+  set(border.parts[1], "alpha", 0)
   local fill = draw.rect(layer, draw.COLOURS.hudPanel, 1, 1, 0, 0)
   border.cover()
-  local line = draw.rect(layer, LINE, PAD, TOTALS_END + 3, 0, 0)
+  -- The line over the abilities.
+  local line = draw.rect(layer, draw.COLOURS.hudPanel, PAD, TOTALS_END + 3, 0, 0)
   local warnings = draw.new(ui.Canvas, layer)
   local render
   local rows = meterrows.create(layer, function()
@@ -253,10 +253,12 @@ function meter.create(root, deps)
     local abilities = listed and fight and model.abilities or NO_ABILITIES
     local moved = hudparts.setBounds(element, 0, 0, w, h)
     size(layer, w, h)
-    local edge = border.place(0, 0, w, h, settings.meterBorder)
+    local edge = border.place(0, 0, w, h, look.meter.border)
     pos(fill, edge, edge)
     size(fill, w - 2 * edge, h - 2 * edge)
+    set(fill, "rgb", look.meter.background)
     set(line, "hidden", not listed)
+    set(line, "rgb", look.meter.line)
     size(line, inner, draw.px(line, 1))
     handles.fit(w, h)
     drawWarnings(w, h, unmeasured and MISSING[model.missing] or nil, preciseY, preciseH)
@@ -338,8 +340,8 @@ function meter.create(root, deps)
     handles.destroy()
   end
 
-  -- Takes a src/settings/style look's fonts, returning at once for the look it shows. Returns whether its bounds
-  -- changed, as they do for a width or row count set since it last drew.
+  -- Takes a src/settings/style look's fonts and panel colours, returning at once for the look it shows. Returns whether
+  -- its bounds changed, as they do for a width or row count set since it last drew.
   function element.setLook(newLook)
     if newLook == look then
       return false

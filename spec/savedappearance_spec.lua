@@ -1,3 +1,4 @@
+local colour = require("src/lib/colour")
 local fakeStore = require("spec/support/fake_store")
 local savedappearance = require("src/settings/savedappearance")
 local tileborder = require("src/settings/tileborder")
@@ -77,6 +78,8 @@ describe("savedappearance", function()
       meterLocked = true,
       meterRate = "dpm",
       meterAbilities = true,
+      meterMatchWindows = false,
+      meterBackground = "default",
       meterBorder = tileborder.METER,
       meterWidth = 272,
       runColour = "default",
@@ -165,6 +168,8 @@ describe("savedappearance", function()
       targetColour = "style",
       playerBorder = "game",
       targetBorder = tileborder.new(0x3a8dde, 3, false, true),
+      meterMatchWindows = true,
+      meterBackground = colour.with(0x16324f, 60),
       meterBorder = tileborder.new(0xffffff, 0, false),
       playerLifepoints = "percent",
       targetLifepoints = "percentFirst",

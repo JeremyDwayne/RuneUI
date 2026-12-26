@@ -151,10 +151,13 @@ savedappearance.FIELDS = {
     meterOutOfCombat = fields.option(autohide.MODES, "show"),
     meterOpacity = fields.strict(savedappearance.HUD_OPACITY, 50),
     -- Whether a drag moves it only in edit mode, its rate, per second or per minute, whether it lists the abilities
-    -- cast, its border and its size.
+    -- cast, whether its panel matches the game's windows, the background and border it has while it does not, and its
+    -- size.
     meterLocked = fields.bool(true),
     meterRate = fields.option(styling.METER_RATES, "dpm"),
     meterAbilities = fields.bool(true),
+    meterMatchWindows = fields.bool(false),
+    meterBackground = fields.colour(styling.PLATE_COLOURS, "default"),
     meterBorder = tileborder.field(tileborder.METER),
     meterWidth = fields.strict(savedappearance.METER_WIDTH, 272),
     meterRows = fields.strict(savedappearance.METER_ROWS, 5),
