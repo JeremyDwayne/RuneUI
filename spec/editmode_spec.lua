@@ -50,6 +50,7 @@ local function openOptions(extra, data, typed)
   local elements = {
     player = view.playerFrame(hud),
     target = view.targetFrame(hud),
+    boss = view.bossFrame(hud, view.tooltip(hud)),
     major = group(hud, tooltip, "major"),
     rotation = group(hud, tooltip, "rotation"),
     utility = group(hud, tooltip, "utility"),
@@ -862,7 +863,8 @@ describe("edit mode", function()
     fake.mouse.x = 350
     frame()
     for name, element in pairs(elements) do
-      assert.are.equal(before[name] + 50, element.layer.x, name)
+      -- The boss frame stands on its own.
+      assert.are.equal(before[name] + (name == "boss" and 0 or 50), element.layer.x, name)
     end
     fake.hook(tint, "ONRELEASE")
 

@@ -2,7 +2,9 @@ local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local bardefs = require("src/settings/bardefs")
 local bartips = require("src/hud/bartips")
+local bossmodel = require("src/track/bossmodel")
 local frames = require("src/track/frames")
+local samplefight = require("src/track/samplefight")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
 local view = require("src/elements/view")
@@ -26,6 +28,15 @@ local function labels(content)
 end
 
 describe("bartips.content", function()
+  it("gives the boss's exact lifepoints, and what a mark is on a bar with some", function()
+    local boss = bossmodel.create().update(samplefight.BOSS, "short").main
+    local content = bartips.content("boss", boss, LOOK)
+    assert.are.same({ "Nex", "1,040,000 / 2,000,000", "52%" }, { content.title, content.left, content.right })
+    assert.are.same({ "A phase starts" }, labels(content))
+    boss.marks = nil
+    assert.is_nil(bartips.content("boss", boss, LOOK).key)
+  end)
+
   it("names the lifepoints and prayer with their exact numbers whatever the frame shows", function()
     local reads = { available = true, name = "J", lifepoints = 12242, lifepointsLabel = "12,242/15,695" }
     reads.prayerValue, reads.prayerLabel = 6400, "640/990"
@@ -123,6 +134,7 @@ describe("bartips.create", function()
     local root = fake.component()
     local h = { models = {}, elements = view.resourceBars(root) }
     h.elements.player, h.elements.target = view.playerFrame(root), view.targetFrame(root)
+    h.elements.boss = view.bossFrame(root, view.tooltip(root), function() end)
     h.elements.ammoIcon, h.elements.ammoText = view.ammoIcon(root), view.ammoText(root)
     h.tooltip = view.tooltip(root, true)
     h.tips = bartips.create({
@@ -158,6 +170,15 @@ describe("bartips.create", function()
     h.models.resource = { fill = 0.5, text = "50%", markers = {} }
     h.tips.update()
     assert.is_not_nil(samples.label("50%"))
+  end)
+
+  it("covers only the boss's own bar, leaving the icons under it to their own tooltips", function()
+    local h = hud()
+    h.elements.boss.update(bossmodel.create().update(samplefight.BOSS, "short"))
+    h.tips.update()
+    assert.is_true(h.elements.boss.bounds.h > 40)
+    local cover = h.cover("boss")
+    assert.are.same({ 0, 0, 300, 40 }, { cover.x, cover.y, cover.width, cover.height })
   end)
 
   it("hides the tooltip once its element hides", function()

@@ -425,6 +425,15 @@ describe("options pages", function()
     assert.are.same({ "Ability breakdown", "Match window skins" }, select(2, style()))
   end)
 
+  it("has no colour for the boss's health, which keeps the game's, but a border and a size as the target's", function()
+    local boss, target = part("boss").sections(), part("target").sections()
+    assert.are.same({ "Lifepoints colour", "Border", "Reverse fill" }, select(2, listed(target.style)))
+    assert.are.same({ "Border", "Reverse fill" }, select(2, listed(boss.style)))
+    assert.are.same({ "Width", "Height", "Icon size" }, select(2, listed(boss.layout)))
+    -- It shows out of combat too, as the game's bar does.
+    assert.are.same({ "Hide game boss bar" }, select(2, listed(boss.visibility)))
+  end)
+
   it("has Default give the line its shape starts with, the shape changed in the same popup too", function()
     local row = listed(part("global").sections().style).Border
     util.flat(row.gear())[2].set(false)

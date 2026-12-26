@@ -24,6 +24,7 @@ local PLACES = { inside = { 1, 9 }, outside = { 2, 8 }, tags = { "left2", "in7" 
 local function hud(root, saved)
   local elements = view.resourceBars(root)
   elements.player, elements.target = view.playerFrame(root), view.targetFrame(root)
+  elements.boss = view.bossFrame(root, view.tooltip(root))
   elements.stacks = view.stackGroup(root, function()
     return saved.groupedStacks()
   end)

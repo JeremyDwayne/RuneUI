@@ -4,7 +4,7 @@
 
 A combat HUD plugin for RuneScape 3. It puts your lifepoints, adrenaline, cooldowns, buffs and target in one block under your character.
 
-- Player and target frames, with debuffs and their time left under each
+- Player, target and boss frames, with timed debuffs under the first two
 - Adrenaline bar with the global cooldown on it, a cast bar, familiar bars, and stack bars such as necrosis and Bloodlust
 - Cooldown bars that change with your combat style and show each ability once you unlock it, with its keybind
 - Buff rows, with a border and a flash when a buff you choose to keep up, such as an overload, is missing or about to run out

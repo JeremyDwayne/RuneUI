@@ -1,6 +1,7 @@
 -- A fight that stands still, for the options' previews and for the whole HUD while the guided setup shows it. It only
 -- stands in for what is drawn: the game is still read as ever, and nothing here is saved as seen. Pure.
 local ammo = require("src/track/ammo")
+local bossicons = require("src/data/bossicons")
 local families = require("src/data/families")
 local showrules = require("src/track/showrules")
 
@@ -19,6 +20,25 @@ samplefight.PLAYER = {
   prayerLabel = "64/99",
 }
 samplefight.TARGET = { target = 1, name = "Rasial", lifepointsLabel = "58,000", healthPercent = 58, bossMax = 100000 }
+
+-- What src/track/bossmodel takes as reads of the boss bar: Nex partway through, with three mages fallen.
+samplefight.BOSS = {
+  struct = 0,
+  health = { value = 1040000, max = 2000000, colour = 0x0a9900 },
+  secondary = { value = 0, max = 0 },
+  shield = { value = 0, max = 0 },
+  main = { name = "Nex", marks = { 0.8, 0.6, 0.4, 0.2 } },
+  lines = { "Phase: 3" },
+  bars = {},
+  icons = {},
+}
+for _, mage in ipairs({ "Fumus", "Umbra", "Cruor" }) do
+  for sprite, name in pairs(bossicons.MAGES) do
+    if name == mage then
+      table.insert(samplefight.BOSS.icons, { sprite = sprite })
+    end
+  end
+end
 
 -- What the stack bar of each ammo shows in turn, as src/track/ammo rows gives it: some stacks, all of them, the buff
 -- they earn and, for the one with a cooldown, that.

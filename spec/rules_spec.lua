@@ -142,6 +142,19 @@ describe("the code", function()
     assert.is_true(stop:find("optionsWindow.shutdown", 1, true) < stop:find("gameui.restore", 1, true))
   end)
 
+  it("tells the options all they read of the fight", function()
+    local told = io.open("main.lua"):read("a"):match("\n  state = function%(%)(.-)\n  end")
+    expectNone(function(file, report)
+      for i, line in ipairs(file.path:match("^src/options/") and file.lines or {}) do
+        for name in line:gmatch("%f[%w]state%.(%a+)") do
+          if not told:find(name .. " =", 1, true) then
+            report(i, "main.lua gives no " .. name)
+          end
+        end
+      end
+    end)
+  end)
+
   it("keeps functions and comments short enough to read", function()
     expectNone(function(file, report)
       local open, words = {}, 0

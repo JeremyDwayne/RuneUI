@@ -11,6 +11,7 @@ local DATA = {
   "track/bufftimes",
   "data/buffhomes",
   "data/catalog",
+  "data/bossicons",
   "data/presets",
   "game/interfaces",
   "data/windowframes",
@@ -31,6 +32,11 @@ local DATA = {
 
 local wanted = { Sprite = {}, Interface = {}, Component = {}, Inv = {}, Obj = {} }
 local varbits = {}
+-- The interfaces src/game/bossparts looks its components up in by part of their names, so all of each are taken.
+local whole = {}
+for name in assert(io.open("src/game/bossparts.lua")):read("a"):gmatch('within%("([%u%d_]+)"') do
+  wanted.Interface[name], whole[name] = true, true
+end
 for _, module in ipairs(DATA) do
   local source = assert(io.open("src/" .. module .. ".lua")):read("a")
   for kind, name in source:gmatch("id%.(%u%a+)%.([%u%d_]+)") do
@@ -81,7 +87,8 @@ eachRow("Obj.tsv", function(f)
   found.Obj[f[2]] = wanted.Obj[f[2]] and tonumber(f[1]) or nil
 end)
 eachRow("Component.tsv", function(f)
-  found.Component[f[4]] = wanted.Component[f[4]] and tonumber(f[3]) or nil
+  local taken = wanted.Component[f[4]] or whole[f[4]:match("^(.-)__")]
+  found.Component[f[4]] = taken and tonumber(f[3]) or nil
 end)
 local varNames, foundVarbits = {}, {}
 eachRow("VarPlayer.tsv", function(f)

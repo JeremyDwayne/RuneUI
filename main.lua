@@ -31,6 +31,7 @@ end
 local abilities = require("src/hud/abilities")
 local adapter = require("src/game/adapter")
 local autohide = require("src/settings/autohide")
+local bossicons = require("src/data/bossicons")
 local buffhud = require("src/hud/buffhud")
 local bufftimes = require("src/track/bufftimes")
 local catalog = require("src/data/catalog")
@@ -140,11 +141,9 @@ local function configuring()
   return optionsWindow.configuring()
 end
 
-local iconNames = icons.index(catalog.names, {
-  spriteName = adapter.spriteName,
-  itemName = adapter.itemName,
-  describe = adapter.structInfo,
-})
+-- What icons are called and do, some meaning something else with the game's boss bar.
+local iconClient = { spriteName = adapter.spriteName, itemName = adapter.itemName, describe = adapter.structInfo }
+local iconNames, bossNames = icons.index(catalog.names, iconClient), icons.index(bossicons.NAMES, iconClient)
 -- The group's roster, and which of its players are in view.
 local roster = party.tracker()
 local nearby = entities.create(bottom, { saved = saved, on = on, wants = wants, near = roster.near })
@@ -161,7 +160,11 @@ local plate = targetplate.create(bottom, {
 })
 
 -- Every element edit mode places, by name.
-local elements = { player = view.playerFrame(hud), target = view.targetFrame(hud) }
+local elements = {
+  player = view.playerFrame(hud),
+  target = view.targetFrame(hud),
+  boss = view.bossFrame(hud, tooltip, bossNames.info),
+}
 local partyHud = grouphud.create(hud, over, tooltip, {
   saved = saved,
   on = on,
@@ -224,8 +227,9 @@ local minimapIcon = minimapicon.create(hud, {
 })
 
 -- Whether the world map is open, whether the player is in a fight, nil while nothing needs that read, whether the
--- player has a target, and whether the HUD draws src/track/samplefight in place of the player's own fight.
-local state = { mapOpen = adapter.mapOpen(), inCombat = nil, hasTarget = false, sample = false }
+-- player has a target, whether the game shows its boss bar, and whether the HUD draws src/track/samplefight in place of
+-- the player's own fight.
+local state = { mapOpen = adapter.mapOpen(), inCombat = nil, hasTarget = false, hasBoss = false, sample = false }
 local skills = abilities.create(saved)
 -- The combat style in hand, or while unknown the sample fight's.
 local function handStyle()
@@ -299,10 +303,11 @@ shared.combat = combat
 local buffRows = buffhud.create(barLayer, shared)
 
 -- The world map draws under the HUD's layer, so the HUD hides while it is open. The Out of combat setting fades or
--- hides it too, but for these: only the world map hides the party grid, the group sidebar, the minimap button and the
--- target's nameplate, and the damage meter has an out of combat setting of its own.
+-- hides it too, but for these: only the world map hides the party grid, the group sidebar, the minimap button, the
+-- target's nameplate and the boss frame, which stands in for a bar the game also shows out of combat, and the damage
+-- meter has an out of combat setting of its own.
 view.hudLayers(elements)
-view.hudLayers({ elements.party, elements.sidebar, elements.meter, minimapIcon, plate }, true)
+view.hudLayers({ elements.party, elements.sidebar, elements.meter, elements.boss, minimapIcon, plate }, true)
 
 -- Drawing ---------------------------------------------------------------------------------------------------
 
@@ -388,7 +393,13 @@ optionsWindow = options.create(top, {
   unlocks = { needsFor = combat.needsFor, version = skills.unlocks.version },
   state = function()
     local now = rules()
-    return { style = now.style, hands = now.hands, inCombat = mayBeInCombat(), hasTarget = now.hasTarget }
+    return {
+      style = now.style,
+      hands = now.hands,
+      inCombat = mayBeInCombat(),
+      hasTarget = now.hasTarget,
+      hasBoss = state.hasBoss,
+    }
   end,
   groupSize = roster.size,
   room = function(tiles)

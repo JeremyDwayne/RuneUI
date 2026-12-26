@@ -20,7 +20,7 @@ local whole = util.whole
 
 -- Points every HUD text role moves from its size.
 local TEXT_STEP = { min = -3, max = 6 }
--- The range of a player or target frame's width and height and of the prayer bar's height: as wide as a frame still
+-- The range of a unit frame's width and height and of the prayer bar's height: as wide as a frame still
 -- draws, since how big one looks right is the player's choice.
 savedappearance.FRAME_WIDTH = { min = 10, max = 4000 }
 savedappearance.FRAME_HEIGHT = { min = 4, max = 2000 }
@@ -38,7 +38,7 @@ savedappearance.PLATE_SIDES = {
   { id = "right", label = "Right" },
 }
 savedappearance.PLATE_PER = { min = 1, max = 10 }
--- The range of a buff row's icon size, and of the icons on the target's nameplate.
+-- The range of a buff row's icon size, and of the icons on the target's nameplate and under the boss frame.
 savedappearance.BUFF_ICON = { min = 18, max = 56 }
 -- The game's action bars, numbered 1 for the main bar to 5.
 savedappearance.ACTION_BARS = 5
@@ -84,10 +84,13 @@ savedappearance.FIELDS = {
     alertFlash = alerts.FIELDS.alertFlash,
   },
   frames = {
-    -- Draws the unit frames: the player's, and the target's while the player has a target.
+    -- Draws the unit frames: the player's, the target's while the player has a target, and the boss's in a boss fight.
     unitFrames = fields.bool(true),
     playerFrame = fields.bool(true),
     targetFrame = fields.bool(true),
+    bossFrame = fields.bool(true),
+    -- The game's boss bar is hidden until chosen otherwise, since the boss frame shows all it does, in its colours.
+    hideBossBar = fields.bool(true),
     playerColour = fields.colour(styling.BAR_COLOURS, "default"),
     targetColour = fields.colour(styling.BAR_COLOURS, "default"),
     -- What each unit frame takes in place of its colour while that changes with health.
@@ -95,15 +98,22 @@ savedappearance.FIELDS = {
     targetHealthColour = fields.healthColour(styling.BAR_COLOURS),
     playerBorder = tileborder.field("hud", true),
     targetBorder = tileborder.field("hud", true),
+    bossBorder = tileborder.field("hud", true),
     playerLifepoints = fields.option(frames.LIFEPOINTS, "short"),
     targetLifepoints = fields.option(frames.LIFEPOINTS, "short"),
+    bossLifepoints = fields.option(frames.LIFEPOINTS, "short"),
     playerWidth = fields.strict(savedappearance.FRAME_WIDTH, 250),
     playerHeight = fields.strict(savedappearance.FRAME_HEIGHT, 38),
     targetWidth = fields.strict(savedappearance.FRAME_WIDTH, 250),
     targetHeight = fields.strict(savedappearance.FRAME_HEIGHT, 38),
+    bossWidth = fields.strict(savedappearance.FRAME_WIDTH, 300),
+    bossHeight = fields.strict(savedappearance.FRAME_HEIGHT, 40),
+    -- The icons under the boss frame that say what the boss is doing.
+    bossIcon = fields.strict(savedappearance.BUFF_ICON, 27),
     -- Whether each unit frame's bars empty from the left.
     playerReversed = fields.bool(false),
     targetReversed = fields.bool(false),
+    bossReversed = fields.bool(false),
     -- The prayer bar in the player frame, whose height comes out of the health bar's, and what its label shows.
     prayerHeight = fields.strict(savedappearance.PRAYER_HEIGHT, 6),
     prayerColour = fields.colour(styling.BAR_COLOURS, "default"),
@@ -225,6 +235,8 @@ savedappearance.LABELS = {
     labeldefs.new("playerPrayer", 5, false),
     labeldefs.new("targetName", 4),
     labeldefs.new("targetValue", 6),
+    labeldefs.new("bossName", 4),
+    labeldefs.new("bossValue", 6),
   },
   meter = {
     labeldefs.new("meterName", 1),

@@ -11,7 +11,8 @@ local context = {}
 --
 -- From main.lua, about the game:
 --
--- state()                  what src/track/showrules checks a rule against, as with the window closed
+-- state()                  what src/track/showrules checks a rule against, as with the window closed, and hasBoss,
+--                          whether the game shows its boss bar
 -- groupSize()              how many players are in the group, or nil
 -- targetDocked()           whether the game's target panel is docked to the target, or nil
 -- windows()                src/game/windowskin's list of the game's windows, split by which are open

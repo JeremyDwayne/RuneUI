@@ -248,9 +248,9 @@ describe("adapter.buffReads", function()
       }
       assert.are.same({
         buffs = {
-          { sprite = 30093, label = "6m" },
-          { sprite = 14766, label = "20<br>(5)" },
-          { sprite = 27432, label = "9" },
+          { sprite = 30093, label = "6m", slot = 19 },
+          { sprite = 14766, label = "20<br>(5)", slot = 22 },
+          { sprite = 27432, label = "9", slot = 27 },
         },
         debuffs = {},
       }, adapter.buffReads())
@@ -493,7 +493,10 @@ describe("adapter.buffReads", function()
         end,
       },
     }
-    assert.are.same({ { sprite = 30099 }, { sprite = -49039, label = "5m" } }, adapter.buffReads().buffs)
+    assert.are.same(
+      { { sprite = 30099, slot = 19 }, { sprite = -49039, label = "5m", slot = 20 } },
+      adapter.buffReads().buffs
+    )
   end)
 end)
 

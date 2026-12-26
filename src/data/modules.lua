@@ -23,6 +23,7 @@ modules.LIST = {
   appearance("unitFrames"),
   appearance("playerFrame", "unitFrames"),
   appearance("targetFrame", "unitFrames"),
+  appearance("bossFrame", "unitFrames"),
   {
     id = "party",
     get = function(saved)
@@ -119,13 +120,15 @@ function modules.reads(on, into, rowTarget, barTarget)
 end
 
 -- Fills into with which game interfaces src/game/gameui holds transparent, from on, a modules.state result, and the
--- appearance's settings for hiding them, look, and returns it: { targetPanel, targetLock, castBar, buffs, debuffs }.
+-- appearance's settings for hiding them, look, and returns it: { targetPanel, targetLock, bossBar, castBar, buffs,
+-- debuffs }.
 -- Each is held only while what stands in for it is on, for the target's panel its frame or its nameplate. targetLock is
 -- the panel's padlock, which stays in sight beside RuneUI's nameplate while the panel is not docked to the target, so
 -- the player can dock it.
 function modules.hides(on, look, into, docked)
   into.targetPanel = look.hideTargetPanel and (on.targetFrame or on.targetPlate)
   into.targetLock = docked ~= false or not on.targetPlate
+  into.bossBar = look.hideBossBar and on.bossFrame
   into.castBar = look.hideCastBar and on.castBar
   into.buffs = look.hideBuffBars and on.runningBuffs
   into.debuffs = look.hideDebuffBars and on.playerDebuffs

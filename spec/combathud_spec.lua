@@ -3,9 +3,11 @@ require("src/game/interfaces")
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local adapter = require("src/game/adapter")
+local bossbar = require("src/game/bossbar")
 local bufftimes = require("src/track/bufftimes")
 local combathud = require("src/hud/combathud")
 local cooldowns = require("src/track/cooldowns")
+local samplefight = require("src/track/samplefight")
 local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
 local styling = require("src/settings/style")
@@ -30,6 +32,7 @@ describe("combathud", function()
     local elements = {
       player = view.playerFrame(root),
       target = view.targetFrame(root),
+      boss = view.bossFrame(root, view.tooltip(root), none),
       ammoIcon = view.ammoIcon(root),
       ammoText = view.ammoText(root),
     }
@@ -95,15 +98,68 @@ describe("combathud", function()
     assert.are.same({}, needs())
   end)
 
+  it("draws the game's boss bar on the boss frame each server tick while that is on, and tells of a boss", function()
+    local read = bossbar.read
+    finally(function()
+      bossbar.read = read
+    end)
+    local reads, count = nil, 0
+    function bossbar.read()
+      count = count + 1
+      return reads
+    end
+    local on = { bossFrame = true }
+    local combat, _, state = hud(settings.load(fakeStore()), on)
+    combat.update()
+    assert.are.same({ false, nil }, { state.hasBoss, samples.label("Nex") })
+    reads = samplefight.BOSS
+    assert.is_true(select(3, combat.update()))
+    assert.is_true(state.hasBoss)
+    assert.is_truthy(samples.label("Nex"))
+    -- A var that changes between two server ticks redraws the bars without it.
+    combat.onVar("COMBATV2_MAINHAND_STYLE", 1, 2)
+    combat.redrawChanged()
+    assert.are.equal(2, count)
+    on.bossFrame = false
+    combat.update()
+    assert.are.same({ 2, false, nil }, { count, state.hasBoss, samples.label("Nex") })
+  end)
+
+  it("reads the boss bar once more within a tick, with the icons the game fills after its first frame", function()
+    local read = bossbar.read
+    finally(function()
+      bossbar.read = read
+    end)
+    local reads, settled = nil, nil
+    function bossbar.read(whole)
+      settled[#settled + 1] = whole == true
+      return reads
+    end
+    local combat = hud(settings.load(fakeStore()), { bossFrame = true })
+    -- Whether each read of the bar in a server tick takes in its icons.
+    local function readsInTick()
+      settled = {}
+      combat.tick()
+      combat.update()
+      for _ = 1, 30 do
+        combat.step()
+      end
+      return settled
+    end
+    assert.are.same({ false }, readsInTick())
+    reads = samplefight.BOSS
+    assert.are.same({ false, true }, readsInTick())
+  end)
+
   it("draws a sample fight that stands still and saves nothing, and the client's own once it ends", function()
     local store = fakeStore()
     local saved = settings.load(store)
-    local on = { playerFrame = true, targetFrame = true, resourceBars = true, castBar = true }
+    local on = { playerFrame = true, targetFrame = true, bossFrame = true, resourceBars = true, castBar = true }
     local combat, _, state = hud(saved, on)
     -- Which of the sample's names, adrenaline and channel show.
     local function shown()
       local out = {}
-      for _, text in ipairs({ "Player", "Rasial", "82%", "Assault", "1.2s" }) do
+      for _, text in ipairs({ "Player", "Rasial", "Nex", "82%", "Assault", "1.2s" }) do
         out[#out + 1] = samples.label(text) and text
       end
       return out
@@ -116,7 +172,7 @@ describe("combathud", function()
     for _ = 1, 40 do
       combat.step()
     end
-    assert.are.same({ "Player", "Rasial", "82%", "Assault", "1.2s" }, shown())
+    assert.are.same({ "Player", "Rasial", "Nex", "82%", "Assault", "1.2s" }, shown())
     fake.writes = 0
     combat.tick()
     combat.updateCooldowns()
@@ -137,7 +193,7 @@ describe("combathud", function()
     -- A fight between two samples leaves nothing out of the second.
     state.sample = true
     combat.update()
-    assert.are.same({ "Player", "Rasial", "82%", "Assault", "1.2s" }, shown())
+    assert.are.same({ "Player", "Rasial", "Nex", "82%", "Assault", "1.2s" }, shown())
   end)
 
   it("says the cast bar has nothing to show between casts alone", function()

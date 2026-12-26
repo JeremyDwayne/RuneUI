@@ -1,10 +1,11 @@
--- Hides and restores the game's own interfaces: the target panel, buff bars and cast bar while RuneUI replaces them,
--- the action bars faded through src/game/actionbars, every window frame coloured through src/game/windowskin, and
--- the group window through src/game/groupwindow. The client rebuilds parts of each between server ticks, so onFrame
--- reads a few watched components each rendered frame and writes them back, and reads nothing while no interface is
--- held.
+-- Hides and restores the game's own interfaces: the target panel, boss bar, buff bars and cast bar while RuneUI
+-- replaces them, the action bars faded through src/game/actionbars, every window frame coloured through
+-- src/game/windowskin, and the group window through src/game/groupwindow. The client rebuilds parts of each between
+-- server ticks, so onFrame reads a few watched components each rendered frame and writes them back, and reads nothing
+-- while no interface is held.
 -- Every change has a restore path: apply with the option off, or restore on shutdown.
 local actionbars = require("src/game/actionbars")
+local bossbar = require("src/game/bossbar")
 local buffbars = require("src/game/buffbars")
 local groupwindow = require("src/game/groupwindow")
 local hovertips = require("src/game/hovertips")
@@ -40,6 +41,7 @@ local castBar = transparency.hold({
 -- The interfaces RuneUI stands in for, by the name src/data/modules gives each.
 local HELD = {
   targetPanel = targetPanel,
+  bossBar = bossbar.hold(),
   buffs = buffbars.hold(interfaces.BUFF_BARS.buffs),
   debuffs = buffbars.hold(interfaces.BUFF_BARS.debuffs),
   castBar = castBar,
@@ -59,11 +61,12 @@ function gameui.apply(appearance, windowStyles, hides, equippedStyle, unlocked)
   windowskin.apply(appearance, windowStyles, equippedStyle, groupwindow.isHeld())
 end
 
--- Watches the held buff bars for a slot filling. Runs on whatever the client can fill one after: each server tick and
--- var change, and each key press and click, which can use an ability.
+-- Watches the held buff bars, the boss bar's icons among them, for a slot filling. Runs on whatever the client can fill
+-- one after: each server tick and var change, and each key press and click, which can use an ability.
 function gameui.watch()
   HELD.buffs.watch()
   HELD.debuffs.watch()
+  HELD.bossBar.watch()
 end
 
 -- Whether a held buff bar has filled a slot since the last call.

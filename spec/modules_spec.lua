@@ -121,12 +121,16 @@ describe("modules", function()
 
   it("holds a game interface only while the module standing in for it and the setting that hides it are on", function()
     local look = { hideTargetPanel = true, hideCastBar = true, hideBuffBars = true, hideDebuffBars = true }
+    look.hideBossBar = true
     local all = modules.state(settings.load(fakeStore()), {})
     local held = { targetPanel = true, targetLock = true, castBar = true, buffs = true, debuffs = true }
+    held.bossBar = true
     assert.are.same(held, modules.hides(all, look, {}))
     local none = { targetPanel = false, targetLock = true, castBar = false, buffs = false, debuffs = false }
+    none.bossBar = false
     assert.are.same(none, modules.hides(only(), look, {}))
     local mixed = { targetPanel = false, targetLock = true, castBar = false, buffs = false, debuffs = true }
+    mixed.bossBar = false
     assert.are.same(mixed, modules.hides(only("playerDebuffs"), look, {}))
     look.hideDebuffBars = false
     assert.are.same(none, modules.hides(only("playerDebuffs"), look, {}))

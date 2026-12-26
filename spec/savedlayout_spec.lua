@@ -105,6 +105,8 @@ describe("savedlayout", function()
       assert.are.equal(savedlayout.DEFAULT_POSITIONS.major.x, positions.major.x)
       -- The sidebar starts on the window's left edge, 30% of the way down it.
       assert.are.same({ x = -855, y = -math.floor(height * 0.7), anchorX = 0.5, anchorY = 1 }, positions.sidebar)
+      -- The boss frame starts a tenth of the window right of its middle, 18% of the way down it.
+      assert.are.same({ x = 171, y = -math.floor(height * 0.82), anchorX = 0.5, anchorY = 1 }, positions.boss)
     end
   end)
 

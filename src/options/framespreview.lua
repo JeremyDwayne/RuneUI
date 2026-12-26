@@ -1,7 +1,10 @@
--- The preview of the Unit frames page: the player's frame and the target's side by side, the one being set in a ring.
+-- The previews of the Unit frames page: the player's frame and the target's side by side, the one being set in a ring,
+-- and the boss's on its own.
+local bossmodel = require("src/track/bossmodel")
 local frames = require("src/track/frames")
 local previewstage = require("src/options/previewstage")
 local samplefight = require("src/track/samplefight")
+local tooltip = require("src/ui/tooltip")
 
 local framespreview = {}
 
@@ -27,6 +30,19 @@ function framespreview.create(layer, stage)
     show = function()
       showBoth(stage.ctx)
       previewstage.line(both, stage, GAP, true, ring, stage.part.id == "player" and 1 or 2)
+    end,
+  }
+end
+
+-- The boss's frame in the sample fight.
+function framespreview.boss(layer, stage)
+  local view, saved = stage.ctx.view, stage.ctx.saved
+  local frame, model = view.bossFrame(layer, tooltip.NONE), bossmodel.create()
+  return {
+    show = function()
+      frame.setLook(stage.ctx.hudLook())
+      frame.update(model.update(samplefight.BOSS, saved.appearance().bossLifepoints))
+      previewstage.line({ frame }, stage, 0, false)
     end,
   }
 end

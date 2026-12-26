@@ -35,8 +35,11 @@ end
 --   the last two for a static.
 -- - hides(staticID, category, dynamic), whether a component whose alpha the client sets itself takes hidden instead.
 --   nil for none.
--- - tips, the { first, last } static ids the game shows tooltips over, which src/game/hovertips hides while the part is
---   held. nil for none.
+-- - tips, the { first, last } static ids whose tooltips src/game/hovertips hides while the part is held. nil for none.
+--
+-- For a part the client fades in, and nil for any other:
+-- - fades, the statics whose alpha it writes on every frame of the fade, the first of which reads opaque in it.
+-- - rests(staticID), the alpha to put back on one of them, or nil for any other static.
 function transparency.hold(part)
   -- What RuneUI changed, by "static" or "static:category:dynamic": each alpha as the client had it, and which are
   -- hidden by RuneUI. nil while the part shows.
@@ -101,11 +104,11 @@ function transparency.hold(part)
     follow(true)
   end
 
-  local function putBack(key, c)
+  local function putBack(key, c, category, _, staticID)
     if hid[key] then
       write(c, "hidden", false)
     elseif alphas[key] ~= nil then
-      write(c, "alpha", alphas[key])
+      write(c, "alpha", part.rests and category == nil and part.rests(staticID) or alphas[key])
     end
   end
 
@@ -130,6 +133,11 @@ function transparency.hold(part)
       if transparency.opaque(component(part.id, at[1], at[2], at[3])) then
         holdAll()
         return
+      end
+    end
+    if part.fades and transparency.opaque(component(part.id, part.fades[1])) then
+      for _, staticID in ipairs(part.fades) do
+        t.again(staticID)
       end
     end
   end

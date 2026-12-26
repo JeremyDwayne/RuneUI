@@ -105,7 +105,7 @@ style.DARK_EDGE = 0x000000
 style.STYLE_COLOURS =
   { magic = 0x2a5fa8, ranged = 0x2f7a33, melee = 0x8e2a26, necromancy = 0x6b3fa0, defensive = 0xc8ccd2 }
 -- Each frame's default colour: the game's red for the player's and party's lifepoints and green for the target's.
-style.FRAME_COLOURS = { player = 0xb3160c, target = 0x38a02e, party = 0xb3160c, prayer = 0x7b4fc0 }
+style.FRAME_COLOURS = { player = 0xb3160c, target = 0x38a02e, boss = 0x0a9900, party = 0xb3160c, prayer = 0x7b4fc0 }
 
 -- The fixed colours every colour setting offers after Default and Combat style or Game.
 style.COLOURS = {
@@ -689,6 +689,14 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
         height = appearance.targetHeight,
         border = ownOr(appearance.targetBorder, appearance.hudBorder),
         reversed = appearance.targetReversed,
+      },
+      -- Its health takes the game's colours, so nothing here says those.
+      boss = {
+        width = appearance.bossWidth,
+        height = appearance.bossHeight,
+        icon = appearance.bossIcon,
+        border = ownOr(appearance.bossBorder, appearance.hudBorder),
+        reversed = appearance.bossReversed,
       },
     },
     -- By src/settings/bardefs name, src/track/party tier id and src/data/buffrows name.
