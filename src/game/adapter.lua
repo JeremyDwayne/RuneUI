@@ -796,7 +796,7 @@ function adapter.windowsUnlocked()
   return varValue("VarPlayer", "TOPLEVEL_V2_LEGACY_INTERFACE") ~= 1
     and (
       varValue("VarPlayer", "TOPLEVEL_V2_CUSTOMIZATION_LOCK") == 0
-      or varValue("VarClient", "TOPLEVEL_V2_EDIT_MODE") == 1
+      or varValue("VarClient", "TOPLEVEL_V2_EDIT_MODE") == true
     )
 end
 

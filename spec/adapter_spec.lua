@@ -183,16 +183,16 @@ describe("adapter.windowsUnlocked", function()
     _G.var = { VarPlayer = player, VarClient = client }
     assert.is_false(adapter.windowsUnlocked())
     player.TOPLEVEL_V2_CUSTOMIZATION_LOCK = { value = 1 }
-    client.TOPLEVEL_V2_EDIT_MODE = { value = -1 }
+    client.TOPLEVEL_V2_EDIT_MODE = { value = false }
     assert.is_false(adapter.windowsUnlocked())
-    client.TOPLEVEL_V2_EDIT_MODE.value = 1
+    client.TOPLEVEL_V2_EDIT_MODE.value = true
     assert.is_true(adapter.windowsUnlocked())
-    client.TOPLEVEL_V2_EDIT_MODE.value = 0
+    client.TOPLEVEL_V2_EDIT_MODE.value = false
     assert.is_false(adapter.windowsUnlocked())
     player.TOPLEVEL_V2_CUSTOMIZATION_LOCK.value = 0
     assert.is_true(adapter.windowsUnlocked())
     player.TOPLEVEL_V2_LEGACY_INTERFACE = { value = 1 }
-    client.TOPLEVEL_V2_EDIT_MODE.value = 1
+    client.TOPLEVEL_V2_EDIT_MODE.value = true
     assert.is_false(adapter.windowsUnlocked())
   end)
 end)
