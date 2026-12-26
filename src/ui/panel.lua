@@ -12,12 +12,12 @@ panel.TITLE_H = 32
 panel.PAD = 8
 local SHADE = 0.6
 
--- A popup on parent, a layer that spans the window. closed, optional, runs as it closes. Returns src/ui/popup's
--- isOpen() and close() with open(title, w, h, anchor), which shows it anew, w wide and h tall under its title, or with
--- no title for nil, and returns the layer its contents go on and where that sits on parent. anchor is what it opens
--- from, as popup.place takes it, or nil for the middle of the window.
-function panel.create(parent, closed)
-  local box = popup.create(parent, W.panel, W.accent, closed)
+-- A popup on parent, a layer over the whole window, whose size is room, { w, h }. closed, optional, runs as it closes.
+-- Returns src/ui/popup's isOpen() and close() with open(title, w, h, anchor), which shows it anew, w wide and h tall
+-- under its title, or with no title for nil, and returns the layer its contents go on and where that sits on parent.
+-- anchor is what it opens from, as popup.place takes it, or nil for the middle of the window.
+function panel.create(parent, room, closed)
+  local box = popup.create(parent, W.panel, W.accent, closed, room)
   local p = { isOpen = box.isOpen, close = box.close }
 
   function p.open(title, w, h, anchor)

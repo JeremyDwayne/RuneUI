@@ -26,7 +26,7 @@ local function open(n, options)
       seen.picked = "new"
     end,
   }
-  local list = picklist.create(screen())
+  local list = picklist.create(screen(), { w = 1000, h = 600 })
   options.pick = function(id)
     seen.picked = id
   end

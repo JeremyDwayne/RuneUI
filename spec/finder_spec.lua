@@ -2,6 +2,7 @@ local fake = require("spec/support/fake_ui")
 local finder = require("src/options/finder")
 local samples = require("spec/support/samples")
 
+local ROOM = { w = 1000, h = 600 }
 local ROWS = {
   { key = "TUSKA", name = "Tuska's Wrath", source = "Constitution", subtitle = "Slayer ability" },
   { key = "SUNSHINE", name = "Sunshine", source = "Magic", sprite = 1 },
@@ -30,7 +31,7 @@ local function open(changes)
   for name, value in pairs(changes or {}) do
     what[name] = value
   end
-  local f = finder.create(root)
+  local f = finder.create(root, ROOM)
   f.open(what)
   return f, picked
 end
@@ -87,7 +88,7 @@ describe("finder", function()
   it("lists under a box of its owner's, who gives it what is typed and hears it close", function()
     local root, closed = fake.component(), 0
     root:SetSize(1000, 600)
-    local f = finder.create(root, function()
+    local f = finder.create(root, ROOM, function()
       closed = closed + 1
     end)
     local function none() end

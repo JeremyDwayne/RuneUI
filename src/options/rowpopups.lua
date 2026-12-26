@@ -23,7 +23,7 @@ function rowpopups.create(parent, w, h, saved, toggled)
   local gearForm = nil
   -- Whether the rows behind the gear changed in number or kind, so the popup is to be built again.
   local stale = false
-  local gear = panel.create(layerOver(), function()
+  local gear = panel.create(layerOver(), { w = w, h = h }, function()
     gearForm.close()
     gearForm = nil
   end)

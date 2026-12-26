@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local draw = require("src/ui/draw")
 local popup = require("src/ui/popup")
 
 describe("popup", function()
@@ -20,6 +21,15 @@ describe("popup", function()
     assert.are.same({ 0, 0 }, placed({ x = 50, y = 50 }))
     assert.are.same({ -30, -10 }, placed({ x = -30, y = -10 }))
     assert.are.same({ -50, -20 }, placed({ x = -900, y = -900 }))
+  end)
+
+  it("stays inside a layer smaller than the game window, in its middle or over a box low on it", function()
+    local screen = fake.component()
+    screen:SetSize(1920, 1080)
+    local p = popup.create(draw.new(ui.Layer, screen), 0, 0, nil, { w = 1000, h = 600 })
+    p.open()
+    assert.are.same({ 400, 250 }, { p.place(nil, 200, 100) })
+    assert.are.same({ 800, 440 }, { p.place({ x = 900, y = 540, h = 40 }, 200, 100) })
   end)
 
   it("tells what is in it that it closes while that is still there, to put back what is held", function()
