@@ -24,6 +24,8 @@ local ICON = 40
 local NAME_X = PAD + ICON + 6
 local TIMER = 20
 local NAME_ROW = 20
+-- How far down its first row a name starts, level with the text centred beside it.
+local NAME_TOP = 2
 -- One line of text under the top, and the space between two paragraphs.
 local LINE = 17
 local PARAGRAPH_SPACE = 4
@@ -108,7 +110,7 @@ local function header(panel)
     local beside = content.right and math.ceil((#content.right + 1) * NAME_CHAR) or 0
     local nameW = TEXT_X + rightW - x - beside
     local h = NAME_ROW * lineCount(content.title, nameW // NAME_CHAR)
-    draw.pos(name, x, PAD)
+    draw.pos(name, x, PAD + NAME_TOP)
     draw.size(name, nameW, h)
     draw.pos(left, x, PAD + h)
     draw.size(left, TEXT_X + TEXT_W - x, LINE)

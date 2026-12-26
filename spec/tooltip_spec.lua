@@ -117,6 +117,12 @@ describe("tooltip", function()
     assert.are.same({ 40, short + 20 }, { label(long).height, label("Buff").y })
   end)
 
+  it("draws a name level with the time beside it", function()
+    local tooltip = view.tooltip(fake.component())
+    tooltip.show({ title = "Sunshine", right = "20s", timed = true }, item, 0, 300, 42)
+    assert.are.equal(fake.lineTop(label("20s")), fake.lineTop(label("Sunshine")))
+  end)
+
   it("takes the colours of a window skin, and the game's own back", function()
     local root = fake.component()
     local tooltip = view.tooltip(root)
