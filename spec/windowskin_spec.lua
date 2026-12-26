@@ -2,7 +2,9 @@
 local interfaces = require("src/game/interfaces")
 require("src/data/windowframes")
 require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
 local savedappearance = require("src/settings/savedappearance")
+local savedwindows = require("src/settings/savedwindows")
 local style = require("src/settings/style")
 local windowtrim = require("src/ui/windowtrim")
 
@@ -206,6 +208,11 @@ local BLUE, GREY, WHITE = 0x3a8dde, 0x404040, 0xffffff
 local FRAME, BACK = 0x606060, 0x808080
 local SKIN = look({ windowFrameColour = "blue", windowBackgroundColour = GREY })
 
+-- The windows with a style of their own as the settings give them, from windows, { [name] = what each sets }.
+local function ownStyles(windows)
+  return savedwindows.load(fakeStore({ windows = windows })).windowStyles()
+end
+
 -- The rgb of a coloured edge's middle line.
 local function middle(rgb)
   return style.mix(0, rgb, 0.8)
@@ -351,7 +358,7 @@ describe("windowskin", function()
     assert.are.same({ { BLUE, 1 } }, { stub.drawn(108, "rgb", "alpha")[1] })
     assert.are.same({ { GREY, 0.2 } }, stub.drawn(104, "rgb", "alpha"))
     local dim = look({ windowFrameColour = "blue", windowFrameBrightness = 50, windowBackgroundColour = GREY })
-    windowskin.apply(dim, { INVENTORY_WINDOW = 40 })
+    windowskin.apply(dim, ownStyles({ INVENTORY_WINDOW = { windowOpacity = 40 } }))
     local line = stub.drawn(108, "rgb", "alpha")[1]
     assert.are.same({ style.windowLook(dim), 1 }, line)
     assert.is_true(line[1] < BLUE)
@@ -460,7 +467,7 @@ describe("windowskin", function()
 
   it("fades the window a tab switch shows with both colours at Game", function()
     local stub, windowskin = loadWindows()
-    windowskin.apply(GAME, { LOOT_WINDOW = 40 })
+    windowskin.apply(GAME, ownStyles({ LOOT_WINDOW = { windowOpacity = 40 } }))
     stub.windows[103].visibleGlobal = false
     stub.open()
     windowskin.onFrame()
@@ -547,7 +554,10 @@ describe("windowskin", function()
 
   it("fades a window's background sprites to its opacity, leaving its border and held frames at full", function()
     local stub, windowskin = loadWindows()
-    windowskin.apply(SKIN, { INVENTORY_WINDOW = 40, ACTION_WINDOW = 40 })
+    windowskin.apply(
+      SKIN,
+      ownStyles({ INVENTORY_WINDOW = { windowOpacity = 40 }, ACTION_WINDOW = { windowOpacity = 40 } })
+    )
     assert.are.same({ 0.4, 0.4, 0.4 }, stub.rgbs(104, "alpha"))
     assert.are.same({ 1, 1, 1 }, stub.rgbs(108, "alpha"))
     assert.are.same({ 1 }, stub.rgbs(70, "alpha"))
@@ -555,7 +565,7 @@ describe("windowskin", function()
 
   it("fades the background sprites a lock replaced, with both colours at Game", function()
     local stub, windowskin = loadWindows()
-    windowskin.apply(GAME, { INVENTORY_WINDOW = 40 })
+    windowskin.apply(GAME, ownStyles({ INVENTORY_WINDOW = { windowOpacity = 40 } }))
     stub.lock()
     windowskin.onFrame()
     assert.are.same({ 0.4, 0.4, 0.4 }, stub.rgbs(104, "alpha"))
@@ -570,7 +580,7 @@ describe("windowskin", function()
       end
     end
     seeThrough()
-    windowskin.apply(look({ windowFrameColour = "blue" }), { INVENTORY_WINDOW = 40 })
+    windowskin.apply(look({ windowFrameColour = "blue" }), ownStyles({ INVENTORY_WINDOW = { windowOpacity = 40 } }))
     stub.lock()
     seeThrough()
     windowskin.onFrame()
@@ -580,7 +590,7 @@ describe("windowskin", function()
   it("puts each background sprite's own alpha back once its window is at 100 again", function()
     local stub, windowskin = loadWindows()
     stub.statics[104].children[1].alpha = 0.8
-    windowskin.apply(SKIN, { INVENTORY_WINDOW = 40 })
+    windowskin.apply(SKIN, ownStyles({ INVENTORY_WINDOW = { windowOpacity = 40 } }))
     windowskin.apply(SKIN, {})
     assert.are.same({ 0.8, 1, 1 }, stub.rgbs(104, "alpha"))
     stub.writes = 0
@@ -592,11 +602,11 @@ describe("windowskin", function()
     local stub, windowskin = loadWindows()
     stub.statics[104].children[1].alpha = 0.5
     stub.statics[104].children[3].alpha = 0
-    windowskin.apply(SKIN, { INVENTORY_WINDOW = 80 })
+    windowskin.apply(SKIN, ownStyles({ INVENTORY_WINDOW = { windowOpacity = 80 } }))
     assert.are.same({ 0.4, 0.8, 0 }, stub.rgbs(104, "alpha"))
     stub.writes = 0
     windowskin.onFrame()
-    windowskin.apply(SKIN, { INVENTORY_WINDOW = 80 })
+    windowskin.apply(SKIN, ownStyles({ INVENTORY_WINDOW = { windowOpacity = 80 } }))
     assert.are.equal(0, stub.writes)
   end)
 
@@ -651,16 +661,53 @@ describe("windowskin", function()
   it("lets a window's own opacity win over the global one, at 100 too", function()
     local stub, windowskin = loadWindows()
     stub.open()
-    windowskin.apply(look({ windowOpacity = 40 }), { INVENTORY_WINDOW = 100, LOOT_WINDOW = 20 })
+    windowskin.apply(
+      look({ windowOpacity = 40 }),
+      ownStyles({ INVENTORY_WINDOW = { windowOpacity = 100 }, LOOT_WINDOW = { windowOpacity = 20 } })
+    )
     assert.are.same({ 1, 1, 1 }, stub.rgbs(104, "alpha"))
     assert.are.same({ 0.2, 0.2, 0.2 }, stub.rgbs(613, "alpha"))
   end)
 
+  it("draws a window's own colours over those of all windows, following them for what it leaves alone", function()
+    local stub, windowskin = loadWindows()
+    stub.open()
+    local styles = ownStyles({
+      INVENTORY_WINDOW = { windowFrameColour = 0x00ff00, windowBackgroundColour = "game", windowOpacity = 40 },
+    })
+    windowskin.apply(look({ windowFrameColour = 0x0000ff }), styles)
+    assert.are.same({ 0x00ff00, 0x0000ff }, { stub.drawn(108, "rgb")[1][1], stub.drawn(615, "rgb")[1][1] })
+    assert.are.same({ 0, 1 }, { #stub.drawn(104), #stub.drawn(613) })
+    assert.are.same({ 0.4, 0.4, 0.4 }, stub.rgbs(104, "alpha"))
+    -- Brightness is left at that of all windows, and a new one reaches it.
+    windowskin.apply(look({ windowFrameColour = 0x0000ff, windowFrameBrightness = 0 }), styles)
+    assert.are.equal(stub.drawn(615, "rgb")[1][1], stub.drawn(108, "rgb")[1][1])
+    windowskin.apply(look({ windowFrameColour = 0x0000ff }), {})
+    assert.are.same({ 0x0000ff, 1 }, { stub.drawn(108, "rgb")[1][1], #stub.drawn(104) })
+  end)
+
+  it("restyles one window with all the others in the game's look, and writes nothing on a steady tick", function()
+    local stub, windowskin = loadWindows()
+    stub.open()
+    local styles = ownStyles({ INVENTORY_WINDOW = { windowFrameColour = "blue" } })
+    windowskin.apply(GAME, styles)
+    assert.are.same({ true, 0 }, { #stub.drawn(108) > 0, #stub.drawn(615) })
+    stub.writes = 0
+    windowskin.apply(GAME, styles)
+    windowskin.onFrame()
+    assert.are.equal(0, stub.writes)
+    windowskin.apply(GAME, {})
+    assert.are.same({}, stub.drawn(108))
+    stub.lookups = 0
+    windowskin.apply(GAME, {})
+    assert.are.equal(0, stub.lookups)
+  end)
+
   it("takes an alpha the game writes over a fade as the sprite's own on the next tick", function()
     local stub, windowskin = loadWindows()
-    windowskin.apply(SKIN, { INVENTORY_WINDOW = 50 })
+    windowskin.apply(SKIN, ownStyles({ INVENTORY_WINDOW = { windowOpacity = 50 } }))
     stub.statics[104].children[1].alpha = 0.6
-    windowskin.apply(SKIN, { INVENTORY_WINDOW = 50 })
+    windowskin.apply(SKIN, ownStyles({ INVENTORY_WINDOW = { windowOpacity = 50 } }))
     assert.are.equal(0.3, stub.statics[104].children[1].alpha)
     windowskin.apply(SKIN, {})
     assert.are.same({ 0.6, 1, 1 }, stub.rgbs(104, "alpha"))

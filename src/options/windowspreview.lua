@@ -35,14 +35,14 @@ function windowspreview.create(layer, stage)
   end
   return {
     show = function()
-      local appearance = ctx.saved.appearance()
-      local line, tint, alpha = style.windowLook(appearance, ctx.style())
+      local own = ctx.saved.windowStyles()[part.id]
+      local line, tint, alpha, opacity = style.windowLook(ctx.saved.appearance(), ctx.style(), own)
       for _, outline in ipairs(lines) do
         for _, side in ipairs(outline) do
           draw.set(side, "rgb", line or EDGE)
         end
       end
-      draw.set(back, "alpha", (ctx.saved.windowOpacities()[part.id] or appearance.windowOpacity) / 100)
+      draw.set(back, "alpha", opacity / 100)
       draw.set(wash, "hidden", tint == nil)
       if tint ~= nil then
         draw.set(wash, "rgb", tint)

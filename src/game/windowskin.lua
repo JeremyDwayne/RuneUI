@@ -7,7 +7,8 @@
 -- such as the escape menu, builds it as it opens. So onFrame reads one restyled sprite and the layer of each of those
 -- windows on every rendered frame. A window that opens otherwise is restyled on the next server tick.
 --
--- Game for both colours with every window at 100, or restore on shutdown, writes the game's look back.
+-- Each window looks as all of them do unless it has a style of its own, from src/settings/savedwindows. Game for both
+-- colours of every window with all at 100, or restore on shutdown, writes the game's look back.
 local interfaces = require("src/game/interfaces")
 local style = require("src/settings/style")
 local windowframes = require("src/data/windowframes")
@@ -31,17 +32,16 @@ local NO_TINT = 0xffffff
 local FADED = 0xfffffe
 local DARK_FRAME = 0x606060
 local DARK_BACKGROUND = 0x808080
--- Settings that leave every window in the game's look, and no window with an opacity of its own.
-local GAME_LOOK = { windowFrameColour = "game", windowBackgroundColour = "game" }
-local NO_OPACITIES = {}
+-- Settings that leave every window in the game's look, and no window with a style of its own.
+local GAME_LOOK = { windowFrameColour = "game", windowBackgroundColour = "game", windowOpacity = 100 }
+local NO_STYLES = {}
 -- src/ui/windowtrim, which main.lua hands over as src/ui sits above this folder.
 local trim = nil
--- The rgb of the lines wanted round every window, the rgb wanted over its background and that one's alpha. Each rgb is
--- nil for the game's own look.
-local lineRgb, washRgb, washAlpha = nil, nil, nil
--- Every window's opacity in percent, and each window's own by name.
-local globalOpacity = 100
-local opacities = {}
+-- How windows are wanted: line, the rgb of the lines round them, wash, the rgb over their background, alpha, that
+-- one's, and opacity, the background's in percent. Each rgb is nil for the game's own look. sharedLook is every
+-- window's, but for those with a style of their own, whose looks ownLooks has by name.
+local sharedLook = { opacity = 100 }
+local ownLooks = {}
 -- Whether every window is in the game's look, so there is nothing to keep restyled.
 local idle = true
 -- Frames restyled since every window was last in the game's look, by name, so closed ones are put back too.
@@ -63,10 +63,14 @@ local watch = nil
 local tabbed = {}
 local tabbedCount = 0
 
+local function lookOf(frame)
+  return ownLooks[frame.name] or sharedLook
+end
+
 -- The opacity in percent frame draws its background at, or nil for the game's own.
 local function opacityOf(frame)
-  local percent = not frame.held and (opacities[frame.name] or globalOpacity)
-  return percent and percent < 100 and percent or nil
+  local percent = lookOf(frame).opacity
+  return not frame.held and percent < 100 and percent or nil
 end
 
 -- What draws the colour on each part of a frame, along the edges the game's own sprites show there, and nothing on a
@@ -123,23 +127,24 @@ end
 -- Draws the colours on every part of frame, its background's at its opacity. anew is as drawPart takes it.
 local function drawFrame(frame, anew)
   local bare = groupHeld and frame.window & 0xFFFF == interfaces.GROUP_FRAME.window
-  local line, wash = not bare and lineRgb or nil, not bare and not frame.covered and washRgb or nil
+  local look = lookOf(frame)
+  local line, wash = not bare and look.line or nil, not bare and not frame.covered and look.wash or nil
   drawn[frame.name] = drawn[frame.name] or {}
   drawPart(frame, "border", line, 1, anew)
   if frame.tabs ~= nil then
     drawPart(frame, "tabs", line, 1, anew)
   end
-  drawPart(frame, "background", wash, wash and washAlpha * (opacityOf(frame) or 100) / 100, anew)
+  drawPart(frame, "background", wash, wash and look.alpha * (opacityOf(frame) or 100) / 100, anew)
 end
 
 -- Restyles every sprite of frame, draws the colours over them and returns its probe: a background sprite while the
 -- background is coloured or faded, a border sprite while only the frame is coloured or the background has no sprite
 -- yet, and false for a frame left in the game's look, which reads the same before and after a lock.
 local function paint(frame)
-  local percent = opacityOf(frame)
+  local look, percent = lookOf(frame), opacityOf(frame)
   local alpha = percent and percent / 100
-  local frameTint = lineRgb and DARK_FRAME or NO_TINT
-  local coloured = washRgb ~= nil and not frame.covered
+  local frameTint = look.line and DARK_FRAME or NO_TINT
+  local coloured = look.wash ~= nil and not frame.covered
   local backgroundTint = coloured and DARK_BACKGROUND or alpha and FADED or NO_TINT
   windowsprites.paint({ id = frame.background, rgb = backgroundTint, fades = true, alpha = alpha })
   windowsprites.paint({ id = frame.border, rgb = frameTint })
@@ -154,7 +159,7 @@ local function paint(frame)
   painted[frame.name] = frame
   local behind = coloured or alpha ~= nil
   local probe = behind and windowsprites.probe(frame.background, backgroundTint, alpha ~= nil)
-  if probe or lineRgb == nil then
+  if probe or look.line == nil then
     return probe
   end
   probe = windowsprites.probe(frame.border, frameTint)
@@ -204,19 +209,45 @@ local function tabHidden()
   return false
 end
 
--- Whether saved, { [name] = percent }, differs from the windows' own opacities in use.
-local function opacitiesChanged(saved)
-  for name, percent in pairs(saved) do
-    if opacities[name] ~= percent then
-      return true
+-- Has look hold what appearance and own, one window's style or nil, come to, and returns whether a colour it draws
+-- changed, and whether the game's own sprites have to change with it.
+local function restyle(look, appearance, equippedStyle, own)
+  local line, wash, alpha, opacity = style.windowLook(appearance, equippedStyle, own)
+  local recolour = line ~= look.line or wash ~= look.wash or alpha ~= look.alpha
+  local repaint = (line == nil) ~= (look.line == nil) or (wash == nil) ~= (look.wash == nil) or opacity ~= look.opacity
+  look.line, look.wash, look.alpha, look.opacity = line, wash, alpha, opacity
+  return recolour, repaint
+end
+
+-- Restyles sharedLook and the look of each window in styles, { [name] = own }, and returns what restyle does for them
+-- all.
+local function restyleAll(appearance, equippedStyle, styles)
+  local recolour, repaint = restyle(sharedLook, appearance, equippedStyle)
+  for name, own in pairs(styles) do
+    ownLooks[name] = ownLooks[name] or {}
+    local colours, sprites = restyle(ownLooks[name], appearance, equippedStyle, own)
+    recolour, repaint = recolour or colours, repaint or sprites
+  end
+  for name in pairs(ownLooks) do
+    if styles[name] == nil then
+      ownLooks[name], repaint = nil, true
     end
   end
-  for name in pairs(opacities) do
-    if saved[name] == nil then
-      return true
+  return recolour, repaint
+end
+
+-- Whether look is the game's own.
+local function isGames(look)
+  return look.line == nil and look.wash == nil and look.opacity == 100
+end
+
+local function allGames()
+  for _, look in pairs(ownLooks) do
+    if not isGames(look) then
+      return false
     end
   end
-  return false
+  return isGames(sharedLook)
 end
 
 -- The keys of what trim drew on the action bars' windows since the last call, or nil.
@@ -226,33 +257,22 @@ local function takeDrewOnBars()
   return drew
 end
 
--- Runs each server tick with the appearance settings, the windows given their own opacity, { [name] = percent }, the
--- worn weapon's combat style, and whether the group window is held transparent. With restyleWindows false every window
--- takes the game's look. A new colour is drawn on every frame restyled so far, open or closed, and any other change
--- repaints the open frames, and a closed one as it opens; with nothing to restyle nothing more is read until a setting
--- changes. Returns the keys of what it drew on action bars' windows, as "interface:static:category:dynamic", whose
--- fade then has to reach them, or nil.
-function windowskin.apply(appearance, saved, equippedStyle, held)
+-- Runs each server tick with the appearance settings, the windows with a style of their own, { [name] = own } as
+-- src/settings/savedwindows gives them, the worn weapon's combat style, and whether the group window is held
+-- transparent. With restyleWindows false every window takes the game's look. A new colour is drawn on every frame
+-- restyled so far, open or closed, and any other change repaints the open frames, and a closed one as it opens; with
+-- nothing to restyle nothing more is read until a setting changes. Returns the keys of what it drew on action bars'
+-- windows, as "interface:static:category:dynamic", whose fade then has to reach them, or nil.
+function windowskin.apply(appearance, styles, equippedStyle, held)
   held = held == true
   if appearance.restyleWindows == false then
-    appearance, saved = GAME_LOOK, NO_OPACITIES
+    appearance, styles = GAME_LOOK, NO_STYLES
   end
-  saved = saved or {}
-  local line, wash, alpha = style.windowLook(appearance, equippedStyle)
-  local global = appearance.windowOpacity or 100
-  local parts = (line == nil) ~= (lineRgb == nil) or (wash == nil) ~= (washRgb == nil)
-  local recolour = line ~= lineRgb or wash ~= washRgb or alpha ~= washAlpha or held ~= groupHeld
-  lineRgb, washRgb, washAlpha, groupHeld = line, wash, alpha, held
-  if parts or global ~= globalOpacity or opacitiesChanged(saved) then
-    globalOpacity = global
-    opacities = {}
-    local fading = global < 100
-    for name, percent in pairs(saved) do
-      opacities[name] = percent
-      fading = fading or percent < 100
-    end
+  local recolour, repaint = restyleAll(appearance, equippedStyle, styles or NO_STYLES)
+  recolour, groupHeld = recolour or held ~= groupHeld, held
+  if repaint then
     probes, watch, tabbedCount = {}, nil, 0
-    idle = lineRgb == nil and washRgb == nil and not fading
+    idle = allGames()
     if idle then
       for _, frame in pairs(painted) do
         paint(frame)
@@ -309,7 +329,7 @@ end
 
 -- Writes the game's look back to every frame restyled, on shutdown.
 function windowskin.restore()
-  windowskin.apply(GAME_LOOK, NO_OPACITIES)
+  windowskin.apply(GAME_LOOK, NO_STYLES)
 end
 
 return windowskin

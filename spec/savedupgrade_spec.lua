@@ -883,6 +883,16 @@ describe("savedupgrade", function()
     })
   end)
 
+  it("keeps a window's own opacity as the one setting of its style", function()
+    local store = fakeStore({ upgraded = { version = 26 }, windows = { CHAT_WINDOW = 40, LOOT_WINDOW = 100 } })
+    for _ = 1, 2 do
+      local s = settings.load(store)
+      local chat, loot = s.windowStyles().CHAT_WINDOW, s.windowStyles().LOOT_WINDOW
+      assert.are.same({ 40, "hud", 100 }, { chat.windowOpacity, chat.windowFrameColour, loot.windowOpacity })
+    end
+    assert.are.same({ CHAT_WINDOW = { windowOpacity = 40 }, LOOT_WINDOW = { windowOpacity = 100 } }, store.data.windows)
+  end)
+
   it("matches debuff bars to the unit frame they hang from unless the player gave them a width", function()
     local function matches(timers, anchors)
       local s = settings.load(fakeStore({ upgraded = { version = 21 }, auraTimers = timers, anchors = anchors }))

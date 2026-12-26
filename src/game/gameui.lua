@@ -43,15 +43,15 @@ local HELD = {
 }
 
 -- Runs each server tick with the appearance settings and hides, a src/data/modules hides result saying which game
--- interfaces RuneUI stands in for, hiding or showing each, each window's opacity, { [name] = percent } for the windows
--- below 100, and the worn weapon's combat style, which can colour the windows.
-function gameui.apply(appearance, windowOpacities, hides, equippedStyle)
+-- interfaces RuneUI stands in for, hiding or showing each, the windows with a style of their own as
+-- src/settings/savedwindows gives them, and the worn weapon's combat style, which can colour the windows.
+function gameui.apply(appearance, windowStyles, hides, equippedStyle)
   targetPanel.leave(not hides.targetLock and interfaces.TARGET_LOCK or nil)
   for name, held in pairs(HELD) do
     held.hide(hides[name])
   end
   actionbars.fade(appearance)
-  local drew = windowskin.apply(appearance, windowOpacities, equippedStyle, groupwindow.isHeld())
+  local drew = windowskin.apply(appearance, windowStyles, equippedStyle, groupwindow.isHeld())
   if drew then
     actionbars.refadeWindows(drew)
   end

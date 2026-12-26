@@ -126,6 +126,7 @@ describe("options pages", function()
       saved.setBuffCategory(sprite, i % 2 == 0 and "upkeep" or "combat")
       saved.setInBuffRow(added, sprite, true)
     end
+    saved.addWindow("CHAT_WINDOW")
     parts, ctx = rig.open(r)
   end)
 
@@ -177,6 +178,7 @@ describe("options pages", function()
       setPartyTier = { 2, saved.partyTiers().duo },
       setPartyLabel = { 2, saved.partyTiers().duo.labels },
       setAmmo = { 2, saved.ammo().icon, saved.ammo().text },
+      setWindowStyle = { 2, saved.windowStyles().CHAT_WINDOW },
     }) do
       for i = 2, #saves do
         for field in pairs(saves[i]) do
@@ -482,8 +484,8 @@ describe("options pages", function()
         end
         try(at.part, function(row, value, path, where)
           local name = table.concat({ id, where.mode, where.icon and "icon" or "bar", path }, " ")
-          -- Trying Text size before it left the text with Global's size as its own.
-          local tried = seen[name] or row.label == "Inherit size from Global"
+          -- Trying the number before one of these left it with the number it inherits as its own.
+          local tried = seen[name] or row.label:find("^Inherit %a+ from") ~= nil
           local onIcons = where.mode == "icons" and (where.section == "text" or path == "Custom name")
           if where.section ~= "visibility" and where.shown and not tried and not onIcons then
             writes(where.icon)

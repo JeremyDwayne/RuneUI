@@ -26,7 +26,7 @@ local savedupgrade = {}
 local tableOr = util.tableOr
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 26
+local VERSION = 27
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -906,6 +906,15 @@ local function keepEdges(store, windowHeight, windowWidth)
   end
 end
 
+-- A window with an opacity of its own, saved until now as that number, has it as the one setting of its own style.
+local function styleWindows(store)
+  local windows = tableOr(store.get("windows"))
+  for name, opacity in pairs(windows) do
+    windows[name] = type(opacity) == "number" and { windowOpacity = opacity } or nil
+  end
+  store.set("windows", windows)
+end
+
 -- Every upgrade in the order they run, each on a profile whose saved version is below its to. The first eight save
 -- what a profile drew at, by which src/settings/barupgrade then places its bars, so they run ahead of their numbers.
 -- The rest run in the order of theirs.
@@ -941,6 +950,7 @@ local STEPS = {
   { to = 25, run = ownBuffBars },
   { to = 25, run = gateParts },
   { to = 26, run = keepEdges },
+  { to = 27, run = styleWindows },
 }
 
 -- Marks the profile store writes to as having had every upgrade, as a profile written in the current layout of keys.

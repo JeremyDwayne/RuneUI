@@ -354,9 +354,9 @@ describe("settings", function()
         end,
       },
       windows = {
-        { "setWindowOpacity", "CHAT_WINDOW", 50 },
+        { "addWindow", "CHAT_WINDOW" },
         function(s)
-          return s.windowOpacities().CHAT_WINDOW or 100
+          return s.windowStyles().CHAT_WINDOW ~= nil
         end,
       },
       actionbars = {
