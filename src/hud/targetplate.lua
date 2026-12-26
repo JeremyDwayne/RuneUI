@@ -1,7 +1,8 @@
 -- The target's nameplate: its name and the health it has left on a bar, with the debuffs tracked on it over, under or
 -- beside the bar. It stands in for the game's target panel, where the player has that, while RuneUI hides it. The game
--- draws no health bar over the target while it keeps the panel there. Once the player gives the panel a window of its
--- own the game draws one again, and this shows in that window, beside the panel's padlock.
+-- draws no health bar over the target while it keeps the panel there. It keeps the panel far over what shows of a large
+-- boss, so this comes down to where the target's name would go. Once the player gives the panel a window of its own the
+-- game draws one again, and this shows in that window, beside the panel's padlock.
 local bossnames = require("src/track/bossnames")
 local draw = require("src/ui/draw")
 local frames = require("src/track/frames")
@@ -34,9 +35,14 @@ local BESIDE = { left = "leftup", right = "rightup" }
 
 local NONE = {}
 
+-- at, or the nearest to it that keeps length from there within room, which is nil while it does not read.
+local function within(at, length, room)
+  return math.max(0, room and math.min(at, math.floor(room) - length) or at)
+end
+
 -- The nameplate on root, hidden until there is a target. deps: { saved = src/settings/settings, on and hides = the
 -- src/data/modules tables main.lua refills, info(sprite) naming an icon, place = src/game/adapter's targetPlace,
--- leaveOutName = src/hud/nameplates' leaveOut }.
+-- standIn = src/hud/nameplates' standIn }.
 function targetplate.create(root, deps)
   local saved, on, hides = deps.saved, deps.on, deps.hides
   local layer = draw.span(root)
@@ -57,6 +63,8 @@ function targetplate.create(root, deps)
   -- Where the icons go, as the look's target.debuffs says, and how far from the bar, clear of a border outside them.
   local spot
   local gap = ICON_GAP
+  -- The game window's size, in units.
+  local windowW, windowH
 
   -- name as the bar shows it: a boss by its short name while the look asks, as src/hud/nameplates does, or where its
   -- own does not fit nameW, and cut where that does not either.
@@ -77,10 +85,11 @@ function targetplate.create(root, deps)
       local format = look.target.health
       model.valueText = frames.lifepointsText(format, target.lifepoints, target.percent, target.max)
       model.name = fitted(bar.fit(target.id, model.valueText))
+      windowW, windowH = draw.window(layer)
     else
       set(layer, "hidden", true)
       if name == nil then
-        deps.leaveOutName(nil)
+        deps.standIn(nil)
       end
     end
     bar.update(model)
@@ -144,9 +153,9 @@ function targetplate.create(root, deps)
     draw.pos(icons.layer, x - b.x - o.x, y - b.y - o.y)
   end
 
-  -- Keeps the nameplate where the game has its panel, on every rendered frame, since the panel follows the target, and
-  -- the target's name out of the names over heads while either is over the target. Reads nothing while there is no
-  -- place to put or name to leave out.
+  -- Keeps the nameplate where the game has its panel, or where the target's name goes if that is lower, on every
+  -- rendered frame, since both follow the target, and that name out of the names over heads while either is over the
+  -- target. Reads nothing while there is no place to put or name to leave out.
   function p.follow()
     if name == nil then
       return
@@ -154,23 +163,29 @@ function targetplate.create(root, deps)
     local x, y, w, h, docked = deps.place()
     set(layer, "hidden", x == nil or not live)
     if x == nil then
-      deps.leaveOutName(nil)
+      deps.standIn(nil)
       return
     end
     -- The game's places are in pixels, as the bar's are here until it is put there.
     local across, down = draw.pixels(layer, targetplate.W), draw.pixels(layer, height)
     local left, top = math.floor(x) + targetplate.LOCK + LOCK_GAP, math.floor(y) + (targetplate.LOCK - down) // 2
     if docked then
-      local foot = math.floor(y + h + 0.5)
-      left, top = math.floor(x + (w - across) / 2 + 0.5), foot - down
-      deps.leaveOutName(name, left + across // 2, foot)
+      local middle, foot = x + w / 2, math.floor(y + h + 0.5)
+      local headX, headY = deps.standIn(name, middle, foot, not live)
+      if headY ~= nil and headY > foot then
+        middle, foot = headX, headY
+      end
+      left, top = math.floor(middle - across / 2 + 0.5), foot - down
     else
-      deps.leaveOutName(nil)
+      deps.standIn(nil)
     end
     if not live then
       return
     end
     left, top = draw.px(layer, left), draw.px(layer, top)
+    if docked then
+      left, top = within(left, targetplate.W, windowW), within(top, height, windowH)
+    end
     draw.pos(bar.layer, left, top)
     placeIcons(left, top, docked and 0 or draw.px(layer, targetplate.LOCK + LOCK_GAP))
   end
