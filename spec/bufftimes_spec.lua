@@ -6,7 +6,6 @@ local SONIC = 27432
 local AFTERSHOCK = 26466
 local STUN = 14695
 local BLOODLUST = 23876
-local BONE_SHIELD = 30099
 
 local function buffs(...)
   local list = {}
@@ -80,11 +79,6 @@ describe("bufftimes.tracker", function()
     assert.are.equal(6, tracker.buff(STUN).left)
     tracker.onTick(buffs(SONIC, "20", STUN, "6"))
     assert.are.same({ 19.4, 5.4 }, { tracker.buff(SONIC).left, tracker.buff(STUN).left })
-  end)
-
-  it("starts Bone Shield in the upkeep row, however little time it shows", function()
-    local found = bufftimes.tracker().onTick(buffs(BONE_SHIELD, "20"))
-    assert.are.same({ { sprite = BONE_SHIELD, category = "upkeep" } }, found)
   end)
 
   it("places a buff by its saved category over its first time left", function()

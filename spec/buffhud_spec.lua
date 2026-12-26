@@ -20,15 +20,16 @@ local function none()
   return {}
 end
 
--- The rows on a HUD of their own with saved, on and tracker, showing for worn, { style, hands }, and main.lua's state.
-local function build(saved, on, tracker, elements, worn, state)
+-- The rows on a HUD of their own with saved, on and tracker, showing for worn, { style, hands }, main.lua's state and
+-- the src/data/modules wants.
+local function build(saved, on, tracker, elements, worn, state, wants)
   local root = fake.component()
   local abilities = cooldowns.tracker()
   abilities.seed(presets.INFO)
   return buffhud.create(root, {
     saved = saved,
     on = on,
-    wants = {},
+    wants = wants or {},
     elements = elements,
     tooltip = view.tooltip(root),
     info = none,
@@ -106,6 +107,33 @@ describe("buffhud", function()
       counts[choice.id] = { row.count, row.missing, own.count, own.missing }
     end
     assert.are.same({ all = { 2, 1, 2, 1 }, active = { 1, 0, 1, 0 }, missing = { 1, 1, 1, 1 } }, counts)
+  end)
+
+  it("files each buff the first time the game shows it, a book by its time and a skilling buff hidden", function()
+    local reads, readItem = adapter.buffReads, adapter.readItem
+    finally(function()
+      adapter.buffReads, adapter.readItem = reads, readItem
+    end)
+    local URN, BOOK, OVERLOAD = -900001, -900002, id.Sprite.COMBAT_ICON_BUFF_0
+    function adapter.readItem(objID)
+      return "Item", objID == -BOOK
+    end
+    function adapter.buffReads()
+      local buffs = {}
+      for i, sprite in ipairs({ URN, BOOK, OVERLOAD }) do
+        buffs[i] = { sprite = sprite, label = "5m" }
+      end
+      return { buffs = buffs, debuffs = {} }
+    end
+    local saved = settings.load(fakeStore())
+    saved.setOtherBuffs(false)
+    saved.setBuffCategory(OVERLOAD, "combat")
+    local rows = build(saved, modules.state(saved, {}), bufftimes.tracker(), {}, {}, nil, { buffs = true })
+    rows.read()
+    assert.are.same(
+      { [tostring(URN)] = "hidden", [tostring(BOOK)] = "upkeep", [tostring(OVERLOAD)] = "combat" },
+      saved.buffCategories()
+    )
   end)
 
   it("counts the spirits up against those the player can have out", function()

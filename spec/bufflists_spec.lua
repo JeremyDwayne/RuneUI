@@ -25,6 +25,30 @@ describe("bufflists.tracked", function()
   end)
 end)
 
+describe("bufflists.firstRow", function()
+  -- A sprite and items the catalog lacks, the second item a book.
+  local FISHING, URN, BOOK = 900001, -900001, -900002
+  local function first(sprite, byTime, showsOthers)
+    return bufflists.firstRow(sprite, byTime, showsOthers, function(objID)
+      return objID == -BOOK
+    end)
+  end
+
+  it("puts a buff in its own row, however little time it shows, else in the one its time gives", function()
+    assert.are.equal("upkeep", first(BONE_SHIELD, "combat", true))
+    assert.are.equal("combat", first(id.Sprite.BUFF_ICON_RANGED_SEARING_WINDS, "combat", false))
+  end)
+
+  it("hides skilling and event buffs unless they are to show, and never something worn", function()
+    assert.are.same({ "hidden", "hidden", "upkeep" }, {
+      first(FISHING, "upkeep", false),
+      first(URN, "upkeep", false),
+      first(BOOK, "upkeep", false),
+    })
+    assert.are.same({ "upkeep", "upkeep" }, { first(FISHING, "upkeep", true), first(URN, "upkeep", true) })
+  end)
+end)
+
 describe("bufflists.build", function()
   it("lists buffs by row and each debuff kind by tracked or not, with defaults once", function()
     local lists = bufflists.build(

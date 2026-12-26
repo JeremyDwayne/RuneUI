@@ -215,6 +215,7 @@ function savedbuffs.load(store)
     store.set("missingBuffs", { families = kept })
     store.set("seenFamilies", seen)
   end
+  local showsOthers = util.tableOr(store.get("otherBuffs")).hidden ~= true
   local timers = readTimers(store.get("auraTimers"))
   local anyWeapon = showrules.read(nil)
   -- Counts changes to categories, tracking and order, so callers rebuild what depends on them only after one.
@@ -228,14 +229,18 @@ function savedbuffs.load(store)
     return categories
   end
 
-  -- Saves the category of a buff icon seen for the first time. No-op once the icon has one.
-  function s.learnBuff(sprite, category)
-    if categories[tostring(sprite)] == nil then
-      s.setBuffCategory(sprite, category)
-    end
+  -- Whether a new buff that src/data/catalog lacks, such as a skilling or event one, joins a row by its time left
+  -- rather than starting hidden.
+  function s.showsOtherBuffs()
+    return showsOthers
   end
 
-  -- Moves a buff icon to another category.
+  function s.setOtherBuffs(on)
+    showsOthers = on
+    store.set("otherBuffs", { hidden = not on })
+  end
+
+  -- Files a buff icon under a category, which the first showing of one gives it.
   function s.setBuffCategory(sprite, category)
     categories[tostring(sprite)] = category
     buffsVersion = edits.next()

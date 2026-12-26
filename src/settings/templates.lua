@@ -3,6 +3,7 @@
 -- Profiles page adds a profile from any of them. A new install starts on Leveling until the setup is saved.
 -- Pure: reads and writes go through a store with get(key), set(key, table) and delete(key).
 local alerts = require("src/settings/alerts")
+local buffhomes = require("src/data/buffhomes")
 local buffmatch = require("src/track/buffmatch")
 local buffrows = require("src/data/buffrows")
 local ids = require("src/data/ids")
@@ -18,7 +19,6 @@ local savedparty = require("src/settings/savedparty")
 local savedresourcebars = require("src/settings/savedresourcebars")
 local savedscale = require("src/settings/savedscale")
 local savedupgrade = require("src/settings/savedupgrade")
-local spirits = require("src/data/spirits")
 local tileborder = require("src/settings/tileborder")
 local util = require("src/lib/util")
 
@@ -30,65 +30,6 @@ local SKILLING_KEPT = { "familiar" }
 -- The src/data/modules switches Skilling turns off.
 local SKILLING_OFF = { "unitFrames", "cooldownBars", "resourceBars", "playerDebuffs", "targetDebuffs", "targetPlate" }
 
--- The Buffs and debuffs page's lists a template starts with, each { sprite, row }: buffs on you as sprites, or minus
--- item ids for buffs the buff bar shows as an item, by the row src/settings/savedbuffs files them in, in the order the
--- rows show them. A buff not listed still joins a row by its time when first seen. A name the client lacks resolves to
--- nil and is left out.
-local LISTED = {}
-local item = ids.item
-local function entry(sprite, row)
-  if sprite ~= nil then
-    LISTED[#LISTED + 1] = { sprite = sprite, row = row }
-  end
-end
-local ELDER_OVERLOAD = item(id.Obj._6DOSECOMBOELDEROVERLOAD)
--- Gear and ability effects no cooldown icon shows.
-entry(item(id.Obj.NECRO_RASIAL_ARMGUARD_T95), "combat") -- Death Essence
-entry(item(id.Obj.EGWD_BIK_CRITICAL_ARROW_5), "combat") -- Deathspore's free cast
-entry(item(id.Obj.EGWD_JAS_BOSS_MAGIC_WEAPON_NEW), "combat")
-entry(id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_EXSANGUINATE, "combat") -- Blood Tithe
-entry(id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_INCITE_FEAR, "combat")
-entry(id.Sprite.COMBAT_ABILITY_ICON_DEFENCE_STOP_ATTACK, "combat") -- Cease
-entry(id.Sprite.BUFF_ICON_BALANCE_BY_FORCE, "combat")
-entry(id.Sprite.BUFF_ICON_NECROMANCY_NECRO_RASIAL_ARMGUARD_T95_INACTIVE, "combat") -- Death Spark
-entry(id.Sprite.BUFF_ICON_COMBAT_ADRENALINE_CRIT, "combat")
--- Potions, aspects and spells kept up through a fight.
-entry(ELDER_OVERLOAD, "upkeep")
-entry(item(id.Obj._6DOSECOMBOSUPREMEOVERLOAD), "upkeep")
-entry(id.Sprite.COMBAT_ICON_BUFF_0, "upkeep") -- Overloaded
-entry(id.Sprite.BUFF_ICON_ANTI_DRAGONFIRE, "upkeep")
-entry(id.Sprite.BUFF_ICON_WEAPON_POISON, "upkeep")
-entry(item(id.Obj._4DOSEANTISANGUINE), "upkeep")
-entry(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD, "upkeep")
-entry(id.Sprite.BUFF_ICON_NECROMANCY_DARKNESS, "upkeep")
-entry(id.Sprite.BUFF_ICON_SPELL_STANDARD_COMBAT_TEMPORAL_ANOMALY, "upkeep")
-entry(id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_VAMPYRISM, "upkeep")
-entry(id.Sprite.BUFF_ICON_SPELL_STANDARD_COMBAT_PENANCE, "upkeep")
--- Off-hand books while they are switched on.
-entry(item(id.Obj.NATURE_BOSS_PRAYER_RESTORE_BOOK), "upkeep")
-entry(item(id.Obj.EGWD_WEN_BOOK), "upkeep")
-entry(item(id.Obj.ELIDINIS_BOSS_ELIDINIS_BOOK), "upkeep")
-entry(item(id.Obj.RAID_REBIRTH1_AMASCUT_BOOK), "upkeep")
-entry(item(id.Obj.EGWD_FUL_BOOK), "upkeep")
-entry(item(id.Obj.EGWD_BIK_BOOK), "upkeep")
-entry(item(id.Obj.EGWD_JAS_BOOK), "upkeep")
--- What an overload or a cooldown icon shows as well.
-entry(id.Sprite.COMBATV2_PRAYER_RESTORE_ICON, "hidden")
-entry(id.Sprite.BUFF_ICON_ANTI_POISON, "hidden")
-entry(id.Sprite.COMBAT_ICON_BUFF_2, "hidden") -- Familiar summoned
-entry(spirits.ARMY, "hidden")
-for _, spirit in ipairs(spirits.LIST) do
-  entry(spirit.buff, "hidden")
-end
--- Stacks a resource bar or the ammo elements show.
-entry(id.Sprite.BUFF_ICON_MELEE_BLOODLUST, "hidden")
-entry(id.Sprite.BUFF_ICON_MELEE_BLOODLUST_INACTIVE, "hidden")
-entry(id.Sprite.BUFF_ICON_NECROMANCY_NECROSIS, "hidden")
-entry(id.Sprite.BUFF_ICON_NECROMANCY_RESIDUAL_SOUL, "hidden")
-entry(id.Sprite.BUFF_ICON_EGW_GUTHIX_RUNE_H, "hidden") -- Perfect Equilibrium
-entry(id.Sprite.BUFF_ICON_EGW_GUTHIX_RUNE_H_GREY, "hidden")
-entry(item(id.Obj.EGWD_BIK_CRITICAL_ARROW), "hidden")
-entry(item(id.Obj.DINARROW_FUL), "hidden")
 -- The abilities on the templates' cooldown bars whose buff the buff bar shows, which their icons show in its place,
 -- and the defensive abilities, which the Defensives buff row shows, by cooldown key: hidden from the rows.
 local SHOWN_ELSEWHERE = {
@@ -108,19 +49,27 @@ local SHOWN_ELSEWHERE = {
   "MELEE_DISMEMBER",
   table.unpack(presets.DAMAGE_REDUCTION),
 }
-for _, key in ipairs(SHOWN_ELSEWHERE) do
-  local info = presets.INFO[key]
-  for _, sprite in ipairs(buffmatch.sprites(key, info.icon, info.forms)) do
-    entry(sprite, "hidden")
-  end
-end
--- The row Skilling keeps a listed buff in, all others hidden.
-local SKILLING_ROWS = { [tostring(id.Sprite.COMBAT_ICON_BUFF_2)] = "upkeep" }
+-- What stands for a familiar, which Skilling reminds of.
+local FAMILIAR = id.Sprite.COMBAT_ICON_BUFF_2
+local ELDER_OVERLOAD = ids.item(id.Obj._6DOSECOMBOELDEROVERLOAD)
 
--- Files each listed buff in its row, or with rows in the row it names, else hidden.
-local function fillBuffs(s, rows)
-  for _, listed in ipairs(LISTED) do
-    s.setBuffCategory(listed.sprite, rows and (rows[tostring(listed.sprite)] or "hidden") or listed.row)
+-- Files every buff of src/data/buffhomes in the row that rowOf(buff) gives, in their order there, and hides those of
+-- SHOWN_ELSEWHERE.
+local function fileBuffs(s, rowOf)
+  local order = {}
+  for _, buff in ipairs(buffhomes.LIST) do
+    local row = rowOf(buff)
+    s.setBuffCategory(buff.sprite, row)
+    if row ~= "hidden" then
+      order[#order + 1] = buff.sprite
+    end
+  end
+  s.setOrder("buffs", order)
+  for _, key in ipairs(SHOWN_ELSEWHERE) do
+    local info = presets.INFO[key]
+    for _, sprite in ipairs(buffmatch.sprites(key, info.icon, info.forms)) do
+      s.setBuffCategory(sprite, "hidden")
+    end
   end
 end
 
@@ -131,7 +80,9 @@ local function skilling(s)
     modules.set(s, id, false)
   end
   s.setKeptFamilies(SKILLING_KEPT)
-  fillBuffs(s, SKILLING_ROWS)
+  fileBuffs(s, function(buff)
+    return buff.sprite == FAMILIAR and "upkeep" or "hidden"
+  end)
 end
 
 -- The icon backgrounds a template gives buffs and debuffs, and the cooldown icons in ON_DARK, whose art is light.
@@ -145,17 +96,12 @@ local ON_DARK = {
 }
 local BLACK_LINE = tileborder.HUD.square
 
--- What every template for combat has: every buff filed and in order, and prayer on the player frame.
-local function combat(s)
+-- What every template for combat has: every buff in the row that rowOf(buff) gives, new skilling and event buffs
+-- hidden, and prayer on the player frame.
+local function combat(s, rowOf)
   s.trackArmy()
-  fillBuffs(s)
-  local order = {}
-  for _, listed in ipairs(LISTED) do
-    if listed.row ~= "hidden" then
-      order[#order + 1] = listed.sprite
-    end
-  end
-  s.setOrder("buffs", order)
+  s.setOtherBuffs(false)
+  fileBuffs(s, rowOf)
   for _, row in ipairs(buffrows) do
     s.setBuffTimer(row.name, "background", GREY)
   end
@@ -168,16 +114,20 @@ local function combat(s)
   s.setElementLabel("playerPrayer", "on", true)
 end
 
--- Endgame: everything, with the damage meter and a tile while no overload runs.
+-- Endgame: everything, with the damage meter and a tile while no overload runs, whose boosts it hides.
 local function endgame(s)
-  combat(s)
+  combat(s, function(buff)
+    return buff.boost and "hidden" or buff.row
+  end)
   s.setKeptFamilies(COMBAT_KEPT)
   s.setAppearance("meter", true)
 end
 
--- Leveling: Endgame without what a new character has no use for yet.
+-- Leveling: Endgame without what a new character has no use for yet, and with the potions for one stat.
 local function leveling(s)
-  combat(s)
+  combat(s, function(buff)
+    return buff.row
+  end)
   modules.set(s, "nameplates", false)
   modules.set(s, "enemyNames", false)
 end

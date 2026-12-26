@@ -254,6 +254,35 @@ describe("templates", function()
     assert.are.same(skilling, rows("Skilling", sprites))
   end)
 
+  it("shows the boosts to one stat and the overloads in Leveling, and only the overloads in Endgame", function()
+    local boosts, overloads = { "attack", "necromancy", "renewal" }, { "elder", "supreme", "overloaded" }
+    local sprites = {
+      attack = id.Sprite.RS3_ICON_SKILL_BUFF_0,
+      necromancy = id.Sprite.BUFF_ICON_NECROMANCY_SKILL,
+      renewal = id.Sprite.COMBATV2_PRAYER_RESTORE_ICON,
+      elder = -id.Obj._6DOSECOMBOELDEROVERLOAD,
+      supreme = -id.Obj._6DOSECOMBOSUPREMEOVERLOAD,
+      overloaded = id.Sprite.COMBAT_ICON_BUFF_0,
+    }
+    for name, row in pairs({ Leveling = "upkeep", Endgame = "hidden" }) do
+      local categories = loaded(name).buffCategories()
+      for _, boost in ipairs(boosts) do
+        assert.are.equal(row, categories[tostring(sprites[boost])], name .. " " .. boost)
+      end
+      for _, overload in ipairs(overloads) do
+        assert.are.equal("upkeep", categories[tostring(sprites[overload])], name .. " " .. overload)
+      end
+    end
+  end)
+
+  it("starts new skilling and event buffs hidden in every template but Skilling", function()
+    local shows = {}
+    for _, template in ipairs(templates.LIST) do
+      shows[template.name] = loaded(template.name).showsOtherBuffs()
+    end
+    assert.are.same({ Endgame = false, Leveling = false, Essentials = false, Skilling = true }, shows)
+  end)
+
   it("hides the combat HUD in Skilling, the familiar's bars too, keeping the familiar's reminder", function()
     local defaults = settings.load(fakeStore())
     local s = loaded("Skilling")

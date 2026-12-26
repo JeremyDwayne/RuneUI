@@ -9,6 +9,7 @@ local dumps = assert(arg[1], "usage: lua5.4 tools/names.lua <name dump folder>")
 local DATA = {
   "track/bufflists",
   "track/bufftimes",
+  "data/buffhomes",
   "data/catalog",
   "data/presets",
   "game/interfaces",
