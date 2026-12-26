@@ -50,7 +50,7 @@ local function target(layer, stage)
       local foot = side == "top" and stage.h - EDGE or side == "bottom" and 2 * EDGE or stage.h // 2 + EDGE // 2
       return (stage.w - targetplate.W) // 2, 0, targetplate.W, foot, true
     end,
-    leaveOutName = function() end,
+    standIn = function() end,
   })
   return function()
     side = ctx.saved.appearance().targetPlateSide

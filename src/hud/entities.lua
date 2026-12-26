@@ -63,7 +63,7 @@ function entities.create(root, deps)
 
   local function sync()
     local players = wants.players and adapter.nearbyPlayers(names.holds) or NONE
-    local npcs = on.enemyNames and adapter.nearbyNpcs(names.holds) or NONE
+    local npcs = wants.npcs and adapter.nearbyNpcs(names.holds) or NONE
     local entered, left = names.sync(players, npcs)
     for _, name in ipairs(entered) do
       near(name, true)
@@ -84,7 +84,7 @@ function entities.create(root, deps)
     playerLeft(adapter.entityPlayer(e))
   end)
   Event.NPCEntityAdded.Subscribe("nameplates", function(e)
-    if on.enemyNames then
+    if wants.npcs then
       names.addNpc(adapter.entityNpc(e))
     end
   end)

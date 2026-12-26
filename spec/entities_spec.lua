@@ -69,4 +69,22 @@ describe("entities", function()
     friends = { "Oakhelm" }
     assert.are.equal(nameplates.COLOURS.friend, colourAfter(1))
   end)
+
+  it("follows the NPCs in view for the target's nameplate while their own names are off", function()
+    local arm = { entity = { isValid = true }, name = "Icy Arm (left)", uid = 1, attackable = true }
+    reads("nearbyNpcs", function()
+      return { arm }
+    end)
+    reads("headPosition", function()
+      return 500, 400
+    end)
+    local wants = { npcs = true }
+    local function place()
+      local names = entities.create(fake.component(), { saved = {}, on = {}, wants = wants }).names
+      return names.standIn("Icy Arm (left)", 180, 67)
+    end
+    assert.are.equal(500, (place()))
+    wants.npcs = false
+    assert.is_nil(place())
+  end)
 end)

@@ -104,9 +104,9 @@ describe("nameplates", function()
         return count
       end
       assert.are.equal(2, named("Aviansie"))
-      n.leaveOut("Aviansie", 402, 288)
+      n.standIn("Aviansie", 402, 288)
       assert.are.same({ 1, 1 }, { named("Aviansie"), named("Kree'arra") })
-      n.leaveOut(nil)
+      n.standIn(nil)
       assert.are.equal(2, named("Aviansie"))
     end
   )
@@ -119,7 +119,7 @@ describe("nameplates", function()
       n.addNpc(npc("Training dummy", 1, 2, 400, 276))
       n.addNpc(npc("Training dummy", 2, 3, 430, 377))
       n.tick(0, 0)
-      n.leaveOut("Training dummy", 400, 300)
+      n.standIn("Training dummy", 400, 300)
       local shown = {}
       n.frame()
       fake.find(function(_, d)
@@ -130,6 +130,24 @@ describe("nameplates", function()
       assert.are.same({ 430 }, shown)
     end
   )
+
+  it("tells where the target's name goes, with names shown or not, however far off the game has its panel", function()
+    local n = create()
+    -- An arm of the Arch-Glacor beyond the range names show in, and the game's panel in the window's top corner.
+    n.addNpc(npc("Icy Arm (right)", 1, 20, 500, 600))
+    n.addNpc(npc("Icy Arm (left)", 2, 3, 900, 600))
+    n.tick(0, 0)
+    local over = { 500, 600 - nameplates.CLEARANCE }
+    for _, shown in ipairs({ true, false }) do
+      n.setShown(true, shown)
+      n.frame()
+      assert.are.same(over, { n.standIn("Icy Arm (right)", 180, 67) })
+    end
+    assert.is_nil(n.standIn("Arch-Glacor", 180, 67))
+    -- The game's own panel does not stand in for a name that far from it.
+    assert.is_nil(n.standIn("Icy Arm (right)", 180, 67, true))
+    assert.are.same(over, { n.standIn("Icy Arm (right)", 480, 500, true) })
+  end)
 
   it("gives no name to the player, to one off screen or to one whose head cannot be placed", function()
     local n = create()

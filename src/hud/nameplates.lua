@@ -28,27 +28,12 @@ nameplates.CLEARANCE = 17
 nameplates.TILE_WIDTH = 40
 nameplates.ZOOM = { min = 0.85, max = 1.25 }
 nameplates.ZOOM_STEP = 0.04
--- How far from the target's nameplate, across and up or down, its own name can draw. The two stand at different heights
--- over the target, so the gap between them grows as the camera nears.
+-- How far from the foot of the game's target panel, across and up or down, the target's own name is left out. The two
+-- stand at different heights over the target, so the gap between them grows as the camera nears.
 nameplates.COVER = { x = 100, y = 160 }
 -- The share of that size a boss's name and its adds' names take while the boss bar shows.
 nameplates.BOSS_SCALE = 1.25
 nameplates.ADD_SCALE = 0.85
-
--- The entry in list called name that is nearest x, y and within COVER of it, or nil.
-local function nearestNamed(list, name, x, y)
-  local reach = nameplates.COVER
-  local nearest, least = nil, math.huge
-  for _, entry in ipairs(list) do
-    if entry.x ~= nil and entry.name == name then
-      local dx, dy = math.abs(entry.x - x), math.abs(entry.y - y)
-      if dx <= reach.x and dy <= reach.y and dx + dy < least then
-        nearest, least = entry, dx + dy
-      end
-    end
-  end
-  return nearest
-end
 
 -- Has the plate of everyone in r draw its name, colour and size again.
 local function restyle(r)
@@ -77,8 +62,8 @@ function nameplates.create(root, deps)
   local colours = nameplates.COLOURS
   local selfKey = nil
   local showPlayers, showNpcs = false, false
-  -- The target's name and where its nameplate stands, or nil with none.
-  local targetName, targetX, targetY = nil, 0, 0
+  -- The NPC whose name the target's health bar stands in for, or nil.
+  local target = nil
 
   local n = {}
 
@@ -288,12 +273,6 @@ function nameplates.create(root, deps)
     plates.hide(not (onPlayers or onNpcs))
   end
 
-  -- Leaves out the target's own name, that of the NPC called name nearest x, y, where its nameplate stands. nil for no
-  -- target.
-  function n.leaveOut(name, x, y)
-    targetName, targetX, targetY = name, x, y
-  end
-
   -- Finds where entry's name goes, over its head when wanted.
   local function locate(entry, wanted)
     local x, y
@@ -302,6 +281,35 @@ function nameplates.create(root, deps)
     end
     entry.x = x and math.floor(x + 0.5)
     entry.y = x and math.floor(y + 0.5) - nameplates.CLEARANCE
+  end
+
+  -- Leaves out the name of the target, the NPC called name nearest x, y, the foot of the game's target panel, and
+  -- returns where on screen that name would go, or nil with no such NPC in view. With near true, leaves out only one
+  -- within COVER of the panel. nil for name leaves none out. Runs on every rendered frame while there is a target,
+  -- after n.frame.
+  function n.standIn(name, x, y, near)
+    target = nil
+    if name == nil then
+      return nil
+    end
+    local least = math.huge
+    for _, entry in ipairs(npcs.list) do
+      if entry.name == name then
+        -- n.frame has placed the names it shows.
+        if entry.x == nil or not showNpcs then
+          locate(entry, true)
+        end
+        if entry.x ~= nil then
+          local dx, dy = math.abs(entry.x - x), math.abs(entry.y - y)
+          if dx + dy < least and (not near or dx <= nameplates.COVER.x and dy <= nameplates.COVER.y) then
+            target, least = entry, dx + dy
+          end
+        end
+      end
+    end
+    if target ~= nil then
+      return target.x, target.y
+    end
   end
 
   -- Moves the plates, on every rendered frame. Reads nothing while hidden.
@@ -316,13 +324,7 @@ function nameplates.create(root, deps)
     end
     if showNpcs then
       for _, entry in ipairs(npcs.list) do
-        locate(entry, (entry.near or entry.tier == "boss") and not deps.npcHidden(entry.name))
-      end
-      local target = targetName ~= nil and nearestNamed(npcs.list, targetName, targetX, targetY)
-      if target then
-        target.x = nil
-      end
-      for _, entry in ipairs(npcs.list) do
+        locate(entry, entry ~= target and (entry.near or entry.tier == "boss") and not deps.npcHidden(entry.name))
         plates.draw(entry, look[entry.tier])
       end
     end

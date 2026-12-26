@@ -917,12 +917,15 @@ describe("adapter.headPosition", function()
       }
       -- A training dummy's box reaches past its tile on one side for its staff, so its centre is off its position.
       local function standing(z)
-        return { position = { x = 640, y = 0, z = z }, aabb = { centre = { x = 760, z = z }, maxY = 300 } }
+        return { position = { x = 640, y = 0, z = z }, aabb = { centre = { x = 760, z = z }, minY = 0, maxY = 300 } }
       end
       assert.are.same({ 640, 300 }, { adapter.headPosition(standing(7)) })
       assert.are.same({ 640, 300 }, { adapter.headPosition(standing(7), -1) })
       local kree = { position = { x = 512, y = 100, z = 7 } }
       assert.are.same({ 512, 900 }, { adapter.headPosition(kree, 800) })
+      -- The Arch-Glacor stands under the bridge the player fights it from, its box starting about level with that.
+      local glacor = { position = { x = 512, y = 0, z = 7 }, aabb = { minY = 3500, maxY = 9000 } }
+      assert.are.same({ 512, 3500 + 5 * 512 }, { adapter.headPosition(glacor, -1) })
       assert.is_nil(adapter.headPosition(standing(8)))
       assert.is_nil(adapter.headPosition({}))
     end

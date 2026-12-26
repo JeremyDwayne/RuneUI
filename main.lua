@@ -157,7 +157,7 @@ local plate = targetplate.create(bottom, {
   hides = hides,
   info = iconNames.info,
   place = adapter.targetPlace,
-  leaveOutName = names.leaveOut,
+  standIn = names.standIn,
 })
 
 -- Every element edit mode places, by name.

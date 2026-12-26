@@ -19,12 +19,14 @@ end
 
 -- A nameplate with the middle of the game's panel's foot at client.at, { x, y }, docked to the target while
 -- client.docked, over client.on and client.hides, counting reads of that place. client.covered is the name left out of
--- the names over heads. scale is the HUD's, 100% for nil.
+-- the names over heads, and client.head where that name goes, { x, y }, nil for no such NPC in view. The game window is
+-- 1000 by 800. scale is the HUD's, 100% for nil.
 local function create(scale)
   local client = { at = { 500, 300 }, docked = true, reads = 0 }
   client.on, client.hides = { targetPlate = true, enemyNames = true }, { targetPanel = true }
   client.saved = settings.load(fakeStore())
   local root = fake.component()
+  root.width, root.height = 1000, 800
   draw.scale(root, scale or 1)
   local plate = targetplate.create(root, {
     saved = client.saved,
@@ -39,8 +41,11 @@ local function create(scale)
         return client.at[1] - 100, client.at[2] - 67, 200, 67, client.docked
       end
     end,
-    leaveOutName = function(name)
+    standIn = function(name)
       client.covered = name
+      if name ~= nil and client.head ~= nil then
+        return client.head[1], client.head[2]
+      end
     end,
   })
   return plate, client
@@ -64,6 +69,27 @@ describe("targetplate", function()
     plate.follow()
     assert.are.same({ 420, 290 }, { box.x, box.y + box.height })
     assert.are.equal("Aviansie", client.covered)
+  end)
+
+  it("comes down to where the target's name goes when the panel is over that, and stays in the game window", function()
+    local plate, client = create()
+    plate.update(target())
+    -- Where the middle of the bar's foot is, with the panel's at x, y.
+    local function footAt(x, y)
+      client.at = { x, y }
+      plate.follow()
+      local box = label("Aviansie").parent
+      return { box.x + box.width / 2, box.y + box.height }
+    end
+    client.head = { 500, 280 }
+    assert.are.same({ 505, 300 }, footAt(505, 300))
+    -- The game keeps its panel in the window, so one far over a large boss ends at the window's top.
+    client.head = { 440, 520 }
+    assert.are.same({ 440, 520 }, footAt(180, 67))
+    client.head = { -40, 900 }
+    assert.are.same({ 100, 800 }, footAt(100, 67))
+    client.head = { 1040, 520 }
+    assert.are.same({ 900, 520 }, footAt(900, 67))
   end)
 
   it("keeps the middle of the bar's foot on the panel's at any HUD scale", function()
@@ -162,7 +188,11 @@ describe("targetplate", function()
     -- The padlock is 16 px square at the panel's corner, at 400, 233.
     assert.are.same({ 418, 241 }, { bar.x, bar.y + bar.height // 2 })
     assert.is_nil(client.covered)
-    client.docked = true
+    -- It keeps clear of the padlock at the game window's edge too.
+    client.at = { 950, 300 }
+    plate.follow()
+    assert.are.equal(868, bar.x)
+    client.at, client.docked = { 500, 300 }, true
     plate.follow()
     assert.are.same({ 400, 300, "Aviansie" }, { bar.x, bar.y + bar.height, client.covered })
   end)

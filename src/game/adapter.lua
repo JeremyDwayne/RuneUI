@@ -752,6 +752,8 @@ adapter.selfPlace = guarded(function()
   return adapter.place(PlayerList.Self())
 end)
 
+-- The fine units a tile takes, which the client gives an entity's position and box in.
+local TILE = 512
 -- Tiles either side of the camera's focus that tileWidth measures across, so a whole screen unit of rounding is
 -- a small part of a tile.
 local ZOOM_TILES = 2
@@ -769,7 +771,7 @@ adapter.tileWidth = guarded(function()
   if length == 0 then
     dx, dz, length = 0, 1, 1
   end
-  local reach = ZOOM_TILES * 512 / length
+  local reach = ZOOM_TILES * TILE / length
   local x, z = dz * reach, -dx * reach
   local from = ScreenConvert.Vector3ToScreen(Vector3.new(focus.x - x, focus.y, focus.z - z))
   local to = ScreenConvert.Vector3ToScreen(Vector3.new(focus.x + x, focus.y, focus.z + z))
@@ -906,13 +908,23 @@ function adapter.clockText()
   end
 end
 
--- Where the game anchors a player or NPC entity's health bar on screen: over its position, overlay fine units over
--- its feet, else at the top of its bounding box, whose centre a model reaching past its tile pulls off the
--- position. nil once the entity is gone or the point cannot be placed. Runs for every plate in view on every
--- rendered frame while plates are shown.
+-- The most fine units over the bottom of its bounding box that a name goes. The top of a large boss's box can be off
+-- the screen while the player fights it: the Arch-Glacor's starts 7 tiles over its feet and ends 17 over them.
+local TALLEST = 5 * TILE
+
+-- Where on screen a player or NPC entity's name goes: over its position, whatever its model reaches past its tile,
+-- overlay fine units over its feet, where the game has its health bar. One with no overlay takes the top of its
+-- bounding box, or TALLEST over the bottom of a taller one. nil once the entity is gone or the point cannot be placed.
+-- Runs for every plate in view on every rendered frame while plates are shown, and for the target's.
 adapter.headPosition = guarded(function(entity, overlay)
   local feet = entity.position
-  local y = (overlay ~= nil and overlay >= 0) and feet.y + overlay or entity.aabb.maxY
+  local y
+  if overlay ~= nil and overlay >= 0 then
+    y = feet.y + overlay
+  else
+    local body = entity.aabb
+    y = math.min(body.maxY, body.minY + TALLEST)
+  end
   local at = ScreenConvert.Vector3ToScreen(Vector3.new(feet.x, y, feet.z))
   return at.x, at.y
 end)

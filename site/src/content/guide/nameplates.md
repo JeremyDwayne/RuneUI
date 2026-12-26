@@ -8,7 +8,7 @@ picture: nameplate
 
 ## Your target
 
-The nameplate over your target shows its name, its health and the debuffs you track. It takes the place of the game's target panel, so it needs **Hide game target panel** on.
+The nameplate over your target shows its name, its health and the debuffs you track. It takes the place of the game's target panel, so it needs **Hide game target panel** on. On a very tall boss, such as the Arch-Glacor, it sits on the boss's body instead of over its head.
 
 - **Debuff position** puts the debuffs over, under or beside the bar.
 - **Debuffs per row** and **Debuff icon size** set how they fill.

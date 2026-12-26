@@ -113,6 +113,8 @@ function modules.reads(on, into, rowTarget, barTarget)
   into.buffs = on.combatBuffs or on.upkeepBuffs or on.playerDebuffs or on.anyAddedRow or on.anyCooldownBar
   -- The players in view, whom the party grid dims members out of.
   into.players = on.party or on.nameplates
+  -- The NPCs in view, whose names show over their heads and one of which the target's nameplate stands over.
+  into.npcs = on.enemyNames or on.targetPlate
   return into
 end
 
