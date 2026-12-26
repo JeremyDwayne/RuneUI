@@ -301,6 +301,25 @@ describe("style.look", function()
     assert.are.same({ true, true, false, 0xffea00 }, { look.outline, look.shadow, look.auto, look.text })
   end)
 
+  it("draws tooltips in the game's colours until the player skins the game's windows", function()
+    local function colours(changes, equippedStyle)
+      return style.look(appearance(changes), equippedStyle).tooltip
+    end
+    local game = style.GAME_TOOLTIP
+    local skin = { windowFrameColour = "style", windowFrameBrightness = 100, windowBackgroundColour = "game" }
+    assert.are.same(game, colours(skin, "magic"))
+    skin.restyleWindows = true
+    -- The skin's lines are the edge's second and third, the third a little darker, between two dark ones.
+    assert.are.same({ 0x110e0a, 0x4db8ff, 0x3e93cc, 0x130f0b, game[5] }, colours(skin, "magic"))
+    assert.are.equal(0x8f3dff, colours(skin, "necromancy")[2])
+    skin.windowFrameColour, skin.windowBackgroundColour = "game", 0xffffff
+    skin.windowBackgroundBrightness, skin.windowOpacity = 100, 0
+    -- A light background is drawn darker than the windows', for the text on it: 0x848383 there.
+    assert.are.same({ game[1], game[2], game[3], game[4], 0x4d4d4d }, colours(skin))
+    skin.windowBackgroundBrightness = 40
+    assert.are.equal(0x393938, colours(skin)[5])
+  end)
+
   it("gives the damage meter its own background and border until it matches the game's windows", function()
     -- The meter's background with its opacity, and its border.
     local function panel(changes, equippedStyle)

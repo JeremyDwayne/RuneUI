@@ -334,7 +334,8 @@ local function restyle()
   end
   from.version, from.bars, from.tiers, from.style = version, bars, tiers, style
   look = styling.look(saved.appearance(), style, saved.resourceBars(), saved.partyTiers())
-  partyHud.cells.setLook(look)
+  partyHud.setLook(look)
+  tooltip.setLook(look)
   names.setLook(look.plates)
   plate.setLook(look)
   return view.setLook(elements, look) or scaled

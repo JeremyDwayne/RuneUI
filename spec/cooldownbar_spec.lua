@@ -868,21 +868,35 @@ describe("cooldownbar", function()
     assert.are.equal(0, fake.writes)
   end)
 
-  it("adds an ability's description to its cooldown tooltip, ending with Ready", function()
+  it("shows an ability's icon, key, time left, cooldown and description in its tooltip", function()
     local tooltip = view.tooltip(fake.component())
     local g = view.cooldownBar(fake.component(), tooltip, function(model)
       return model.key == "K1" and "Inflict searing pain on the target." or nil
     end)
     g.configure(savedcooldownbars.bar())
-    g.update(readyTiles(1))
+    local tiles = readyTiles(1)
+    tiles[1].icon, tiles[1].keybind, tiles[1].cooldown = 101, "F", 60
+    g.update(tiles)
     fake.hook(
       fake.find(function(c)
         return fake.hasHook(c, "ONMOUSEOVER")
       end),
       "ONMOUSEOVER"
     )
-    local info = label("Inflict searing pain on the target.")
-    assert.is_true(label("Ready").y > info.y)
+    assert.is_not_nil(label("Key F") and label("60s cooldown") and label("Inflict searing pain on the target."))
+    assert.is_not_nil(fake.find(function(_, d)
+      return d.sprite == 101 and d.width == 40
+    end))
+    -- The hourglass goes beside a time and not beside Ready.
+    local function hourglass()
+      return fake.find(function(_, d)
+        return d.sprite == id.Sprite.RS3_ICON_SAND_TIMER
+      end) ~= nil
+    end
+    assert.are.same({ true, false }, { label("Ready") ~= nil, hourglass() })
+    tiles[1].ready, tiles[1].remaining = false, 27
+    g.update(tiles)
+    assert.are.same({ true, true }, { label("27s") ~= nil, hourglass() })
   end)
 
   it("says a locked ability's tile is not unlocked, in place of Ready", function()

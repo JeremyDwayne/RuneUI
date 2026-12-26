@@ -15,6 +15,8 @@ Window skins recolour the game's own windows, such as your backpack, chat, minim
 
 Pick **Combat style** as a colour and your windows change as you swap weapon.
 
+RuneUI's own tooltips take the colours of **All windows** too. Their background stays solid at any opacity, and a light colour is darker there, so the text is easy to read.
+
 To give the damage meter the same look, tick **Match window skins** on the [Damage meter](/guide/damage-meter/) page.
 
 ## Give one window its own look

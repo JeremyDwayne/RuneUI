@@ -15,6 +15,9 @@ draw.FONTS = {
   small = id.Font.NOTOSANS_BOLD_10,
   seconds = id.Font.MUSEO_SANS_17PT_BOLD,
   smallSeconds = id.Font.MUSEO_SANS_15PT_BOLD,
+  -- The game's ability tooltip's, for its name and time, and for the rest of it.
+  tipName = id.Font.NOTOSANS_14,
+  tipText = id.Font.NOTOSANS_12,
 }
 -- How tall the first three draw, for src/settings/labels to measure text by.
 draw.POINTS = { body = 15, row = 14, small = 11 }
@@ -27,12 +30,13 @@ draw.COLOURS = {
   text = 0xffffff,
   emptyBlock = 0x22262b,
   dimText = 0xc7ccd1,
-  tooltipEdge = 0x3a3632,
+  tipName = 0xf0be79,
+  tipText = 0xe3d7cf,
   highlight = 0xffffff,
   -- The damage meter's and the minimap button's face and gold.
   hudPanel = 0x111417,
   gold = 0xffd24a,
-  -- Edit mode and tooltip palette: warm near-black panels and a teal accent.
+  -- Edit mode palette: warm near-black panels and a teal accent.
   panel = 0x110f0c,
   popup = 0x1a1816,
   button = 0x221e1b,

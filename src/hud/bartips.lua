@@ -108,16 +108,16 @@ end
 
 local function stackTip(name, row, own)
   local words = STACKS[name]
-  local left, right = row.count .. " of " .. row.max .. " stacks", nil
+  local left, right = nil, row.count .. " of " .. row.max .. " stacks"
   if row.timer ~= nil then
-    left = row.text
+    right = row.text
   elseif row.gold > 0 and row.notch ~= nil then
     local casts = row.gold // row.notch
-    right = casts .. (casts == 1 and " full cast" or " full casts")
+    left = casts .. (casts == 1 and " full cast" or " full casts")
   elseif row.marks ~= nil then
-    right = marksPassed(row)
+    left = marksPassed(row)
   elseif row.gold > 0 then
-    right = words.ready
+    left = words.ready
   end
   local held = { rgb = own.rgb, label = words.held }
   local full = words.full and { rgb = own.gold, label = words.full }
@@ -139,7 +139,7 @@ local function stackTip(name, row, own)
     end
   end
   addChange(key, own, " stacks")
-  return { left = left, right = right, info = words.info, key = key }
+  return { left = left, right = right, timed = row.timer ~= nil, info = words.info, key = key }
 end
 
 local MARKERS = { "threshold", "ultimate" }
@@ -155,15 +155,15 @@ local function adrenalineTip(model, own)
     end
   end
   addChange(key, own, "%")
-  local right = "Below both markers"
+  local left = "Below both markers"
   if #passed == #MARKERS then
-    right = "Past both markers"
+    left = "Past both markers"
   elseif #passed == 1 then
-    right = "Past the " .. passed[1] .. " marker"
+    left = "Past the " .. passed[1] .. " marker"
   end
   return {
-    left = model.text,
-    right = right,
+    left = left,
+    right = model.text,
     info = "Basic abilities build it and stronger abilities spend it. It drains out of combat.",
     key = key,
   }
@@ -182,8 +182,9 @@ local function castTip(model, own)
   local rgb = own.rgb or style.STYLE_COLOURS[model.style] or bardefs.BY_NAME.castbar.rgb
   return {
     title = model.name,
-    left = string.format("%.1fs left", model.ticksLeft * util.TICK),
-    right = string.format("%.1fs in all", model.duration),
+    right = string.format("%.1fs", model.ticksLeft * util.TICK),
+    timed = true,
+    under = string.format("%.1fs in all", model.duration),
     info = model.isCast and "The ability you are casting. The bar fills until it goes off."
       or "The ability you are channelling. The bar empties until it ends.",
     key = model.hits and { { rgb = rgb, label = "A hit lands", mark = true } },
@@ -191,16 +192,17 @@ local function castTip(model, own)
 end
 
 local function ammoTip(model)
-  local left = nil
+  local left, right = nil, nil
   if model.earned ~= nil then
-    left = seconds(model.earned.text) .. " left"
+    right = seconds(model.earned.text)
   elseif model.cooldown ~= nil then
-    left = "Cooldown " .. seconds(model.cooldown)
+    left, right = "Cooldown", seconds(model.cooldown)
   elseif model.count ~= nil then
-    left = model.count .. " of " .. model.max .. " stacks"
+    right = model.count .. " of " .. model.max .. " stacks"
   end
   local info = model.bar and STACKS[model.bar].info or "The ammo in use, or with a magic weapon the spell."
-  return { title = model.name, left = left, info = info }
+  local timed = model.earned ~= nil or model.cooldown ~= nil
+  return { icon = model.icon, title = model.name, left = left, right = right, timed = timed, info = info }
 end
 
 -- Each element's tooltip from its display model, its bar's look and the whole look. A bar's title is its label unless
@@ -231,7 +233,7 @@ local TIPS = {
   ammoText = ammoTip,
   resource = adrenalineTip,
   familiarLife = function(model, own)
-    return familiarTip(model.text, nil, "Your familiar's health. It dies at 0.", own)
+    return familiarTip(nil, model.text, "Your familiar's health. It dies at 0.", own)
   end,
   familiarPoints = function(model, own)
     local points = math.floor(model.fill * frames.FAMILIAR_POINTS + 0.5)

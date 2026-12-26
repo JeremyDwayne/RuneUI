@@ -200,7 +200,8 @@ local function showBuff(parts, model, shown, text, name, typed, edge, drain)
   end
 end
 
--- A model's time left, such as "20s" or "6m", with its stacks, or its count as stacks, or nil.
+-- A model's time left, such as "20s" or "6m", with its stacks, or its count as stacks, or nil, and whether that holds a
+-- time.
 local function statusOf(model)
   local stacks = model.stacks and (model.stacks .. " stacks")
   if model.text == nil or model.text == "" then
@@ -210,14 +211,22 @@ local function statusOf(model)
     return model.text .. " stacks"
   end
   local time = model.text:match("%d$") and (model.text .. "s") or model.text
-  return stacks and (time .. ", " .. stacks) or time
+  return stacks and (time .. ", " .. stacks) or time, true
 end
 
 -- What the tooltip of model reads. found is its src/data/icons entry, kind what its row calls what it holds, and debuff
 -- whether it is one.
 local function tooltipOf(model, found, kind, debuff)
   local title = found.name or (debuff and "Unknown debuff" or "Unknown buff")
-  return { title = title, left = KINDS[model.kind] or kind, right = statusOf(model), info = found.info }
+  local right, timed = statusOf(model)
+  return {
+    icon = model.icon or model.sprite,
+    title = title,
+    left = KINDS[model.kind] or kind,
+    right = right,
+    timed = timed,
+    info = found.info,
+  }
 end
 
 -- Where timer bars w wide start, to line up with where the icons gather, size pixels square at align.

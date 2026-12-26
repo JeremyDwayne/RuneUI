@@ -9,8 +9,7 @@ local style = require("src/settings/style")
 
 local windowtrim = {}
 
--- The lines on an edge: the pixels between each and the edge's outside, and its share of the colour.
-local LINES = { { at = 1, share = 1 }, { at = 2, share = 0.8 } }
+local LINES = style.WINDOW_LINES
 
 -- Adds a filled rectangle on parent to shapes, in share of their colour. Returns it. Every line is one of these.
 local function add(shapes, parent, share)

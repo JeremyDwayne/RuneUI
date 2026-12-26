@@ -129,7 +129,7 @@ describe("combathud", function()
       return fake.parentOf(c) == fake.parentOf(name) and fake.hasHook(c, "ONMOUSEOVER")
     end)
     fake.hook(cover, "ONMOUSEOVER")
-    assert.is_truthy(samples.label("1.2s left"))
+    assert.is_truthy(samples.label("1.2s"))
     fake.hook(cover, "ONMOUSELEAVE")
     state.sample = false
     combat.update()

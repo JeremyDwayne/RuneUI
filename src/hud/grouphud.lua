@@ -20,8 +20,7 @@ local HIDDEN = { hidden = true }
 -- HUD's scale. tooltip is the party grid's. deps: { saved = src/settings/settings, on and wants = the src/data/modules
 -- tables main.lua refills, tracker = a src/track/party tracker, configuring() = whether the options window or edit
 -- mode is open, placeAll() placing what is anchored to the sidebar, refresh() redrawing the HUD, openParty() opening
--- the options on the Party frames page }. Returns the functions below, party and sidebar, which edit mode places, and
--- cells, the grid over the group window's rows, which goes where those rows are.
+-- the options on the Party frames page }. Returns the functions below, and party and sidebar, which edit mode places.
 function grouphud.create(hud, over, tooltip, deps)
   local saved, on, wants, tracker = deps.saved, deps.on, deps.wants, deps.tracker
   local grid = view.partyGrid(hud, tooltip)
@@ -48,7 +47,7 @@ function grouphud.create(hud, over, tooltip, deps)
   local own = {}
   local reads = CLOSED
 
-  local s = { party = grid, sidebar = bar, cells = cells }
+  local s = { party = grid, sidebar = bar }
 
   -- Redraws the party grid from the game's group window and the player's own reads, or hides it while the Party
   -- frames module is off. Returns whether its bounds changed.
@@ -149,6 +148,12 @@ function grouphud.create(hud, over, tooltip, deps)
   end
 
   s.shift = cellTooltip.shift
+
+  -- Takes a src/settings/style look for what is not one of the HUD's elements.
+  function s.setLook(look)
+    cells.setLook(look)
+    cellTooltip.setLook(look)
+  end
 
   -- Destroys what is not one of the HUD's elements.
   function s.destroy()

@@ -67,12 +67,15 @@ end
 
 -- What the tooltip of model's tile reads, left being the seconds the tile shows.
 local function tooltipOf(model, left, info)
+  local cooling = not model.locked and not model.ready
   return {
+    icon = model.icon,
     title = model.name,
-    left = model.cooldown and ("Cooldown " .. model.cooldown .. "s") or nil,
-    right = model.keybind and ("Key " .. model.keybind) or nil,
+    left = model.keybind and ("Key " .. model.keybind) or nil,
+    right = cooling and left .. "s" or model.locked and "Not unlocked" or "Ready",
+    timed = cooling,
+    under = model.cooldown and (model.cooldown .. "s cooldown") or nil,
     info = info,
-    foot = model.locked and "Not unlocked" or model.ready and "Ready" or ("Ready in " .. left .. "s"),
   }
 end
 
