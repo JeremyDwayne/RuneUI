@@ -65,8 +65,8 @@ end
 -- src/game/bossbar read's result or nil, with lifepoints as a frames.LIFEPOINTS format, as { hidden, main, second,
 -- bars, lines, icons }: main, second, nil for none, and each of bars as src/elements/unitframe takes a model, and icons
 -- as { sprite, label, order, name, info }, name and info only where the icon alone does not say what it is.
--- Reads without icons keep the last ones. A new boss is hidden for its first server tick, since the game sets its
--- values over two while its own bar fades in.
+-- Reads without icons keep the last ones. A boss that appears is hidden for its first server tick, since the game sets
+-- its values over two while its own bar fades in.
 function bossmodel.create()
   -- The boss last seen, and the order Zamorak's runes were charged in.
   local struct = nil
@@ -115,8 +115,8 @@ function bossmodel.create()
     -- Only a server tick's first read has no icons.
     local first = reads.icons == nil
     if reads.struct ~= struct then
+      appearing = first and struct == nil
       struct, order, runesSeen, icons = reads.struct, {}, false, {}
-      appearing = first
     elseif first then
       appearing = false
     end

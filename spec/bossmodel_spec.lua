@@ -67,6 +67,9 @@ describe("bossmodel", function()
     assert.are.same({ hidden = true }, boss.update(reads()))
     assert.is_false(tick().hidden)
     assert.is_false(tick().hidden)
+    -- One that takes the place of another, or of the sample fight, is no new bar, so the frame does not blink.
+    assert.is_false(tick({ struct = 10 }).hidden)
+    boss.update(nil)
     assert.are.same({ hidden = true }, tick({ struct = 10 }))
   end)
 
