@@ -8,6 +8,17 @@ picture: upkeep
 
 RuneUI starts with four bars: **Combat buffs**, **Upkeep buffs**, **Player debuffs** and **Target debuffs**. Add bars of your own with **New bar**, and press **+** to search for any combat buff, debuff or wearable item.
 
+## Where buffs start
+
+| Bar | What a new profile has on it |
+| --- | --- |
+| Upkeep buffs | Overloads, antifire, weapon poison, aggression, books, incense sticks, powders, a bonfire and long spells such as Darkness. In Leveling also the boosts of super and extreme potions, prayer renewal and antipoison. |
+| Combat buffs | Short effects of gear, weapon specials and abilities, adrenaline renewal and powerbursts. |
+| Player debuffs | Stuns, bleeds, poison, boss debuffs, and cooldowns such as an adrenaline potion's. |
+| Target debuffs | What you put on your target, such as Vulnerability and Bloat. |
+
+A buff shows only while you have it. What a cooldown icon or resource bar already shows starts hidden, and so do skilling and event buffs, except in the Skilling preset.
+
 ## Get a reminder
 
 1. Click a buff in the preview of its bar.
