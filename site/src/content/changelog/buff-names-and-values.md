@@ -18,6 +18,7 @@ A buff called Ancient Magicks 31 tells you nothing, and neither does the Wise pe
 ### Fixed
 
 - Crystal Mask goes by its name on the buff bar, and so do the other combat buffs and debuffs that had the name of a picture file
+- Timer bars show the whole name wherever it fits, so Enhanced Excalibur no longer reads EEc
 - Effects that share a picture, such as Vengeance and its cooldown, each show their own name
 - A buff RuneUI does not list takes the game's name for it
 - A buff with more than four hours left counts down

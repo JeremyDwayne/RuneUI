@@ -211,12 +211,18 @@ function labels.cut(name, w, points)
   return name
 end
 
--- As much of text as fits w pixels of the options window's font at points, with dots for the rest.
-function labels.windowCut(text, w, points)
-  if labels.windowWidth(text, points) <= w then
+-- As much of text as fits w pixels at points, with dots for the rest.
+function labels.shorten(text, w, points)
+  local dots = ".."
+  if labels.cut(text, w, points) == text then
     return text
   end
-  return labels.cut(text, w - labels.windowWidth("..", points), points * WINDOW_FAMILY) .. ".."
+  return (labels.cut(text, w - #dots * byteWidth(".") * points, points):gsub("%s+$", "")) .. dots
+end
+
+-- shorten for the options window's font.
+function labels.windowCut(text, w, points)
+  return labels.shorten(text, w, points * WINDOW_FAMILY)
 end
 
 -- "Ek-ZekKil" -> "EZK", "Fractured Staff of Armadyl" -> "FSoA": the first letter of each part of a name split at
@@ -229,15 +235,13 @@ local function initials(name)
   return #out > 1 and table.concat(out) or nil
 end
 
--- text as it fits w pixels at points, erring short: whole when it fits, else its initials, and cut from the end
--- when those still do not fit.
+-- text as it fits an icon w pixels wide at points: whole when it fits, else its initials, and cut from the end when
+-- those still do not fit.
 function labels.fit(text, w, points)
-  local fits = math.max(1, math.floor(w / (points * CHAR_W)))
-  if #text <= fits then
+  if labels.cut(text, w, points) == text then
     return text
   end
-  local short = initials(text)
-  return short and short:sub(1, fits) or labels.cut(text, w, points)
+  return labels.cut(initials(text) or text, w, points)
 end
 
 -- Where a label draws in the box bx, by, bw, bh, as x, y, w, h and the column it aligns to, 0 left, 1 centre and 2

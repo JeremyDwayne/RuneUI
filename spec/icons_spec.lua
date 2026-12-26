@@ -115,7 +115,7 @@ describe("icons.index", function()
     assert.are.equal("Vengeance cooldown", index.info(2, "buffs").name)
   end)
 
-  it("names an icon by the effect the game shows it for, in the catalog's words where it has any", function()
+  it("names an icon by the effect the game shows it for, in the catalog's words where it has that effect", function()
     local effects = {}
     local catalog = {
       names = NAMES,
@@ -135,7 +135,11 @@ describe("icons.index", function()
       { name(14766), name(26104), name(5), name(6) }
     )
     effects = { [14766] = "BLANK", [30098] = "WISE" }
-    assert.are.same({ "Incite Fear", "Bloated" }, { name(14766), name(30098) })
+    assert.are.same({ "Incite Fear", "Wise" }, { name(14766), name(30098) })
+    effects[30098] = "PORTER"
+    assert.are.equal("Bloated", name(30098))
+    effects[30098] = "BLANK"
+    assert.are.equal("Bloated", name(30098))
     effects[7], effects[8] = "JUJU", "STATIC"
     assert.are.same({ "Juju Mining Potion", "Static" }, { name(7), name(8) })
     effects[-49039] = "BLANK"

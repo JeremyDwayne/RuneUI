@@ -29,6 +29,28 @@ describe("catalog", function()
     assert.are.equal("Toxic", catalog.structs.COMBATV2_DINO_SLAYER_TOXIC_EFFECT.name)
   end)
 
+  it("calls a cooldown by the game's name for it, with cooldown after one a buff has too", function()
+    local structs = catalog.structs
+    assert.are.equal("Enhanced Excalibur", structs.COMBATV2_EXCALIBUR_ACTIVE.name)
+    assert.are.equal("Power of Darkness", structs.COMBATV2_STAFF_OF_DARKNESS.name)
+    assert.are.equal("Power of Darkness cooldown", structs.COMBATV2_ABILITY_WEAPON_POWER_OF_DARKNESS_COOLDOWN.name)
+    local buffs = {}
+    for _, row in ipairs(catalog.rows) do
+      buffs[row.name] = buffs[row.name] or row.kind == "buff"
+    end
+    for _, row in ipairs(catalog.rows) do
+      assert.is_true(row.source ~= "Cooldowns" or not buffs[row.name], row.name)
+    end
+  end)
+
+  it("tells the effects of Zamorak's runes apart where two share an icon", function()
+    local structs, rune = catalog.structs, "COMBATV2_EGWD_ZAMORAK_BOSS_BUFF_RUNE_"
+    assert.are.equal("Haste", structs[rune .. "HASTE"].name)
+    assert.are.equal("Balance of Power", structs[rune .. "BALANCE_OF_POWER"].name)
+    assert.are.equal("Guardian's Triumph", structs[rune .. "GUARDIANS_TRIUMPH"].name)
+    assert.are.equal("Guardian's Triumph cooldown", structs[rune .. "GUARDIANS_TRIUMPH_COOLDOWN"].name)
+  end)
+
   it("lists one row for an icon effects of one kind share under near names", function()
     local named = {}
     for _, row in ipairs(catalog.rows) do

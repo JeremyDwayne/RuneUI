@@ -75,12 +75,12 @@ local function effectName(text)
   return (name:gsub(" [Aa]ctive$", "")), false
 end
 
--- An index of what icons are called. catalog holds { names, kinds, structs } as src/data/catalog does, and client
+-- An index of what icons are called. catalog is src/data/catalog's { names, kinds, structs }, and client
 -- { spriteName(sprite), itemName(objID), describe(struct name), structName(struct name) }, each giving a string or nil.
--- effect(kind, sprite) gives the name of the struct the game last showed an icon for, or nil. Returns { info }:
--- info(sprite, kind) gives { name, info }, each nil when nothing supplies it, and the same table on every ask. An icon
--- takes the name of its effect or of its kind, "buffs", "player" or "target", in the catalog, then the game's for the
--- effect, unless it is an item with only a sentence, then any the catalog has, as one with no kind does.
+-- effect(kind, sprite) gives the struct name of the effect the game last showed an icon for, or nil. Returns { info }:
+-- info(sprite, kind) gives { name, info }, each nil for none, the same table on every ask. The name is the effect's, in
+-- the catalog or else the game, then the catalog's for the icon as that kind, "buffs", "player" or "target", then the
+-- item's, then the game's sentence for an effect it does not name, then the catalog's for any kind.
 function icons.index(catalog, client, effect)
   -- What info gives, by where it came from: a catalog entry, a struct's name or an icon's own sprite.
   local cache = {}
@@ -107,24 +107,30 @@ function icons.index(catalog, client, effect)
     return source.name, source.info
   end
 
-  function index.info(sprite, kind)
-    local struct = kind and effect(kind, sprite)
-    local source = struct and catalog.structs[struct]
-      or kind and catalog.kinds[kind][sprite]
-      or struct
-      or catalog.names[sprite]
-      or sprite
+  -- What source gives, read on the first ask.
+  local function entryOf(source)
     local entry = cache[source]
     if entry == nil then
       local name, info, sentence = read(source)
       entry = { name = name ~= "" and name or nil, info = info, sentence = sentence }
       cache[source] = entry
     end
-    if type(source) == "string" and (entry.name == nil or sprite < 0 and entry.sentence) then
-      local own = index.info(sprite)
-      return own.name ~= nil and own or entry
-    end
     return entry
+  end
+
+  function index.info(sprite, kind)
+    local struct = kind and effect(kind, sprite)
+    local shown = struct and entryOf(catalog.structs[struct] or struct)
+    if shown and shown.name ~= nil and not shown.sentence then
+      return shown
+    end
+    local known = kind and catalog.kinds[kind][sprite]
+    if known then
+      return entryOf(known)
+    end
+    local own = entryOf(catalog.names[sprite] or sprite)
+    local described = shown and shown.name ~= nil and (sprite > 0 or own.name == nil)
+    return described and shown or own
   end
 
   return index
