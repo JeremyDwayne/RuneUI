@@ -136,6 +136,22 @@ describe("buffhud", function()
     )
   end)
 
+  it("shows what the game calls a count as one from the first read, not as a time", function()
+    local buffReads, slotEffect = adapter.buffReads, adapter.slotEffect
+    finally(function()
+      adapter.buffReads, adapter.slotEffect = buffReads, slotEffect
+    end)
+    function adapter.buffReads()
+      return { buffs = { { sprite = 5, label = "40", slot = 1 } }, debuffs = {} }
+    end
+    function adapter.slotEffect()
+      return "DIVINATION_PORTER_ACTIVE", true
+    end
+    local saved, tracker = settings.load(fakeStore()), bufftimes.tracker()
+    build(saved, modules.state(saved, {}), tracker, {}, {}, nil, { buffs = true }).read()
+    assert.are.same({ sprite = 5, text = "40", highlight = false }, tracker.buff(5))
+  end)
+
   it("counts the spirits up against those the player can have out", function()
     local saved, tracker, out = settings.load(fakeStore()), bufftimes.tracker(), nil
     function tracker.setConjures(n)
