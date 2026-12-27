@@ -1,6 +1,5 @@
 local fakeStore = require("spec/support/fake_store")
 local profiles = require("src/settings/profiles")
-local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
 
 -- The names of p's profiles in order.
@@ -126,7 +125,7 @@ describe("profiles", function()
     p.store(profiles.DEFAULT).set("layout", { player = { x = 5.0 } })
     p.store(profiles.DEFAULT).set("known", { secret = true })
     p.store(profiles.DEFAULT).set("trackedTarget", { ["1"] = "seen", ["2"] = true, ["3"] = false })
-    local text = p.export(profiles.DEFAULT)[1]
+    local text = p.export(profiles.DEFAULT)
     assert.is_nil(text:find("secret"))
 
     local id = p.import(text)
@@ -135,17 +134,14 @@ describe("profiles", function()
     assert.are.same({ ["2"] = true, ["3"] = false }, p.store(id).get("trackedTarget"))
     assert.are.same({ nil, "unreadable" }, { p.import("RuneUI:1:{oops") })
     assert.are.equal(2, #p.list())
-  end)
-
-  it("adds a profile too long for one text field once the last of its parts is imported", function()
-    local p = profiles.load(fakeStore())
-    local look = { font = samples.noise(10000) }
-    p.store(profiles.DEFAULT).set("appearance", look)
-    local parts = p.export(profiles.DEFAULT)
-    assert.are.same({ nil, "part", { 2, 2, 1 } }, { p.import(parts[2]) })
-    assert.are.equal(1, #p.list())
-    assert.are.same(look, p.store(p.import(parts[1])).get("appearance"))
-    assert.are.same({ "Default", "Default 2" }, names(p))
+    -- Letters in no repeating order, which packing cannot shorten.
+    local letters, seed = {}, 1
+    for i = 1, 10000 do
+      seed = (seed * 1103515245 + 12345) % 2147483648
+      letters[i] = string.char(97 + seed // 65536 % 26)
+    end
+    p.store(id).set("appearance", { font = table.concat(letters) })
+    assert.are.same({ nil, "long" }, { p.export(id) })
   end)
 
   it(
@@ -161,7 +157,7 @@ describe("profiles", function()
       end
       saved.setOrder("buffs", order)
       local p = saved.profiles()
-      local text = p.export(p.active())[1]
+      local text = p.export(p.active())
       assert.is_true(#text < 1500, #text)
       local back = settings.load(fakeStore())
       back.importProfile(text)
@@ -170,7 +166,7 @@ describe("profiles", function()
     end
   )
 
-  it("exports a profile with two full added buff rows and everything as timer bars as one string", function()
+  it("exports a profile with two full added buff rows and everything as timer bars under the text limit", function()
     local saved = settings.load(fakeStore())
     for _, row in ipairs({ "combatBuffs", "upkeepBuffs", "playerDebuffs", "targetDebuffs" }) do
       saved.setBuffTimer(row, "show", "bars")
@@ -189,6 +185,8 @@ describe("profiles", function()
       saved.setBuffTimer(name, "show", "bars")
       saved.setBuffRowLabel(name, "Stacks", "colour", 0xabcdef)
     end
-    assert.are.equal(1, #saved.profiles().export(saved.profiles().active()))
+    local text = saved.profiles().export(saved.profiles().active())
+    assert.is_not_nil(text)
+    assert.is_true(#text < 9999, #text)
   end)
 end)

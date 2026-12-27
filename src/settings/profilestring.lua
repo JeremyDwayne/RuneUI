@@ -1,23 +1,16 @@
--- The text a profile is shared as: "RuneUI:2:" then a compact table literal of the profile's name and saved tables,
--- packed so that each run of text seen shortly before is a short reference back to it. Version 1 strings hold the
--- literal unpacked. src/settings/profiles writes it on Export and reads it on Import. Pure. The reader is RuneUI's own,
--- so a pasted string is only ever data: tables, strings, numbers and booleans, with its nesting and numbers capped.
---
--- The game's text field takes 9,999 characters, so a longer string is shared in as many parts as it needs, each copied
--- and pasted by itself: "RuneUI:3:", a hash of the string, which part of how many it is, such as "1/3", its share of
--- the string, and a hash of all that, by which the reader knows the part is whole.
+-- The text a profile is shared as: "RuneUI:2:" then a compact table literal of the profile's name and saved tables.
+-- A full profile's literal passes 10,000 characters and the game's text field takes 9,999, so it is packed: each run
+-- of text seen shortly before is a short reference back to it. Version 1 strings hold the literal unpacked.
+-- src/settings/profiles writes it on Export and reads it on Import. Pure. The reader is RuneUI's own, so a pasted
+-- string is only ever data: tables, strings, numbers and booleans, with its length, nesting and numbers capped.
 local util = require("src/lib/util")
 
 local profilestring = {}
 
-local TAG = "RuneUI:"
--- The format version written, and what a part starts with: a version of its own, so that a RuneUI from before parts
--- asks for an update.
+-- The format version written, and the longest string read, the game's text field's limit.
 local VERSION = 2
-local PART = TAG .. "3:"
--- The game's text field's limit, and how much of a string each part holds, which leaves room for the rest of the part.
 profilestring.MAX = 9999
-local SHARE = 9900
+local TAG = "RuneUI:"
 local MAX_DEPTH = 12
 -- The largest number read, far past any position, size or sprite id, so no infinite or huge number reaches a
 -- setting.
@@ -129,13 +122,8 @@ local function before(a, b)
   return a < b
 end
 
--- A quote or backslash is written after a backslash, and what a text field may not keep, as it is not printable ASCII,
--- as "\x" and two hex digits for each byte.
 local function writeString(s, out)
-  s = s:gsub('[\\"]', "\\%0"):gsub("[^ -~]", function(c)
-    return ("\\x%02x"):format(c:byte())
-  end)
-  out[#out + 1] = '"' .. s .. '"'
+  out[#out + 1] = '"' .. s:gsub('[\\"]', "\\%0") .. '"'
 end
 
 local function writeTable(t, out)
@@ -244,9 +232,8 @@ local function read(text, pos, depth)
       if text:sub(stop, stop) == '"' then
         return table.concat(parts), stop + 1
       end
-      local byte = text:match("^x(%x%x)", stop + 1)
-      parts[#parts + 1] = byte and string.char(tonumber(byte, 16)) or text:sub(stop + 1, stop + 1)
-      pos = stop + (byte and 4 or 2)
+      parts[#parts + 1] = text:sub(stop + 1, stop + 1)
+      pos = stop + 2
     end
   elseif c == "t" or c == "f" then
     return c == "t", pos + 1
@@ -266,6 +253,9 @@ function profilestring.read(text)
     return nil, "unreadable"
   end
   text = text:match("^%s*(.-)%s*$")
+  if #text > profilestring.MAX then
+    return nil, "unreadable"
+  end
   local version, start = text:match("^" .. TAG .. "(%d+):()")
   if version == nil then
     return nil, "unreadable"
@@ -288,50 +278,6 @@ function profilestring.read(text)
     return nil, "unreadable"
   end
   return value.name, value.data
-end
-
--- The strings to share text as, which write gave: itself when a text field holds it, else its parts in order.
-function profilestring.split(text)
-  if #text <= profilestring.MAX then
-    return { text }
-  end
-  local parts, whole, count = {}, util.hash(text), (#text + SHARE - 1) // SHARE
-  for i = 1, count do
-    local part = ("%s%s:%d/%d:%s"):format(PART, whole, i, count, text:sub((i - 1) * SHARE + 1, i * SHARE))
-    parts[i] = part .. ":" .. util.hash(part)
-  end
-  return parts
-end
-
--- Returns take(text), which reads the strings of split as a player pastes them. A whole string, or the last of its
--- parts to come, in any order, gives what read does. Any other part gives nil, "part" and { which it is, how many there
--- are, the first still to come }, and one with some of it missing or changed nil and "cut". The parts of one profile
--- are kept until a part of another comes.
-function profilestring.reader()
-  local shares, from = {}, nil
-  return function(text)
-    if type(text) ~= "string" or not text:match("^%s*" .. PART) then
-      return profilestring.read(text)
-    end
-    local part, check = text:match("^%s*(.*):(%x+)%s*$")
-    local whole, at, of, share = (part or ""):match("^" .. PART .. "(%x+):(%d%d?%d?)/(%d%d?%d?):(.*)$")
-    if whole == nil or util.hash(part) ~= check then
-      return nil, "cut"
-    end
-    if whole ~= from then
-      shares, from = {}, whole
-    end
-    at, of = tonumber(at), tonumber(of)
-    shares[at] = share
-    for i = 1, of do
-      if shares[i] == nil then
-        return nil, "part", { at, of, i }
-      end
-    end
-    local all = table.concat(shares, "", 1, of)
-    shares, from = {}, nil
-    return profilestring.read(all)
-  end
 end
 
 return profilestring

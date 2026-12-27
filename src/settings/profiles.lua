@@ -127,11 +127,15 @@ local function cleanName(name)
   return util.title(name, profiles.NAME_MAX)
 end
 
--- The key a character's display name is kept under: a hash of the name as the game compares names, ignoring case and
--- reading underscores and non-breaking spaces as spaces.
+-- The key a character's display name is kept under: an FNV-1a hash of the name as the game compares names,
+-- ignoring case and reading underscores and non-breaking spaces as spaces.
 function profiles.characterKey(name)
   name = name:lower():gsub("\194\160", " "):gsub("_", " ")
-  return "c" .. util.hash(name)
+  local hash = 2166136261
+  for i = 1, #name do
+    hash = ((hash ~ name:byte(i)) * 16777619) & 0xffffffff
+  end
+  return string.format("c%08x", hash)
 end
 
 -- Reads the index in its saved order, dropping malformed entries and putting Default first when it is not among them. A
@@ -446,20 +450,21 @@ function profiles.load(store)
     end
   end
 
-  -- The src/settings/profilestring strings that share profile id: one, or its parts in order when that is too long.
+  -- Profile id as a src/settings/profilestring string, or nil and "long" when it is longer than a text field holds.
   function p.export(id)
-    return profilestring.split(profilestring.write(p.name(id) or "Profile", toShare(p.store(id))))
+    local text = profilestring.write(p.name(id) or "Profile", toShare(p.store(id)))
+    if #text > profilestring.MAX then
+      return nil, "long"
+    end
+    return text
   end
 
-  local take = profilestring.reader()
-
-  -- Adds the profile text shares under the name it has there, keeping only the tables under KEYS and its bars'. text is
-  -- one of the strings export gives, and the last of them to come adds it. Returns its id, or nil and what a
-  -- src/settings/profilestring reader says instead.
+  -- Adds the profile a src/settings/profilestring string holds under the name it has there, keeping only the tables
+  -- under KEYS and its bars'. Returns its id, or nil and src/settings/profilestring's reason.
   function p.import(text)
-    local named, data, progress = take(text)
+    local named, data = profilestring.read(text)
     if named == nil then
-      return nil, data, progress
+      return nil, data
     end
     local id = p.add(cleanName(named) or "Imported")
     local to = p.store(id)

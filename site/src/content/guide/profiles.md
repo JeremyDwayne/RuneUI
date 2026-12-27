@@ -1,6 +1,6 @@
 ---
 title: Profiles
-description: Keep a setup per boss, switch between them, and share one as text.
+description: Keep a setup per boss, switch between them, and share one as a line of text.
 group: Options
 order: 2
 ---
@@ -23,13 +23,5 @@ Switch profiles from the list at the top left of the options, or from RuneUI's p
 1. Press **Export profile**.
 2. Click the text, select all of it and copy it.
 3. Paste it in Discord. The other player pastes it under **Import** and presses **Import profile**.
-
-A profile with a lot of changes is too long for the game's text field, so it comes in parts, such as part 1 of 3:
-
-1. Copy the part that shows, then press **Next part** and copy that one, until you have them all.
-2. Paste each in Discord by itself.
-3. The other player pastes a part under **Import**, presses **Import profile**, and does the same with the next. The order does not matter.
-
-RuneUI says which part is still missing, and adds the profile once it has them all.
 
 The text holds settings only. It says nothing about your character or anyone else.

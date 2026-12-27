@@ -91,9 +91,9 @@ local function call(method)
     if method == "SetEntrySelected" then
       data.selected = b and { [a] = true } or {}
     end
-    -- An InputField's Setup(visibility, filter, maxLength) makes maxLength readable, 9999 at most, as on the client.
+    -- An InputField's Setup(visibility, filter, maxLength) makes maxLength readable, as on the client.
     if method == "Setup" then
-      data.maxLength = math.min((...), 9999)
+      data.maxLength = select(1, ...)
     end
     if method == "MoveToFront" then
       if fake.shown(c) then
@@ -199,9 +199,6 @@ function fake.component(parent)
         error("component destroyed")
       end
       fake.writes = fake.writes + 1
-      if key == "content" and data.maxLength ~= nil then
-        value = value:sub(1, data.maxLength)
-      end
       data[key] = value
       -- The client reports a write to an InputField's text as an edit.
       if key == "content" and data.hooks.ONCONTENTCHANGED ~= nil then
@@ -246,13 +243,8 @@ function fake.find(predicate)
 end
 
 function fake.hook(c, name, x, y)
-  -- What the player types into an InputField is its text by the time it is reported, and a paste too long for it is cut
-  -- and reported as an error.
+  -- What the player types into an InputField is its text by the time it is reported.
   if name == "ONCONTENTCHANGED" then
-    local most = dataOf[c].maxLength
-    if y ~= nil and most ~= nil and #y > most then
-      x, y = ui.InputFieldActionResult.ERROR, y:sub(1, most)
-    end
     dataOf[c].content = y
   end
   dataOf[c].hooks[name](c, x or 0, y or 0)
@@ -497,7 +489,7 @@ _G.ui = {
   },
   TextContentVisibilityMode = { VISIBLE = 0 },
   InputFieldFilterMode = { NONE = 0 },
-  InputFieldActionResult = { NONE = 0, ERROR = 1, CONTENT_CHANGE = 2, SUBMIT = 3, SUBMIT_ON_FOCUS_LOSS = 5 },
+  InputFieldActionResult = { NONE = 0, CONTENT_CHANGE = 2, SUBMIT = 3, SUBMIT_ON_FOCUS_LOSS = 5 },
   SelectionChangeEvent = { DESELECTED = 0, SELECTED = 1 },
   Hook = setmetatable({}, {
     __index = function(_, name)

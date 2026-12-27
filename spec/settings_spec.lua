@@ -237,7 +237,7 @@ describe("settings", function()
     local name = s.addCooldownBar()
     s.setCooldownBar(name, "title", "Shared")
     s.addAbility(name, nil, "MAGIC_SURGE")
-    s.importProfile(s.profiles().export(profiles.DEFAULT)[1])
+    s.importProfile(s.profiles().export(profiles.DEFAULT))
     assert.are.same({ "Shared", { "MAGIC_SURGE" } }, { s.cooldownBar(name).title, s.barAbilities(name, nil) })
     local old = { cooldownGroups = { groups = { custom2 = { title = "Old", keys = { "MAGIC_SURGE" } } } } }
     s.importProfile(profilestring.write("Old", old))
@@ -493,12 +493,14 @@ describe("settings", function()
     end
   end)
 
-  it("exports a profile reset to Leveling with a bar added as one string", function()
+  it("exports a profile reset to Leveling with a bar added within a text field's length", function()
     local s = settings.load(fakeStore({}))
     s.resetDefaults(templates.named("Leveling"))
     s.addCooldownBar()
     s.setCooldownBarLabel("major", "keybind", "on", false)
-    s.importProfile(s.profiles().export(profiles.DEFAULT)[1])
+    local text = s.profiles().export(profiles.DEFAULT)
+    assert.is_not_nil(text)
+    s.importProfile(text, "Copy")
     local imported = s.cooldownBar("major").labels
     assert.is_false(imported.keybind.on)
     assert.are.same(

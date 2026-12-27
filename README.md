@@ -29,7 +29,7 @@ RuneUI needs the RuneScape beta client while plugins are in testing.
 
 Click the RuneUI button on the minimap for the options. Right click it for edit mode, where you drag parts and anchor them to each other. Hold Shift over a frame, bar or icon to see what it is.
 
-Each new character gets a short setup, starting from Endgame, Leveling, Essentials or Skilling. Guided setup in the options reopens it. Export turns a profile into text that another player can import.
+Each new character gets a short setup, starting from Endgame, Leveling, Essentials or Skilling. Guided setup in the options reopens it. Export packs a profile into one line of text that another player can import.
 
 ## What it reads
 
