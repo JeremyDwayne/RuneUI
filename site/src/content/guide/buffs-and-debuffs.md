@@ -38,9 +38,13 @@ While that buff is missing, its icon stays on the bar with a dashed gold border.
 
 Click any icon in the preview to give it its own picture, border, name and text. The preview leaves out times, stacks and names, so that you can tell the icons apart. Those show on your HUD.
 
+## Move a buff to another bar
+
+Click it in the preview and pick the bar from **Bar**, which lists the bars you added too. To have it on two bars, press **+** on the second one instead.
+
 ## Hide a buff
 
-Hold Shift, right click it on the HUD and pick **Hide**. The **Hidden** tab lists what you hid, with a button that shows it again.
+Hold Shift, right click it on the HUD and pick **Hide**. The **Hidden** tab lists what you hid and have on no bar of your own, with a button that shows it again.
 
 ## Debuff times
 

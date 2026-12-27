@@ -162,7 +162,7 @@ local function bar(ctx, name)
     return copy
   end
   part.remove = {
-    body = "This bar and its settings are deleted. Its buffs stay on their own bars.",
+    body = "This bar and its settings are deleted. A buff on no other bar goes to the Hidden tab.",
     run = function()
       saved.deleteBuffRow(name)
       ctx.changed()
