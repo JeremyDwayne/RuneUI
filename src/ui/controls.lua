@@ -459,6 +459,30 @@ function controls.paintChosen(edge, face, chosen, plain, line)
   draw.set(face, "rgb", chosen and draw.WINDOW.pick or plain)
 end
 
+-- The side of a radio button, how far it and the name beside it are from the start of their row, and the game's sprites
+-- for one that is on and one that is off.
+local RADIO, RADIO_X = 16, 13
+controls.RADIO_NAME_X = 42
+local ON, OFF = id.Sprite.RS3_BTN_RADIO_ON, id.Sprite.RS3_BTN_RADIO_OFF
+
+-- One of a few choices as a row w by h at x, y: a radio button, and label in the top labelH of it. onPick runs on a
+-- click anywhere on it. Returns show(chosen).
+function controls.radioRow(parent, label, x, y, w, h, labelH, onPick)
+  local W = draw.WINDOW
+  local edge, face = draw.rect(parent, W.line, x, y, w, h), draw.inside(parent, W.row, x, y, w, h)
+  local dot = draw.new(ui.Sprite, parent)
+  draw.pos(dot, x + RADIO_X, y + (h - RADIO) // 2)
+  draw.size(dot, RADIO, RADIO)
+  local nameX = controls.RADIO_NAME_X
+  local name = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, x + nameX, y, w - nameX, labelH)
+  draw.set(name, "content", label)
+  draw.on(draw.hitArea(edge), "ONCLICK", onPick)
+  return function(chosen)
+    controls.paintChosen(edge, face, chosen, W.row, W.line)
+    draw.set(dot, "sprite", chosen and ON or OFF)
+  end
+end
+
 -- Marks a controls.option chosen or not, redrawing its group's frames when that changes.
 function controls.showOption(o, chosen)
   if o.chosen ~= chosen then

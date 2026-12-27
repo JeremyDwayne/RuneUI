@@ -28,12 +28,9 @@ local FONTS = draw.FONTS
 local COLOURS = draw.WINDOW
 local LEFT = ui.AlignMode.TOPLEFT
 
--- A choice's height, the space from one to the next, and where its name and its note start in it.
+-- A choice's height, the space from one to the next, and where its note starts in it.
 local CHOICE_H, CHOICE_STEP = 36, 42
-local NAME_X, NOTE_X = 42, 138
--- The side of a radio button, and the game's sprites for one that is on and one that is off.
-local DOT = 16
-local ON, OFF = id.Sprite.RS3_BTN_RADIO_ON, id.Sprite.RS3_BTN_RADIO_OFF
+local NOTE_X = 138
 -- The side of a look's swatch, with its edges, the gap between two, the side of the one that is picked, and how far
 -- from the end of their choice they end.
 local SWATCH, SWATCH_GAP, OWN_SWATCH, SWATCH_INSET = 18, 2, 26, 9
@@ -60,27 +57,13 @@ local function text(parent, content, x, y, w, h, rgb, font)
   return t
 end
 
--- A row w by h at x, y, shaded inside a thin edge. Returns its edge and its face.
-local function row(parent, x, y, w, h)
-  return draw.rect(parent, COLOURS.line, x, y, w, h), draw.inside(parent, COLOURS.row, x, y, w, h)
-end
-
--- A choice w wide at x, y: a radio button, its name, and a note or nil. onPick runs on a click anywhere on it. Returns
--- show(chosen).
+-- A choice w wide at x, y: its name, and a note or nil. onPick runs on a click anywhere on it. Returns show(chosen).
 local function choice(parent, x, y, w, name, note, onPick)
-  local edge, face = row(parent, x, y, w, CHOICE_H)
-  local dot = draw.new(ui.Sprite, parent)
-  draw.pos(dot, x + 13, y + (CHOICE_H - DOT) // 2)
-  draw.size(dot, DOT, DOT)
-  text(parent, name, x + NAME_X, y, w - NAME_X, CHOICE_H)
+  local show = controls.radioRow(parent, name, x, y, w, CHOICE_H, CHOICE_H, onPick)
   if note ~= nil then
     text(parent, note, x + NOTE_X, y, w - NOTE_X - 6, CHOICE_H, COLOURS.mutedText)
   end
-  draw.on(draw.hitArea(edge), "ONCLICK", onPick)
-  return function(chosen)
-    controls.paintChosen(edge, face, chosen, COLOURS.row, COLOURS.line)
-    draw.set(dot, "sprite", chosen and ON or OFF)
-  end
+  return show
 end
 
 -- Draws colours side by side as swatches that end at right, in the middle of a choice at y.
@@ -279,7 +262,8 @@ STEPS[3] = function(content, deps)
   text(content, "Once it is saved", PAD, 100, WIDTH, 20, COLOURS.accent)
   for i, tip in ipairs(TIPS) do
     local y = 126 + (i - 1) * TIP_STEP
-    row(content, PAD, y, WIDTH, TIP_H)
+    draw.rect(content, COLOURS.line, PAD, y, WIDTH, TIP_H)
+    draw.inside(content, COLOURS.row, PAD, y, WIDTH, TIP_H)
     text(content, tip[1], PAD + 12, y, 310, TIP_H)
     text(content, tip[2], PAD + 328, y, WIDTH - 334, TIP_H, COLOURS.mutedText)
   end
