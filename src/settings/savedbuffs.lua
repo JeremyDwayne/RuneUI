@@ -257,8 +257,8 @@ function savedbuffs.load(store)
     return categories
   end
 
-  -- Whether a new buff that src/data/catalog lacks, such as a skilling or event one, joins a row by its time left
-  -- rather than starting hidden.
+  -- Whether a new skilling buff, or one that src/data/catalog lacks, such as an event's, joins a row rather than
+  -- starting hidden.
   function s.showsOtherBuffs()
     return showsOthers
   end

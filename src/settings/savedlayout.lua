@@ -216,6 +216,9 @@ local function upkeepUnder(anchors)
   return { target = target, side = "bottom", align = "center", gap = 4, offset = 0 }
 end
 
+-- The player debuffs' then, while they show as icons, clear of the upkeep buffs.
+local DEBUFFS_UNDER = { target = "upkeepBuffs", side = "bottom", align = "center", gap = 4, offset = 0 }
+
 -- Saved anchors without malformed entries or cycles, or the defaults when none were ever saved. An element
 -- with neither a saved anchor nor a saved position has never been placed, such as one added since anchors
 -- were saved, so it takes its default anchor; removing an anchor saves a position.
@@ -411,24 +414,35 @@ function savedlayout.load(store, windowHeight, windowWidth)
     savePlace()
   end
 
-  -- { [name] = src/lib/layout anchor } for every anchored element, for reading alone. With upkeepAlone, the upkeep
-  -- buffs hang by upkeepUnder until they are placed, unless what it hangs them from hangs from them.
-  function s.anchors(upkeepAlone)
-    if not upkeepAlone or not isDefault("upkeepBuffs", anchors.upkeepBuffs) then
+  -- { [name] = src/lib/layout anchor } for every anchored element, for reading alone. With upkeepAlone the upkeep buffs
+  -- hang by upkeepUnder, and with debuffsAlone too the player debuffs by DEBUFFS_UNDER, each until it is placed, unless
+  -- what one hangs from hangs from it.
+  function s.anchors(upkeepAlone, debuffsAlone)
+    if not upkeepAlone then
       return anchors
     end
     local out = util.copy(anchors)
-    out.upkeepBuffs = upkeepUnder(anchors)
-    return cyclic(out, "upkeepBuffs") and anchors or out
+    local function hang(name, anchor)
+      if isDefault(name, anchors[name]) then
+        out[name] = anchor
+        out[name] = cyclic(out, name) and anchors[name] or anchor
+      end
+    end
+    hang("upkeepBuffs", upkeepUnder(anchors))
+    if debuffsAlone then
+      hang("playerDebuffs", copyAnchor(DEBUFFS_UNDER))
+    end
+    return out
   end
 
-  -- Anchors name by a src/lib/layout anchor, or unanchors it when anchor is nil. The caller checks
-  -- layout.canAnchor on s.anchors() first, so only the upkeep buffs' own anchor can close a loop, and they keep
-  -- upkeepUnder's instead.
+  -- Anchors name by a src/lib/layout anchor, or unanchors it when anchor is nil. The caller checks layout.canAnchor on
+  -- s.anchors() first, so only a default that s.anchors replaces can close a loop, and its replacement is kept.
   function s.setAnchor(name, anchor)
+    local alone = s.anchors(true, true)
     anchors[name] = copyAnchor(anchor)
     if cyclic(anchors, name) then
-      anchors.upkeepBuffs = upkeepUnder(anchors)
+      alone[name] = anchors[name]
+      anchors = alone
     end
     store.set("anchors", anchors)
     if name == STACKS then

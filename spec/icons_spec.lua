@@ -81,6 +81,11 @@ describe("icons.index", function()
     assert.are.equal(2, described)
   end)
 
+  it("says what a catalogued icon counts, where that is not stacks", function()
+    local porter = { name = "Sign of the porter", unit = "charges" }
+    assert.are.same(porter, icons.index({ names = { [-29293] = porter } }, client).info(-29293))
+  end)
+
   it("labels an icon the catalog lacks from its sprite name, or names nothing", function()
     local index = icons.index({ names = NAMES }, client)
     assert.are.same({ name = "Incite Fear" }, index.info(14766))

@@ -91,13 +91,16 @@ for _, buff in ipairs(buffhomes.LIST) do
 end
 
 -- The row a buff joins when first seen, as a settings category: the one src/data/buffhomes has for it, else byTime, the
--- one its time left gives. A buff that src/data/catalog lacks, such as a skilling or event one, is hidden unless
--- showsOthers, except one that shows as something the player wears, such as a book, which isWorn(objID) says.
+-- one its time left gives. A skilling buff, and one src/data/catalog lacks, such as an event's, is hidden unless
+-- showsOthers, except one that shows as something the player wears, such as a book, which isWorn(objID) says. With
+-- showsOthers a skilling buff joins the upkeep row, whatever its time, since many count charges or a percent.
 function bufflists.firstRow(sprite, byTime, showsOthers, isWorn)
-  local home = HOMES[sprite]
+  local home, known = HOMES[sprite], catalog.names[sprite]
   if home ~= nil then
     return home
-  elseif showsOthers or catalog.names[sprite] ~= nil or sprite < 0 and isWorn(-sprite) then
+  elseif known ~= nil and known.skilling and showsOthers then
+    return "upkeep"
+  elseif showsOthers or known ~= nil and not known.skilling or sprite < 0 and isWorn(-sprite) then
     return byTime
   end
   return "hidden"

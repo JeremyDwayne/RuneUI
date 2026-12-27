@@ -190,6 +190,20 @@ describe("buffhud", function()
     assert.are.same({ targetDebuffs = 0, playerDebuffs = 0, upkeepBuffs = 0, combatBuffs = 0 }, read())
   end)
 
+  it("samples porter charges and sprite focus on the Skilling template's bar, beside its missing familiar", function()
+    local saved = settings.load(fakeStore())
+    saved.tryTemplate(templates.named("Skilling"))
+    local elements = {}
+    local rows = build(saved, modules.state(saved, {}), bufftimes.tracker(), elements, {}, { sample = true })
+    rows.update()
+    local skilling, upkeep = elements[saved.addedBuffRowNames()[1]], elements.upkeepBuffs
+    counting(skilling)
+    counting(upkeep)
+    rows.update()
+    -- The bar also holds Anticipation, which every template's sample has.
+    assert.are.same({ 3, 1, 1 }, { skilling.count, upkeep.count, upkeep.missing })
+  end)
+
   it("fills a new character's combat row and Defensives with the sample's buffs, until it ends", function()
     local saved = settings.load(fakeStore())
     saved.tryTemplate(templates.START)

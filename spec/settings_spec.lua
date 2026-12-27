@@ -90,6 +90,29 @@ describe("settings", function()
     assert.is_nil(s.anchors().upkeepBuffs)
   end)
 
+  it("hangs the player debuffs' icons under the upkeep buffs then too, clear of them, until placed", function()
+    local s = settings.load(fakeStore())
+    local default = savedlayout.DEFAULT_ANCHORS.playerDebuffs
+    s.resetDefaults(templates.named("Skilling"))
+    local alone = s.anchors().playerDebuffs
+    assert.are.same({ "upkeepBuffs", "bottom", "center" }, { alone.target, alone.side, alone.align })
+    s.setAppearance("unitFrames", true)
+    assert.are.same(default, s.anchors().playerDebuffs)
+    s.setAppearance("unitFrames", false)
+    -- Timer bars match the width of the frame they hang from.
+    s.setBuffTimer("playerDebuffs", "show", "bars")
+    assert.are.same(default, s.anchors().playerDebuffs)
+    s.setBuffTimer("playerDebuffs", "show", "icons")
+    -- The upkeep buffs hung from them would close a loop, so they keep their default.
+    local under = { target = "playerDebuffs", side = "bottom", align = "left", gap = 0, offset = 0 }
+    s.setAnchor("upkeepBuffs", under)
+    assert.are.same({ under, default }, { s.anchors().upkeepBuffs, s.anchors().playerDebuffs })
+    s.resetPositions()
+    local placed = { target = "party", side = "top", align = "left", gap = 2, offset = 0 }
+    s.setAnchor("playerDebuffs", placed)
+    assert.are.same(placed, s.anchors().playerDebuffs)
+  end)
+
   it("never hangs the upkeep buffs in a loop as the player frame and cooldown bars go off or on", function()
     local default = savedlayout.DEFAULT_ANCHORS.upkeepBuffs
     local function under(target)

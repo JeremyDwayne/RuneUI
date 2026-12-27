@@ -76,11 +76,12 @@ local function effectName(text)
 end
 
 -- An index of what icons are called. catalog is src/data/catalog's { names, kinds, structs }, and client
--- { spriteName(sprite), itemName(objID), describe(struct name), structName(struct name) }, each giving a string or nil.
+-- { spriteName(sprite), itemName(objID), describe(struct name), structName(struct name) }, each a string or nil.
 -- effect(kind, sprite) gives the struct name of the effect the game last showed an icon for, or nil. Returns { info }:
--- info(sprite, kind) gives { name, info }, each nil for none, the same table on every ask. The name is the effect's, in
--- the catalog or else the game, then the catalog's for the icon as that kind, "buffs", "player" or "target", then the
--- item's, then the game's sentence for an effect it does not name, then the catalog's for any kind.
+-- info(sprite, kind) gives { name, info, unit }, unit being a catalog row's, each nil for none, the same table each
+-- time. The name is the effect's, in the catalog or else the game, then the catalog's for the icon as that kind,
+-- "buffs", "player" or "target", then the item's, then the game's sentence for the effect, then the catalog's for any
+-- kind.
 function icons.index(catalog, client, effect)
   -- What info gives, by where it came from: a catalog entry, a struct's name or an icon's own sprite.
   local cache = {}
@@ -112,7 +113,8 @@ function icons.index(catalog, client, effect)
     local entry = cache[source]
     if entry == nil then
       local name, info, sentence = read(source)
-      entry = { name = name ~= "" and name or nil, info = info, sentence = sentence }
+      local unit = type(source) == "table" and source.unit or nil
+      entry = { name = name ~= "" and name or nil, info = info, sentence = sentence, unit = unit }
       cache[source] = entry
     end
     return entry
