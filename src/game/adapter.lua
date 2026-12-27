@@ -24,9 +24,6 @@ local METRICS = interfaces.METRICS
 local METRICS_COMBAT = interfaces.METRICS_COMBAT
 -- Member rows read from the group window, the most the party grid shows.
 local MAX_GROUP_ROWS = 30
--- Empty slots in a row after which a buff bar holds no more icons. The game leaves gaps of up to four empty slots
--- between groups of buffs.
-local EMPTY_RUN = 8
 -- Slots past the last filled one that a buff can fill at once, such as a potion's several effects.
 local FILL_AHEAD = 8
 -- Server ticks between reads of every action bar keybind label. A slot's label is also read when its icon
@@ -1054,31 +1051,21 @@ end
 
 -- Buff bars -------------------------------------------------------------------------------------------------
 
--- { sprite, label, slot } for each shown icon on bar, a BUFF_BARS entry, stopping after EMPTY_RUN empty slots, each
--- sprite as adapter.iconOf gives it, since a slot such as an overload's shows an item, and slot the static it is in.
--- Sets the bar's watchLast.
+-- { sprite, label, slot } for each shown icon on bar, a BUFF_BARS entry, each sprite as adapter.iconOf gives it, since
+-- a slot such as an overload's shows an item, and slot the static it is in. Reads every slot, since the game can leave
+-- any number of empty ones between two buffs. Sets the bar's watchLast.
 function adapter.barReads(bar)
   local list = {}
-  local empty = 0
   local filled = bar.first - 1
   for staticID = bar.first, bar.last do
     local icon = component(bar.id, staticID, 0, 0)
     local sprite = icon and adapter.iconOf(icon)
-    local slotLabel = component(bar.id, staticID, 0, 1)
-    local text = slotLabel and read(slotLabel, "content")
-    if type(text) ~= "string" or text == "" then
-      text = nil
-    end
-    if (sprite == nil or sprite == -1) and text == nil then
-      empty = empty + 1
-      if empty >= EMPTY_RUN then
-        break
-      end
-    else
-      empty = 0
+    if sprite ~= nil and sprite ~= -1 then
       filled = staticID
-      if sprite ~= nil and sprite ~= -1 and read(slotLabel, "visibleGlobal") ~= false then
-        list[#list + 1] = { sprite = sprite, label = text, slot = staticID }
+      local slotLabel = component(bar.id, staticID, 0, 1)
+      if read(slotLabel, "visibleGlobal") ~= false then
+        local text = read(slotLabel, "content")
+        list[#list + 1] = { sprite = sprite, label = text ~= "" and text or nil, slot = staticID }
       end
     end
   end
