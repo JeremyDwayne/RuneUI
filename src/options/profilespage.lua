@@ -1,6 +1,6 @@
 -- The Profiles page: src/options/profilelist over a button for each of src/settings/templates, which starts a profile
 -- from it. Beside them is what can be done to the profile in use, over a profile as text, to share it or take another
--- player's.
+-- player's, a part at a time when it is too long for one text field.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local grid = require("src/options/grid")
@@ -16,11 +16,18 @@ local HEAD_H, H, LINE_H = controls.HEAD_H, controls.H, 18
 local STEP_H, NEW_Y, RIGHT_X = H + grid.GAP, profilelist.H + grid.GAP, 4 * grid.STEP
 -- A section of the right column: its heading, its lines of controls and a line that says what went wrong.
 local USED_H, SHARE_H = HEAD_H + 3 * STEP_H + LINE_H - 6, HEAD_H + 2 * STEP_H + LINE_H - 6
--- What stopped a string from being read or written, by the reason src/settings/profiles gives.
+-- What to do with the text of an export: all of a profile, a part of one that is too long for the field, or its last.
+local COPY = {
+  whole = "Click the text, select all of it and copy it.",
+  part = "Part %d of %d. Copy all of it, then press Next part.",
+  last = "Part %d of %d, the last. Copy all of it.",
+}
+-- Why pasted text added no profile, by the reason src/settings/profiles gives.
 local REASONS = {
   unreadable = "That is not a RuneUI profile.",
   newer = "That is from a newer RuneUI. Update yours first.",
-  long = "This profile is too long to share.",
+  cut = "That is not one whole part. Copy each by itself.",
+  part = "Part %d of %d is in. Now paste part %d.",
 }
 
 -- Draws the page on parent, as the body of a src/options/pages part.
@@ -28,9 +35,9 @@ local function body(parent, _, _, ctx)
   local saved, list = ctx.saved, ctx.saved.profiles()
   local used = list.entry(list.active())
 
-  -- A button on the nth control across the page, from 0.
+  -- A button on the nth control across the page, from 0. Returns what controls.button does.
   local function button(label, n, y, press)
-    controls.button(parent, label, n * grid.STEP, y, controls.W, H, "dark", press)
+    return controls.button(parent, label, n * grid.STEP, y, controls.W, H, "dark", press)
   end
 
   -- A section of the right column at y, h tall. Returns say(words), which writes its last line.
@@ -43,15 +50,20 @@ local function body(parent, _, _, ctx)
     end
   end
 
-  -- A section with a field for a profile as text over a button, which runs press(field, say).
+  -- A section with a field for a profile as text over a button, which runs press(text) with what the field holds.
+  -- Returns show(text, said), which puts text in the field and said in the section's last line.
   local function share(words, y, empty, press)
     local say = section(words, y, SHARE_H)
     local field = controls.inputField(parent, RIGHT_X, y + HEAD_H, grid.COLUMN_W, H, profilestring.MAX)
     draw.set(field, "emptyText", empty)
     controls.onEdit(field)
     button(words .. " profile", 5, y + HEAD_H + STEP_H, function()
-      press(field, say)
+      press(field.content)
     end)
+    return function(text, said)
+      draw.set(field, "content", text)
+      say(said)
+    end
   end
 
   controls.heading(parent, "New profile from", 0, NEW_Y, grid.W)
@@ -62,15 +74,30 @@ local function body(parent, _, _, ctx)
     end)
   end
 
-  share("Export", USED_H, "Press Export profile to fill this", function(field, say)
-    local text, reason = list.export(used.id)
-    draw.set(field, "content", text or "")
-    say(REASONS[reason] or "Click the text, select all of it and copy it.")
+  -- The strings that share the profile, which of them shows, and the button for the next, there when it has several.
+  local strings, shown, nextPart = nil, 1, nil
+  local showExport
+  local function showPart(n)
+    shown = n
+    nextPart.group.set("hidden", #strings == 1)
+    local said = #strings == 1 and COPY.whole or n < #strings and COPY.part or COPY.last
+    showExport(strings[n], said:format(n, #strings))
+  end
+  showExport = share("Export", USED_H, "Press Export profile to fill this", function()
+    strings = list.export(used.id)
+    showPart(1)
   end)
-  share("Import", USED_H + SHARE_H, "Paste the text a player shared", function(field, say)
-    local id, reason = saved.importProfile(field.content)
+  nextPart = button("Next part", 4, USED_H + HEAD_H + STEP_H, function()
+    showPart(shown % #strings + 1)
+  end)
+  nextPart.group.set("hidden", true)
+
+  local showImport
+  showImport = share("Import", USED_H + SHARE_H, "Paste the text a player shared", function(text)
+    local id, reason, progress = saved.importProfile(text)
     if id == nil then
-      say(REASONS[reason])
+      -- Emptied for the next paste.
+      showImport("", REASONS[reason]:format(table.unpack(progress or {})))
     else
       ctx.reloadAll()
     end

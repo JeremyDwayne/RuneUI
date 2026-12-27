@@ -67,6 +67,15 @@ function util.copy(record)
   return out
 end
 
+-- An FNV-1a hash of text, as 8 hex digits.
+function util.hash(text)
+  local hash = 2166136261
+  for i = 1, #text do
+    hash = ((hash ~ text:byte(i)) * 16777619) & 0xffffffff
+  end
+  return ("%08x"):format(hash)
+end
+
 -- A name the player typed, cut to max characters without surrounding spaces, control characters or the < and > the
 -- game reads as markup, or nil when nothing is left.
 function util.title(value, max)

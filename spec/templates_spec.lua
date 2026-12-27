@@ -4,7 +4,6 @@ local fakeStore = require("spec/support/fake_store")
 local labels = require("src/settings/labels")
 local modules = require("src/data/modules")
 local profiles = require("src/settings/profiles")
-local profilestring = require("src/settings/profilestring")
 local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
@@ -369,11 +368,10 @@ describe("templates", function()
     end
   end)
 
-  it("exports each template within a text field's length", function()
+  it("exports each template as one string", function()
     for _, template in ipairs(templates.LIST) do
       local _, store = loaded(template.name)
-      local text = profiles.load(store).export(profiles.DEFAULT)
-      assert.is_true(text ~= nil and #text <= profilestring.MAX, template.name)
+      assert.are.equal(1, #profiles.load(store).export(profiles.DEFAULT), template.name)
     end
   end)
 end)

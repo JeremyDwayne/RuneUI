@@ -315,6 +315,16 @@ function samples.byHealth(left, missing)
   return value
 end
 
+-- length letters in no repeating order, which packing a profile cannot shorten.
+function samples.noise(length)
+  local letters, seed = {}, 1
+  for i = 1, length do
+    seed = (seed * 1103515245 + 12345) % 2147483648
+    letters[i] = string.char(97 + seed // 65536 % 26)
+  end
+  return table.concat(letters)
+end
+
 -- The top shown hit area under the middle of the canvas text reading text, such as a colour popup chip's.
 function samples.chip(text)
   for _, c in ipairs(fake.created) do

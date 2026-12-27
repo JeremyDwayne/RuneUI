@@ -226,5 +226,39 @@ describe("profiles page", function()
     rig.type("Paste the text a player shared", exported)
     rig.press("Import profile")
     assert.are.same({ "Default 2", 300 }, { inUse(), r.saved.appearance().playerWidth })
+    assert.is_false(rig.shows("Next part"))
+  end)
+
+  it("gives a profile too long for the field in parts, one at a time, and adds it once all are pasted", function()
+    local font = samples.noise(25000)
+    list.store(list.active()).set("appearance", { font = font })
+    rig.press("Export profile")
+    local field = fake.find(function(_, d)
+      return d.emptyText == "Press Export profile to fill this"
+    end)
+    local parts = {}
+    for i = 1, 3 do
+      local last = "Part 3 of 3, the last. Copy all of it."
+      assert.is_true(rig.shows(i == 3 and last or ("Part %d of 3. Copy all of it, then press Next part."):format(i)))
+      parts[i] = field.content
+      rig.press("Next part")
+    end
+    -- After the last comes the first again.
+    assert.are.equal(parts[1], field.content)
+
+    local function paste(text)
+      rig.type("Paste the text a player shared", text)
+      rig.press("Import profile")
+    end
+    paste(table.concat(parts, "\n"))
+    assert.is_true(rig.shows("That is not one whole part. Copy each by itself."))
+    paste(parts[1])
+    assert.is_true(rig.shows("Part 1 of 3 is in. Now paste part 2."))
+    paste(parts[3])
+    assert.is_true(rig.shows("Part 3 of 3 is in. Now paste part 2."))
+    assert.are.equal("Default", inUse())
+    paste(parts[2])
+    assert.are.equal("Default 2", inUse())
+    assert.are.equal(font, list.store(list.active()).get("appearance").font)
   end)
 end)

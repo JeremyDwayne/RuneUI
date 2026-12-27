@@ -315,14 +315,13 @@ function settings.load(store, windowHeight, windowWidth)
     return deleted
   end
 
-  -- Adds the profile a src/settings/profilestring string holds and puts it in use. Returns its id, or nil and the
-  -- reason.
+  -- Adds the profile text shares and puts it in use. Returns what src/settings/profiles' import does.
   function s.importProfile(text)
-    local id, reason = list.import(text)
+    local id, reason, progress = list.import(text)
     if id ~= nil then
       s.useProfile(id)
     end
-    return id, reason
+    return id, reason, progress
   end
 
   -- Sets the character playing by its display name and puts the profile it last used in use. Returns whether
