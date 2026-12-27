@@ -1,0 +1,54 @@
+---
+import Legal from "../layouts/Legal.astro";
+import { OWNER } from "../lib/owner";
+
+const { name, contact, country } = OWNER;
+---
+
+<Legal title="Terms" description="The rules for sharing RuneUI profiles on runeui.com." changed="27 December 2026">
+  <h2>The service</h2>
+  <p>
+    runeui.com lets you share RuneUI profiles with other players. {name} runs it for free. These terms start when you sign in. You must be 13 or over.
+  </p>
+
+  <h2>What you may share</h2>
+  <p>Share your own RuneUI profiles. In a name or a description, leave out:</p>
+  <ul>
+    <li>insults, hate, threats and sexual content</li>
+    <li>adverts and links</li>
+    <li>anyone's personal details, and other players' names</li>
+    <li>anything that breaks the law or Jagex's rules</li>
+  </ul>
+
+  <h2>Your profiles</h2>
+  <p>
+    What you make stays yours. While you share a profile, you let the site store it, show it and give it to players, and let them use and change their
+    copy. When you stop sharing, the site deletes it. Copies that players already imported stay with them.
+  </p>
+
+  <h2>Checks and removal</h2>
+  <p>
+    A profile is checked before it is first listed. A profile that breaks these terms can be taken off the list or deleted, and an account that keeps
+    breaking them can be blocked. If you think that was wrong, write to <a href={`mailto:${contact}`}>{contact}</a> and it is looked at again.
+  </p>
+
+  <h2>Your keys</h2>
+  <p>
+    Keep the secret to yourself, since it lets RuneUI share as you. If someone else has it, remove the key on <a href="/account/">your account page</a>.
+  </p>
+
+  <h2>Leaving</h2>
+  <p>You can delete your account at any time on your account page. An account that is not used for two years is deleted.</p>
+
+  <h2>No promises</h2>
+  <p>
+    The site is free and comes as it is. It can change, be down or stop. Keep a copy of a profile you care about. Nothing here takes away rights the law
+    gives you.
+  </p>
+
+  <h2>Jagex</h2>
+  <p>RuneUI is a fan-made plugin. Jagex does not run, endorse or support it or this site. Jagex's own terms still apply to the game.</p>
+
+  <h2>Law</h2>
+  <p>The law of {country} applies, together with the consumer rights of the country you live in.</p>
+</Legal>

@@ -8,6 +8,7 @@
   --color-band: #17140f;
   --color-well: #1d1914;
   --color-line: #39332a;
+  --color-edge: #8a7f6d;
   --color-ink: #f5f3ef;
   --color-soft: #cfcac1;
   --color-teal: #05d1a0;
@@ -51,6 +52,33 @@
   clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
 }
 
+/** A button of the account, profiles and admin pages. */
+@utility button {
+  height: 44px;
+  padding-inline: 16px;
+  border: 1px solid var(--color-edge);
+  background: var(--color-well);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  &:hover { border-color: var(--color-teal); color: var(--color-teal); }
+  &.main { border-color: var(--color-teal); background: var(--color-teal); color: var(--color-dark); }
+  &.main:hover { border-color: var(--color-white); background: var(--color-white); }
+}
+
+/** A text field, under its label. */
+@utility field {
+  display: block;
+  width: 100%;
+  height: 46px;
+  margin-top: 6px;
+  padding-inline: 12px;
+  border: 1px solid var(--color-edge);
+  background: var(--color-well);
+  font-weight: 400;
+}
+
 /** The text of a guide page or a changelog entry, which comes from Markdown and so carries no classes. */
 @layer components {
   .entry {
@@ -77,5 +105,16 @@
     & :is(th, td) { border-top: 1px solid var(--color-line); padding: 0.6rem 1.5rem 0.6rem 0; text-align: left; vertical-align: top; }
     & th { border-top: 0; font-weight: 700; }
     & td:first-child { width: 34%; font-weight: 600; }
+  }
+
+  /** The keys and profiles of the account and admin pages, a row each. */
+  .rows {
+    position: relative;
+    overflow-x: auto;
+    & table { width: 100%; }
+    & :is(th, td) { padding: 14px 24px 14px 0; text-align: left; }
+    & :is(th, td):last-child { padding-right: 0; }
+    & thead th { color: var(--color-soft); font-weight: 600; }
+    & tbody :is(th, td) { border-top: 1px solid var(--color-line); }
   }
 }

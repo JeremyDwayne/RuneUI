@@ -1,0 +1,154 @@
+---
+/** The player's account: their keys and the profiles they share, or how to sign in. */
+import Copy from "../components/Copy.astro";
+import Press from "../components/Press.astro";
+import Base from "../layouts/Base.astro";
+import { day } from "../lib/dates";
+import { deleteAccount, everythingAbout, isBlocked, keysOf, makeKey, removeKey } from "../server/accounts";
+import { isAdmin, signedIn, signOut, startSignIn } from "../server/auth";
+import { type Listing, profilesOf, showCode, stopSharing } from "../server/profiles";
+
+export const prerender = false;
+Astro.response.headers.set("cache-control", "no-store");
+
+const LISTINGS: Record<Listing, string> = { private: "Private", waiting: "Waiting for approval", public: "Public", off: "Taken off the list" };
+
+const { request } = Astro;
+const form = request.method === "POST" ? await request.formData() : undefined;
+const action = form?.get("action");
+const id = String(form?.get("id"));
+if (action === "sign in") return startSignIn(request);
+
+const player = await signedIn(request);
+let made: Awaited<ReturnType<typeof makeKey>>;
+if (player && action) {
+  if (action === "make key") made = await makeKey(player.id);
+  if (action === "remove key") await removeKey(player.id, id);
+  if (action === "stop sharing") await stopSharing(player.id, id);
+  if (action === "download") {
+    return new Response(JSON.stringify(await everythingAbout(player), null, 2), {
+      headers: { "content-type": "application/json", "content-disposition": 'attachment; filename="runeui-account.json"' },
+    });
+  }
+  if (action === "delete account") await deleteAccount(player.id);
+  if (action === "sign out" || action === "delete account") return signOut(request);
+  // Loading the page again would otherwise do it again. A new key has to show here, as its secret is gone after this.
+  if (!made) return Astro.redirect("/account/", 303);
+}
+
+const blocked = player && (await isBlocked(player.discordId));
+const keys = player ? await keysOf(player.id) : [];
+const profiles = player ? await profilesOf(player.id) : [];
+const link = "font-bold underline decoration-teal underline-offset-4";
+---
+
+<Base title={player ? "Your account - RuneUI" : "Sign in - RuneUI"} description="Sign in to share RuneUI profiles from the game.">
+  <div class="wrap pt-7 pb-20">
+    {!player && (
+      <h1 class="text-[44px]">Sign in</h1>
+      <div class="mt-6 flex max-w-[68ch] flex-col items-start gap-5">
+        {Astro.url.searchParams.has("error") && <p role="alert" class="font-bold">Discord did not finish the sign in. Try again.</p>}
+        <p>Sign in to share profiles from the game and manage the ones you share.</p>
+        <Press action="sign in" main>Sign in with Discord</Press>
+        <p>
+          The site keeps your Discord name and id. It does not ask Discord for your email. Signing in sets two cookies, which are only for that. You
+          can download or delete everything on your account page.
+        </p>
+        <p>
+          By signing in you say you are 13 or over and agree to the <a href="/terms/" class={link}>terms</a>. The <a href="/privacy/" class={link}>privacy page</a> has
+          the details.
+        </p>
+      </div>
+    )}
+    {player && (
+      <div class="flex flex-wrap items-end justify-between gap-5">
+        <h1 class="text-[44px]">Your account</h1>
+        <div class="flex flex-wrap items-center gap-4">
+          {isAdmin(player) && <a href="/admin/" class={link}>Manage profiles</a>}
+          <span>Signed in as <b>{player.name}</b></span>
+          <Press action="sign out">Sign out</Press>
+        </div>
+      </div>
+      <section>
+        <div class="mt-9 mb-2 flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-[26px]">Connect RuneUI</h2>
+          {!blocked && <Press action="make key">Make a key</Press>}
+        </div>
+        <p>
+          {blocked
+            ? "This account is blocked, so it cannot make keys or share. You can still download or delete your data. The terms say how to object."
+            : "Paste the key and secret on the Profiles page in the game. Make one for each computer you play on."}
+        </p>
+        {made && (
+          <div class="mt-4 border border-edge p-5">
+            <b>Copy the secret now. It is not shown again.</b>
+            <div class="mt-3 flex flex-wrap items-end gap-4">
+              <label class="flex-[1_1_240px] font-semibold">Key<input class="field" readonly value={made.id} /></label>
+              <label class="flex-[1_1_240px] font-semibold">Secret<input class="field" readonly value={made.secret} /></label>
+              <Copy text={`${made.id}.${made.secret}`} main>Copy both</Copy>
+            </div>
+          </div>
+        )}
+        {keys.length > 0 && (
+          <div class="rows mt-4">
+            <table>
+              <thead><tr><th scope="col">Key</th><th scope="col">Made</th><th><span class="sr-only">Remove</span></th></tr></thead>
+              <tbody>
+                {keys.map(({ id, madeAt }) => (
+                  <tr>
+                    <th scope="row">{id}</th>
+                    <td class="whitespace-nowrap">{day(madeAt)}</td>
+                    <td><div class="flex justify-end"><Press action="remove key" id={id} ask={`Remove ${id}? The computer that uses it can no longer share.`}>Remove</Press></div></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      <section>
+        <h2 class="mt-9 mb-2 text-[26px]">Profiles you share</h2>
+        {profiles.length === 0 ? (
+          <p>None yet. Press Share profile on the Profiles page in the game.</p>
+        ) : (
+          <div class="rows">
+            <table class="min-w-[960px]">
+              <thead>
+                <tr>
+                  {["Profile", "What it is for", "Listing", "Updated", "Imports", "Code"].map((name) => <th scope="col">{name}</th>)}
+                  <th><span class="sr-only">Stop sharing</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {profiles.map(({ code, name, purpose, listing, updatedAt, imports }) => (
+                  <tr>
+                    <th scope="row">{name}</th>
+                    <td>{purpose}</td>
+                    <td class="whitespace-nowrap">{LISTINGS[listing]}</td>
+                    <td class="whitespace-nowrap">{day(updatedAt)}</td>
+                    <td>{imports}</td>
+                    <td class="font-bold whitespace-nowrap">{showCode(code)}</td>
+                    <td><div class="flex justify-end"><Press action="stop sharing" id={code} ask={`Stop sharing ${name}? Its code stops working.`}>Stop sharing</Press></div></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      <section>
+        <div class="mt-9 mb-2 flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-[26px]">Your data</h2>
+          <div class="flex flex-wrap gap-2.5">
+            <Press action="download">Download my data</Press>
+            <Press action="delete account" ask="Delete your account? Your keys and every profile you share are deleted too, and cannot come back.">Delete account</Press>
+          </div>
+        </div>
+        <p class="max-w-[80ch]">
+          The download is one file with everything the site holds about you. Deleting your account deletes it all, with your keys and every profile you
+          share. Copies that players imported stay in their game.
+        </p>
+      </section>
+    )}
+  </div>
+</Base>

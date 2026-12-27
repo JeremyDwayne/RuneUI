@@ -1,0 +1,100 @@
+---
+/** Every shared profile, for the admin to approve, take off the list or delete, and players to block. */
+import Press from "../components/Press.astro";
+import Base from "../layouts/Base.astro";
+import { day } from "../lib/dates";
+import { openAdmin } from "../server/admin";
+import { type Listing, showCode } from "../server/profiles";
+
+export const prerender = false;
+Astro.response.headers.set("cache-control", "no-store");
+
+const admin = await openAdmin(Astro.request);
+if (!admin) return new Response(null, { status: 404 });
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const action = String(form.get("action"));
+  if (Object.hasOwn(admin.actions, action)) await admin.actions[action as keyof typeof admin.actions](String(form.get("id")));
+  return Astro.redirect(Astro.url.pathname + Astro.url.search, 303);
+}
+
+const LISTINGS: Record<Listing, string> = { waiting: "Waiting", public: "Public", private: "Private", off: "Off the list" };
+const show = Astro.url.searchParams.get("show") ?? "";
+const search = Astro.url.searchParams.get("q") ?? "";
+const [counts, blocked] = await Promise.all([admin.counts(), admin.blocked()]);
+const profiles = show === "blocked" ? [] : await admin.profiles(show || null, search);
+const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+const views = [
+  ...Object.entries(LISTINGS).map(([id, name]) => ({ id, name: `${name} ${counts[id as Listing] ?? 0}` })),
+  { id: "blocked", name: `Blocked players ${blocked.length}` },
+  { id: "", name: `All ${total}` },
+];
+---
+
+<Base title="Manage profiles - RuneUI" description="Approve and remove shared profiles.">
+  <div class="wrap pt-7 pb-20">
+    <div class="flex flex-wrap items-end justify-between gap-5 pb-6">
+      <h1 class="text-[44px]">Manage profiles</h1>
+      <form role="search" class="w-[340px] max-w-full">
+        <label class="font-semibold">Search names, players and codes<input type="search" name="q" value={search} class="field" /></label>
+      </form>
+    </div>
+    <nav aria-label="Show" class="mb-3 flex flex-wrap gap-x-7">
+      {views.map(({ id, name }) => (
+        <a
+          href={`/admin/?show=${id}`}
+          aria-current={id === show ? "page" : undefined}
+          class="py-2.5 font-semibold decoration-2 underline-offset-8 aria-[current=page]:underline"
+        >
+          {name}
+        </a>
+      ))}
+    </nav>
+    <div class="rows">
+      {show === "blocked" ? (
+        <table>
+          <thead><tr><th scope="col">Player</th><th scope="col">Discord id</th><th scope="col">Blocked</th><th><span class="sr-only">Unblock</span></th></tr></thead>
+          <tbody>
+            {blocked.map(({ discordId, name, madeAt }) => (
+              <tr>
+                <th scope="row">{name ?? "Deleted their account"}</th>
+                <td>{discordId}</td>
+                <td class="whitespace-nowrap">{day(madeAt)}</td>
+                <td><div class="flex justify-end"><Press action="unblock" id={discordId}>Unblock</Press></div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <table class="min-w-[1080px]">
+          <thead>
+            <tr>
+              {["Profile", "Player", "Listing", "Updated", "Code"].map((name) => <th scope="col">{name}</th>)}
+              <th><span class="sr-only">Manage</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {profiles.map(({ code, name, purpose, player, discordId, listing, updatedAt }) => (
+              <tr>
+                <th scope="row">{name}<br /><span class="text-[15px] font-normal">{purpose}</span></th>
+                <td>{player}</td>
+                <td class:list={["whitespace-nowrap", { "font-bold": listing === "waiting" }]}>{LISTINGS[listing]}</td>
+                <td class="whitespace-nowrap">{day(updatedAt)}</td>
+                <td class="whitespace-nowrap">{showCode(code)}</td>
+                <td>
+                  <div class="flex justify-end gap-2.5">
+                    {(listing === "waiting" || listing === "off") && <Press action="approve" id={code} main>Approve</Press>}
+                    {listing === "public" && <Press action="takeOff" id={code}>Take off list</Press>}
+                    <Press action="delete" id={code} ask={`Delete ${name}? Its code stops working.`}>Delete</Press>
+                    <Press action="block" id={discordId} ask={`Block ${player}? Their keys stop working and their profiles leave the list.`}>Block player</Press>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  </div>
+</Base>

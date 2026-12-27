@@ -1,0 +1,18 @@
+---
+/** A button that posts `action`, with the `id` of what it is for, to the page it is on. It asks `ask` first. */
+type Props = { action: string; id?: string; ask?: string; main?: boolean };
+const { action, id, ask, main } = Astro.props;
+---
+
+<form method="post" data-ask={ask}>
+  {id && <input type="hidden" name="id" value={id} />}
+  <button name="action" value={action} class:list={["button", { main }]}><slot /></button>
+</form>
+
+<script>
+  for (const form of document.querySelectorAll<HTMLFormElement>("form[data-ask]")) {
+    form.addEventListener("submit", (event) => {
+      if (!confirm(form.dataset["ask"])) event.preventDefault();
+    });
+  }
+</script>

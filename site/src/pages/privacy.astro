@@ -1,0 +1,138 @@
+---
+import Legal from "../layouts/Legal.astro";
+import { OWNER } from "../lib/owner";
+
+const { name, contact, country } = OWNER;
+const mail = `mailto:${contact}`;
+---
+
+<Legal title="Privacy" description="What runeui.com keeps about you, why, for how long, and how to see or delete it." changed="27 December 2026">
+  <h2>Who runs RuneUI</h2>
+  <p>
+    RuneUI and runeui.com are run by {name} in {country}, who decides how the data here is used. Write to <a href={mail}>{contact}</a> about anything on
+    this page.
+  </p>
+
+  <h2>Without an account</h2>
+  <p>
+    You can use RuneUI and read this site without an account. The site then stores nothing about you and sets no cookies. There are no ads, no analytics
+    and no tracking. Cloudflare hosts the site and uses your IP address to send it to you.
+  </p>
+
+  <h2>What the site keeps</h2>
+  <p>With an account, the site keeps only this:</p>
+  <table>
+    <thead><tr><th scope="col">What</th><th scope="col">Why</th><th scope="col">How long</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Your Discord name and id</td>
+        <td>To sign you in and show you your own profiles</td>
+        <td>Until you delete your account</td>
+      </tr>
+      <tr>
+        <td>Your keys: the key, a scrambled form of its secret, and the date</td>
+        <td>So RuneUI on your computer can share for you</td>
+        <td>Until you remove the key</td>
+      </tr>
+      <tr>
+        <td>Profiles you share: settings, name, what it is for, where the parts sit on the screen, dates and imports</td>
+        <td>To give them to players who have the code, and to list the public ones</td>
+        <td>Until you stop sharing</td>
+      </tr>
+      <tr>
+        <td>When your account was made and last used</td>
+        <td>To delete accounts nobody uses</td>
+        <td>Two years without use deletes the account</td>
+      </tr>
+      <tr>
+        <td>Sign in sessions</td>
+        <td>To keep you signed in</td>
+        <td>They end after 7 days, or when you sign out</td>
+      </tr>
+      <tr>
+        <td>The Discord id of a blocked player, and the date</td>
+        <td>To keep the block working, also after the account is deleted</td>
+        <td>Until the block is lifted</td>
+      </tr>
+      <tr>
+        <td>Error reports, with no name or IP address</td>
+        <td>To fix faults</td>
+        <td>Up to 7 days</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>What it never gets</h2>
+  <p>
+    Your email, password, character name, other players' names, and anything you do in the game. RuneUI contacts the site only when you press Connect,
+    Share, Update, Stop sharing or Import with a code.
+  </p>
+
+  <h2>Why this is allowed</h2>
+  <ul>
+    <li>
+      Running your account and sharing your profiles is what you ask for when you accept the <a href="/terms/">terms</a>, which is a contract. Without this
+      data there is no account.
+    </li>
+    <li>Checking public profiles, blocking abuse and fixing faults is a legitimate interest: keeping the site safe and working.</li>
+  </ul>
+
+  <h2>Who can see it</h2>
+  <ul>
+    <li>A private profile: anyone who has the code.</li>
+    <li>A public profile: everyone. The list does not say who made it.</li>
+    <li>Your Discord name: you, and the person who runs RuneUI, who can also open any shared profile to deal with abuse.</li>
+  </ul>
+  <p>
+    Cloudflare hosts the site and keeps the database in the EU. It can handle data in other countries, including the USA, under the Data Privacy Framework
+    and standard contract clauses. Discord signs you in under <a href="https://discord.com/privacy">its own privacy policy</a>. Nobody else gets your data,
+    and it is never sold.
+  </p>
+
+  <h2 id="cookies">Cookies</h2>
+  <p>
+    The site sets two cookies, and only when you sign in. They are needed for that, so the law does not ask for your consent and there is no cookie banner.
+  </p>
+  <table>
+    <thead><tr><th scope="col">Cookie</th><th scope="col">What it does</th><th scope="col">How long</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="wrap-anywhere">__Secure-better-auth.state</td>
+        <td>Checks that the sign in coming back from Discord is yours</td>
+        <td>5 minutes</td>
+      </tr>
+      <tr>
+        <td class="wrap-anywhere">__Secure-better-auth.session_token</td>
+        <td>Keeps you signed in</td>
+        <td>7 days, or until you sign out</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>Your right to object</h2>
+  <p>
+    You can object to how your data is used to check profiles, block abuse and fix faults. Write to <a href={mail}>{contact}</a> and say why.
+  </p>
+
+  <h2>Your other rights</h2>
+  <ul>
+    <li>See and take your data: press Download my data on <a href="/account/">your account page</a>.</li>
+    <li>Correct it: update your profile, or sign in again after you change your Discord name.</li>
+    <li>Delete it: press Delete account. It leaves the site at once, and the backups within 30 days.</li>
+    <li>Limit how it is used while a question is open: write to <a href={mail}>{contact}</a>.</li>
+  </ul>
+  <p>
+    You can also write to <a href={mail}>{contact}</a> for any of these, and get an answer within a month. No decision about you is made by a computer
+    alone.
+  </p>
+
+  <h2>Complaints</h2>
+  <p>
+    Write to <a href={mail}>{contact}</a>. You get a reply within 30 days that your complaint has arrived, and then what was done about it. You can also
+    complain to the <a href="https://ico.org.uk/make-a-complaint/">Information Commissioner's Office</a> in the UK, or to
+    the <a href="https://www.edpb.europa.eu/about-edpb/about-edpb/members_en">data protection authority</a> of your country in the EU.
+  </p>
+
+  <h2>Age</h2>
+  <p>You must be 13 or over to make an account. Every profile is private unless you choose to make it public.</p>
+</Legal>

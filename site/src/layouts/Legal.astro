@@ -1,0 +1,17 @@
+---
+/** A page of the site's rules: its title, the day it last changed, and its text. */
+import Base from "./Base.astro";
+
+type Props = { title: string; description: string; changed: string };
+const { title, description, changed } = Astro.props;
+---
+
+<Base title={`${title} - RuneUI`} description={description}>
+  <div class="wrap pt-7 pb-20">
+    <article class="guide max-w-[820px]">
+      <h1 class="text-[44px]">{title}</h1>
+      <p class="mt-4">Last changed {changed}</p>
+      <slot />
+    </article>
+  </div>
+</Base>

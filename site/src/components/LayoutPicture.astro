@@ -1,0 +1,37 @@
+---
+/** Where a shared profile's parts sit on its player's screen: `name x y w h;` for each, in thousandths of the screen. */
+type Props = { name: string; layout: string };
+const { name, layout } = Astro.props;
+
+/** The parts worth a name in the picture. The rest are drawn without one. */
+const NAMES: Record<string, string> = {
+  player: "You",
+  target: "Target",
+  boss: "Boss",
+  party: "Party",
+  meter: "Meter",
+  major: "Major",
+  rotation: "Rotation",
+  utility: "Utility",
+  combatBuffs: "Buffs",
+  upkeepBuffs: "Upkeep",
+  playerDebuffs: "Debuffs",
+  targetDebuffs: "Debuffs",
+};
+
+const parts = layout
+  .split(";")
+  .filter(Boolean)
+  .map((part) => {
+    const [id = "", ...place] = part.split(" ");
+    const [left = 0, top = 0, width = 0, height = 0] = place.map((n) => Number(n) / 10);
+    const label = NAMES[id] ?? "";
+    return { style: `left:${left}%;top:${top}%;width:${width}%;height:${height}%`, label: height >= 4 && width >= label.length * 1.5 ? label : "" };
+  });
+---
+
+<div role="img" aria-label={`Where the parts of ${name} sit on the screen`} class="@container relative aspect-video overflow-hidden border border-line bg-well">
+  {parts.map(({ style, label }) => (
+    <div style={style} class="absolute flex items-center justify-center overflow-hidden border border-teal bg-ground text-[2.1cqw] leading-none font-semibold whitespace-nowrap">{label}</div>
+  ))}
+</div>

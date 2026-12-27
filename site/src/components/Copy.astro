@@ -1,0 +1,29 @@
+---
+/** A button that copies `text`, or what the address `from` answers with, and says so. */
+type Props = { text?: string; from?: string; main?: boolean };
+const { text, from, main } = Astro.props;
+---
+
+<button type="button" class:list={["button", { main }]} data-copy={text} data-copy-from={from}><slot /></button>
+
+<script>
+  /** The text of an address as a clipboard entry. The browser takes one still loading, so it stays part of the click. */
+  const loading = (from: string) =>
+    fetch(from).then(async (response) => {
+      if (!response.ok) throw new Error(`${response.status}`);
+      return new Blob([await response.text()], { type: "text/plain" });
+    });
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>("button[data-copy], button[data-copy-from]")) {
+    const label = button.textContent;
+    button.addEventListener("click", async () => {
+      const { copy, copyFrom } = button.dataset;
+      const copied = copyFrom ? navigator.clipboard.write([new ClipboardItem({ "text/plain": loading(copyFrom) })]) : navigator.clipboard.writeText(copy ?? "");
+      button.textContent = await copied.then(
+        () => "Copied",
+        () => "Could not copy",
+      );
+      setTimeout(() => (button.textContent = label), 2000);
+    });
+  }
+</script>
