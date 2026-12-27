@@ -5,7 +5,7 @@ import { randomText } from "./accounts";
 /** Who a profile is for: the players with its code, or everyone once the admin has approved it. `off` is taken off the list. */
 export type Listing = "private" | "waiting" | "public" | "off";
 
-/** What a player sends to share a profile. `layout` is where its parts sit on their screen, as LayoutPicture reads it. */
+/** What a player sends to share a profile. `layout` is where its parts sit on their screen, as `readLayout` takes it. */
 export type Draft = { isPublic: boolean; name: string; purpose: string; layout: string; text: string };
 
 export type Profile = Omit<Draft, "isPublic" | "text"> & { code: string; listing: Listing; imports: number; updatedAt: string; fits: number };
@@ -43,10 +43,13 @@ export const stopSharing = (userId: string, code: string) =>
 export const sharedAs = (userId: string, code: string) =>
   env.DB.prepare("select code, listing from profile where code = ? and userId = ?").bind(code, userId).first<{ code: string; listing: Listing }>();
 
-/** The text of the profile with this code, counted as an import and as use of its owner's account. */
-export const importText = async (code: string) => {
+/** Whether a profile has this code, whoever shares it. */
+export const isShared = async (code: string) => (await env.DB.prepare("select 1 from profile where code = ?").bind(code).first()) !== null;
+
+/** The text of the profile with this code, for this player: an import, unless it is their own, and use of its owner's account. */
+export const importText = async (userId: string, code: string) => {
   const [profile] = await env.DB.batch<{ text: string }>([
-    env.DB.prepare("update profile set imports = imports + 1 where code = ? returning text").bind(code),
+    env.DB.prepare("update profile set imports = imports + (userId <> ?) where code = ? returning text").bind(userId, code),
     env.DB.prepare("update user set usedAt = ? where id = (select userId from profile where code = ?)").bind(new Date().toISOString(), code),
   ]);
   return profile?.results[0]?.text;

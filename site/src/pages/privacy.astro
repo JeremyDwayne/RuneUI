@@ -65,7 +65,7 @@ const mail = `mailto:${contact}`;
   <h2>What it never gets</h2>
   <p>
     Your email, password, character name, other players' names, and anything you do in the game. RuneUI contacts the site only when you press Connect,
-    Share, Update, Stop sharing or Import with a code.
+    Share, Update, Stop sharing or Import with a code, or open Share profile on a profile you share, to see how it is listed.
   </p>
 
   <h2>Why this is allowed</h2>
@@ -97,9 +97,9 @@ const mail = `mailto:${contact}`;
     <thead><tr><th scope="col">Cookie</th><th scope="col">What it does</th><th scope="col">How long</th></tr></thead>
     <tbody>
       <tr>
-        <td class="wrap-anywhere">__Secure-better-auth.state</td>
+        <td class="wrap-anywhere">__Secure-better-auth.oauth_state</td>
         <td>Checks that the sign in coming back from Discord is yours</td>
-        <td>5 minutes</td>
+        <td>10 minutes, or until you are back</td>
       </tr>
       <tr>
         <td class="wrap-anywhere">__Secure-better-auth.session_token</td>

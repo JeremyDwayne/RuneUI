@@ -3,12 +3,27 @@ import { env } from "cloudflare:workers";
 import { betterAuth } from "better-auth";
 import { cleanUp, markUsed, type Player } from "./accounts";
 
+/** An account without what Discord gives to read more of it, which the site never does. */
+const withoutTokens = <T>(account: T) => ({
+  data: {
+    ...account,
+    accessToken: null,
+    refreshToken: null,
+    idToken: null,
+    accessTokenExpiresAt: null,
+    refreshTokenExpiresAt: null,
+    scope: null,
+  },
+});
+
 export const auth = betterAuth({
   baseURL: { allowedHosts: ["runeui.com", "localhost:4321"], fallback: "https://runeui.com" },
   secret: env.AUTH_SECRET,
   database: env.DB,
   onAPIError: { errorURL: "/account/" },
-  advanced: { ipAddress: { disableIpTracking: true } },
+  advanced: { useSecureCookies: true, ipAddress: { disableIpTracking: true } },
+  // A sign in that was only started then leaves nothing in the database.
+  account: { storeStateStrategy: "cookie" },
   session: { disableSessionRefresh: true },
   socialProviders: {
     discord: {
@@ -23,13 +38,16 @@ export const auth = betterAuth({
   },
   databaseHooks: {
     account: {
-      create: { before: async (account) => ({ data: { ...account, accessToken: null, refreshToken: null, idToken: null } }) },
-      update: { before: async (account) => ({ data: { ...account, accessToken: null, refreshToken: null, idToken: null } }) },
+      create: { before: async (account) => withoutTokens(account) },
+      update: { before: async (account) => withoutTokens(account) },
     },
     session: {
       create: {
         before: async (session) => ({ data: { ...session, ipAddress: null, userAgent: null } }),
-        after: cleanUp,
+        after: async ({ userId }) => {
+          await markUsed(userId);
+          await cleanUp();
+        },
       },
     },
   },

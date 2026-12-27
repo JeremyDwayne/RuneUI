@@ -41,8 +41,12 @@ test("a shared profile of 100,000 characters comes back the same by its code, ho
   const { code, listing } = await share(owner, draft("private", "Zuk", text));
   expect(listing).toBe("private");
   expect(await send(friend, `profiles/${code.slice(0, 4).toLowerCase()}-${code.slice(4)}`)).toEqual([200, text]);
+  expect(await send(owner, `profiles/${code}`)).toEqual([200, text]);
+  // The owner's own import does not count.
   expect(await env.DB.prepare("select imports from profile where code = ?").bind(code).first("imports")).toBe(1);
   expect(await send(owner, "profiles", draft("private", "Zuk", `${text}x`))).toEqual([413, ""]);
+  const huge = new Request(`${SITE}/api/profiles`, { method: "POST", headers: { ...owner.game, "content-length": "50000000" }, body: draft() });
+  expect([(await answer(huge)).status, huge.bodyUsed]).toEqual([413, false]);
   expect(await send(friend, "profiles/AAAAAAAA")).toEqual([404, ""]);
 });
 
@@ -56,9 +60,9 @@ test("what is not a profile is refused", async () => {
 test("only its owner can update a profile, see its listing or stop sharing it", async () => {
   const [owner, other] = [await player("6"), await player("7")];
   const { code } = await share(owner);
-  expect(await send(other, `profiles/${code}`, draft("public", "Mine now"))).toEqual([404, ""]);
-  expect(await send(other, `profiles/${code}/listing`)).toEqual([404, ""]);
-  expect(await send(other, `profiles/${code}/stop`, "")).toEqual([404, ""]);
+  expect(await send(other, `profiles/${code}`, draft("public", "Mine now"))).toEqual([403, ""]);
+  expect(await send(other, `profiles/${code}/listing`)).toEqual([403, ""]);
+  expect(await send(other, `profiles/${code}/stop`, "")).toEqual([403, ""]);
   expect(await send(owner, `profiles/${code}`, draft("private", "Zuk", "RuneUI:2:{1}"))).toEqual([200, `${code} private`]);
   expect(await send(other, `profiles/${code}`)).toEqual([200, "RuneUI:2:{1}"]);
   expect(await send(owner, `profiles/${code}/stop`, "")).toEqual([200, ""]);

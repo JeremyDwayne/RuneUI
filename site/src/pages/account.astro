@@ -4,7 +4,7 @@ import Copy from "../components/Copy.astro";
 import Press from "../components/Press.astro";
 import Base from "../layouts/Base.astro";
 import { day } from "../lib/dates";
-import { deleteAccount, everythingAbout, isBlocked, keysOf, makeKey, removeKey } from "../server/accounts";
+import { deleteAccount, everythingAbout, isBlocked, keysOf, makeKey, MOST_KEYS, removeKey } from "../server/accounts";
 import { isAdmin, signedIn, signOut, startSignIn } from "../server/auth";
 import { type Listing, profilesOf, showCode, stopSharing } from "../server/profiles";
 
@@ -72,12 +72,13 @@ const link = "font-bold underline decoration-teal underline-offset-4";
       <section>
         <div class="mt-9 mb-2 flex flex-wrap items-center justify-between gap-3">
           <h2 class="text-[26px]">Connect RuneUI</h2>
-          {!blocked && <Press action="make key">Make a key</Press>}
+          {!blocked && keys.length < MOST_KEYS && <Press action="make key">Make a key</Press>}
         </div>
         <p>
           {blocked
             ? "This account is blocked, so it cannot make keys or share. You can still download or delete your data. The terms say how to object."
             : "In the game, press Connect on the Profiles page and paste the key and secret. Make one for each computer you play on."}
+          {keys.length >= MOST_KEYS && ` ${MOST_KEYS} keys is the most. Remove one to make another.`}
         </p>
         {made && (
           <div class="mt-4 border border-edge p-5">

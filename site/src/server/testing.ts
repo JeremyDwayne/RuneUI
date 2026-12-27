@@ -48,7 +48,7 @@ export const signIn = async (discordId: string, name: string) => {
     new Request(callback, { headers: { cookie: cookies(start), "user-agent": "browser", "cf-connecting-ip": "192.0.2.1" } }),
   );
   vi.unstubAllGlobals();
-  return { asked, back, headers: { cookie: cookies(back) } };
+  return { asked, start, back, headers: { cookie: cookies(back) } };
 };
 
 /** A player who signed in, with the headers of their browser and those RuneUI sends with a key of theirs. */

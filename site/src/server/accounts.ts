@@ -3,6 +3,8 @@ import { env } from "cloudflare:workers";
 
 /** How long an account can go without use before it is deleted. */
 const UNUSED_YEARS = 2;
+/** The most keys a player can have. */
+export const MOST_KEYS = 10;
 
 export type Player = { id: string; name: string; discordId: string };
 
@@ -17,12 +19,13 @@ const hash = async (secret: string) => {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 };
 
-/** Makes a key, and its secret, which nothing shows again. Nothing comes back for a blocked player. */
+/** Makes a key, and its secret, which nothing shows again. Nothing comes back for a player who is blocked or has the most they can. */
 export const makeKey = async (userId: string) => {
   const key = { id: `RU${randomText(6)}`, secret: randomText(26) };
   const made = await env.DB.prepare(
     `insert into key (id, userId, secretHash) select ?, id, ? from user
-     where id = ? and discordId not in (select discordId from blocked) returning id`,
+     where id = ? and discordId not in (select discordId from blocked)
+     and (select count(*) from key where userId = user.id) < ${MOST_KEYS} returning id`,
   )
     .bind(key.id, await hash(key.secret), userId)
     .first();
@@ -76,7 +79,6 @@ export const cleanUp = async () => {
   longAgo.setFullYear(now.getFullYear() - UNUSED_YEARS);
   await env.DB.batch([
     env.DB.prepare("delete from session where expiresAt < ?").bind(now.toISOString()),
-    env.DB.prepare("delete from verification where expiresAt < ?").bind(now.toISOString()),
     env.DB.prepare("delete from user where usedAt < ?").bind(longAgo.toISOString()),
   ]);
 };

@@ -41,6 +41,7 @@ create table account (
 );
 create index account_userId on account (userId);
 
+-- Stays empty: better-auth does not start without it, and keeps a sign in under way in a cookie.
 create table verification (
   id text not null primary key,
   identifier text not null,
@@ -49,7 +50,6 @@ create table verification (
   createdAt date not null,
   updatedAt date not null
 );
-create index verification_identifier on verification (identifier);
 
 -- A key RuneUI shares with, one for each computer. Its secret is kept only as a hash.
 create table key (

@@ -9,7 +9,7 @@ import { listed, showCode } from "../../server/profiles";
 export const prerender = false;
 
 const search = Astro.url.searchParams.get("q") ?? "";
-const page = Math.max(0, Math.trunc(Number(Astro.url.searchParams.get("page"))) || 0);
+const page = Math.min(9999, Math.max(0, Math.trunc(Number(Astro.url.searchParams.get("page"))) || 0));
 const { profiles, more } = await listed(search, page);
 const hrefOf = (page: number) => `/profiles/?${new URLSearchParams({ q: search, page: String(page) })}`;
 const link = "py-2 font-bold underline decoration-teal underline-offset-4";
