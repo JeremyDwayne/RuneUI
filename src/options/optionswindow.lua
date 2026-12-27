@@ -104,6 +104,9 @@ function optionswindow.create(root, deps)
     pick = function(icon)
       page.pick(icon)
     end,
+    refuse = function(why)
+      page.refuse(why)
+    end,
     find = function(what)
       dialogs.finder.open(what)
     end,

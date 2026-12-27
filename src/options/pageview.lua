@@ -128,6 +128,8 @@ function pageview.create(content, x, w, h, shell)
   local showHeader, stage, body = nothing, NONE, NONE
   -- What the next frame builds again: "page" for all of it, "icon" for all but the preview, or nil.
   local rebuild = nil
+  -- What the preview says once that is built, or nil for what it says of itself.
+  local refused = nil
   local v = {}
 
   -- Later boxes draw in front, so they are made from the bottom of the page up, for a list to open over what is under
@@ -152,6 +154,11 @@ function pageview.create(content, x, w, h, shell)
   -- Shows the settings of the icon called key of the part shown, or of the part for nil.
   function v.pick(key)
     icon, marked, rebuild = key, nil, rebuild or "icon"
+  end
+
+  -- Shows the settings as they are saved, with why on the preview, when one that was picked could not be.
+  function v.refuse(why)
+    refused, rebuild = why, rebuild or "icon"
   end
 
   -- What the buttons in the list of a tab's parts run, as src/options/partlists takes it.
@@ -313,6 +320,10 @@ function pageview.create(content, x, w, h, shell)
     buildBody()
     showHeader()
     stage.show(icon)
+    if refused ~= nil then
+      stage.say(refused)
+      refused = nil
+    end
   end
 
   -- Shows the settings as they are now. A part that has gone gives way to the first of its tab, and an icon to its
