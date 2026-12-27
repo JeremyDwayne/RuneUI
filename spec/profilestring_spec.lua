@@ -25,6 +25,14 @@ describe("profilestring", function()
     assert.are.same(anchors, select(2, profilestring.read(text)).anchors)
   end)
 
+  it("packs letters of several bytes whole, so the string stays text wherever it is sent", function()
+    local data = { a = "Boss été", b = "Boss étè", c = "Boss ète", d = "Boss 時間", e = "Boss 晩間" }
+    local text = profilestring.write("Été", data)
+    assert.is_truthy(utf8.len(text))
+    assert.is_truthy(text:find("~", 1, true))
+    assert.are.same({ "Été", data }, { profilestring.read(text) })
+  end)
+
   it("reads a string an earlier version wrote as plain text", function()
     local name, read = profilestring.read('RuneUI:1:{"data":{"layout":{"x":-4,"on":t}},"name":"Old"}')
     assert.are.equal("Old", name)

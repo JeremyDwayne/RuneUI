@@ -67,13 +67,23 @@ function util.copy(record)
   return out
 end
 
--- A name the player typed, cut to max characters without surrounding spaces, control characters or the < and > the
+-- Whether byte at of text is inside a letter that takes several, where the text cannot be cut.
+function util.insideLetter(text, at)
+  local byte = text:byte(at)
+  return byte ~= nil and byte >= 0x80 and byte < 0xC0
+end
+
+-- A name the player typed, cut to max bytes without surrounding spaces, control characters or the < and > the
 -- game reads as markup, or nil when nothing is left.
 function util.title(value, max)
   if type(value) ~= "string" then
     return nil
   end
-  local name = value:gsub("[%c<>]", ""):match("^%s*(.*)$"):sub(1, max):match("^(.-)%s*$")
+  local name = value:gsub("[%c<>]", ""):match("^%s*(.*)$")
+  while max > 0 and util.insideLetter(name, max + 1) do
+    max = max - 1
+  end
+  name = name:sub(1, max):match("^(.-)%s*$")
   return name ~= "" and name or nil
 end
 

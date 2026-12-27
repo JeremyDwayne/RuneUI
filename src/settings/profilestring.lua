@@ -20,7 +20,8 @@ local MAX_NUMBER = 2 ^ 31
 
 -- A packed reference is MARK, then two DIGITS for how far back the run starts less 1, then one for its length less
 -- MIN_RUN. A MARK in the text packs as two. Runs are MIN_RUN to MAX_RUN long and start at most WINDOW back, and
--- packing tries the last CHAIN places each run start was seen.
+-- packing tries the last CHAIN places each run start was seen. A run holds whole letters, since a string with half a
+-- letter in it does not reach runeui.com as it was.
 local MARK = "~"
 local DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local MIN_RUN, MAX_RUN, WINDOW, CHAIN = 4, 67, 4096, 32
@@ -40,7 +41,7 @@ local function pack(text)
   local i, n = 1, #text
   while i <= n do
     local length, back = 0, 0
-    local places = seen[text:sub(i, i + MIN_RUN - 1)]
+    local places = not util.insideLetter(text, i) and seen[text:sub(i, i + MIN_RUN - 1)] or nil
     if places ~= nil and i + MIN_RUN - 1 <= n then
       for c = #places, math.max(1, #places - CHAIN + 1), -1 do
         local from = places[c]
@@ -50,6 +51,9 @@ local function pack(text)
         local l = MIN_RUN
         while l < MAX_RUN and i + l <= n and byte(text, from + l) == byte(text, i + l) do
           l = l + 1
+        end
+        while util.insideLetter(text, i + l) do
+          l = l - 1
         end
         if l > length then
           length, back = l, i - from

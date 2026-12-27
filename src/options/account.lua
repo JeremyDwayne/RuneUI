@@ -31,8 +31,9 @@ end
 function account.create(deps, isOpen, changed)
   local saved = deps.saved
   local a = {}
-  -- Whether a request is out, and what to say at each place.
-  local waiting, said = false, {}
+  -- The request whose answer is still to come, { check }, nil for none, and what to say at each place. check is whether
+  -- it only asks how a profile is listed.
+  local out, said = nil, {}
 
   -- What there is to say at place, or nothing.
   function a.said(place)
@@ -53,20 +54,25 @@ function account.create(deps, isOpen, changed)
     return saved.sharedAs(id)
   end
 
-  -- Asks for path as src/game/site's send does, unless an answer is still to come. answered(text) runs with the answer
-  -- and gone(), optional, when runeui.com has no such profile. Each returns what to say, or nil.
-  local function ask(place, key, path, body, answered, gone)
+  -- Asks for path as src/game/site's send does, unless an answer is still to come. One that is only a check gives way
+  -- to what the player presses meanwhile. answered(text) runs with the answer and gone(), optional, when runeui.com has
+  -- no such profile. Each returns what to say, or nil.
+  local function ask(place, key, path, body, answered, gone, check)
     if key == nil then
       a.say(place, "Connect your account first.")
       return
     end
     a.say(place, WAITING)
-    if waiting then
+    if out ~= nil and not out.check then
       return
     end
-    waiting = true
+    local request = { check = check }
+    out = request
     deps.askSite(key, path, body, function(text, why, status)
-      waiting, said = false, {}
+      if out ~= request then
+        return
+      end
+      out, said = nil, {}
       if text ~= nil then
         why = answered(text)
       elseif status == 404 and gone ~= nil then
@@ -95,22 +101,23 @@ function account.create(deps, isOpen, changed)
     changed()
   end
 
-  -- Asks about what profile id is shared as, at path under it, and keeps the answer. done is what to say after it.
-  local function askShared(id, path, body, about, done)
+  -- Asks about what profile id is shared as, at path under it, and keeps the answer. done is what to say after it, and
+  -- check as ask takes it.
+  local function askShared(id, path, body, about, done, check)
     ask("share", saved.accountKey(), path, body, function(text)
       local code, listing = text:match("^(%w+) (%w+)%s*$")
       return not saved.setShared(id, code or "", listing, about) and ODD or done
     end, function()
       saved.setShared(id)
       return "Its code no longer works. Share it again for a new one."
-    end)
+    end, check)
   end
 
   -- Reads how profile id is listed now, when it is shared.
   function a.check(id)
     local shared = saved.sharedAs(id)
     if shared ~= nil then
-      askShared(id, "profiles/" .. shared.code .. "/listing", nil, shared.about)
+      askShared(id, "profiles/" .. shared.code .. "/listing", nil, shared.about, nil, true)
     end
   end
 

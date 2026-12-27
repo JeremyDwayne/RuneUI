@@ -1,6 +1,7 @@
 -- The client's web requests for specs, set as the HTTPRequest, Plugin and PluginPermissions globals. Returns the fake:
 -- allowed is whether the game gives RuneUI its permission, sent lists the requests sent since reset(), each { url,
--- method, body, headers }, and answer(status, data) answers the last of them, as with no answer at all for status 0.
+-- method, body, headers }, and answer(status, data) answers the last of them, as with no answer at all for status 0. An
+-- answer without data has none.
 local web = { allowed = true, sent = {} }
 
 function web.reset()
@@ -17,7 +18,7 @@ _G.PluginPermissions = { httpAccess = "httpAccess" }
 
 _G.HTTPRequest = {
   new = function(base, path)
-    local request = { url = base .. path, headers = {}, responseCode = 0, data = "" }
+    local request = { url = base .. path, headers = {}, responseCode = 0 }
     local done = nil
     local function send(method, body, answered)
       assert(done == nil, "the request is active")
@@ -37,7 +38,7 @@ _G.HTTPRequest = {
       send("POST", body, answered)
     end
     function request:answer(status, data)
-      self.responseCode, self.data = status, data or ""
+      self.responseCode, self.data = status, data
       done(self)
     end
     return request

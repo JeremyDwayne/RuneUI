@@ -6,6 +6,7 @@ local site = {}
 local REASONS = {
   [400] = "runeui.com could not read that. Update RuneUI.",
   [401] = "runeui.com does not know this key. Make a new one there.",
+  [403] = "Another account shares this. Connect that one, or share a copy.",
   [404] = "runeui.com has no profile with that code.",
   [409] = "You already share 50 profiles. Stop sharing one of them first.",
   [429] = "That was too much at once. Try again in a minute.",
@@ -21,7 +22,7 @@ function site.send(key, path, body, done)
   local function answered(request)
     local status = request.responseCode
     if status == 200 then
-      done(request.data)
+      done(request.data or "")
     else
       done(nil, REASONS[status] or NO_ANSWER, status)
     end
