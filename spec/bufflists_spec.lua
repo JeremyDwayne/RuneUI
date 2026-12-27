@@ -47,6 +47,11 @@ describe("bufflists.firstRow", function()
     })
     assert.are.same({ "upkeep", "upkeep" }, { first(FISHING, "upkeep", true), first(URN, "upkeep", true) })
   end)
+
+  it("puts a skilling buff it knows in the upkeep row with the others, and hides it with them", function()
+    local focus = id.Sprite.SKILL_BUFF_ICON_ARCH_EXCAVATION_FOCUS
+    assert.are.same({ "upkeep", "hidden" }, { first(focus, "hidden", true), first(focus, "upkeep", false) })
+  end)
 end)
 
 describe("bufflists.build", function()

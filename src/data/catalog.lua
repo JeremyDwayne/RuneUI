@@ -1,8 +1,10 @@
 -- Data kept by hand: the game's combat buffs and debuffs that have an icon, by what they come from, such as potions, a
--- combat style or a boss, for the Buffs and debuffs page and for tooltips. Sprites are named through id.Sprite, items
--- through id.Obj and structs by their config name. An entry whose sprite or item the client lacks is left out.
+-- combat style or a boss, for the Buffs and debuffs page and for tooltips, joined by the skilling ones of
+-- src/data/skilling. Sprites are named through id.Sprite, items through id.Obj and structs by their config name. An
+-- entry whose sprite or item the client lacks is left out.
 
 local item = require("src/data/ids").item
+local skilling = require("src/data/skilling")
 
 -- The page's rows, one for the effects of a kind that share an icon and a source. Abilities no longer in the game have
 -- none. kind is "buff" or "debuff" for one on you and "target" for one you inflict. source is the group that lists it,
@@ -627,9 +629,10 @@ local effects = {
   SWORLDS_MUTATOR_FEELING_PUMPED = { name = "Feeling Pumped", info = "Your adrenaline does not run out" },
 }
 
--- rows as above, and what a tooltip calls each icon, { [sprite] = { name, struct, info } }: names whatever it shows as,
--- and kinds by what it shows as, "buffs" or "player" for a buff or debuff on you and "target" for one you inflict.
--- structs has what each effect is called by its struct, since several can share an icon and a kind.
+-- rows as above, then src/data/skilling's, and what a tooltip calls each icon, { [sprite] = { name, struct, info } }:
+-- names whatever it shows as, and kinds by what it shows as, "buffs" or "player" for a buff or debuff on you and
+-- "target" for one you inflict. structs has what each effect is called by its struct, since several can share an icon
+-- and a kind.
 local catalog = { rows = {}, names = {}, kinds = { buffs = {}, player = {}, target = {} }, structs = effects }
 local function byStruct(entry)
   if entry.struct ~= nil and catalog.structs[entry.struct] == nil then
@@ -637,7 +640,7 @@ local function byStruct(entry)
   end
 end
 local TRACKS = { buff = "buffs", debuff = "player", target = "target" }
-for _, row in ipairs(rows) do
+for _, row in ipairs(table.move(skilling.ROWS, 1, #skilling.ROWS, #rows + 1, rows)) do
   if row.sprite ~= nil then
     catalog.rows[#catalog.rows + 1] = row
     byStruct(row)

@@ -28,6 +28,7 @@ search.GROUPS = {
   "Prayers",
   "Curses",
   "Items",
+  "Skilling",
 }
 -- The short names players use, each with the name it stands for.
 local NICKNAMES = {

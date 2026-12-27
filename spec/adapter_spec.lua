@@ -527,6 +527,53 @@ describe("adapter.slotEffect", function()
     assert.is_nil(adapter.slotEffect("buffs", 21))
     assert.is_nil(adapter.slotEffect("debuffs", 4))
   end)
+
+  it("says whether the label holds a count and no time", function()
+    local count, time = { id = 8110 }, { id = 8112 }
+    local set = { PORTER = { count }, POTION = { time }, FOCUS = {}, BLOODLUST = { count, time } }
+    local names = { "PORTER", "POTION", "FOCUS", "BLOODLUST" }
+    _G.config = {
+      Param = {
+        COMBATV2_BUFF_STRUCT = { id = 8106 },
+        COMBATV2_BUFF_USES_STACKS = count,
+        COMBATV2_BUFF_USES_ABILITY_END = time,
+      },
+      Struct = {
+        FromID = function(structID)
+          local params = set[names[structID]]
+          return {
+            configName = names[structID],
+            HasParam = function(_, param)
+              return param == params[1] or param == params[2]
+            end,
+            GetParamValue = function()
+              return true
+            end,
+          }
+        end,
+      },
+    }
+    _G.ui = {
+      Interfaces = {
+        GetComponent = function(_, _, staticID)
+          return {
+            paramsConfig = {
+              Get = function()
+                return staticID
+              end,
+            },
+          }
+        end,
+      },
+    }
+    local holds = {}
+    for slot, name in ipairs(names) do
+      local struct, isCount = adapter.slotEffect("buffs", slot)
+      holds[struct] = isCount
+      assert.are.equal(name, struct)
+    end
+    assert.are.same({ PORTER = true, POTION = false, FOCUS = false, BLOODLUST = false }, holds)
+  end)
 end)
 
 describe("adapter.structInfo", function()

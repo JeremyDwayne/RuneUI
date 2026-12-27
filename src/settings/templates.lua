@@ -1,6 +1,7 @@
 -- The profiles a player can start from: Endgame, Leveling and Essentials, each showing less of the HUD than the one
--- before, and Skilling, which hides the combat HUD and reminds of a familiar. The guided setup starts from one, and the
--- Profiles page adds a profile from any of them. A new install starts on Leveling until the setup is saved.
+-- before, and Skilling, which shows src/data/skilling in place of the combat HUD and reminds of a familiar. The guided
+-- setup starts from one, and the Profiles page adds a profile from any of them. A new install starts on Leveling until
+-- the setup is saved.
 -- Pure: reads and writes go through a store with get(key), set(key, table) and delete(key).
 local alerts = require("src/settings/alerts")
 local buffhomes = require("src/data/buffhomes")
@@ -13,6 +14,7 @@ local presets = require("src/data/presets")
 local profiles = require("src/settings/profiles")
 local savedammo = require("src/settings/savedammo")
 local savedappearance = require("src/settings/savedappearance")
+local savedbuffrows = require("src/settings/savedbuffrows")
 local savedbuffs = require("src/settings/savedbuffs")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
 local savedlayout = require("src/settings/savedlayout")
@@ -20,6 +22,7 @@ local savedparty = require("src/settings/savedparty")
 local savedresourcebars = require("src/settings/savedresourcebars")
 local savedscale = require("src/settings/savedscale")
 local savedupgrade = require("src/settings/savedupgrade")
+local skilling = require("src/data/skilling")
 local tileborder = require("src/settings/tileborder")
 local util = require("src/lib/util")
 
@@ -29,7 +32,7 @@ local templates = {}
 local COMBAT_KEPT = { "overload" }
 local SKILLING_KEPT = { "familiar" }
 -- The src/data/modules switches Skilling turns off.
-local SKILLING_OFF = { "unitFrames", "cooldownBars", "resourceBars", "playerDebuffs", "targetDebuffs", "targetPlate" }
+local SKILLING_OFF = { "unitFrames", "cooldownBars", "resourceBars", "targetDebuffs", "targetPlate" }
 
 -- The abilities on the templates' cooldown bars whose buff the buff bar shows, which their icons show in its place,
 -- and the defensive abilities, which the Defensives buff row shows, by cooldown key: hidden from the rows.
@@ -54,6 +57,30 @@ local SHOWN_ELSEWHERE = {
 local FAMILIAR = id.Sprite.COMBAT_ICON_BUFF_2
 local ELDER_OVERLOAD = ids.item(id.Obj._6DOSECOMBOELDEROVERLOAD)
 
+-- The icon backgrounds a template gives buffs and debuffs, and the cooldown icons in ON_DARK.
+local GREY, DARK = 0x3a3a3a, 0x1a1a1a
+
+-- Adds a buff row called title with larger icons, holding entries as src/settings/savedbuffrows keeps them. The first
+-- one's place in src/settings/savedlayout is over the combat buffs.
+local ADDED_SIZE = 36
+local function addBuffRow(s, title, entries)
+  local name = s.addBuffRow()
+  s.setBuffRow(name, "title", title)
+  s.setBuffRow(name, "size", ADDED_SIZE)
+  for _, entry in ipairs(entries) do
+    s.setInBuffRow(name, entry, true)
+  end
+  return name
+end
+
+-- Writes text small and low on the icon of entry, clear of the time or count in the middle.
+local function nameIcon(s, entry, text)
+  if entry ~= nil then
+    s.setBuffIcon(entry, "text", text)
+    s.setBuffIconLabel(entry, "Name", { on = true, size = labels.SIZE.min, y = 1 })
+  end
+end
+
 -- Files every buff of src/data/buffhomes in the row that rowOf(buff) gives, in their order there, and hides those of
 -- SHOWN_ELSEWHERE.
 local function fileBuffs(s, rowOf)
@@ -74,20 +101,51 @@ local function fileBuffs(s, rowOf)
   end
 end
 
--- Skilling: the unit frames, cooldown, resource and cast bars and debuff rows off, keeping up its families with no
--- target too.
-local function skilling(s)
+-- Skilling: the unit frames, cooldown, resource and cast bars and target debuffs off, keeping up its families with no
+-- target too. A Skilling buff row shows what src/data/skilling marks for it, with the porter's icons saying whether it
+-- is on, and the Upkeep buffs and Player debuffs, as icons under them, show the rest of that list. Other combat buffs
+-- are hidden.
+local function skillingProfile(s)
   for _, id in ipairs(SKILLING_OFF) do
     modules.set(s, id, false)
   end
   s.setKeptFamilies(SKILLING_KEPT)
-  fileBuffs(s, function(buff)
-    return buff.sprite == FAMILIAR and "upkeep" or "hidden"
+  local shared = skilling.SHARED
+  local bar, upkeep, debuffs = {}, { FAMILIAR }, util.copy(shared.debuffs)
+  for _, row in ipairs(skilling.ROWS) do
+    local sprite, isDebuff = row.sprite, row.kind == "debuff"
+    if sprite ~= nil and row.bar then
+      bar[#bar + 1] = isDebuff and savedbuffrows.debuffEntry("player", sprite) or sprite
+    elseif sprite ~= nil then
+      local list = isDebuff and debuffs or upkeep
+      list[#list + 1] = sprite
+    end
+  end
+  table.move(shared.bar, 1, #shared.bar, #bar + 1, bar)
+  table.move(shared.upkeep, 1, #shared.upkeep, #upkeep + 1, upkeep)
+  s.setBuffRowTimer(addBuffRow(s, "Skilling", bar), "background", GREY)
+  nameIcon(s, skilling.PORTER_ON, "On")
+  nameIcon(s, skilling.PORTER_OFF and savedbuffrows.debuffEntry("player", skilling.PORTER_OFF), "Off")
+  fileBuffs(s, function()
+    return "hidden"
   end)
+  for _, entry in ipairs(bar) do
+    if type(entry) == "number" then
+      s.setBuffCategory(entry, "hidden")
+    end
+  end
+  for _, sprite in ipairs(upkeep) do
+    s.setBuffCategory(sprite, "upkeep")
+  end
+  s.setOrder("buffs", upkeep)
+  for _, sprite in ipairs(debuffs) do
+    s.setTracked("player", sprite, true)
+  end
+  s.setOrder("player", debuffs)
+  s.setBuffTimer("playerDebuffs", "show", "icons")
 end
 
--- The icon backgrounds a template gives buffs and debuffs, and the cooldown icons in ON_DARK, whose art is light.
-local GREY, DARK = 0x3a3a3a, 0x1a1a1a
+-- The cooldown icons a template puts on DARK, whose art is light.
 local ON_DARK = {
   ids.AMMO_KEY,
   "ITEM_VULNERABILITY_BOMB",
@@ -98,21 +156,12 @@ local ON_DARK = {
 local BLACK_LINE = tileborder.HUD.square
 
 -- What every template for combat has: every buff in the row that rowOf(buff) gives, new skilling and event buffs
--- hidden, and prayer on the player frame.
+-- hidden, a Defensives buff row of the defensive abilities' buffs, and prayer on the player frame.
 local function combat(s, rowOf)
+  addBuffRow(s, "Defensives", presets.DAMAGE_REDUCTION)
   s.trackArmy()
   s.setOtherBuffs(false)
   fileBuffs(s, rowOf)
-  for _, row in ipairs(buffrows) do
-    s.setBuffTimer(row.name, "background", GREY)
-  end
-  s.setBuffTimer("upkeepBuffs", "border", BLACK_LINE)
-  if ELDER_OVERLOAD ~= nil then
-    s.setBuffIcon(ELDER_OVERLOAD, "background", GREY)
-    s.setBuffIcon(ELDER_OVERLOAD, "text", "OVL")
-    -- Small and low, clear of the time in the middle.
-    s.setBuffIconLabel(ELDER_OVERLOAD, "Name", { on = true, size = labels.SIZE.min, y = 1 })
-  end
   s.setElementLabel("playerPrayer", "on", true)
 end
 
@@ -163,9 +212,6 @@ local LOOK = { font = "verdana", combatBuffsIcon = 32 }
 LOOK.targetPlateFont, LOOK.playerPlateFont, LOOK.enemyPlateFont = "verdana", "verdana", "verdana"
 LOOK.playerWidth, LOOK.playerHeight, LOOK.targetWidth, LOOK.targetHeight = FRAME.w, FRAME.h, FRAME.w, FRAME.h
 
--- The Defensives buff row's icon size.
-local DEFENSIVES_SIZE = 36
-
 -- The cooldown bars and ammo icon of every template: a black line round each icon, ON_DARK's backgrounds, and a flash
 -- with no border as what an icon shows runs out.
 local function cooldownBars(s)
@@ -198,9 +244,8 @@ function templates.place(s, windowWidth)
 end
 
 -- What every template starts from before its own changes: LOOK, the cooldown bars, the familiar's bars shaded as the
--- HUD's with its special move points green, the debuffs on the player and the target as timer bars as wide as their
--- frames, every party size showing the player's own cell, and a Defensives buff row of the defensive abilities'
--- buffs. The first added row's place in src/settings/savedlayout is over the combat buffs.
+-- HUD's with its special move points green, dark buff icons, the elder overload's named, the debuffs on the player and
+-- the target as timer bars as wide as their frames, and every party size showing the player's own cell.
 local function base(s)
   for field, value in pairs(LOOK) do
     s.setAppearance(field, value)
@@ -209,18 +254,20 @@ local function base(s)
   s.setResourceBar("familiarLife", "texture", "hud")
   s.setResourceBar("familiarPoints", "texture", "hud")
   s.setResourceBar("familiarPoints", "colour", "green")
+  for _, row in ipairs(buffrows) do
+    s.setBuffTimer(row.name, "background", GREY)
+  end
+  s.setBuffTimer("upkeepBuffs", "border", BLACK_LINE)
+  if ELDER_OVERLOAD ~= nil then
+    s.setBuffIcon(ELDER_OVERLOAD, "background", GREY)
+    nameIcon(s, ELDER_OVERLOAD, "OVL")
+  end
   for _, row in ipairs({ "playerDebuffs", "targetDebuffs" }) do
     s.setBuffTimer(row, "show", "bars")
     s.setBuffTimer(row, "width", FRAME.w)
   end
   for id in pairs(s.partyTiers()) do
     s.setPartyTier(id, "showSelf", true)
-  end
-  local name = s.addBuffRow()
-  s.setBuffRow(name, "title", "Defensives")
-  s.setBuffRow(name, "size", DEFENSIVES_SIZE)
-  for _, key in ipairs(presets.DAMAGE_REDUCTION) do
-    s.setInBuffRow(name, key, true)
   end
 end
 
@@ -244,8 +291,8 @@ templates.LIST = {
   },
   {
     name = "Skilling",
-    about = "Nameplates and a familiar reminder, with no combat parts",
-    build = skilling,
+    about = "Porter charges, sprite focus and other buffs, for any skill",
+    build = skillingProfile,
   },
 }
 

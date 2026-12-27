@@ -243,6 +243,12 @@ function bufftimes.tracker()
     return newBuffs, update(bars.debuffs, reads.debuffs, between)
   end
 
+  -- Marks sprite, which just appeared on bar, "buffs" or "debuffs", a count for good, such as porter charges, where
+  -- the game says so before its label has stood still.
+  function tracker.setCount(bar, sprite)
+    bars[bar].states[sprite].count = true
+  end
+
   -- How many spirits the player can have out at once.
   local conjures = #spirits.LIST
   function tracker.setConjures(n)
