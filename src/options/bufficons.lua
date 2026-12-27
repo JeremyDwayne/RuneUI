@@ -25,17 +25,17 @@ local util = require("src/lib/util")
 local bufficons = {}
 
 local INHERIT = { id = "bar", label = "Inherit (Bar)" }
--- The built-in bars each effectKind can be on, by what src/settings/savedbuffs saves for it, a buff's category or
--- whether a debuff is tracked, with the bar's name.
-local HOMES = {
+-- The built-in bars each effectKind can be on, by name, each with home, what src/settings/savedbuffs saves for one on
+-- it: a buff's category or whether a debuff is tracked. HIDDEN has the home of one on none of them.
+local BARS = {
   buffs = {
-    { id = "combat", label = "Combat buffs", name = "combatBuffs" },
-    { id = "upkeep", label = "Upkeep buffs", name = "upkeepBuffs" },
-    { id = "hidden", label = "Hidden" },
+    { id = "combatBuffs", label = "Combat buffs", home = "combat" },
+    { id = "upkeepBuffs", label = "Upkeep buffs", home = "upkeep" },
   },
-  player = { { id = true, label = "Player debuffs", name = "playerDebuffs" }, { id = false, label = "Hidden" } },
-  target = { { id = true, label = "Target debuffs", name = "targetDebuffs" }, { id = false, label = "Hidden" } },
+  player = { { id = "playerDebuffs", label = "Player debuffs", home = true } },
+  target = { { id = "targetDebuffs", label = "Target debuffs", home = true } },
 }
+local HIDDEN = { id = "hidden", label = "Hidden", home = { buffs = "hidden", player = false, target = false } }
 -- What src/data/catalog calls each effectKind, and what a found debuff says it is.
 local CATALOG = { buffs = "buff", player = "debuff", target = "target" }
 local TAGS = { player = "Debuff on you", target = "Debuff you inflict" }
@@ -46,21 +46,18 @@ function bufficons.lists(saved)
   return bufflists.build(saved.buffCategories(), tracked, saved.orders())
 end
 
--- The home of the buff or debuff saved under key, its icon or an ability's key, or nil before its first showing.
-local function homeOf(ctx, effectKind, key)
-  local saved = ctx.saved
-  for _, sprite in ipairs(type(key) == "string" and ctx.tracker.buffSprites(key) or { key }) do
-    if effectKind ~= "buffs" then
-      return bufflists.tracked(effectKind, saved.tracked(effectKind), sprite)
-    end
-    local category = saved.buffCategories()[tostring(sprite)]
-    if category ~= nil then
-      return category ~= "removed" and category or "hidden"
+-- The home of one of effectKind on the built-in bar called name, or for any other name that of a hidden one.
+local function homeOn(effectKind, name)
+  for _, bar in ipairs(BARS[effectKind]) do
+    if bar.id == name then
+      return bar.home
     end
   end
+  return HIDDEN.home[effectKind]
 end
 
--- Puts the buff or debuff saved under key in home, under every icon the game can show it as.
+-- Puts the buff or debuff saved under key in home, under every icon the game can show it as. ctx.changed() is the
+-- caller's to run.
 function bufficons.setHome(ctx, effectKind, key, home)
   local saved = ctx.saved
   for _, sprite in ipairs(type(key) == "string" and ctx.tracker.buffSprites(key) or { key }) do
@@ -70,7 +67,16 @@ function bufficons.setHome(ctx, effectKind, key, home)
       saved.setTracked(effectKind, sprite, home)
     end
   end
-  ctx.changed()
+end
+
+-- Puts the same on the bar called name, or takes it off, which hides one of a built-in bar.
+local function put(ctx, name, effectKind, key, on)
+  if ctx.saved.addedBuffRow(name) == nil then
+    bufficons.setHome(ctx, effectKind, key, homeOn(effectKind, on and name))
+    return
+  end
+  local entry = effectKind == "buffs" and key or savedbuffrows.debuffEntry(effectKind, key)
+  ctx.saved.setInBuffRow(name, entry, on)
 end
 
 -- What the buff or debuff of effectKind saved under key, its icon or an ability's key, is called.
@@ -189,13 +195,8 @@ end
 function bufficons.create(ctx, name, def)
   local saved = ctx.saved
   local icons = {}
-  -- The effectKind a built-in bar holds, and the home that puts one on it. An added bar holds any, and has neither.
-  local holds, home = def and def.tracks, nil
-  for _, each in ipairs(holds and HOMES[holds] or {}) do
-    if each.name == name then
-      home = each.id
-    end
-  end
+  -- The effectKind a built-in bar holds. An added bar holds any, and has none.
+  local holds = def and def.tracks
 
   -- The effectKind and the key entry's settings are saved under.
   local function savedAs(entry)
@@ -210,7 +211,7 @@ function bufficons.create(ctx, name, def)
       return saved.addedBuffRow(name).sprites
     end
     local lists = bufficons.lists(saved)
-    return holds == "buffs" and lists[home] or lists[holds].tracked
+    return holds == "buffs" and lists[homeOn(holds, name)] or lists[holds].tracked
   end
 
   function icons.name(entry)
@@ -230,20 +231,10 @@ function bufficons.create(ctx, name, def)
     return showrules.reason(saved.buffRule(savedAs(entry)), state)
   end
 
-  -- Puts entry on the bar, or takes it off, which hides one of a built-in bar.
-  local function put(entry, on)
-    if holds == nil then
-      saved.setInBuffRow(name, entry, on)
-      ctx.changed()
-    elseif holds == "buffs" then
-      bufficons.setHome(ctx, holds, entry, on and home or "hidden")
-    else
-      bufficons.setHome(ctx, holds, entry, on)
-    end
-  end
-
   function icons.remove(entry)
-    put(entry, false)
+    local effectKind, key = savedAs(entry)
+    put(ctx, name, effectKind, key, false)
+    ctx.changed()
   end
 
   function icons.drop(entry, target)
@@ -273,14 +264,12 @@ function bufficons.create(ctx, name, def)
     local function entryOf(found)
       return found.key or found.sprite
     end
-    -- The other built-in bar one that was found is on, in words, or nil.
+    -- The other built-in bar of buffs one that was found is on, in words, or nil.
     local function where(found)
-      if holds ~= nil then
-        local now = homeOf(ctx, holds, found.sprite)
-        for _, each in ipairs(HOMES[holds]) do
-          if each.id == now and each.name ~= nil and now ~= home then
-            return "In " .. each.label
-          end
+      local now = holds == "buffs" and saved.buffCategories()[tostring(found.sprite)]
+      for _, bar in ipairs(BARS.buffs) do
+        if bar.home == now and bar.id ~= name then
+          return "In " .. bar.label
         end
       end
     end
@@ -308,29 +297,28 @@ function bufficons.create(ctx, name, def)
         if why then
           return why
         end
-        put(entryOf(found), on)
+        local effectKind, key = savedAs(entryOf(found))
+        put(ctx, name, effectKind, key, on)
+        ctx.changed()
       end,
     }
   end
 
-  -- The row that moves entry's buff or debuff to another built-in bar.
+  -- The row that moves entry to another bar, built in or added, or hides it.
   local function barRow(entry)
     local effectKind, key = savedAs(entry)
-    local function homeNow()
-      return homeOf(ctx, effectKind, key)
+    local added = {}
+    for i, each in ipairs(saved.addedBuffRowNames()) do
+      added[i] = { id = each, label = saved.addedBuffRow(each).title }
     end
-    return {
-      kind = "pick",
-      label = "Bar",
-      choices = util.flat({ homeNow() == nil and { label = "Not seen yet" }, HOMES[effectKind] }),
-      get = homeNow,
-      set = function(to)
-        if to ~= nil then
-          bufficons.setHome(ctx, effectKind, key, to)
-        end
-      end,
-      raw = false,
-    }
+    return rows.bar(ctx, name, util.flat({ BARS[effectKind], added, HIDDEN }), function(from, to)
+      local why = saved.addedBuffRow(to) ~= nil and ctx.noRoom(1)
+      if why then
+        return why
+      end
+      put(ctx, from, effectKind, key, false)
+      put(ctx, to, effectKind, key, true)
+    end)
   end
 
   -- The rows for what one buff or debuff has of its own. A bar's settings go for the rest.

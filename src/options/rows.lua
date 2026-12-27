@@ -224,6 +224,33 @@ function rows.onGlobal(ctx, label)
   }
 end
 
+-- The row for which bar an icon is on, starting at the one called name. bars lists those it can be on, { id, label }
+-- each, and move(from, to) moves it, or returns why it cannot.
+function rows.bar(ctx, name, bars, move)
+  local at = name
+  return {
+    kind = "pick",
+    label = "Bar",
+    choices = bars,
+    get = function()
+      return at
+    end,
+    set = function(to)
+      if to == at then
+        return
+      end
+      local why = move(at, to)
+      if why then
+        ctx.refuse(why)
+        return
+      end
+      at = to
+      ctx.changed()
+    end,
+    raw = false,
+  }
+end
+
 -- Whether row has a value to copy, as a button that only opens or does something has not.
 function rows.copied(row)
   return row.raw ~= false and (row.set ~= nil or row.gear ~= nil)

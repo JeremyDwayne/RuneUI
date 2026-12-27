@@ -7,6 +7,7 @@ local draw = require("src/ui/draw")
 local grid = require("src/options/grid")
 local labels = require("src/settings/labels")
 local rowlist = require("src/ui/rowlist")
+local savedbuffrows = require("src/settings/savedbuffrows")
 
 local hiddenlists = {}
 
@@ -16,16 +17,23 @@ local PAD, HEAD_H, ROW_H, ICON = controls.ROW_PAD, controls.HEAD_H, 34, 24
 -- With the space between them, a row's two buttons fill it from the start of a list's third control.
 local BUTTON_W = 66
 
--- The hidden buffs and the hidden debuffs, each as { kind, sprite } for src/options/bufficons setHome.
+-- The hidden buffs and the hidden debuffs, each as { kind, sprite } for src/options/bufficons setHome, without those on
+-- a bar the player added.
 local function hidden(saved)
-  local lists = bufficons.lists(saved)
+  local lists, added = bufficons.lists(saved), {}
+  for _, name in ipairs(saved.addedBuffRowNames()) do
+    for _, entry in ipairs(saved.addedBuffRow(name).sprites) do
+      added[entry] = true
+    end
+  end
   local buffs, debuffs = {}, {}
-  for i, sprite in ipairs(lists.hidden) do
-    buffs[i] = { kind = "buffs", sprite = sprite }
+  for _, sprite in ipairs(lists.hidden) do
+    buffs[#buffs + 1] = not added[sprite] and { kind = "buffs", sprite = sprite } or nil
   end
   for _, kind in ipairs({ "player", "target" }) do
     for _, sprite in ipairs(lists[kind].untracked) do
-      debuffs[#debuffs + 1] = { kind = kind, sprite = sprite }
+      local entry = savedbuffrows.debuffEntry(kind, sprite)
+      debuffs[#debuffs + 1] = not added[entry] and { kind = kind, sprite = sprite } or nil
     end
   end
   return { buffs, debuffs }
@@ -50,12 +58,15 @@ function hiddenlists.create(parent, w, h, ctx)
     local removeX = showX - grid.GAP - BUTTON_W
     row.nameW = removeX - PAD - x
     row.name = draw.windowText(row.layer, draw.FONTS.body, LEFT, x, 0, row.nameW, ROW_H)
+    local function move(home)
+      bufficons.setHome(ctx, row.item.kind, row.item.sprite, home)
+      ctx.changed()
+    end
     button("Show", showX, function()
-      local item = row.item
-      bufficons.setHome(ctx, item.kind, item.sprite, item.kind == "buffs" and "combat" or true)
+      move(row.item.kind == "buffs" and "combat" or true)
     end)
     row.remove = button("Remove", removeX, function()
-      bufficons.setHome(ctx, row.item.kind, row.item.sprite, "removed")
+      move("removed")
     end)
   end
   local function fill(row, item)

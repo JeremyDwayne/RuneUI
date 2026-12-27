@@ -27,6 +27,7 @@ The preview shows each icon on the bar with no times, keybinds or stacks over it
 | --- | --- |
 | Add an ability | Press **+** in the preview and search by any of its names. |
 | Move an icon | Drag it along the preview. |
+| Move an icon to another bar | Click it and pick the bar from **Bar**, which lists yours too. |
 | Remove an icon | Click it and press **Remove**. |
 | Change one icon | Click it to set its picture, zoom, border, name and each of its texts. |
 | Copy a bar | Press the copy mark beside it in the list of bars. |
