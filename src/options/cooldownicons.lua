@@ -282,7 +282,23 @@ function cooldownicons.create(ctx, name, listShown)
       end,
       set = set,
     }))
+    local bars, list = {}, listId()
+    for i, each in ipairs(saved.cooldownBarNames()) do
+      bars[i] = { id = each, label = saved.cooldownBar(each).title }
+    end
     return {
+      layout = {
+        rows.bar(ctx, name, bars, function(from, to)
+          local why = ctx.noRoom(1)
+          if why then
+            return why
+          end
+          saved.removeAbility(from, list, key)
+          -- A list started for one weapon type would take the place of the one the bar shows for any.
+          list = #saved.barAbilities(to, listId()) > 0 and listId() or listShown.style
+          saved.addAbility(to, list, key)
+        end),
+      },
       style = { rows.when("Show icon", pictured, { pictures.row(ctx, own, set), background }), border },
       text = {
         rows.when("Display mode", asIcons, { text.pick("Duration text", "buff") }),

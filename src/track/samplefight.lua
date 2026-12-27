@@ -4,6 +4,7 @@ local ammo = require("src/track/ammo")
 local bossicons = require("src/data/bossicons")
 local families = require("src/data/families")
 local showrules = require("src/track/showrules")
+local skilling = require("src/data/skilling")
 
 local samplefight = {}
 
@@ -116,7 +117,8 @@ function samplefight.known(rows)
   return out
 end
 -- What a src/track/bufftimes tracker reads: Devotion, Anticipation, critical adrenaline, Prayer renewal and an antifire
--- on the player, who is bound and poisoned.
+-- on the player, who is bound and poisoned. Porter charges and a sprite's focus, which only the Skilling template
+-- shows, have no time, so a profile that has not filed them keeps them hidden.
 samplefight.BUFF_READS = {
   buffs = samplefight.known({
     { sprite = id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_14, label = "8" },
@@ -124,6 +126,8 @@ samplefight.BUFF_READS = {
     { sprite = id.Sprite.BUFF_ICON_COMBAT_ADRENALINE_CRIT, label = "21" },
     { sprite = id.Sprite.COMBATV2_PRAYER_RESTORE_ICON, label = "4m" },
     { sprite = id.Sprite.BUFF_ICON_ANTI_DRAGONFIRE, label = "9m" },
+    { sprite = skilling.PORTER_ON, label = "1.2K" },
+    { sprite = id.Sprite.SKILL_BUFF_ICON_ARCH_EXCAVATION_FOCUS, label = "47%" },
   }),
   debuffs = samplefight.known({
     { sprite = id.Sprite.AIF_MAGIC_STANDARD_ICONS_60, label = "6" },

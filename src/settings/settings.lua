@@ -116,11 +116,13 @@ function settings.load(store, windowHeight, windowWidth)
     return layout.positions(rows and major.perRow * (major.size + major.gap) - major.gap or nil)
   end
 
-  -- Every element's anchor, with the upkeep buffs in the middle while neither the player frame they sit on nor a
-  -- cooldown bar beside it is on.
+  -- Every element's anchor, with the upkeep buffs and the player debuffs' icons in the middle while neither the player
+  -- frame they sit on nor a cooldown bar beside it is on. Debuffs shown as timer bars keep that frame's place, and take
+  -- their width from it.
   function joined.anchors()
     local beside = modules.shows(s, "cooldownBars") and s.anyCooldownBar()
-    return layout.anchors(not beside and not modules.shows(s, "playerFrame"))
+    local alone = not beside and not modules.shows(s, "playerFrame")
+    return layout.anchors(alone, s.buffTimers("playerDebuffs").show ~= "bars")
   end
 
   -- Restores the positions and anchors a new profile starts with, around the bars in use, and the stack bars group.

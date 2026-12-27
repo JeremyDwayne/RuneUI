@@ -6,7 +6,9 @@ local modules = require("src/data/modules")
 local profiles = require("src/settings/profiles")
 local profilestring = require("src/settings/profilestring")
 local samples = require("spec/support/samples")
+local savedbuffrows = require("src/settings/savedbuffrows")
 local settings = require("src/settings/settings")
+local skilling = require("src/data/skilling")
 local style = require("src/settings/style")
 local templates = require("src/settings/templates")
 local tileborder = require("src/settings/tileborder")
@@ -187,9 +189,8 @@ describe("templates", function()
     end
   )
 
-  it("makes a Defensives buff group of the defensive abilities above the combat buffs in every template", function()
-    for _, template in ipairs(templates.LIST) do
-      local name = template.name
+  it("makes a Defensives buff group of the defensive abilities above the combat buffs for combat", function()
+    for _, name in ipairs({ "Endgame", "Leveling", "Essentials" }) do
       local s = loaded(name)
       local group = s.addedBuffRow(s.addedBuffRowNames()[1])
       assert.are.same({ "Defensives", 36 }, { group.title, group.size }, name)
@@ -237,21 +238,22 @@ describe("templates", function()
       S.BUFF_ICON_SPELL_STANDARD_COMBAT_TEMPORAL_ANOMALY,
       S.COMBAT_ICON_BUFF_2,
     }
-    -- Each sprite's row in Endgame. Skilling hides all but the familiar, which Endgame's resource bars show.
+    -- Each sprite's row in Endgame. Skilling hides all but overloads and the familiar, which Endgame's resource bars
+    -- show.
     local endgame = { "combat", "combat", "combat", "hidden", "hidden", "hidden", "hidden", "hidden" }
     for _ = 1, 5 do
       endgame[#endgame + 1] = "upkeep"
     end
     endgame[#endgame + 1] = "hidden"
-    local skilling = {}
+    local skillers = {}
     for i = 1, #sprites do
-      skilling[i] = i == #sprites and "upkeep" or "hidden"
+      skillers[i] = (i == #sprites or sprites[i] == -O._6DOSECOMBOELDEROVERLOAD) and "upkeep" or "hidden"
     end
     assert.are.same(endgame, rows("Endgame", sprites))
     -- Darkness and Vampyrism show on the buff bar under their buff icons, not their spellbook icons.
     local spellIcons = { S.SPELL_ICON_NECROMANCY_DARKNESS, S.SPELL_ANCIENT_MAGICKS_ICON_VAMPYRISM }
     assert.are.same({ "none", "none" }, rows("Endgame", spellIcons))
-    assert.are.same(skilling, rows("Skilling", sprites))
+    assert.are.same(skillers, rows("Skilling", sprites))
   end)
 
   it("shows the boosts to one stat and the overloads in Leveling, and only the overloads in Endgame", function()
@@ -322,7 +324,6 @@ describe("templates", function()
       "cooldownBars",
       "resourceBars",
       "castBar",
-      "playerDebuffs",
       "targetDebuffs",
       "targetPlate",
       "meter",
@@ -336,6 +337,36 @@ describe("templates", function()
     sized.combatBuffsIcon, sized.font = 32, "verdana"
     sized.targetPlateFont, sized.playerPlateFont, sized.enemyPlateFont = "verdana", "verdana", "verdana"
     assert.are.same(sized, look)
+  end)
+
+  it("gives Skilling a bar of what counts or lasts seconds, and the rest of the list in its rows", function()
+    local s = loaded("Skilling")
+    local bar = s.addedBuffRow(s.addedBuffRowNames()[1])
+    assert.are.same({ "Skilling", 1 }, { bar.title, #s.addedBuffRowNames() })
+    local onBar = {}
+    for _, entry in ipairs(bar.sprites) do
+      onBar[entry] = true
+    end
+    local categories, tracked = s.buffCategories(), s.tracked("player")
+    for _, row in ipairs(skilling.ROWS) do
+      if row.kind == "debuff" then
+        assert.are.equal(row.bar, onBar[savedbuffrows.debuffEntry("player", row.sprite)], row.name)
+        assert.are.equal(not row.bar or nil, tracked[tostring(row.sprite)], row.name)
+      else
+        assert.are.equal(row.bar, onBar[row.sprite], row.name)
+        assert.are.equal(row.bar and "hidden" or "upkeep", categories[tostring(row.sprite)], row.name)
+      end
+    end
+    assert.are.equal("upkeep", categories[tostring(id.Sprite.RS3_ICON_SKILL_BUFF_1)])
+    assert.is_nil(loaded("Leveling").tracked("player")[tostring(id.Sprite.ELIDINIS_BOSS_CORRUPTION)])
+  end)
+
+  it("says on the porter's icon in Skilling whether it is on", function()
+    local s = loaded("Skilling")
+    local bar = s.addedBuffRow(s.addedBuffRowNames()[1])
+    local on, off = skilling.PORTER_ON, savedbuffrows.debuffEntry("player", skilling.PORTER_OFF)
+    assert.are.same({ on, off }, { bar.sprites[1], bar.sprites[2] })
+    assert.are.same({ "On", "Off" }, { s.buffIcon(on).text, s.buffIcon(off).text })
   end)
 
   it("puts the charge count of Utility's small icons under its bar and over a keybind of four characters", function()

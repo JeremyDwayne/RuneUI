@@ -136,6 +136,22 @@ describe("buffhud", function()
     )
   end)
 
+  it("shows what the game calls a count as one from the first read, not as a time", function()
+    local buffReads, slotEffect = adapter.buffReads, adapter.slotEffect
+    finally(function()
+      adapter.buffReads, adapter.slotEffect = buffReads, slotEffect
+    end)
+    function adapter.buffReads()
+      return { buffs = { { sprite = 5, label = "40", slot = 1 } }, debuffs = {} }
+    end
+    function adapter.slotEffect()
+      return "DIVINATION_PORTER_ACTIVE", true
+    end
+    local saved, tracker = settings.load(fakeStore()), bufftimes.tracker()
+    build(saved, modules.state(saved, {}), tracker, {}, {}, nil, { buffs = true }).read()
+    assert.are.same({ sprite = 5, text = "40", highlight = false }, tracker.buff(5))
+  end)
+
   it("counts the spirits up against those the player can have out", function()
     local saved, tracker, out = settings.load(fakeStore()), bufftimes.tracker(), nil
     function tracker.setConjures(n)
@@ -172,6 +188,20 @@ describe("buffhud", function()
     state.sample = false
     rows.update()
     assert.are.same({ targetDebuffs = 0, playerDebuffs = 0, upkeepBuffs = 0, combatBuffs = 0 }, read())
+  end)
+
+  it("samples porter charges and sprite focus on the Skilling template's bar, beside its missing familiar", function()
+    local saved = settings.load(fakeStore())
+    saved.tryTemplate(templates.named("Skilling"))
+    local elements = {}
+    local rows = build(saved, modules.state(saved, {}), bufftimes.tracker(), elements, {}, { sample = true })
+    rows.update()
+    local skilling, upkeep = elements[saved.addedBuffRowNames()[1]], elements.upkeepBuffs
+    counting(skilling)
+    counting(upkeep)
+    rows.update()
+    -- The bar also holds Anticipation, which every template's sample has.
+    assert.are.same({ 3, 1, 1 }, { skilling.count, upkeep.count, upkeep.missing })
   end)
 
   it("fills a new character's combat row and Defensives with the sample's buffs, until it ends", function()

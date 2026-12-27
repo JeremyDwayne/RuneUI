@@ -119,10 +119,13 @@ function buffhud.create(hud, deps)
     end,
   }
 
-  -- Saves which effect found, a buff or debuff that bar began to show, is there as, since effects share icons. Asks the
-  -- client once each time one appears.
+  -- Saves which effect found, a buff or debuff that bar began to show, is there as, since effects share icons, and
+  -- tells the tracker whether its label holds a count. Asks the client once each time one appears.
   local function learn(kind, bar, found)
-    local struct = adapter.slotEffect(bar, found.slot)
+    local struct, isCount = adapter.slotEffect(bar, found.slot)
+    if isCount then
+      buffs.setCount(bar, found.sprite)
+    end
     if struct ~= nil then
       saved.setBuffEffect(kind, found.sprite, struct)
     end

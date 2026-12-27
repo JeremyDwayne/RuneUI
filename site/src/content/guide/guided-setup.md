@@ -20,7 +20,7 @@ The first time you play a character with RuneUI, a small window sets it up in th
 | Essentials | Player, target and boss frames, adrenaline, stack bars, the cast bar, the target's debuffs, and the Major and Rotation bars. The game keeps its own buff bars and group window. |
 | Leveling | Essentials plus buffs, debuffs, defensives, movement, conjures and party frames. A new install starts here. |
 | Endgame | Leveling plus the damage meter, names over heads, and a reminder while you have no overload. |
-| Skilling | Names over heads, and a reminder while you have no familiar out. The combat parts are hidden. |
+| Skilling | Skilling buffs with their charges and percents, upkeep buffs, player debuffs, names over heads, and a reminder while you have no familiar out. The combat parts are hidden. |
 
 ## Colours
 

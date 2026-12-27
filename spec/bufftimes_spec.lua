@@ -6,6 +6,7 @@ local SONIC = 27432
 local AFTERSHOCK = 26466
 local STUN = 14695
 local BLOODLUST = 23876
+local PORTER = -29293
 
 local function buffs(...)
   local list = {}
@@ -239,6 +240,13 @@ describe("bufftimes.tracker", function()
     assert.are.same({ "4", nil, nil, false }, { count.text, count.left, count.fill, count.highlight })
     tracker.onTick(buffs(BLOODLUST, "2"))
     assert.is_nil(shown(tracker, "combatBuffs", BLOODLUST).left)
+  end)
+
+  it("takes the game's word for a count at once", function()
+    local tracker = bufftimes.tracker()
+    tracker.onTick(buffs(PORTER, "40"))
+    tracker.setCount("buffs", PORTER)
+    assert.are.same({ sprite = PORTER, text = "40", highlight = false }, shown(tracker, "combatBuffs", PORTER))
   end)
 
   it("counts a minute label down by ticks inside its minute and resyncs when the label changes", function()

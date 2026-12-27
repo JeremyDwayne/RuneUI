@@ -200,20 +200,25 @@ local function showBuff(parts, model, shown, text, name, typed, edge, drain)
   end
 end
 
--- A count as stacks, such as "5 stacks", and any other value, such as "47%", as it is.
-local function stacksOf(value)
-  return value and (value:find("%d$") and value .. " stacks" or value)
+-- value with its unit, a plural, such as "1.2K charges", or where that is nil a count as "5 stacks" and any other
+-- value, such as "47%", as it is.
+local function countOf(value, unit)
+  if value == nil or unit == nil and not value:find("%d$") then
+    return value
+  end
+  unit = unit or "stacks"
+  return value .. " " .. (value == "1" and unit:sub(1, -2) or unit)
 end
 
--- A model's time left, such as "20s" or "6m", with its stacks, or its count or other value, or nil, and whether that
--- holds a time.
-local function statusOf(model)
-  local stacks = stacksOf(model.stacks)
+-- A model's time left, such as "20s" or "6m", with its stacks, or its count in unit or other value, or nil, and whether
+-- that holds a time.
+local function statusOf(model, unit)
+  local stacks = countOf(model.stacks, unit)
   if model.text == nil or model.text == "" then
     return stacks
   end
   if model.left == nil then
-    return stacksOf(model.text)
+    return countOf(model.text, unit)
   end
   local time = model.text:match("%d$") and (model.text .. "s") or model.text
   return stacks and (time .. ", " .. stacks) or time, true
@@ -223,7 +228,7 @@ end
 -- whether it is one.
 local function tooltipOf(model, found, kind, debuff)
   local title = found.name or (debuff and "Unknown debuff" or "Unknown buff")
-  local right, timed = statusOf(model)
+  local right, timed = statusOf(model, found.unit)
   return {
     icon = model.icon or model.sprite,
     title = title,

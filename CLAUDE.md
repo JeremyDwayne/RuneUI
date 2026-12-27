@@ -80,7 +80,7 @@ Always:
 
 - Name every sprite, item, interface, component, struct and varbit through the client's tables, never by number, and read a varbit by its own name, not as a mask on its base var.
 - Expect a name to go missing after a game update. One the plugin cannot run without stops it at load through `interfaces.missing`, and any other is left out through `src/data/ids`.
-- Keep `src/data` to what the HUD shows. A list of everything in the game is rejected, and so are skilling and event entries in a combat HUD.
+- Keep `src/data` to what the HUD shows. A list of everything in the game is rejected, and so are event entries. Skilling buffs and debuffs go in `src/data/skilling`, and each has a place in the Skilling preset.
 - Start new players on the game's own colours: their lifepoints red, the target's green, prayer purple, channels blue. Adrenaline goes past 100% as the game's does.
 - Put a game interface back when its option goes off, on a reload and on shutdown. Hiding one hides nothing tabbed with it and no control the player needs, such as Leave Group.
 - Open tooltips over the game only while Shift is held, and let clicks through. Show stack bars only with their own combat style.

@@ -6,6 +6,7 @@ local labels = require("src/settings/labels")
 local presets = require("src/data/presets")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
+local util = require("src/lib/util")
 
 describe("cooldown icons", function()
   local r, saved, needs, room
@@ -113,6 +114,47 @@ describe("cooldown icons", function()
     rig.press("Add")
     assert.is_true(rig.shows("The game has no room for more icons"))
     assert.is_nil(table.concat(saved.barAbilities("major", "magic"), " "):find("WILD_MAGIC"))
+  end)
+
+  it("moves an ability to any other bar from its Bar list, one of the player's own too", function()
+    local own = saved.addCooldownBar()
+    saved.setCooldownBar(own, "title", "Bossing")
+    r.window.open("cooldowns")
+    local key = saved.barAbilities("major", "magic")[2]
+    local function has(name, list)
+      return util.indexOf(saved.barAbilities(name, list), key) ~= nil
+    end
+    rig.drag(rig.icons()[2], 0, 0)
+    local list = samples.onRow("Bar", function(c)
+      return c.entries ~= nil
+    end)[1]
+    local names, titles = {}, {}
+    for i, name in ipairs(saved.cooldownBarNames()) do
+      names[i], titles[i] = list.entries[i].label, saved.cooldownBar(name).title
+    end
+    assert.are.same({ titles, #titles, "Major" }, { names, #list.entries, fake.chosen(list) })
+    rig.pick("Bar", "Bossing")
+    assert.are.same({ false, true }, { has("major", "magic"), has(own, "magic") })
+    -- A weapon type with no list on the bar it goes to shows the one for any, so that is the one it joins.
+    saved.addAbility("major", "magic.dual", key)
+    samples.pick("Dual wield")
+    rig.frame()
+    rig.drag(rig.icons()[1], 0, 0)
+    rig.pick("Bar", "Rotation")
+    assert.are.same(
+      { {}, {} },
+      { saved.barAbilities("major", "magic.dual"), saved.barAbilities("rotation", "magic.dual") }
+    )
+    assert.is_true(has("rotation", "magic"))
+  end)
+
+  it("leaves an ability on its bar, and says why, when the game has no room for it on another", function()
+    local key = saved.barAbilities("major", "magic")[2]
+    room = false
+    rig.drag(rig.icons()[2], 0, 0)
+    rig.pick("Bar", "Defensives")
+    assert.are.equal(key, saved.barAbilities("major", "magic")[2])
+    assert.is_true(rig.shows("The game has no room for more icons"))
   end)
 
   it("keeps the name and picture of an ability RuneUI does not name itself", function()

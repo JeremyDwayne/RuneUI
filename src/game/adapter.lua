@@ -1049,6 +1049,11 @@ function adapter.ignoredNames()
   return #names > 0 and names or nil
 end
 
+-- Whether struct has param, a config.Param entry or nil where the client lacks it, and it is on.
+local function isOn(struct, param)
+  return param ~= nil and struct:HasParam(param) and struct:GetParamValue(param) == true
+end
+
 -- Buff bars -------------------------------------------------------------------------------------------------
 
 -- { sprite, label, slot } for each shown icon on bar, a BUFF_BARS entry, each sprite as adapter.iconOf gives it, since
@@ -1078,12 +1083,17 @@ function adapter.buffReads()
   return { buffs = adapter.barReads(BUFF_BARS.buffs), debuffs = adapter.barReads(BUFF_BARS.debuffs) }
 end
 
--- The config name of the struct for the effect that slot of bar, "buffs" or "debuffs", shows, or nil. The client keeps
--- the struct's id in a param of the slot's component.
+-- The config name of the struct for the effect that slot of bar, "buffs" or "debuffs", shows, or nil, and whether its
+-- label holds a count and no time. The client keeps the struct's id in a param of the slot's component.
 adapter.slotEffect = guarded(function(bar, slot)
   local structID = component(BUFF_BARS[bar].id, slot).paramsConfig:Get(config.Param.COMBATV2_BUFF_STRUCT.id)
   local struct = type(structID) == "number" and config.Struct.FromID(structID)
-  return struct and struct.configName or nil
+  if not struct then
+    return nil
+  end
+  local params = config.Param
+  local timed = isOn(struct, params.COMBATV2_BUFF_USES_ABILITY_END)
+  return struct.configName, not timed and isOn(struct, params.COMBATV2_BUFF_USES_STACKS)
 end)
 
 -- Action bars -----------------------------------------------------------------------------------------------
@@ -1200,12 +1210,11 @@ adapter.iconStruct = guarded(function(structID)
   if name == nil or icon == nil then
     return nil
   end
-  local isCast = config.Param.COMBATV2_ABILITY_CHANNEL_IS_CAST
   return {
     configName = configName,
     icon = icon,
     name = name,
-    isCast = isCast ~= nil and struct:HasParam(isCast) and struct:GetParamValue(isCast) == true,
+    isCast = isOn(struct, config.Param.COMBATV2_ABILITY_CHANNEL_IS_CAST),
   }
 end)
 
