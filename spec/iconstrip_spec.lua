@@ -202,6 +202,19 @@ describe("icon strip", function()
     assert.are.same({ 0, 0, 0, 0 }, addIsOff())
   end)
 
+  it("keeps a bar of 130 buffs and its + inside the strip, more than the Skilling template puts on one", function()
+    for i = 1, 130 do
+      saved.setBuffCategory(300 + i, "combat")
+    end
+    r.window.open("buffs")
+    rig.frame()
+    assert.are.equal(130, #rig.icons())
+    for _, icon in ipairs(rig.icons()) do
+      assert.is_true(isInside(icon))
+    end
+    assert.is_true(isInside(samples.label("+")))
+  end)
+
   it("draws the timer bars it has room to name, the one being set among them, and says how many it leaves", function()
     for i = 1, 20 do
       saved.addAbility("major", "magic", "MAGIC_K" .. i)

@@ -23,13 +23,13 @@ local iconstrip = {}
 local W = draw.WINDOW
 -- The box the icons go in, clear of the buttons over it and the words under it, and how big an icon can be there.
 local SIDE, TOP, BOX_H = 10, 30, 52
-local LARGEST, SMALLEST = 46, 20
+local LARGEST, SMALLEST = 46, 16
 -- The lines timer bars go in, the widest one can be, the narrowest and the tallest.
 local BAR_LINES, BAR_W, BAR_LEAST, BAR_H = 2, 176, 130, 25
 -- How far over or under the icons a drop still counts.
 local REACH = 10
--- How dark the place an icon was dragged from gets, and how far from the cursor its small picture is.
-local LIFTED, GHOST_OFFSET = 0.7, 8
+-- How dark the place an icon was dragged from gets, and how big its small picture is and how far from the cursor.
+local LIFTED, GHOST_SIZE, GHOST_OFFSET = 0.7, 20, 8
 -- How far the line where an icon would go reaches past the icon's top and bottom, and its width.
 local LINE_REACH, LINE_W = 4, 2
 local EMPTY = "Nothing on this bar yet. Click the + to add to it."
@@ -73,9 +73,9 @@ end
 local function addGhost(layer)
   local ghost = draw.group()
   local icon = ghost.add(draw.new(ui.Sprite, layer), 0, 0)
-  local initials = draw.text(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, SMALLEST, SMALLEST)
+  local initials = draw.text(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, GHOST_SIZE, GHOST_SIZE)
   ghost.add(initials, 0, 0)
-  draw.size(icon, SMALLEST, SMALLEST)
+  draw.size(icon, GHOST_SIZE, GHOST_SIZE)
   draw.set(icon, "alpha", 0.7)
   ghost.set("hidden", true)
   return function(picture, x, y)
