@@ -14,6 +14,8 @@ The nameplate over your target shows its name, its health and the debuffs you tr
 - **Debuffs per row** and **Debuff icon size** set how they fill.
 - **Lifepoints text** shows what is left, a percent, or both.
 
+When your target dies, its nameplate and its name go at once, while its body still falls. The game tells RuneUI the lifepoints of your target alone, so an enemy that dies without being your target keeps its name until its body is gone. A boss with a boss bar keeps its name at 0 lifepoints, as some heal from there, and so does any target while the game's target panel is undocked.
+
 To put it over your target, right click the padlock on the game's target panel and pick **Dock Combat Target**. To move it off your target, untick **Hide game target panel** and right click its padlock.
 
 ## Names over enemies

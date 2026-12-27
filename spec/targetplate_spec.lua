@@ -19,8 +19,8 @@ end
 
 -- A nameplate with the middle of the game's panel's foot at client.at, { x, y }, docked to the target while
 -- client.docked, over client.on and client.hides, counting reads of that place. client.covered is the name left out of
--- the names over heads, and client.head where that name goes, { x, y }, nil for no such NPC in view. The game window is
--- 1000 by 800. scale is the HUD's, 100% for nil.
+-- the names over heads, client.head where that name goes, { x, y }, nil for no such NPC in view, and client.dying
+-- its ticks left while it dies. The game window is 1000 by 800. scale is the HUD's, 100% for nil.
 local function create(scale)
   local client = { at = { 500, 300 }, docked = true, reads = 0 }
   client.on, client.hides = { targetPlate = true, enemyNames = true }, { targetPanel = true }
@@ -41,10 +41,10 @@ local function create(scale)
         return client.at[1] - 100, client.at[2] - 67, 200, 67, client.docked
       end
     end,
-    standIn = function(name)
-      client.covered = name
+    standIn = function(name, _, _, cover)
+      client.covered = cover ~= "none" and name or nil
       if name ~= nil and client.head ~= nil then
-        return client.head[1], client.head[2]
+        return client.head[1], client.head[2], client.dying
       end
     end,
   })
@@ -177,6 +177,19 @@ describe("targetplate", function()
     assert.is_false(shown({ hidden = true }))
     assert.are.equal(reads, client.reads)
     assert.is_true(shown())
+  end)
+
+  it("goes while its target dies, and comes back to one that lives", function()
+    local plate, client = create()
+    client.head = { 500, 280 }
+    plate.update(target())
+    local hidden = {}
+    for i, dying in ipairs({ false, 10, false }) do
+      client.dying = dying or nil
+      plate.follow()
+      hidden[i] = plate.layer.hidden
+    end
+    assert.are.same({ false, true, false }, hidden)
   end)
 
   it("shows beside the padlock of an undocked panel, leaving the name over the target's head", function()

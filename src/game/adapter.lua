@@ -430,6 +430,11 @@ end
 -- The most lifepoints of the boss the boss bar names.
 local BOSS_MAX = "ACTIVITY_PROGRESS_BAR_ACTIVE_MAX_PROGRESS"
 
+-- The percent of its health left that the game's target panel gives the target, still read once there is none.
+function adapter.targetPercent()
+  return varValue("VarClient", "COMBATV2_TARGET_SIDE_PANEL_HEALTH")
+end
+
 -- What src/track/frames builds the target frame from, or { target = -1 } alone with no target. The debuffs come from
 -- effects, the src/track/targeteffects debuffs() result, followed while it is not complete by those in the panel's
 -- debuff slots that it does not know. With bare true, reads only what tells whether there is a target: its id, and the
@@ -459,7 +464,7 @@ function adapter.targetReads(effects, bare)
     target = target,
     name = name,
     lifepointsLabel = label(TARGET_PANEL, interfaces.TARGET_LIFEPOINTS),
-    healthPercent = varValue("VarClient", "COMBATV2_TARGET_SIDE_PANEL_HEALTH"),
+    healthPercent = adapter.targetPercent(),
     bossMax = name ~= nil and name == adapter.bossName() and adapter.playerVar(BOSS_MAX) or nil,
     debuffs = debuffs,
   }
@@ -951,7 +956,7 @@ end
 
 -- The left, top, width and height of the game's target panel on screen, and whether the client keeps it over the target
 -- and not in a window of its own, or nil while it does not show. Runs on every rendered frame while there is a target
--- the panel or the target's nameplate names.
+-- and its nameplate or enemies' names are on.
 function adapter.targetPlace()
   local panel = component(TARGET_PANEL, interfaces.TARGET_WHOLE)
   local x, y, w, h = adapter.box(panel)

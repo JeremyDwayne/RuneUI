@@ -58,4 +58,10 @@ function bossnames.short(name)
   return BY_KEY[key(name)] or name
 end
 
+-- Whether bar, the name on the game's boss bar, is that of the boss named name, or of a pair it is in, such as
+-- Zemouregal & Vorkath. bar is nil while no boss bar shows.
+function bossnames.onBar(bar, name)
+  return bar ~= nil and key(bar):find(key(bossnames.short(name)), 1, true) ~= nil
+end
+
 return bossnames

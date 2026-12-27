@@ -26,7 +26,8 @@ describe("combathud", function()
   before_each(fake.reset)
 
   -- A combat HUD for saved with the modules in on, its cooldown tracker, main.lua's state and its buff tracker, for a
-  -- player with what unlocked, a src/track/unlocks, says, with the action bars read, or everything.
+  -- player with what unlocked, a src/track/unlocks, says, with the action bars read, or everything. state.followed is
+  -- the target it last had followed for its death.
   local function hud(saved, on, unlocked)
     local root = fake.component()
     local elements = {
@@ -58,6 +59,9 @@ describe("combathud", function()
       buffs = buffs,
       effects = targeteffects.tracker(function() end),
       plate = { update = none, step = none },
+      followDeath = function(target)
+        state.followed = target
+      end,
       state = state,
       rules = function()
         return { style = tracker.style() }
@@ -123,6 +127,21 @@ describe("combathud", function()
     on.bossFrame = false
     combat.update()
     assert.are.same({ 2, false, nil }, { count, state.hasBoss, samples.label("Nex") })
+  end)
+
+  it("has the target followed for its death each server tick", function()
+    local targetReads = adapter.targetReads
+    finally(function()
+      adapter.targetReads = targetReads
+    end)
+    function adapter.targetReads()
+      return { target = 7, name = "Aviansie", lifepointsLabel = "0" }
+    end
+    local combat, _, state = hud(settings.load(fakeStore()), {})
+    combat.redrawChanged()
+    assert.is_nil(state.followed)
+    combat.update()
+    assert.are.same({ 7, 0 }, { state.followed.id, state.followed.lifepoints })
   end)
 
   it("reads the boss bar once more within a tick, with the icons the game fills after its first frame", function()

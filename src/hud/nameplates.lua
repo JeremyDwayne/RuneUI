@@ -31,6 +31,9 @@ nameplates.ZOOM_STEP = 0.04
 -- How far from the foot of the game's target panel, across and up or down, the target's own name is left out. The two
 -- stand at different heights over the target, so the gap between them grows as the camera nears.
 nameplates.COVER = { x = 100, y = 160 }
+-- Server ticks a dying NPC goes without its name, 6 s. A body still there after that is alive, as an enemy that heals
+-- from 0 lifepoints is.
+nameplates.DYING_TICKS = 10
 -- The share of that size a boss's name and its adds' names take while the boss bar shows.
 nameplates.BOSS_SCALE = 1.25
 nameplates.ADD_SCALE = 0.85
@@ -40,6 +43,24 @@ local function restyle(r)
   for _, entry in ipairs(r.list) do
     entry.styled = false
   end
+end
+
+-- The NPC of list called name nearest x, y on screen, only within COVER of there with near true, or nil with none in
+-- view. place(entry) puts one on screen that has no place there yet.
+local function nearest(list, name, x, y, near, place)
+  local found, least = nil, math.huge
+  for _, entry in ipairs(list) do
+    if entry.name == name then
+      place(entry)
+      if entry.x ~= nil then
+        local dx, dy = math.abs(entry.x - x), math.abs(entry.y - y)
+        if dx + dy < least and (not near or dx <= nameplates.COVER.x and dy <= nameplates.COVER.y) then
+          found, least = entry, dx + dy
+        end
+      end
+    end
+  end
+  return found
 end
 
 -- The names on root, hidden until setShown. deps: { position = src/game/adapter's headPosition, valid = its
@@ -64,6 +85,8 @@ function nameplates.create(root, deps)
   local showPlayers, showNpcs = false, false
   -- The NPC whose name the target's health bar stands in for, or nil.
   local target = nil
+  -- The NPC under the game's target panel, kept once the target is gone, or nil with none in view.
+  local aimed = nil
 
   local n = {}
 
@@ -111,7 +134,7 @@ function nameplates.create(root, deps)
     local entry = npcs.add(npc.uid)
     if entry ~= nil then
       entry.entity, entry.name, entry.overlay, entry.label = npc.entity, npc.name, npc.overlay, npcLabel(npc.name)
-      entry.styled, entry.near = false, false
+      entry.styled, entry.near, entry.dying = false, false, nil
     end
   end
 
@@ -161,7 +184,7 @@ function nameplates.create(root, deps)
   end
 
   -- Runs each server tick with the player's place, or nothing while NPC names are off: follows the window's size and
-  -- the camera's zoom, and marks the NPCs within ENEMY_RANGE.
+  -- the camera's zoom, marks the NPCs within ENEMY_RANGE, and counts down the dying ones' ticks.
   function n.tick(selfX, selfZ)
     if showPlayers or showNpcs then
       plates.fit()
@@ -173,7 +196,18 @@ function nameplates.create(root, deps)
         x, z = deps.place(entry.entity)
       end
       entry.near = x ~= nil and math.max(math.abs(x - selfX), math.abs(z - selfZ)) <= nameplates.ENEMY_RANGE
+      if entry.dying ~= nil then
+        entry.dying = entry.dying > 1 and entry.dying - 1 or nil
+      end
       setTier(entry)
+    end
+  end
+
+  -- Takes the target's name away while its body falls, or gives it back with dying false. bar is the name on the game's
+  -- boss bar, or nil. A boss it names keeps its own, as some bosses heal from 0.
+  function n.setDying(dying, bar)
+    if aimed ~= nil then
+      aimed.dying = dying and not bossnames.onBar(bar, aimed.name) and nameplates.DYING_TICKS or nil
     end
   end
 
@@ -283,32 +317,26 @@ function nameplates.create(root, deps)
     entry.y = x and math.floor(y + 0.5) - nameplates.CLEARANCE
   end
 
-  -- Leaves out the name of the target, the NPC called name nearest x, y, the foot of the game's target panel, and
-  -- returns where on screen that name would go, or nil with no such NPC in view. With near true, leaves out only one
-  -- within COVER of the panel. nil for name leaves none out. Runs on every rendered frame while there is a target,
-  -- after n.frame.
-  function n.standIn(name, x, y, near)
+  -- Places an NPC that n.frame has not, as it shows no name.
+  local function placeUnnamed(entry)
+    if entry.x == nil or not showNpcs then
+      locate(entry, true)
+    end
+  end
+
+  -- Finds the target, the NPC called name nearest x, y, the foot of the game's target panel, and leaves out its name.
+  -- cover "near" looks only within COVER of the panel, and "none" leaves the name in. Returns where on screen a name
+  -- left out would go and, while the target is dying, its ticks left, or nil with none left out. nil for name leaves
+  -- none out. Runs on every rendered frame while there is a target, after n.frame.
+  function n.standIn(name, x, y, cover)
     target = nil
     if name == nil then
       return nil
     end
-    local least = math.huge
-    for _, entry in ipairs(npcs.list) do
-      if entry.name == name then
-        -- n.frame has placed the names it shows.
-        if entry.x == nil or not showNpcs then
-          locate(entry, true)
-        end
-        if entry.x ~= nil then
-          local dx, dy = math.abs(entry.x - x), math.abs(entry.y - y)
-          if dx + dy < least and (not near or dx <= nameplates.COVER.x and dy <= nameplates.COVER.y) then
-            target, least = entry, dx + dy
-          end
-        end
-      end
-    end
-    if target ~= nil then
-      return target.x, target.y
+    aimed = nearest(npcs.list, name, x, y, cover == "near", placeUnnamed)
+    if aimed ~= nil and cover ~= "none" then
+      target = aimed
+      return target.x, target.y, target.dying
     end
   end
 
@@ -324,7 +352,8 @@ function nameplates.create(root, deps)
     end
     if showNpcs then
       for _, entry in ipairs(npcs.list) do
-        locate(entry, entry ~= target and (entry.near or entry.tier == "boss") and not deps.npcHidden(entry.name))
+        local wanted = entry ~= target and entry.dying == nil and (entry.near or entry.tier == "boss")
+        locate(entry, wanted and not deps.npcHidden(entry.name))
         plates.draw(entry, look[entry.tier])
       end
     end
