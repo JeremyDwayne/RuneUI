@@ -145,8 +145,73 @@ describe("nameplates", function()
     end
     assert.is_nil(n.standIn("Arch-Glacor", 180, 67))
     -- The game's own panel does not stand in for a name that far from it.
-    assert.is_nil(n.standIn("Icy Arm (right)", 180, 67, true))
-    assert.are.same(over, { n.standIn("Icy Arm (right)", 480, 500, true) })
+    assert.is_nil(n.standIn("Icy Arm (right)", 180, 67, "near"))
+    assert.are.same(over, { n.standIn("Icy Arm (right)", 480, 500, "near") })
+  end)
+
+  -- Names with a mage at 300 the player has as the target and another at 700, and named(x), whether the one at x shows.
+  local function mages(name)
+    local n = create()
+    n.addNpc(npc(name, 1, 3, 300, 400))
+    n.addNpc(npc(name, 2, 4, 700, 400))
+    n.tick(0, 0)
+    n.frame()
+    n.standIn(name, 300, 380)
+    return n,
+      function(x)
+        return fake.find(function(_, d)
+          return d.content ~= nil and not d.hidden and d.x + plate.W // 2 == x
+        end) ~= nil
+      end
+  end
+
+  it("takes the name off a dying target alone, and gives it back to one still there after a while", function()
+    local n, named = mages("Chaos witch channeler")
+    n.setDying(true)
+    assert.is_truthy(select(3, n.standIn("Chaos witch channeler", 300, 380)))
+    n.standIn(nil)
+    for _ = 1, nameplates.DYING_TICKS do
+      n.frame()
+      assert.are.same({ false, true }, { named(300), named(700) })
+      n.tick(0, 0)
+    end
+    n.frame()
+    assert.is_true(named(300))
+  end)
+
+  it("gives a target that heals from 0 its name back at once", function()
+    local n, named = mages("Skeletal minion")
+    n.standIn(nil)
+    n.setDying(true)
+    n.setDying(false)
+    n.frame()
+    assert.is_true(named(300))
+  end)
+
+  it("leaves its name to a boss on the game's boss bar, alone or in a pair, and takes it off its adds", function()
+    for _, case in ipairs({
+      { "Araxxor", "Araxxor", true },
+      { "Zamorak, Lord of Chaos", "Zamorak", true },
+      { "Vorkath", "Zemouregal & Vorkath", true },
+      { "Chaos witch channeler", "Zamorak, Lord of Chaos", false },
+    }) do
+      fake.reset()
+      local n, named = mages(case[1])
+      n.standIn(nil)
+      n.setDying(true, case[2])
+      n.frame()
+      assert.are.equal(case[3], named(300))
+    end
+  end)
+
+  it("finds a target it leaves the name on, so that goes as the target dies", function()
+    local n, named = mages("Chaos witch channeler")
+    n.standIn("Chaos witch channeler", 300, 380, "none")
+    n.frame()
+    assert.is_true(named(300))
+    n.setDying(true)
+    n.frame()
+    assert.is_false(named(300))
   end)
 
   it("gives no name to the player, to one off screen or to one whose head cannot be placed", function()

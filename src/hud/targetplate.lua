@@ -53,9 +53,10 @@ function targetplate.create(root, deps)
     return saved.buffIcon(sprite)
   end)
   local p = { layer = layer }
-  -- live is whether this shows, and name the target's name while this or the game's own panel shows it, which the names
-  -- over heads then leave out. model and shape are what the bar and the icons draw by.
-  local live, name = false, nil
+  -- live is whether this shows, and name the target's name while this shows it or names show over heads. cover is how
+  -- those leave it out, as src/hud/nameplates' standIn takes it: only near the game's own panel while that shows, and
+  -- not at all while neither does. model and shape are what the bar and the icons draw by.
+  local live, name, cover = false, nil, nil
   local model = { hidden = true }
   local shape = { show = "icons" }
   -- look is a src/settings/style look's plates.
@@ -78,7 +79,8 @@ function targetplate.create(root, deps)
   -- Shows a src/track/frames target model, or hides the nameplate for one that is hidden.
   function p.update(target)
     live = on.targetPlate and hides.targetPanel and not target.hidden
-    name = (live or on.enemyNames and not (hides.targetPanel or target.hidden)) and target.name or nil
+    name = (live or on.enemyNames and not target.hidden) and target.name or nil
+    cover = not live and (hides.targetPanel and "none" or "near") or nil
     model.hidden = not live
     if live then
       model.id, model.fill = target.id, target.fill
@@ -155,32 +157,32 @@ function targetplate.create(root, deps)
 
   -- Keeps the nameplate where the game has its panel, or where the target's name goes if that is lower, on every
   -- rendered frame, since both follow the target, and that name out of the names over heads while either is over the
-  -- target. Reads nothing while there is no place to put or name to leave out.
+  -- target. It hides while the target is dying. Reads nothing while there is no target to place it or find a name by.
   function p.follow()
     if name == nil then
       return
     end
     local x, y, w, h, docked = deps.place()
-    set(layer, "hidden", x == nil or not live)
-    if x == nil then
+    local middle, foot, headX, headY, dying
+    if docked then
+      middle, foot = x + w / 2, math.floor(y + h + 0.5)
+      headX, headY, dying = deps.standIn(name, middle, foot, cover)
+    else
       deps.standIn(nil)
+    end
+    local away = x == nil or not live or dying ~= nil
+    set(layer, "hidden", away)
+    if away then
       return
     end
     -- The game's places are in pixels, as the bar's are here until it is put there.
     local across, down = draw.pixels(layer, targetplate.W), draw.pixels(layer, height)
     local left, top = math.floor(x) + targetplate.LOCK + LOCK_GAP, math.floor(y) + (targetplate.LOCK - down) // 2
     if docked then
-      local middle, foot = x + w / 2, math.floor(y + h + 0.5)
-      local headX, headY = deps.standIn(name, middle, foot, not live)
       if headY ~= nil and headY > foot then
         middle, foot = headX, headY
       end
       left, top = math.floor(middle - across / 2 + 0.5), foot - down
-    else
-      deps.standIn(nil)
-    end
-    if not live then
-      return
     end
     left, top = draw.px(layer, left), draw.px(layer, top)
     if docked then

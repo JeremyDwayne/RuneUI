@@ -53,6 +53,7 @@ local ribbon = require("src/options/ribbon")
 local samplefight = require("src/track/samplefight")
 local settings = require("src/settings/settings")
 local styling = require("src/settings/style")
+local targetdeath = require("src/hud/targetdeath")
 local targeteffects = require("src/track/targeteffects")
 local targetplate = require("src/hud/targetplate")
 local templates = require("src/settings/templates")
@@ -294,6 +295,7 @@ local shared = {
   buffs = bufftimes.tracker(),
   effects = targeteffects.tracker(adapter.varbit),
   plate = plate,
+  followDeath = targetdeath.create(names, inCombat),
   state = state,
   rules = rules,
   adopt = adopt,
@@ -533,8 +535,6 @@ Event.Logic.Subscribe("press", function()
   combat.press(pressed(combathud.LOGIC_SECONDS))
 end)
 
-Event.Draw.Subscribe("nameplates", names.frame)
-Event.Draw.Subscribe("targetplate", plate.follow)
 Event.Draw.Subscribe("gameui", gameui.onFrame)
 
 Event.ServerLogic.Subscribe("tick", function()
@@ -585,6 +585,9 @@ Event.Draw.Subscribe("tick", function()
   buffRows.read()
   refresh()
 end)
+-- After the redraw, so that no name shows for a frame over a target that is gone.
+Event.Draw.Subscribe("nameplates", names.frame)
+Event.Draw.Subscribe("targetplate", plate.follow)
 refresh()
 
 function PluginShutdown()
