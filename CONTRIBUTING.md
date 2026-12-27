@@ -77,7 +77,13 @@ pnpm dev
 pnpm check && pnpm test && pnpm build
 ```
 
-On each merge to main, Cloudflare runs `pnpm build` in `site` and publishes the result with `npx cf deploy ./dist`. `cloudflare.config.ts` holds the settings.
+Accounts and shared profiles are pages and requests that a Cloudflare Worker answers, from `site/src/server` and a database whose tables are in `site/migrations`. The rest is built ahead. The specs make a database of their own. To use those pages on your computer, put `AUTH_SECRET` (any 32 characters or more), `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `ADMIN_DISCORD_ID` in `site/.dev.vars`, a line each as `NAME=value`, and make the database with the id in `cloudflare.config.ts`:
+
+```sh
+npx cf d1 migrations apply <id> --local
+```
+
+On each merge to main, Cloudflare builds and publishes `site` with `npx cf deploy`. `cloudflare.config.ts` holds the settings, and the four values above are secrets of the Worker. Before you merge a new migration, apply it with `npx cf d1 migrations apply <id>`.
 
 ## Release
 
