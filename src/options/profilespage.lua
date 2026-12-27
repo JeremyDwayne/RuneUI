@@ -1,6 +1,7 @@
 -- The Profiles page: src/options/profilelist over a button for each of src/settings/templates, which starts a profile
--- from it. Beside them is what can be done to the profile in use, over a profile as text, to share it or take another
--- player's.
+-- from it. Beside them is what can be done to the profile in use, over sharing it, taking another player's and the
+-- runeui.com account both can go through.
+local account = require("src/options/account")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local grid = require("src/options/grid")
@@ -14,44 +15,46 @@ local profilespage = {}
 local HEAD_H, H, LINE_H = controls.HEAD_H, controls.H, 18
 -- How far one line of controls is under another, and where the new profiles and the right column start.
 local STEP_H, NEW_Y, RIGHT_X = H + grid.GAP, profilelist.H + grid.GAP, 4 * grid.STEP
--- A section of the right column: its heading, its lines of controls and a line that says what went wrong.
-local USED_H, SHARE_H = HEAD_H + 3 * STEP_H + LINE_H - 6, HEAD_H + 2 * STEP_H + LINE_H - 6
--- What stopped a string from being read or written, by the reason src/settings/profiles gives.
-local REASONS = {
-  unreadable = "That is not a RuneUI profile.",
-  newer = "That is from a newer RuneUI. Update yours first.",
-  long = "This profile is too long to share.",
+-- How far under the top of a section of the right column the line is that says what came of it, with lines of controls
+-- between that and its heading.
+local function saidAt(lines)
+  return HEAD_H + lines * STEP_H - 6
+end
+-- Where each section starts under the first, the profile in use.
+local SHARE_Y = saidAt(3) + LINE_H + grid.GAP
+local IMPORT_Y = SHARE_Y + saidAt(1) + LINE_H + grid.GAP
+local ACCOUNT_Y = IMPORT_Y + saidAt(2) + LINE_H + grid.GAP
+-- What to say of the profile in use with its code, by how runeui.com lists it.
+local SHARED = {
+  private = "Shared as %s.",
+  waiting = "Shared as %s, waiting for approval.",
+  public = "Shared as %s, listed on runeui.com.",
+  off = "Shared as %s, taken off the list.",
 }
 
 -- Draws the page on parent, as the body of a src/options/pages part.
 local function body(parent, _, _, ctx)
-  local saved, list = ctx.saved, ctx.saved.profiles()
+  local saved, list, mine = ctx.saved, ctx.saved.profiles(), ctx.account
   local used = list.entry(list.active())
 
-  -- A button on the nth control across the page, from 0.
+  -- A button on the nth control across the page, from 0. Returns what controls.button does.
   local function button(label, n, y, press)
-    controls.button(parent, label, n * grid.STEP, y, controls.W, H, "dark", press)
+    return controls.button(parent, label, n * grid.STEP, y, controls.W, H, "dark", press)
   end
 
-  -- A section of the right column at y, h tall. Returns say(words), which writes its last line.
-  local function section(words, y, h)
+  -- A section of the right column at y, over lines of controls. Returns say(words), which writes the line under them.
+  local function section(words, y, lines)
     controls.heading(parent, words, RIGHT_X, y, grid.COLUMN_W)
-    local at = y + h - LINE_H
+    local at = y + saidAt(lines)
     local line = draw.windowText(parent, draw.FONTS.small, ui.AlignMode.TOPLEFT, RIGHT_X, at, grid.COLUMN_W, LINE_H)
     return function(said)
       draw.set(line, "content", said)
     end
   end
 
-  -- A section with a field for a profile as text over a button, which runs press(field, say).
-  local function share(words, y, empty, press)
-    local say = section(words, y, SHARE_H)
-    local field = controls.inputField(parent, RIGHT_X, y + HEAD_H, grid.COLUMN_W, H, profilestring.MAX)
-    draw.set(field, "emptyText", empty)
-    controls.onEdit(field)
-    button(words .. " profile", 5, y + HEAD_H + STEP_H, function()
-      press(field, say)
-    end)
+  -- Text beside a control on the line at y. Returns its component.
+  local function beside(y)
+    return draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, RIGHT_X, y, controls.W, H)
   end
 
   controls.heading(parent, "New profile from", 0, NEW_Y, grid.W)
@@ -62,21 +65,49 @@ local function body(parent, _, _, ctx)
     end)
   end
 
-  share("Export", USED_H, "Press Export profile to fill this", function(field, say)
-    local text, reason = list.export(used.id)
-    draw.set(field, "content", text or "")
-    say(REASONS[reason] or "Click the text, select all of it and copy it.")
+  local sayShared = section("Share", SHARE_Y, 1)
+  button("Export as text", 4, SHARE_Y + HEAD_H, function()
+    ctx.sharing().text(used.name, list.export(used.id))
   end)
-  share("Import", USED_H + SHARE_H, "Paste the text a player shared", function(field, say)
-    local id, reason = saved.importProfile(field.content)
-    if id == nil then
-      say(REASONS[reason])
+  button("Share profile", 5, SHARE_Y + HEAD_H, function()
+    if mine.connected() then
+      ctx.sharing().share(used.id, used.name)
     else
-      ctx.reloadAll()
+      ctx.sharing().connect()
     end
   end)
 
-  local say = section("Profile in use", 0, USED_H)
+  local sayImport = section("Import", IMPORT_Y, 2)
+  local pasted = controls.inputField(parent, RIGHT_X, IMPORT_Y + HEAD_H, grid.COLUMN_W, H, profilestring.FIELD)
+  draw.set(pasted, "emptyText", "Paste a code, or the text of a profile")
+  controls.onEdit(pasted)
+  -- What an import before this one came to.
+  mine.say("import")
+  button("Import profile", 5, IMPORT_Y + HEAD_H + STEP_H, function()
+    mine.import(pasted.content)
+  end)
+
+  controls.heading(parent, "runeui.com account", RIGHT_X, ACCOUNT_Y, grid.COLUMN_W)
+  local connected = beside(ACCOUNT_Y + HEAD_H)
+  local connect = button("Connect", 5, ACCOUNT_Y + HEAD_H, function()
+    if mine.connected() then
+      mine.disconnect()
+    else
+      ctx.sharing().connect()
+    end
+  end)
+
+  -- Writes what the account says of the profile in use, of the last import and of itself.
+  local function showAccount()
+    local on, shared = mine.connected(), mine.sharedAs(used.id)
+    local words = shared ~= nil and SHARED[shared.listing]:format(account.show(shared.code)) or ""
+    sayShared(on and words or "Connect your account to share by code.")
+    sayImport(mine.said("import"))
+    draw.set(connected, "content", on and "Connected" or "Not connected")
+    draw.set(connect.label, "content", on and "Disconnect" or "Connect")
+  end
+
+  local say = section("Profile in use", 0, 3)
   local name = controls.inputField(parent, RIGHT_X, HEAD_H, controls.W, H, profiles.NAME_MAX)
   draw.set(name, "content", used.name)
   local function rename()
@@ -121,8 +152,7 @@ local function body(parent, _, _, ctx)
 
   -- After what its list opens over.
   local y = HEAD_H + STEP_H
-  local label = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, RIGHT_X, y, controls.W, H)
-  draw.set(label, "content", "Group")
+  draw.set(beside(y), "content", "Group")
   local groups = controls.dropdown(parent, 5 * grid.STEP, y, controls.W, H, function(group)
     list.groups.put(used, group or nil)
     ctx.changed()
@@ -145,6 +175,7 @@ local function body(parent, _, _, ctx)
         end
         groups.show(entries, used.group or false)
       end
+      showAccount()
     end,
     cancel = rows.cancel,
     close = rows.close,

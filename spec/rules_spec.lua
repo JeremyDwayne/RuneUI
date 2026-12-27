@@ -91,7 +91,8 @@ describe("the code", function()
   end)
 
   it("draws on every canvas through src/ui/paint", function()
-    expectOnlyIn("src/ui/paint.lua", "[:.]Add%u", "a canvas drawn on outside src/ui/paint")
+    -- AddHeader is a web request's, and every other Add a canvas's.
+    expectOnlyIn("src/ui/paint.lua", "[:.]Add[A-GI-Z]", "a canvas drawn on outside src/ui/paint")
   end)
 
   it("holds every press through src/ui/grab, which knows when another mouse button interrupts one", function()

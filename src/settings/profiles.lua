@@ -450,13 +450,9 @@ function profiles.load(store)
     end
   end
 
-  -- Profile id as a src/settings/profilestring string, or nil and "long" when it is longer than a text field holds.
+  -- Profile id as a src/settings/profilestring string.
   function p.export(id)
-    local text = profilestring.write(p.name(id) or "Profile", toShare(p.store(id)))
-    if #text > profilestring.MAX then
-      return nil, "long"
-    end
-    return text
+    return profilestring.write(p.name(id) or "Profile", toShare(p.store(id)))
   end
 
   -- Adds the profile a src/settings/profilestring string holds under the name it has there, keeping only the tables

@@ -10,6 +10,7 @@ local presets = require("src/data/presets")
 local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
 local showrules = require("src/track/showrules")
+local site = require("src/game/site")
 local unlocks = require("src/track/unlocks")
 local view = require("src/elements/view")
 
@@ -52,6 +53,7 @@ function rig.deps(root, saved, changes)
       return {}
     end,
     readItem = function() end,
+    askSite = site.send,
     describe = function() end,
     book = samples.book(),
     cooldown = function()

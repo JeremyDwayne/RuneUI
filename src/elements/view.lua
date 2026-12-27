@@ -99,13 +99,16 @@ function view.resolve(elements, positions, anchors, homes, bounds)
   return resolved, against
 end
 
--- The box of each of elements, by name, that is on the screen, { x, y, w, h } from the window's bottom middle. resolved
--- is view.resolve's.
-function view.shown(elements, resolved)
+-- The box of each of elements, by name, that is on the screen, { name, x, y, w, h } from the window's bottom middle.
+-- resolved is view.resolve's. With waiting, those in use that have nothing to show now, such as the target's frame,
+-- count too.
+function view.shown(elements, resolved, waiting)
   local boxes = {}
   for name, element in pairs(elements) do
-    if element.inUse ~= false and not element.layer.hidden and element.bounds.w > 0 then
-      boxes[#boxes + 1] = layout.rect(resolved[name], element.bounds)
+    if element.inUse ~= false and (waiting or not element.layer.hidden) and element.bounds.w > 0 then
+      local box = layout.rect(resolved[name], element.bounds)
+      box.name = name
+      boxes[#boxes + 1] = box
     end
   end
   return boxes

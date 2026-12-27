@@ -1,5 +1,6 @@
 -- The options window: a src/ui/popupwindow with the src/options/modulelist of pages down its left, the
 -- src/options/pageview of the one picked beside it and a footer of buttons, under the popups they open.
+local account = require("src/options/account")
 local catalog = require("src/data/catalog")
 local context = require("src/options/context")
 local controls = require("src/ui/controls")
@@ -17,6 +18,7 @@ local popupwindow = require("src/ui/popupwindow")
 local rowpopups = require("src/options/rowpopups")
 local savedscale = require("src/settings/savedscale")
 local searchbox = require("src/options/searchbox")
+local sharedialog = require("src/options/sharedialog")
 local slider = require("src/ui/slider")
 local util = require("src/lib/util")
 
@@ -50,6 +52,30 @@ function optionswindow.percent(root, saved)
   return math.min(saved.windowScale(), sizes(root).max)
 end
 
+-- On content, under the sidebar's rows a button for the setup, and under the page's last column the rest. close()
+-- closes the window, and deps is optionswindow.create's.
+local function footer(content, deps, close)
+  local y, setupW = BODY_H + (FOOTER_H - controls.H) // 2, modulelist.ROW_W
+  controls.button(content, "Guided setup", modulelist.PAD, y, setupW, controls.H, "dark", deps.guidedSetup)
+  controls.buttonLine(content, W - grid.PAD, y, {
+    { label = "Done", press = close },
+    { label = "Reset HUD", press = deps.resetDefaults },
+    {
+      label = "Edit mode",
+      press = function()
+        deps.edit()
+      end,
+    },
+  })
+end
+
+-- A layer over all of the window's content, for popups, over those made before it.
+local function over(content)
+  local layer = draw.new(ui.Layer, content)
+  draw.size(layer, W, H)
+  return layer
+end
+
 -- The window on root, built as it opens and destroyed as it closes, as every plugin on root's layer shares its 4096
 -- dynamic ids. One whose build is refused logs and stays closed. deps: what src/options/context says main.lua and
 -- src/options/options give a page, and
@@ -73,7 +99,9 @@ function optionswindow.create(root, deps)
   local page = nil -- the src/options/pageview
   local popups = nil -- the src/options/rowpopups
   local dropList = nil -- the src/ui/picklist
-  local dialogs = nil -- finder, copying, naming and search: a src/options/finder, copydialog, namedialog and searchbox
+  -- finder, copying, naming, sharing and search: a src/options/finder, copydialog, namedialog, sharedialog and
+  -- searchbox
+  local dialogs = nil
   local sizer = nil -- the src/ui/slider of its size
   -- The percent it draws at, and the one its slider was let go at. The next frame builds it at that, as the slider goes
   -- with the window.
@@ -113,6 +141,14 @@ function optionswindow.create(root, deps)
     name = function(...)
       dialogs.naming.open(...)
     end,
+    sharing = function()
+      return dialogs.sharing
+    end,
+    account = account.create(deps, function()
+      return window ~= nil
+    end, function()
+      stale = true
+    end),
   }, { __index = deps })
 
   -- What the game says that a page can show, as one string.
@@ -132,6 +168,7 @@ function optionswindow.create(root, deps)
     showSidebar()
     page.redraw()
     popups.redraw()
+    dialogs.sharing.show()
   end
 
   -- Forgets the window and all on it. A list's scrollbar, a held colour and the slider reach past it, so those are
@@ -163,29 +200,6 @@ function optionswindow.create(root, deps)
     deps.configured()
   end
 
-  -- Under the sidebar's rows a button for the setup, and under the page's last column the rest.
-  local function footer(content)
-    local y, setupW = BODY_H + (FOOTER_H - controls.H) // 2, modulelist.ROW_W
-    controls.button(content, "Guided setup", modulelist.PAD, y, setupW, controls.H, "dark", deps.guidedSetup)
-    controls.buttonLine(content, W - grid.PAD, y, {
-      { label = "Done", press = w.close },
-      { label = "Reset HUD", press = deps.resetDefaults },
-      {
-        label = "Edit mode",
-        press = function()
-          deps.edit()
-        end,
-      },
-    })
-  end
-
-  -- A layer over all of the window's content, for popups, over those made before it.
-  local function over(content)
-    local layer = draw.new(ui.Layer, content)
-    draw.size(layer, W, H)
-    return layer
-  end
-
   -- The slider for the window's size on aside, its box in the title bar.
   local function addSizer(aside)
     local y, right = (popupwindow.TITLE_H - SIZE_H) // 2, ASIDE_W - SIZE_PERCENT_W
@@ -209,7 +223,7 @@ function optionswindow.create(root, deps)
     addSizer(window.aside)
     local content = window.content
     -- A list that opens over what is under it is built after that, so the footer comes before the page.
-    footer(content)
+    footer(content, deps, w.close)
     local ctx = context.create(saved, shared, function()
       changed = true
     end)
@@ -232,6 +246,7 @@ function optionswindow.create(root, deps)
     dialogs.finder = finder.create(over(content), ROOM)
     dialogs.copying = copydialog.create(over(content), ROOM)
     dialogs.naming = namedialog.create(over(content), ROOM)
+    dialogs.sharing = sharedialog.create(over(content), ROOM, shared.account, deps.confirm)
     markSidebar = modulelist.create(sidebar, BODY_H, groups, function(box)
       page.listProfiles(box)
     end, function(id)
@@ -344,7 +359,8 @@ function optionswindow.create(root, deps)
     if window == nil then
       return
     end
-    for _, open in ipairs({ dialogs.naming, dialogs.copying, dialogs.finder, dropList, dialogs.search }) do
+    local boxes = { dialogs.sharing, dialogs.naming, dialogs.copying, dialogs.finder, dropList, dialogs.search }
+    for _, open in ipairs(boxes) do
       if open.isOpen() then
         open.close()
         return

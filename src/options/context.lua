@@ -26,6 +26,7 @@ local context = {}
 -- tracker, book, view      a src/track/cooldowns, a src/track/abilitybook and src/elements/view
 -- elements                 that view's elements by name, but for one not made yet
 -- history()                opens the fight history
+-- askSite(...)             src/game/site's send, for the account below
 --
 -- From src/options/options:
 --
@@ -44,6 +45,8 @@ local context = {}
 -- open(page, tab, part)    shows another page
 -- find(what)               opens src/options/finder
 -- name(title, ...)         opens src/options/namedialog
+-- sharing()                the src/options/sharedialog
+-- account                  the player's src/options/account
 -- pick(icon)               shows the settings of one icon of the part shown, or of the part for nil
 -- refuse(why)              shows the settings as they were, and why a change was not made
 function context.create(saved, shared, changed)

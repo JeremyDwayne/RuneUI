@@ -1,15 +1,17 @@
 -- The text a profile is shared as: "RuneUI:2:" then a compact table literal of the profile's name and saved tables.
 -- A full profile's literal passes 10,000 characters and the game's text field takes 9,999, so it is packed: each run
--- of text seen shortly before is a short reference back to it. Version 1 strings hold the literal unpacked.
+-- of text seen shortly before is a short reference back to it. Version 1 strings hold the literal unpacked. One still
+-- too long for the field is shared through runeui.com.
 -- src/settings/profiles writes it on Export and reads it on Import. Pure. The reader is RuneUI's own, so a pasted
 -- string is only ever data: tables, strings, numbers and booleans, with its length, nesting and numbers capped.
 local util = require("src/lib/util")
 
 local profilestring = {}
 
--- The format version written, and the longest string read, the game's text field's limit.
+-- The format version written, the longest string read, which is what runeui.com takes, and the longest the game's text
+-- field holds.
 local VERSION = 2
-profilestring.MAX = 9999
+profilestring.MAX, profilestring.FIELD = 100000, 9999
 local TAG = "RuneUI:"
 local MAX_DEPTH = 12
 -- The largest number read, far past any position, size or sprite id, so no infinite or huge number reaches a

@@ -7,6 +7,7 @@ local grows = require("src/lib/grows")
 local modules = require("src/data/modules")
 local profiles = require("src/settings/profiles")
 local resetmodules = require("src/settings/resetmodules")
+local savedaccount = require("src/settings/savedaccount")
 local savedammo = require("src/settings/savedammo")
 local savedappearance = require("src/settings/savedappearance")
 local savedbuffrows = require("src/settings/savedbuffrows")
@@ -37,13 +38,24 @@ local function besideGroup(s)
   return y
 end
 
+-- Whether name is a cooldown bar or buff row added to s, a settings.load's, and no longer in use.
+local function gone(s, name)
+  if savedcooldownbars.customNumber(name) ~= nil then
+    return s.cooldownBar(name) == nil
+  end
+  return savedbuffrows.rowNumber(name) ~= nil and s.addedBuffRow(name) == nil
+end
+
 -- Loads saved settings from store, dropping unknown keys and malformed values. windowHeight and windowWidth,
 -- the game window's size in UI units, place the default HUD; specs leave them out. Returns every part's
 -- functions in one table, with the profile functions below.
 function settings.load(store, windowHeight, windowWidth)
   local list = profiles.load(store)
-  -- Everything saved, starting with the scales, which every profile shares.
+  -- Everything saved, starting with the scales and the runeui.com account, which every profile shares.
   local s = savedscale.load(store, windowHeight, windowWidth)
+  for name, fn in pairs(savedaccount.load(store)) do
+    s[name] = fn
+  end
   local setScale, setWindow = s.setHudScale, s.setWindow
   -- The store of the settings tried in place of the profile in use, or nil.
   local trial = nil
@@ -53,19 +65,11 @@ function settings.load(store, windowHeight, windowWidth)
   local layout, stacks, cooldownBars, buffs
   local joined = {}
 
-  -- Whether name is an added cooldown bar or buff row no longer in use.
-  local function gone(name)
-    if savedcooldownbars.customNumber(name) ~= nil then
-      return s.cooldownBar(name) == nil
-    end
-    return savedbuffrows.rowNumber(name) ~= nil and s.addedBuffRow(name) == nil
-  end
-
   -- Hands what is anchored to an added cooldown bar or buff row no longer in use to that one's own anchor.
   local function pruneAnchors()
     local targets = {}
     for name, anchor in pairs(layout.anchors()) do
-      if not gone(name) and gone(anchor.target) then
+      if not gone(s, name) and gone(s, anchor.target) then
         targets[#targets + 1] = anchor.target
       end
     end
@@ -228,7 +232,7 @@ function settings.load(store, windowHeight, windowWidth)
     for _, names in ipairs({ bars, rows }) do
       for _, name in ipairs(names) do
         had[name] = true
-        if gone(name) then
+        if gone(s, name) then
           s.removeElement(name)
         end
       end
@@ -311,6 +315,9 @@ function settings.load(store, windowHeight, windowWidth)
   function s.deleteProfile(id)
     local inUse = id == list.active()
     local deleted = list.delete(id)
+    if deleted and s.sharedAs(id) ~= nil then
+      s.setShared(id)
+    end
     if deleted and inUse then
       reload()
     end
