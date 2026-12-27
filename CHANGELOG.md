@@ -67,6 +67,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - Surge and Escape show a bar for each charge along the edge of their icon, filling as that charge comes back. There is one bar until you have read the Double Surge or Double Escape codex, and two after. With no charges left the icon shows only the time until the next.
 - A cooldown icon has one border at a time, queued before a running effect's and that before ready's, and the bar along its edge draws over it. In 1.0.0 the queued border covered that bar.
 - A cooldown icon could show up to a minute too long once Piercing Shot had shortened Snipe's cooldown.
+- A running buff, such as Berserk's, could leave its cooldown icon and its buff bar while the game's buff bar still had it, after a long run of empty slots there. RuneUI now reads every slot of the game's buff and debuff bars once a server tick, where it stopped at the first such run.
 - The first ability you channelled after a reload had no icon on the cast bar, and the wrong colour.
 - A group member who logged in or teleported in beside you could stay marked Far.
 - The glow of an active prayer stayed on a faded action bar.
