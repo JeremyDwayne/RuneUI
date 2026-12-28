@@ -104,6 +104,10 @@ describe("the code", function()
     expectOnlyIn("src/ui/grab.lua", "ONRELEASE", "a press held outside src/ui/grab")
   end)
 
+  it("scrolls everything through src/ui/scrollbar, which keeps a list on whole rows", function()
+    expectOnlyIn("src/ui/scrollbar.lua", "ONSCROLLWHEEL", "a scroll outside src/ui/scrollbar")
+  end)
+
   it("uses everything a module gives", function()
     local uses = {}
     for _, file in ipairs(FILES) do
