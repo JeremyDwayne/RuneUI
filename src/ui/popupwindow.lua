@@ -1,10 +1,13 @@
--- A window drawn with the game's own window frame: a title bar that drags the window, a close X and a content
--- layer. The options window is one, and so are the dialogs popupwindow.dialog and popupwindow.confirm build.
+-- A window drawn with the game's own window frame, in the skin the player gives the game's windows: a title bar that
+-- drags the window, a close X and a content layer. The options window is one, and so are the dialogs popupwindow.dialog
+-- and popupwindow.confirm build.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local grab = require("src/ui/grab")
 local id = require("src/data/gameids")
+local ownskin = require("src/ui/ownskin")
 local popup = require("src/ui/popup")
+local style = require("src/settings/style")
 
 local popupwindow = {}
 
@@ -20,6 +23,11 @@ local TITLE_PIECE_W = 64
 -- The close X's left edge from the window's right, and its top.
 local CLOSE_RIGHT = 28
 local CLOSE_Y = 6
+-- What the frame sprites draw: the box round the X, the face of the title bar, the edge under that, and how far in from
+-- the window's sides and bottom the edge round it starts.
+local BOX = 19
+local FACE_Y, FACE_H = 5, 22
+local TITLE_EDGE, SIDE_IN, BOTTOM_IN = 28, 2, 2
 -- The space left of the X.
 local ASIDE_GAP = 8
 local TITLE_FONT = id.Font.CINZEL_13PT_BOLD
@@ -39,22 +47,53 @@ local function piece(parent, name, x, y, w, h, tiling, flipped)
   return c
 end
 
--- Draws the frame of a w by h window on root.
+-- The outline in rgb of the box at x, y on root, w by h, drawn inside it.
+local function box(root, rgb, x, y, w, h)
+  draw.rect(root, rgb, x, y, w, 1)
+  draw.rect(root, rgb, x, y + h - 1, w, 1)
+  draw.rect(root, rgb, x, y + 1, 1, h - 2)
+  draw.rect(root, rgb, x + w - 1, y + 1, 1, h - 2)
+end
+
+-- Draws the frame of a w by h window on root, with the player's skin over it as src/ui/windowtrim draws it over the
+-- game's own windows, and over the title bar's face and the box round the X too.
 local function frame(root, w, h)
+  local W, tints = draw.WINDOW, style.WINDOW_TINTS
+  local innerW, bodyH = w - 2 * BORDER, h - TITLE_H - BORDER
+  local back = piece(root, "RS3_MODAL_WINDOW_CONTENT_TILE", BORDER, TITLE_H, innerW, bodyH, true)
+  local function edge(...)
+    local c = piece(root, ...)
+    if W.frameLine then
+      draw.set(c, "rgb", tints.frame)
+    end
+  end
   local sideH = h - TITLE_H - CORNER
-  piece(root, "RS3_MODAL_WINDOW_CONTENT_TILE", BORDER, TITLE_H, w - 2 * BORDER, h - TITLE_H - BORDER, true)
-  piece(root, "RS3_MODAL_WINDOW_1_SIDE_TILE", 0, TITLE_H, BORDER, sideH)
-  piece(root, "RS3_MODAL_WINDOW_1_SIDE_TILE", w - BORDER, TITLE_H, BORDER, sideH, false, true)
-  piece(root, "RS3_MODAL_WINDOW_1_BOTTOM_TILE", CORNER, h - BORDER, w - 2 * CORNER, BORDER, true)
-  piece(root, "RS3_MODAL_WINDOW_1_BOTTOM_CORNER", 0, h - CORNER, CORNER, CORNER)
-  piece(root, "RS3_MODAL_WINDOW_1_BOTTOM_CORNER", w - CORNER, h - CORNER, CORNER, CORNER, false, true)
+  edge("RS3_MODAL_WINDOW_1_SIDE_TILE", 0, TITLE_H, BORDER, sideH)
+  edge("RS3_MODAL_WINDOW_1_SIDE_TILE", w - BORDER, TITLE_H, BORDER, sideH, false, true)
+  edge("RS3_MODAL_WINDOW_1_BOTTOM_TILE", CORNER, h - BORDER, w - 2 * CORNER, BORDER, true)
+  edge("RS3_MODAL_WINDOW_1_BOTTOM_CORNER", 0, h - CORNER, CORNER, CORNER)
+  edge("RS3_MODAL_WINDOW_1_BOTTOM_CORNER", w - CORNER, h - CORNER, CORNER, CORNER, false, true)
   local left = TITLE_CORNER_W + TITLE_PIECE_W
   local right = 2 * TITLE_PIECE_W
-  piece(root, "RS3_MODAL_WINDOW_1_TITLE_TILE", TITLE_CORNER_W, 0, TITLE_PIECE_W, TITLE_H)
-  piece(root, "RS3_MODAL_WINDOW_1_TITLE_END", left, 0, w - left - right, TITLE_H, true)
-  piece(root, "RS3_MODAL_WINDOW_1_TOP_TILE", w - right, 0, TITLE_PIECE_W, TITLE_H)
-  piece(root, "RS3_MODAL_WINDOW_1_TITLE_CORNER", 0, 0, TITLE_CORNER_W, TITLE_H)
-  piece(root, "RS3_MODAL_WINDOW_1_CLOSE_CORNER", w - TITLE_PIECE_W, 0, TITLE_PIECE_W, TITLE_H)
+  edge("RS3_MODAL_WINDOW_1_TITLE_TILE", TITLE_CORNER_W, 0, TITLE_PIECE_W, TITLE_H)
+  edge("RS3_MODAL_WINDOW_1_TITLE_END", left, 0, w - left - right, TITLE_H, true)
+  edge("RS3_MODAL_WINDOW_1_TOP_TILE", w - right, 0, TITLE_PIECE_W, TITLE_H)
+  edge("RS3_MODAL_WINDOW_1_TITLE_CORNER", 0, 0, TITLE_CORNER_W, TITLE_H)
+  edge("RS3_MODAL_WINDOW_1_CLOSE_CORNER", w - TITLE_PIECE_W, 0, TITLE_PIECE_W, TITLE_H)
+
+  if W.wash then
+    draw.set(back, "rgb", tints.background)
+    draw.set(draw.rect(root, W.wash, BORDER, FACE_Y, innerW, FACE_H), "alpha", W.washAlpha)
+    draw.set(draw.rect(root, W.wash, BORDER, TITLE_H, innerW, bodyH), "alpha", W.washAlpha)
+  end
+  for i, l in ipairs(W.frameLine and style.WINDOW_LINES or {}) do
+    local rgb, x = style.mix(0x000000, W.frameLine, l.share), SIDE_IN + l.at
+    box(root, rgb, x, l.at, w - 2 * x, h - BOTTOM_IN - 2 * l.at)
+    draw.rect(root, rgb, x, TITLE_EDGE + l.at, w - 2 * x, 1)
+    if i == #style.WINDOW_LINES then
+      box(root, rgb, w - CLOSE_RIGHT, CLOSE_Y + 1, BOX, BOX)
+    end
+  end
 end
 
 -- Builds a w by h window reading title on parent, a layer that spans the game window. onClose runs as the X or close
@@ -63,6 +102,8 @@ end
 -- position     where its top left goes, { x, y } in pixels, in place of the middle
 -- scale        what it draws at, 1 being 100%, whatever parent draws at
 -- aside        the width of what its title bar holds left of the X, built on aside of what this returns
+-- again()      builds the window again as it is, for src/ui/ownskin as the player's skin changes, which otherwise waits
+--              until the window closes
 --
 -- Returns the functions below with root, the window's layer, content, the layer inside the frame, and aside.
 function popupwindow.create(parent, title, w, h, onClose, options)
@@ -128,7 +169,8 @@ function popupwindow.create(parent, title, w, h, onClose, options)
     moveTo({ x = math.max(0, pw - w) // 2, y = math.max(0, ph - h) // 2 })
   end
 
-  local win = { root = root, content = content, aside = aside }
+  local win = { root = root, content = content, aside = aside, again = options.again }
+  ownskin.front(win)
 
   -- Where the window's top left is in pixels, for opening it there again.
   function win.position()
@@ -137,10 +179,12 @@ function popupwindow.create(parent, title, w, h, onClose, options)
 
   function win.raise()
     over:MoveToFront()
+    ownskin.front(win)
   end
 
   -- Frees the window without running onClose.
   function win.destroy()
+    ownskin.remove(win)
     hold.cancel()
     draw.destroy(over)
   end

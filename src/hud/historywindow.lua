@@ -292,13 +292,21 @@ function historywindow.create(parent, deps)
     redraw()
   end
 
-  local function build()
+  local build
+  -- Builds the window again on what it shows.
+  local function again()
+    window.close()
+    build()
+    redraw()
+  end
+
+  function build()
     window = popupwindow.create(parent, "Fight history", W, H, function()
       lastPosition = window.position()
       parts.bar.destroy()
       window = nil
       parts = nil
-    end, { position = lastPosition })
+    end, { position = lastPosition, again = again })
     local content = window.content
     parts = { height = 0 }
     parts.count = draw.windowText(content, FONTS.body, ui.AlignMode.TOPLEFT, PAD, 0, 300, HEAD)

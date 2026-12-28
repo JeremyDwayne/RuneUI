@@ -5,6 +5,7 @@ local colour = require("src/lib/colour")
 local id = require("src/data/gameids")
 local scaling = require("src/ui/scaling")
 local style = require("src/settings/style")
+local windowpalette = require("src/settings/windowpalette")
 
 local draw = {}
 
@@ -50,28 +51,13 @@ draw.COLOURS = {
   spotEdge = 0x6b645c,
 }
 
--- Options window palette: black panels and parchment text. What is chosen is filled with pick, a dark gold, inside a
--- thin accent edge. What is being changed or dragged is marked with ring, white, and accentText is dark text on a white
--- mark. A key it shares with draw.COLOURS names the same role.
-draw.WINDOW = {
-  border = 0x000000,
-  edge = 0x5a4b33,
-  panel = 0x0c0b09,
-  sidebar = 0x000000,
-  row = 0x17140f,
-  rowAlt = 0x201c16,
-  line = 0x3a3326,
-  popup = 0x17140f,
-  button = 0x2b261f,
-  buttonHover = 0x3d362c,
-  bronze = 0x7a6a4c,
-  accent = 0xf2c66d,
-  pick = 0x3b2f14,
-  accentText = 0x140e03,
-  ring = 0xffffff,
-  text = 0xf4ead2,
-  mutedText = 0xe0d3b2,
-}
+-- What RuneUI's own windows draw in, a src/settings/windowpalette one. src/ui/ownskin writes the player's window skin
+-- into it, so read a colour as a window is built or drawn, never as a module loads. A key it shares with draw.COLOURS
+-- names the same role.
+draw.WINDOW = {}
+for name, value in pairs(windowpalette.PLAIN) do
+  draw.WINDOW[name] = value
+end
 
 local warned = {}
 -- Last value written per component and field, so per-tick redraws only touch what changed.
@@ -437,6 +423,11 @@ function draw.forget(layer)
     parents[c] = nil
     unhook(c)
   end
+end
+
+-- Whether c is still there, and not destroyed or forgotten.
+function draw.exists(c)
+  return parents[c] ~= nil
 end
 
 -- Destroys layer, or any component, with everything on it, and drops them from draw.hideHud and draw.fade.

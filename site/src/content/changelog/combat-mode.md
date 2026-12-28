@@ -27,6 +27,9 @@ Ever start a fight in the wrong combat mode, or with auto retaliate off? Both no
 - Their cooldown icons go dark, and light up once an action bar has them again
 - Hide them or keep them lit with the gear beside **Abilities**, on each cooldown bar's page
 
+**Skins for RuneUI's own windows**
+- The options, guided setup and fight history now take your window skin's colours
+
 ### Fixed
 
 - The open tab of a window with a skin has a slightly brighter line under it, not a dull one

@@ -51,19 +51,27 @@ local function sizeEntries(list)
 end
 
 -- Button fills: normal and hover colours, dark text for the bright ones, and an edge colour for the edged ones.
--- plain, edged and accent suit edit mode; dark suits the options window.
+-- These suit edit mode.
 local FILLS = {
   plain = { draw.COLOURS.button, draw.COLOURS.buttonHover },
   edged = { draw.COLOURS.button, draw.COLOURS.buttonHover, edge = draw.COLOURS.spotEdge },
   accent = { draw.COLOURS.accent, draw.COLOURS.accentHover, dark = draw.COLOURS.accentText },
-  dark = { draw.WINDOW.button, draw.WINDOW.buttonHover, edge = draw.WINDOW.bronze, text = draw.WINDOW.text },
 }
 
--- A flat button with a centred label that lightens on hover. fill names a FILLS entry, plain when nil. An edged
--- fill draws a 1px edge inside the button's box. onClick() runs on a click. Returns { bg, label, group }: bg is the
--- hit area, and group, a draw.group of every part, moves and hides the button.
+-- The one called name, plain when nil. dark suits the options window.
+local function fillOf(name)
+  if name == "dark" then
+    local W = draw.WINDOW
+    return { W.button, W.buttonHover, edge = W.bronze, text = W.text }
+  end
+  return FILLS[name or "plain"]
+end
+
+-- A flat button with a centred label that lightens on hover. fill is as fillOf takes it. An edged fill draws a 1px edge
+-- inside the button's box. onClick() runs on a click. Returns { bg, label, group }: bg is the hit area, and group, a
+-- draw.group of every part, moves and hides the button.
 function controls.button(parent, label, x, y, w, h, fill, onClick)
-  local colours = FILLS[fill or "plain"]
+  local colours = fillOf(fill)
   local normal = colours[1]
   local hover = colours[2]
   local group = draw.group()
@@ -117,8 +125,8 @@ function controls.inputField(parent, x, y, w, h, maxLength, search)
   return sizeText(styled(field, search and "INPUT_SEARCHBOX_24PX" or "INPUT_DEFAULT"), "text")
 end
 
--- Edits to the contents of every text field.
-local edits = 0
+-- Edits to the contents of every text field, and the field with one not yet entered, if any.
+local edits, typedIn = 0, nil
 
 -- Runs fn, when given, with a text field's ONCONTENTCHANGED arguments, and counts the edit, though not a report on
 -- Enter, Esc or focus loss. The client also reports what the plugin writes as an edit, which this leaves out, so write
@@ -130,7 +138,9 @@ function controls.onEdit(field, fn)
       if not typed then
         return
       end
-      edits = edits + 1
+      edits, typedIn = edits + 1, field
+    elseif typedIn == field then
+      typedIn = nil
     end
     if fn ~= nil then
       fn(c, reason, contents)
@@ -141,6 +151,11 @@ end
 -- How many edits the text fields have had, which only grows.
 function controls.edits()
   return edits
+end
+
+-- Whether a text field holds an edit that Enter, Esc or a click elsewhere has not ended.
+function controls.typing()
+  return typedIn ~= nil and draw.exists(typedIn)
 end
 
 -- Draws a list's open entries on the game's legacy list background, which is solid and framed, where the

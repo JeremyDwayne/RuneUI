@@ -31,12 +31,11 @@ end
 
 local read = interfaces.read
 local component = interfaces.combined
--- The tints a sprite takes: none, a faded background, which looks the same but reads otherwise once the game puts a new
--- sprite in its place, a coloured window's frame and a coloured window's background.
+-- The tints a sprite takes in place of a coloured window's: none, and a faded background, which looks the same but
+-- reads otherwise once the game puts a new sprite in its place.
 local NO_TINT = 0xffffff
 local FADED = 0xfffffe
-local DARK_FRAME = 0x606060
-local DARK_BACKGROUND = 0x808080
+local TINTS = style.WINDOW_TINTS
 -- Settings that leave every window in the game's look, and no window with a style of its own.
 local GAME_LOOK = { windowFrameColour = "game", windowBackgroundColour = "game", windowOpacity = 100 }
 local NO_STYLES = {}
@@ -218,9 +217,9 @@ end
 local function paint(frame)
   local look, percent = lookOf(frame), opacityOf(frame)
   local alpha = percent and percent / 100
-  local frameTint = look.line and DARK_FRAME or NO_TINT
+  local frameTint = look.line and TINTS.frame or NO_TINT
   local coloured = look.wash ~= nil and not frame.covered
-  local backgroundTint = coloured and DARK_BACKGROUND or alpha and FADED or NO_TINT
+  local backgroundTint = coloured and TINTS.background or alpha and FADED or NO_TINT
   windowsprites.paint({ id = frame.background, rgb = backgroundTint, fades = true, alpha = alpha })
   windowsprites.paint({ id = frame.border, rgb = frameTint })
   if frame.tabs ~= nil then

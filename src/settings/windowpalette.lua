@@ -1,0 +1,105 @@
+-- The colours RuneUI's own windows draw in: the game's brown and gold, or while the player skins the game's windows, a
+-- set worked out from that skin. Rows, buttons and lines take after its background, and headings, edges and what is
+-- picked after its frame. Text keeps its colour, so each colour under or beside it is darkened or lightened until it
+-- reads well in any skin. Pure: src/ui/ownskin has the windows wear it.
+local colour = require("src/lib/colour")
+local style = require("src/settings/style")
+
+local windowpalette = {}
+
+-- Black panels and parchment text. What is chosen is filled with pick inside a thin accent edge. What is being changed
+-- or dragged is marked with ring, white, and accentText is dark text on a white mark. frameLine is what the lines round
+-- the window are drawn in, and wash what goes over its background at washAlpha, false and 0 for the game's own frame.
+windowpalette.PLAIN = {
+  border = 0x000000,
+  edge = 0x5a4b33,
+  panel = 0x0c0b09,
+  sidebar = 0x000000,
+  row = 0x17140f,
+  rowAlt = 0x201c16,
+  line = 0x3a3326,
+  popup = 0x17140f,
+  button = 0x2b261f,
+  buttonHover = 0x3d362c,
+  bronze = 0x7a6a4c,
+  accent = 0xf2c66d,
+  pick = 0x3b2f14,
+  accentText = 0x140e03,
+  ring = 0xffffff,
+  text = 0xf4ead2,
+  mutedText = 0xe0d3b2,
+  frameLine = false,
+  wash = false,
+  washAlpha = 0,
+}
+
+local PLAIN = windowpalette.PLAIN
+local BLACK, WHITE = 0x000000, 0xffffff
+local mix = style.mix
+
+-- rgb, moved toward white or black until its contrast with beside is at least least.
+local function apart(rgb, toward, beside, least)
+  while style.contrast(rgb, beside) < least do
+    rgb = mix(rgb, toward, 0.08)
+  end
+  return rgb
+end
+
+-- Fills out with wash, the rgb over the window's background at alpha, and the colours that take after it. A light one
+-- is darkened, as text goes straight on the background too.
+local function paintBackground(out, wash, alpha)
+  local tint = mix(colour.plain(wash), WHITE, 0.25)
+  local background
+  local function over(share)
+    return mix(background, tint, share)
+  end
+  repeat
+    background = style.washed(style.GAME_WINDOW.background, wash, alpha)
+    out.wash, wash = wash, mix(wash, BLACK, 0.1)
+  until style.contrast(out.mutedText, over(0.24)) >= 4.5
+  out.washAlpha = alpha
+  out.panel, out.sidebar = background, mix(BLACK, background, 0.55)
+  out.row, out.rowAlt, out.popup = over(0.05), over(0.1), over(0.05)
+  out.button, out.buttonHover = over(0.14), over(0.24)
+end
+
+-- Fills out with the colours that take after frame, the rgb of the lines round the window, and accent, a bright one.
+local function paintFrame(out, frame, accent)
+  out.accent = apart(accent, WHITE, out.rowAlt, 7)
+  -- An edge as bright as accent would read as something picked.
+  frame = apart(frame, BLACK, out.accent, 2.5)
+  out.line = apart(mix(out.panel, frame, 0.5), WHITE, out.row, 1.25)
+  out.edge = apart(mix(out.panel, frame, 0.75), WHITE, out.panel, 1.5)
+  out.bronze = apart(frame, WHITE, out.button, 1.9)
+  out.pick = apart(apart(mix(out.panel, frame, 0.55), BLACK, out.text, 6), BLACK, out.accent, 4.5)
+end
+
+-- rgb's hue at its brightest, a little paler, for words and thin edges on a dark background.
+local function bright(rgb)
+  local hue, saturation = style.hsv(rgb)
+  return style.rgb(hue, saturation * 0.85, 1)
+end
+
+-- The colours for appearance, src/settings/settings', with a weapon of equippedStyle worn, laid out as PLAIN is.
+function windowpalette.of(appearance, equippedStyle)
+  local line, wash, alpha = style.windowLook(appearance, equippedStyle)
+  if not appearance.restyleWindows or line == nil and wash == nil then
+    return PLAIN
+  end
+  local out = {}
+  for name, value in pairs(PLAIN) do
+    out[name] = value
+  end
+  if wash ~= nil then
+    paintBackground(out, wash, alpha)
+  end
+  local accent = PLAIN.accent
+  if line ~= nil then
+    out.frameLine = line
+    accent = bright(style.windowRgb("windowFrameColour", appearance.windowFrameColour, equippedStyle))
+  end
+  paintFrame(out, (style.windowPanel(appearance, equippedStyle)), accent)
+  return out
+end
+
+return windowpalette

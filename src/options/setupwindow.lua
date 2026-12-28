@@ -329,7 +329,12 @@ function setupwindow.open(parent, step, position, deps)
   local win = popupwindow.create(parent, title, setupwindow.W, setupwindow.H, function()
     release()
     deps.closed()
-  end, { position = position })
+  end, {
+    position = position,
+    again = function()
+      deps.go(step)
+    end,
+  })
   controls.gameButton(win.content, "Not now", PAD, BUTTON_Y, 120, BUTTON_H, win.close)
   show, close, popup = STEPS[step](win.content, deps)
   show()

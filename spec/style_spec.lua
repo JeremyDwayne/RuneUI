@@ -109,6 +109,13 @@ describe("style hsv", function()
   end)
 end)
 
+describe("style.contrast", function()
+  it("goes from 1 for two alike to 21 for black and white, in either order", function()
+    local contrasts = { style.contrast(0x808080, 0x808080), style.contrast(0, 0xffffff), style.contrast(0xffffff, 0) }
+    assert.are.same({ 1, 21, 21 }, contrasts)
+  end)
+end)
+
 describe("style.dark", function()
   it("wants dark text over a fill above the luminance cut", function()
     assert.is_true(style.dark(0xffb000))
