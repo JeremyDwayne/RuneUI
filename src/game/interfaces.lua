@@ -439,6 +439,23 @@ function interfaces.combined(combinedID, categoryID, dynamicID)
   return interfaces.component(combinedID >> 16, combinedID & 0xFFFF, categoryID, dynamicID)
 end
 
+-- Counts a window's tab among the children of a frame's tabs component, for tabCount.
+local tabs = 0
+local function countTab(child)
+  if interfaces.TAB_SPRITES[interfaces.read(child, "spriteID")] then
+    tabs = tabs + 1
+  end
+  return false
+end
+
+-- How many windows share a frame, by c, the component that draws its tabs, or nil when that cannot be read. A window on
+-- its own has one tab, its own, which the game does not show.
+function interfaces.tabCount(c)
+  local iterate = c and interfaces.read(c, "IterateDynamicComponents")
+  tabs = 0
+  return iterate and pcall(iterate, c, countTab) and tabs or nil
+end
+
 -- Text of a label component, or nil when it is missing or empty.
 function interfaces.label(interfaceID, staticID, categoryID, dynamicID)
   local c = interfaces.component(interfaceID, staticID, categoryID, dynamicID)

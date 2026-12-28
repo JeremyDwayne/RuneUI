@@ -110,6 +110,14 @@ local function loadWindows()
       end
     end
   end
+  -- Leaves window on its own, with no tab but its own, which the game keeps though it does not show it.
+  function stub.undock(window)
+    for _, data in pairs(stub.statics) do
+      if data.frame.window == window and data.part == "tabs" then
+        data.children = { data.children[1], data.children[2] }
+      end
+    end
+  end
   -- Builds the tabs of window and their strip anew, the first tab x further along, as docking another window with it
   -- does, which leaves the rest of the frame alone.
   function stub.dock(window, x)
@@ -346,16 +354,27 @@ describe("windowskin", function()
     tabs[1].spriteID, tabs[3].spriteID = tabs[3].spriteID, tabs[1].spriteID
     windowskin.apply(SKIN)
     assert.are.same({ { { 52, 34 } } }, stub.drawn(103, "pos"))
-    -- A window on its own has no tabs until another is docked with it.
-    stub.statics[111].children = {}
-    windowskin.apply(SKIN)
-    assert.are.same({}, stub.drawn(103))
-    stub.dock(103, 0)
-    windowskin.apply(SKIN)
-    assert.are.equal(1, #stub.drawn(103))
     stub.writes = 0
     windowskin.apply(SKIN)
     assert.are.equal(0, stub.writes)
+  end)
+
+  it("draws that line on no window on its own, as the last one docked with it goes or before one is", function()
+    local stub, windowskin = loadWindows()
+    windowskin.apply(SKIN)
+    stub.undock(103)
+    windowskin.apply(SKIN)
+    assert.are.same({}, stub.drawn(103))
+    stub.writes = 0
+    windowskin.apply(SKIN)
+    assert.are.equal(0, stub.writes)
+    stub.dock(103, 0)
+    windowskin.apply(SKIN)
+    assert.are.equal(1, #stub.drawn(103))
+    stub.undock(343)
+    stub.show(343)
+    windowskin.apply(SKIN)
+    assert.are.same({}, stub.drawn(343))
   end)
 
   it("keeps that line within the tabs of a window too narrow for them, wherever they are scrolled to", function()

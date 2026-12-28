@@ -1,9 +1,11 @@
 -- Restyles the game's window frames, listed by src/data/windowframes. A coloured frame's or background's own sprites
 -- take a dark tint, and src/ui/windowtrim draws the colour over them, since a tint of the game's brown can only darken
--- it. A window below 100 opacity fades its background and tab strip. In any look but the game's, a bar brighter than
--- the frame's lines marks the tab that shows, since the game marks it by covering the line under it, which a faded tab
--- does only in part. The bar is built on the window, never on its tabs: the game counts what is there to tell its tabs
--- apart, so one more part stops them switching.
+-- it. A window below 100 opacity fades its background and tab strip.
+--
+-- In any look but the game's, a bar brighter than the frame's lines marks the open tab of windows that share a frame,
+-- since the game marks it by covering the line under it, which a faded tab does only in part. A window on its own has a
+-- tab too, which the game does not show, and gets no bar. The bar is built on the window, never on its tabs: the game
+-- counts what is there to tell its tabs apart, so one more part stops them switching.
 --
 -- Locking or unlocking the interface replaces every frame's sprites and destroys what is drawn on them, so each check
 -- looks a sprite up again. A tab switch shows the next window on the same frame, and a window that draws its own frame,
@@ -87,9 +89,14 @@ local function idsOf(child)
   return { category = read(child, "categoryID"), dynamic = read(child, "dynamicID") }
 end
 
--- The background of the tab that shows in frame's window, or nil while the window has no tabs.
+-- Whether frame's window shares its frame with another, so that its tabs show.
+local function isShared(frame)
+  return (interfaces.tabCount(component(frame.tabRow)) or 0) > 1
+end
+
+-- The background of the tab that shows in frame's window, or nil while the window is on its own.
 local function openTab(frame)
-  return windowsprites.find(frame.tabRow, interfaces.TAB_SELECTED, frame.held)
+  return isShared(frame) and windowsprites.find(frame.tabRow, interfaces.TAB_SELECTED, frame.held) or nil
 end
 
 local function whole(n)
@@ -136,7 +143,8 @@ local function tabMoved(frame)
   end
   local tab = component(frame.tabRow, shapes.tab.category, shapes.tab.dynamic)
   local x, y, width = tabBox(frame, tab)
-  return not interfaces.TAB_SELECTED[read(tab, "spriteID")]
+  return not isShared(frame)
+    or not interfaces.TAB_SELECTED[read(tab, "spriteID")]
     or x ~= shapes.x
     or y ~= shapes.y
     or width ~= shapes.width

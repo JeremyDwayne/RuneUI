@@ -557,30 +557,6 @@ function adapter.groupRowBoxes(rows)
   return rowBoxes
 end
 
--- Counts a window tab among a frame's tab strip children, for groupFrame.
-local tabCount = 0
-local function countTab(child)
-  if interfaces.TAB_SPRITES[read(child, "spriteID")] then
-    tabCount = tabCount + 1
-  end
-  return false
-end
-
--- The number of windows tabbed into the group window's frame, or nil when its tab strip cannot be read.
-local function groupTabs()
-  local strip = component(interfaces.WINDOWS, interfaces.GROUP_FRAME.tabs)
-  if strip == nil then
-    return nil
-  end
-  local iterate = read(strip, "IterateDynamicComponents")
-  if iterate == nil then
-    return nil
-  end
-  tabCount = 0
-  local ok = pcall(iterate, strip, countTab)
-  return ok and tabCount or nil
-end
-
 -- Where the group window sits: "alone" when its base's parents lead into its own window frame and no other
 -- window is tabbed beside it, "shared" when other windows' tabs share that frame, and nil when it is docked
 -- elsewhere or does not read.
@@ -595,7 +571,7 @@ function adapter.groupFrame()
       if read(c, "staticID") ~= interfaces.GROUP_FRAME.content then
         return nil
       end
-      local tabs = groupTabs()
+      local tabs = interfaces.tabCount(component(interfaces.WINDOWS, interfaces.GROUP_FRAME.tabs))
       if tabs == nil then
         return nil
       end
