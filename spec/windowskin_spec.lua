@@ -315,16 +315,16 @@ describe("windowskin", function()
     end
   )
 
-  it("draws a bright line under the tab of the window that shows, unless the window has the game's look", function()
+  it("draws a brighter line under the tab of the window that shows, unless the window has the game's look", function()
     local stub, windowskin = loadWindows()
     -- On the window, over the edge the tab's own sprite covers, 25 px down it and from one of its sides to the other.
     local place = { { 8, 34 }, { 40, 2 } }
     windowskin.apply(SKIN)
-    assert.are.same({ { style.bright(BLUE), table.unpack(place) } }, stub.drawn(103, "rgb", "pos", "box"))
-    -- With the game's colours it shows in a bright shade of the game's own frame.
+    assert.are.same({ { style.brighter(BLUE), table.unpack(place) } }, stub.drawn(103, "rgb", "pos", "box"))
+    -- With the game's colours it is brighter than the game's own frame.
     windowskin.apply(look({ windowFrameColour = "game", windowBackgroundColour = "game", windowOpacity = 60 }))
     assert.are.same(
-      { { style.bright(style.GAME_WINDOW.frame), table.unpack(place) } },
+      { { style.brighter(style.GAME_WINDOW.frame), table.unpack(place) } },
       stub.drawn(103, "rgb", "pos", "box")
     )
     windowskin.apply(GAME)

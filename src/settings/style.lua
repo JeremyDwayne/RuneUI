@@ -337,10 +337,13 @@ function style.rgb(h, s, v)
   return (channel(5) << 16) | (channel(3) << 8) | channel(1)
 end
 
--- rgb in its lightest shade, a little paler than its hue at full strength, at rgb's opacity.
-function style.bright(rgb)
-  local h, s = style.hsv(rgb)
-  return colour.with(style.rgb(h, s * 0.85, 1), colour.opacity(rgb))
+-- rgb a quarter brighter, 255 at most in each channel, at rgb's opacity.
+function style.brighter(rgb)
+  local r, g, b = channels(rgb)
+  local function channel(from)
+    return math.min(255, math.floor(from * 1.25 + 0.5))
+  end
+  return rgb >> 24 << 24 | channel(r) << 16 | channel(g) << 8 | channel(b)
 end
 
 -- rgb with share, 0 to 1, of into mixed in, at rgb's opacity.

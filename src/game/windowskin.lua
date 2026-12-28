@@ -1,9 +1,9 @@
 -- Restyles the game's window frames, listed by src/data/windowframes. A coloured frame's or background's own sprites
 -- take a dark tint, and src/ui/windowtrim draws the colour over them, since a tint of the game's brown can only darken
--- it. A window below 100 opacity fades its background and tab strip. In any look but the game's, a bright bar marks the
--- tab that shows, since the game marks it by covering the line under it, which a faded tab does only in part. The bar
--- is built on the window, never on its tabs: the game counts what is there to tell its tabs apart, so one more part
--- stops them switching.
+-- it. A window below 100 opacity fades its background and tab strip. In any look but the game's, a bar brighter than
+-- the frame's lines marks the tab that shows, since the game marks it by covering the line under it, which a faded tab
+-- does only in part. The bar is built on the window, never on its tabs: the game counts what is there to tell its tabs
+-- apart, so one more part stops them switching.
 --
 -- Locking or unlocking the interface replaces every frame's sprites and destroys what is drawn on them, so each check
 -- looks a sprite up again. A tab switch shows the next window on the same frame, and a window that draws its own frame,
@@ -202,7 +202,7 @@ local function drawFrame(frame, anew)
   if frame.tabs ~= nil then
     drawPart(frame, "tabs", line, 1, anew)
     parts.marks = not bare and not isGames(look)
-    drawPart(frame, "mark", parts.marks and style.bright(line or style.GAME_WINDOW.frame) or nil, 1, anew)
+    drawPart(frame, "mark", parts.marks and style.brighter(line or style.GAME_WINDOW.frame) or nil, 1, anew)
     if parts.mark ~= nil then
       parts.mark.reads = barReads(frame, parts.mark)
     end
