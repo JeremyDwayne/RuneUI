@@ -310,7 +310,7 @@ describe("bufftimes.tracker", function()
     assert.are.same({ sprite = 30100 }, mark)
   end)
 
-  it("holds at most 10 icons per row", function()
+  it("holds every debuff on you and on the target, however many", function()
     local tracker = bufftimes.tracker()
     local reads = { buffs = {}, debuffs = {} }
     for i = 1, 12 do
@@ -322,7 +322,7 @@ describe("bufftimes.tracker", function()
       targets[i] = 2000 + i
     end
     local rows = tracker.rows({}, targets, ALL)
-    assert.are.same({ 10, 10 }, { #rows.playerDebuffs, #rows.targetDebuffs })
+    assert.are.same({ 12, 12 }, { #rows.playerDebuffs, #rows.targetDebuffs })
   end)
 
   it("drops debuffs their row does not track", function()
@@ -399,8 +399,10 @@ describe("bufftimes.tracker", function()
 
   it("orders each row by the sorted rank, after which unranked icons keep the bar's order", function()
     local tracker = bufftimes.tracker()
-    tracker.onTick(buffs(SONIC, "30", INCITE, "20", 20184, "10"))
-    local ranks = { buffs = { [20184] = 1 }, target = { [30212] = 1, [30098] = 2 } }
+    local reads = buffs(SONIC, "30", INCITE, "20", 20184, "10")
+    reads.debuffs = { { sprite = STUN, label = "4" }, { sprite = 26402, label = "9" } }
+    tracker.onTick(reads)
+    local ranks = { buffs = { [20184] = 1 }, target = { [30212] = 1, [30098] = 2 }, player = { [26402] = 1 } }
     local filters = {
       shows = ALL.shows,
       tracked = ALL.tracked,
@@ -419,6 +421,7 @@ describe("bufftimes.tracker", function()
     end
     assert.are.same({ 20184, SONIC, INCITE }, sprites(rows.combatBuffs))
     assert.are.same({ 30212, 30098, 26104 }, sprites(rows.targetDebuffs))
+    assert.are.same({ 26402, STUN }, sprites(rows.playerDebuffs))
   end)
 
   it("puts a missing Keep up buff's tile in its ranked place among the active upkeep buffs", function()

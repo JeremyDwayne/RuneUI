@@ -436,6 +436,44 @@ describe("buffrow", function()
     })
   end)
 
+  it("shows every buff, a second line of icons starting after ten, and as many timer bars", function()
+    local models = {}
+    for i = 1, 12 do
+      models[i] = { sprite = 30000 + i, text = i .. "m", left = 60 * i, full = 720, fill = 0.5 }
+    end
+    -- By row, the way its second line stacks and where its first and last two icons are from its place.
+    local cases = {
+      { "combatBuffs", { 3, 3 }, { 192 - 21, -39 }, { 192 + 21, -39 } },
+      { "upkeepBuffs", { 3, 3 }, { 3, -29 }, { 35, -29 } },
+      { "targetDebuffs", { 3, 3 }, { 3 + 8 * 32, 35 }, { 3 + 9 * 32, 35 }, "down" },
+    }
+    for _, case in ipairs(cases) do
+      fake.reset()
+      local row = buffRow(nil, nil, case[1])
+      local icons = timerbars.read(nil)
+      row.update({ table.unpack(models, 1, 10) }, icons)
+      local line = { x = row.bounds.x, w = row.bounds.w, h = row.bounds.h }
+      assert.is_true(row.update(models, icons))
+      assert.are.same({ case[5] == "down", false }, { row.stack(case[5] or "up"), row.stack(case[5] or "up") })
+      local function placeOf(i)
+        local b = row.box(i)
+        return { b.x - row.origin.x, b.y - row.origin.y }
+      end
+      assert.are.same({ case[2], case[3], case[4] }, { placeOf(1), placeOf(11), placeOf(12) }, case[1])
+      assert.are.same({ line.x, line.w, 2 * line.h + 2 }, { row.bounds.x, row.bounds.w, row.bounds.h })
+      for i = 1, 12 do
+        local b = row.box(i)
+        assert.is_true(b.x >= 0 and b.y >= 0 and b.x + b.w <= row.layer.width and b.y + b.h <= row.layer.height)
+      end
+      fake.writes = 0
+      assert.is_false(row.update(models, icons))
+      assert.are.equal(0, fake.writes)
+      row.update(models, timerbars.read({ show = "bars" }))
+      local last = row.box(12)
+      assert.are.same({ true, true }, { samples.label("12m") ~= nil, last.y + last.h <= row.layer.height })
+    end
+  end)
+
   it("sizes a buff row's tiles and text from its look, reporting the bounds that moved", function()
     local row = buffRow()
     row.update(incite(12))

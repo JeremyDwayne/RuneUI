@@ -113,6 +113,24 @@ function view.shown(elements, resolved)
   return boxes
 end
 
+-- How often view.arrange places everything again at most: a row whose lines turn moves those that hang from it, which
+-- can turn them too.
+local TURNS = 4
+
+-- Has the lines of each buff row among elements, by name, go where they are in sight and clear of what it hangs from.
+-- resolved and against are view.resolve's. Returns whether a row's bounds changed.
+local function stackRows(elements, resolved, against)
+  local moved = false
+  for name, element in pairs(elements) do
+    if element.stack ~= nil then
+      local _, h = draw.window(element.layer)
+      local line = layout.rect(resolved[name], layout.placedPart(element.bounds))
+      moved = h ~= nil and element.stack(layout.clearWay(line, against[name], h)) or moved
+    end
+  end
+  return moved
+end
+
 -- Fits the resource bars to their widths and places elements, by name, at positions resolved from src/lib/layout
 -- anchors against their bounds. Called at load and on a tick where an element's bounds changed. Returns the resolved
 -- positions and, by name, the rect each anchored element was placed against.
@@ -123,6 +141,12 @@ function view.arrange(elements, positions, anchors, homes)
     group.pack(elements)
   end
   local resolved, against = view.resolve(elements, positions, anchors, homes)
+  for _ = 1, TURNS do
+    if not stackRows(elements, resolved, against) then
+      break
+    end
+    resolved, against = view.resolve(elements, positions, anchors, homes)
+  end
   for name, element in pairs(elements) do
     view.place(element, resolved[name])
   end

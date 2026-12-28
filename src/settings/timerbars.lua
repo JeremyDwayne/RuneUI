@@ -23,7 +23,7 @@ timerbars.SHOWN = {
   { id = "active", label = "Active" },
   { id = "missing", label = "Missing" },
 }
--- The ways a buff row's icons grow from the first, Default gathering them in one line at the row's own end.
+-- The ways a buff row's icons grow from the first, Default gathering them at the row's own end, ten to a line.
 local ICON_GROWS = { { id = "default", label = "Default" }, table.unpack(grows.ALL) }
 -- The range of the icons, and of the bars, in a line where they grow in more than one.
 timerbars.PER = { min = 1, max = 10 }

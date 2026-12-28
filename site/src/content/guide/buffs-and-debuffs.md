@@ -46,7 +46,7 @@ While that buff is missing, its icon stays on the bar with a dashed gold border.
 | --- | --- |
 | Display mode | Icons, or timer bars. |
 | Buffs | Shows all the buffs on the bar, only the active ones, or only the missing ones. |
-| Grow direction, Wrap | The way icons fill, and how many go in a line. |
+| Grow direction, Wrap | The way icons fill, and how many go in a line. On **Default**, another line starts after ten. |
 | Sort by time | Timer bars with the longest or the shortest first. |
 | Hide game buff bars, Hide game debuff bars | Hides the game's own, which RuneUI stands in for. |
 

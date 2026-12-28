@@ -27,7 +27,6 @@ swaps(
   id.Sprite.BUFF_ICON_NECROMANCY_NECRO_DEVOURER_ARMGUARD_T95,
   id.Sprite.BUFF_ICON_NECROMANCY_NECRO_DEVOURER_ARMGUARD_T95_INACTIVE
 )
-local MAX_ICONS = 10
 local NONE = {}
 -- Time is kept in tenths of a second, so a 0.6 s server tick is a whole number.
 local TICK = 6
@@ -205,9 +204,8 @@ local function targetModel(sprite, timers, stacks)
   return m
 end
 
--- Sorts row's models by rank, a { [sprite] = position } map, keeping the row's order among unranked ones,
--- then drops all but the first MAX_ICONS.
-local function finish(row, rank)
+-- Sorts row's models by rank, a { [sprite] = position } map, keeping the row's order among unranked ones.
+local function sort(row, rank)
   if #row < 2 then
     return
   end
@@ -224,9 +222,6 @@ local function finish(row, rank)
     end
     return at[a] < at[b]
   end)
-  for i = #row, MAX_ICONS + 1, -1 do
-    row[i] = nil
-  end
 end
 
 -- Returns a tracker, which onTick feeds and rows builds the display models from.
@@ -346,8 +341,8 @@ function bufftimes.tracker()
     return missing
   end
 
-  -- { targetDebuffs, playerDebuffs, upkeepBuffs, combatBuffs }, each up to MAX_ICONS models in filters.rank(kind)'s
-  -- order, then bar order. categories is settings' row of each buff by tostring(sprite), and one it lacks goes where
+  -- { targetDebuffs, playerDebuffs, upkeepBuffs, combatBuffs }, each a list of models in filters.rank(kind)'s order,
+  -- then bar order. categories is settings' row of each buff by tostring(sprite), and one it lacks goes where
   -- its first time left put it. timers and stacks give a target debuff's { left, full } in ticks and count by sprite.
   -- filters.tracked and filters.shows(kind, sprite) say whether a debuff row lists an icon and whether the weapon
   -- worn shows it, and filters.upkeep, "all", "active" or "missing", which of the upkeep row's buffs show.
@@ -383,10 +378,10 @@ function bufftimes.tracker()
     for _, sprite in ipairs(filters.upkeep ~= "active" and missingBuffs(categories, filters) or NONE) do
       upkeep[#upkeep + 1] = bufftimes.missingTile(sprite)
     end
-    finish(rows.targetDebuffs, filters.rank("target"))
-    finish(rows.playerDebuffs, filters.rank("player"))
-    finish(rows.upkeepBuffs, filters.rank("buffs"))
-    finish(rows.combatBuffs, filters.rank("buffs"))
+    sort(rows.targetDebuffs, filters.rank("target"))
+    sort(rows.playerDebuffs, filters.rank("player"))
+    sort(rows.upkeepBuffs, filters.rank("buffs"))
+    sort(rows.combatBuffs, filters.rank("buffs"))
     return rows
   end
 
