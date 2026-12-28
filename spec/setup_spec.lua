@@ -62,6 +62,7 @@ local function start(data, size)
   local elements = view.resourceBars(root)
   elements.player, elements.target = view.playerFrame(root), view.targetFrame(root)
   elements.boss = view.bossFrame(root, view.tooltip(root))
+  elements.combatMode = view.combatMode(root)
   elements.major = view.cooldownBar(root, view.tooltip(root))
   elements.stacks = view.stackGroup(root, saved.groupedStacks)
   local window

@@ -1,7 +1,8 @@
 -- The window frames RuneUI recolours, one line each, their components named without their interface's prefix and
 -- resolved to combined ids at load. name keys saved settings, and label is what the options call it. window is a layer
 -- visible while the window is open, and background, border and tabs the components whose dynamic children draw the
--- frame. of names the interface they are in for a window that draws its own frame, and the rest are in the game's top
+-- frame. tabs is the strip behind a window's tabs, and tabRow, added at load, the component that draws the tabs
+-- themselves. of names the interface they are in for a window that draws its own frame, and the rest are in the game's top
 -- level interface.
 --
 -- bar marks an action bar's, which src/game/actionbars can fade as a whole. held marks one whose alpha RuneUI holds
@@ -58,6 +59,8 @@ local frames = {
   { name = "GROUP_LIST_WINDOW", label = "Group list", window = "GROUP_LIST_WINDOW", background = "GROUP_LIST_WINDOW_BACKGROUND", border = "GROUP_LIST_WINDOW_BORDER", tabs = "GROUP_LIST_WINDOW_TAB_BACKGROUND", held = true },
   { name = "GROUP_IRONMAN_LIST_WINDOW", label = "Group ironman list", window = "GROUP_IRONMAN_LIST_WINDOW", background = "GROUP_IRONMAN_LIST_WINDOW_BACKGROUND", border = "GROUP_IRONMAN_LIST_WINDOW_BORDER", tabs = "GROUP_IRONMAN_LIST_WINDOW_TAB_BACKGROUND" },
   { name = "NOTES_WINDOW", label = "Notes", window = "NOTES_WINDOW", background = "NOTES_WINDOW_BACKGROUND", border = "NOTES_WINDOW_BORDER", tabs = "NOTES_WINDOW_TAB_BACKGROUND" },
+  { name = "COMBAT_MODE_WINDOW", label = "Combat options", window = "COMBAT_MODE_WINDOW", background = "COMBAT_MODE_WINDOW_BACKGROUND", border = "COMBAT_MODE_WINDOW_BORDER", tabs = "COMBAT_MODE_WINDOW_TAB_BACKGROUND" },
+  { name = "ACCOUNT_SUMMARY_WINDOW", label = "Account summary", window = "ACCOUNT_SUMMARY_WINDOW", background = "ACCOUNT_SUMMARY_WINDOW_BACKGROUND", border = "ACCOUNT_SUMMARY_WINDOW_BORDER", tabs = "ACCOUNT_SUMMARY_WINDOW_TAB_BACKGROUND" },
   { name = "FRIENDSCHAT_WINDOW", label = "Friends chat list", window = "FRIENDSCHAT_WINDOW", background = "FRIENDSCHAT_WINDOW_BACKGROUND", border = "FRIENDSCHAT_WINDOW_BORDER", tabs = "FRIENDSCHAT_WINDOW_TAB_BACKGROUND" },
   { name = "PLUGIN_CONTENT_WINDOW", label = "Plugin content", window = "PLUGIN_CONTENT_WINDOW", background = "PLUGIN_CONTENT_WINDOW_BACKGROUND", border = "PLUGIN_CONTENT_WINDOW_BORDER", tabs = "PLUGIN_CONTENT_WINDOW_TAB_BACKGROUND" },
   { name = "COMBAT_MODE_ICON_WINDOW", label = "Combat mode icon", window = "COMBAT_MODE_ICON_WINDOW", background = "COMBAT_MODE_ICON_WINDOW_BACKGROUND", border = "COMBAT_MODE_ICON_WINDOW_BORDER" },
@@ -87,6 +90,7 @@ local frames = {
   { name = "PLAYER_INSPECT_WINDOW", label = "Player inspect", window = "PLAYER_INSPECT_WINDOW", background = "PLAYER_INSPECT_WINDOW_BACKGROUND", border = "PLAYER_INSPECT_WINDOW_BORDER" },
   { name = "LOOT_INVENTORY_WINDOW", label = "Loot inventory", window = "LOOT_INVENTORY_WINDOW", background = "LOOT_INVENTORY_WINDOW_BACKGROUND", border = "LOOT_INVENTORY_WINDOW_BORDER" },
   { name = "PARENT_WINDOW", label = "Settings and menus", window = "PARENT_WINDOW_LAYER", background = "PARENT_WINDOW_BACKGROUND", border = "PARENT_WINDOW_BORDER", tabs = "PARENT_WINDOW_TAB_BACKGROUND" },
+  { name = "PARENT_RESIZEABLE_WINDOW", label = "Resizable menus", window = "PARENT_RESIZEABLE_WINDOW_LAYER", background = "PARENT_RESIZEABLE_WINDOW_BACKGROUND", border = "PARENT_RESIZEABLE_WINDOW_BORDER", tabs = "PARENT_RESIZEABLE_WINDOW_TAB_BACKGROUND" },
   { name = "GROUP_INVITE_WINDOW", label = "Group invite", of = "GROUP_INVITE", window = "BESPOKE_WINDOW", background = "BESPOKE_WINDOW_BACKGROUND", border = "BESPOKE_WINDOW_BORDER" },
   { name = "FULLMODAL_WINDOW", label = "Full modal", window = "FULLMODAL_WINDOW", background = "FULLMODAL_WINDOW_BACKGROUND", border = "FULLMODAL_WINDOW_BORDER" },
   { name = "MOVEABLE_MODAL_OVERLAY", label = "Movable modal", window = "MOVEABLE_MODAL_OVERLAY", background = "MOVEABLE_MODAL_OVERLAY_BACKGROUND", border = "MOVEABLE_MODAL_OVERLAY_BORDER" },
@@ -96,12 +100,13 @@ local frames = {
   { name = "ESCAPE_MENU", label = "Escape menu", of = "ESCAPE_MENU", window = "ROOT", background = "BACKGROUND_LAYER", border = "BORDER_LAYER" },
 }
 
-local PARTS = { "window", "background", "border", "tabs" }
+local PARTS = { "window", "background", "border", "tabs", "tabRow" }
 
 -- Each frame with its parts as combined ids, without a frame whose part the client lacks.
 local resolved = {}
 for _, frame in ipairs(frames) do
   local complete = true
+  frame.tabRow = frame.tabs and frame.tabs:gsub("_TAB_BACKGROUND", "_TABS") or nil
   for _, part in ipairs(PARTS) do
     if frame[part] ~= nil then
       frame[part] = id.Component[(frame.of or "TOPLEVEL_V2") .. "__" .. frame[part]]

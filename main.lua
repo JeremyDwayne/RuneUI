@@ -58,6 +58,7 @@ local targeteffects = require("src/track/targeteffects")
 local targetplate = require("src/hud/targetplate")
 local templates = require("src/settings/templates")
 local view = require("src/elements/view")
+local windowpalette = require("src/settings/windowpalette")
 local windowskin = require("src/game/windowskin")
 local windowtrim = require("src/ui/windowtrim")
 
@@ -198,6 +199,7 @@ local damageMeter = damagemeter.create(hud, over, top, {
 elements.meter = damageMeter.element
 elements.ammoIcon = view.ammoIcon(hud)
 elements.ammoText = view.ammoText(hud)
+elements.combatMode = view.combatMode(hud)
 for name, bar in pairs(view.resourceBars(hud)) do
   elements[name] = bar
 end
@@ -353,6 +355,7 @@ local function restyle()
   tooltip.setLook(look)
   names.setLook(look.plates)
   plate.setLook(look)
+  draw.recolour(windowpalette.of(saved.appearance(), style))
   return view.setLook(elements, look) or scaled
 end
 

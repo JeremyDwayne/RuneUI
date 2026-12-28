@@ -30,6 +30,7 @@ local BELOW = {
   { name = "player", label = "Player" },
   { name = "target", label = "Target" },
   { name = "boss", label = "Boss" },
+  { name = "combatMode", label = "Combat mode" },
 }
 for _, def in ipairs(bardefs.BARS) do
   if def.name == bardefs.STACKS[1] then

@@ -109,6 +109,19 @@ local function drawCasts(canvas, configs, y, fight, log)
   return y + math.min(perColumn, #log) * LOG_LINE + 4
 end
 
+-- How the list's texts are written, in the window's colours as they are now.
+local function textConfigs()
+  return {
+    left = draw.textConfig(FONTS.body, ui.AlignMode.TOPLEFT, COLOURS.text),
+    right = draw.textConfig(FONTS.body, ui.AlignMode.BOTTOMRIGHT, COLOURS.text),
+    centre = draw.textConfig(FONTS.body, ui.AlignMode.CENTRE, COLOURS.text),
+    gold = draw.textConfig(FONTS.body, ui.AlignMode.TOPLEFT, COLOURS.accent),
+    goldRight = draw.textConfig(FONTS.body, ui.AlignMode.BOTTOMRIGHT, COLOURS.accent),
+    small = draw.textConfig(FONTS.small, ui.AlignMode.TOPLEFT, COLOURS.text),
+    smallRight = draw.textConfig(FONTS.small, ui.AlignMode.BOTTOMRIGHT, COLOURS.text),
+  }
+end
+
 -- deps: { fights = function returning the character's src/settings/savedfights, rate = function returning "dps" or
 -- "dpm" }. Returns { open(id), close(), isOpen() }: open shows the window, with fight id open when it is given.
 function historywindow.create(parent, deps)
@@ -334,15 +347,11 @@ function historywindow.create(parent, deps)
     draw.on(back, "ONCLICK", function(_, cx, cy)
       click(cx, cy + scroll)
     end)
-    parts.configs = {
-      left = draw.textConfig(FONTS.body, ui.AlignMode.TOPLEFT, COLOURS.text),
-      right = draw.textConfig(FONTS.body, ui.AlignMode.BOTTOMRIGHT, COLOURS.text),
-      centre = draw.textConfig(FONTS.body, ui.AlignMode.CENTRE, COLOURS.text),
-      gold = draw.textConfig(FONTS.body, ui.AlignMode.TOPLEFT, COLOURS.accent),
-      goldRight = draw.textConfig(FONTS.body, ui.AlignMode.BOTTOMRIGHT, COLOURS.accent),
-      small = draw.textConfig(FONTS.small, ui.AlignMode.TOPLEFT, COLOURS.text),
-      smallRight = draw.textConfig(FONTS.small, ui.AlignMode.BOTTOMRIGHT, COLOURS.text),
-    }
+    parts.configs = textConfigs()
+    draw.onRecolour(parts.canvas, function()
+      parts.configs = textConfigs()
+      redraw()
+    end)
   end
 
   function history.isOpen()

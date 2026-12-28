@@ -1,6 +1,5 @@
 -- The icons of a bar over its settings: src/options/iconstrip, on the Major bar with magic in hand.
 local fake = require("spec/support/fake_ui")
-local draw = require("src/ui/draw")
 local mouse = require("spec/support/mouse")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
@@ -59,7 +58,7 @@ describe("icon strip", function()
     -- What marks the landing, and how much is faint: the place the icon left and its picture by the mouse.
     local function marks()
       local lines = rig.all(function(c)
-        return fake.parentOf(c) == strip and c.rgb == draw.WINDOW.accent and c.content == nil
+        return fake.parentOf(c) == strip and c.rgb == samples.windowRgb("accent") and c.content == nil
       end)
       local faint = rig.all(function(c)
         return fake.parentOf(c) == strip and c.alpha == 0.7

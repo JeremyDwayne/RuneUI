@@ -101,6 +101,7 @@ local UNSEEN_ON_STRIPS = setOf({
   "Expiring border: Border size",
   "Global cooldown swipe: Swipe opacity",
   "Opacity on cooldown",
+  "Revolution mark",
   "Stacks text",
   "Stacks text: Text colour",
   "Stacks text: Text size",

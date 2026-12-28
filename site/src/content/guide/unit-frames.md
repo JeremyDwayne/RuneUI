@@ -1,12 +1,12 @@
 ---
 title: Unit frames
-description: Your lifepoints and prayer, your target's lifepoints, and the boss you are fighting.
+description: Your lifepoints and prayer, your target's lifepoints, the boss you are fighting, and your combat mode.
 group: HUD
 order: 1
 picture: frames
 ---
 
-Your frame shows your lifepoints over your prayer. The target's shows its name and lifepoints. The boss's takes the place of the game's boss bar. The **Player**, **Target** and **Boss** tabs set each one apart.
+Your frame shows your lifepoints over your prayer. The target's shows its name and lifepoints. The boss's takes the place of the game's boss bar. The **Player**, **Target** and **Boss** tabs set each one apart, and **Combat mode** sets the symbols beside your frame.
 
 | Setting | What it does |
 | --- | --- |
@@ -48,6 +48,24 @@ The name, lifepoints, phase and enrage texts each have a gear on the **Boss** ta
 For the phase at the left, the enrage at the right and the icons over the middle, pick the middle square of the left side for **Phase text**, of the right side for **Enrage text** and of the top for **Icon position**.
 
 The game decides which icons show, so you cannot change those.
+
+## Combat mode and auto retaliate
+
+The game's own symbols for both start left of your frame, and move together in edit mode. Hold Shift over them to see their names.
+
+| Symbol | What it means |
+| --- | --- |
+| Revolution emblem | Revolution. |
+| Revolution emblem with an S | Auto Revolution, set to a single target. |
+| Revolution emblem with an M | Auto Revolution, set to multiple targets. |
+| Crossed swords, no ring | Classic. |
+| No mode symbol | Manual. |
+| Crossed swords in a gold ring | Auto retaliate is on. |
+| One sword in a grey ring | Auto retaliate is off. |
+
+On the **Combat mode** tab, set **Auto retaliate** to **Only while on** to show nothing while it is off, or to **Never**. **Combat mode** turns the mode's symbol off, and **Icon size** sets how big both are.
+
+To see which abilities revolution uses, look for the loop on your [cooldown icons](/guide/cooldown-manager/).
 
 ## Change colour with health
 

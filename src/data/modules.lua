@@ -24,6 +24,7 @@ modules.LIST = {
   appearance("playerFrame", "unitFrames"),
   appearance("targetFrame", "unitFrames"),
   appearance("bossFrame", "unitFrames"),
+  appearance("combatMode", "unitFrames"),
   {
     id = "party",
     get = function(saved)

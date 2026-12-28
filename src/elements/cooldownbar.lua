@@ -46,7 +46,8 @@ local function flashTile(parts, model, upkeep, shown, upkeeps)
   local display = shown.display
   local rgb = flash.due(upkeeps, model.key, upkeep)
     and alerts.of("alertFlash", true, nil, display.timers, shown.look.alerts)
-  if rgb or display.readyFlash and model.ready and parts.cooling == shownBy(model) then
+  local back = model.ready and parts.cooling == shownBy(model) and not cooldowntile.greyed(model, shown)
+  if rgb or display.readyFlash and back then
     flash.start(parts, rgb or draw.COLOURS.highlight)
   elseif not model.ready and upkeep ~= "ending" then
     flash.stop(parts)
@@ -65,17 +66,22 @@ local function shownBuff(model, upkeep, display, styles)
   return upkeep == "missing" and buffmatch.DEBUFFS[model.key] == nil and model.icon or nil
 end
 
--- What the tooltip of model's tile reads, left being the seconds the tile shows.
-local function tooltipOf(model, left, info)
+-- What the tooltip of model's tile reads on a bar that draws by shown, left being the seconds the tile shows.
+local function tooltipOf(model, left, info, shown)
   local cooling = not model.locked and not model.ready
+  local state = model.locked and "Not unlocked"
+    or cooldowntile.greyed(model, shown) and "Not on an action bar"
+    or "Ready"
+  local pressed, rgb = shown.display.revolution and model.revolution, shown.look.highlights.revolution.rgb
   return {
     icon = model.icon,
     title = model.name,
     left = model.keybind and ("Key " .. model.keybind) or nil,
-    right = cooling and left .. "s" or model.locked and "Not unlocked" or "Ready",
+    right = cooling and left .. "s" or state,
     timed = cooling,
     under = model.cooldown and (model.cooldown .. "s cooldown") or nil,
     info = info,
+    key = pressed and { { rgb = rgb, label = "Revolution presses it, slot " .. pressed } } or nil,
   }
 end
 
@@ -141,7 +147,7 @@ function cooldownbar.create(root, tooltip, describe, artOf)
       tooltip.hide()
       return
     end
-    local content = tooltipOf(model, tiles[i].secondsShown, describe and describe(model))
+    local content = tooltipOf(model, tiles[i].secondsShown, describe and describe(model), shown)
     tooltip.show(content, layer, tiles[i].x, tiles[i].y, tiles[i].size)
   end
 

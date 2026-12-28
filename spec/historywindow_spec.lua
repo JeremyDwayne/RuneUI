@@ -1,34 +1,7 @@
 local fake = require("spec/support/fake_ui")
-local fakeStore = require("spec/support/fake_store")
 local fightlist = require("src/hud/fightlist")
 local historywindow = require("src/hud/historywindow")
-local savedfights = require("src/settings/savedfights")
-
--- A finished src/track/fights fight on boss of ticks and damage: Galeshot once, then Greater Ricochet ricochets
--- times.
-local function fight(boss, ticks, damage, ricochets)
-  local casts = { { 0, "GALESHOT" } }
-  for i = 1, ricochets do
-    casts[#casts + 1] = { 3 * i, "RICOCHET" }
-  end
-  return {
-    name = boss,
-    boss = true,
-    ticks = ticks,
-    damage = damage,
-    casts = casts,
-    abilities = { GALESHOT = { name = "Galeshot" }, RICOCHET = { name = "Greater Ricochet" } },
-  }
-end
-
--- Saved fights, oldest first: the best Vorago kill, a Raksha kill, then a slower Vorago kill.
-local function savedKills()
-  local saved = savedfights.load(fakeStore(), "c0000aaaa")
-  saved.add(fight("Vorago", 500, 4300000, 2), "20:58")
-  saved.add(fight("Raksha", 380, 3400000, 1), "21:03")
-  saved.add(fight("Vorago", 570, 4100000, 4), "21:14")
-  return saved
-end
+local samples = require("spec/support/samples")
 
 -- Every text on shown canvases under root, in the order drawn, and where each sits on its canvas.
 local function canvasTexts()
@@ -57,7 +30,7 @@ describe("history window", function()
   local function opened(id)
     local root = fake.component()
     root:SetSize(1710, 1041)
-    local saved = savedKills()
+    local saved = samples.fights()
     local before = fake.live(root)
     local window = historywindow.create(root, {
       fights = function()
@@ -172,7 +145,7 @@ describe("fight list", function()
   end
 
   it("lists the newest fights under the meter and picks the one clicked", function()
-    local list, picked, states, edge = openedList(savedKills())
+    local list, picked, states, edge = openedList(samples.fights())
     local texts = canvasTexts()
     assert.are.same({ "11.9K", "4.1M", "Vorago" }, { table.unpack(texts, 1, 3) })
     assert.are.equal("All 3 fights", texts[#texts])
@@ -182,7 +155,7 @@ describe("fight list", function()
   end)
 
   it("picks the fight a row shows when another saved while the list was open", function()
-    local saved = savedKills()
+    local saved = samples.fights()
     local _, picked, _, edge = openedList(saved)
     table.insert(saved.list(), 1, { id = 99, boss = "Vorago", ticks = 100, damage = 1000, abilities = {}, casts = "" })
     fake.hook(edge, "ONCLICK", 10, 30)
@@ -190,7 +163,7 @@ describe("fight list", function()
   end)
 
   it("opens every fight from its last row, and closes on a click outside, holding nothing", function()
-    local list, picked, _, edge, root = openedList(savedKills())
+    local list, picked, _, edge, root = openedList(samples.fights())
     fake.hook(edge, "ONCLICK", 10, 3 * 22 + 5)
     assert.are.same({ "all" }, picked)
     list.open({ x = 100, y = 200, w = 272, h = 171 }, {}, "dps")

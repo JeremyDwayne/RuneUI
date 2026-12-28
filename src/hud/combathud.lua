@@ -1,7 +1,8 @@
--- The fight on the HUD: the player, target and boss frames, the resource bars, the cast bar, the cooldown bars and the
--- ammo in use. All of it redraws each server tick from what the client reads. The bars also redraw on the logic tick
--- after a var they show changes, and count down between server ticks. While the guided setup shows its sample fight,
--- the client is read as ever and src/track/samplefight, which stands still, is drawn in place of what it says.
+-- The fight on the HUD: the player, target and boss frames, the combat mode, the resource bars, the cast bar, the
+-- cooldown bars and the ammo in use. All of it redraws each server tick from what the client reads. The bars also
+-- redraw on the logic tick after a var they show changes, and count down between server ticks. While the guided setup
+-- shows its sample fight, the client is read as ever and src/track/samplefight, which stands still, is drawn in place
+-- of what it says.
 local adapter = require("src/game/adapter")
 local ammouse = require("src/hud/ammouse")
 local bartips = require("src/hud/bartips")
@@ -10,6 +11,7 @@ local bossmodel = require("src/track/bossmodel")
 local channel = require("src/track/channel")
 local cooldownbars = require("src/hud/cooldownbars")
 local frames = require("src/track/frames")
+local modewatch = require("src/hud/modewatch")
 local resourcebars = require("src/hud/resourcebars")
 local samplefight = require("src/track/samplefight")
 local view = require("src/elements/view")
@@ -68,6 +70,7 @@ function combathud.create(hud, deps)
     holdsAmmo = bars.holdsAmmo,
     state = state,
   })
+  local mode = modewatch.create({ on = on, elements = elements, tracker = tracker })
   -- Logic ticks since the last server tick, and the action bar slots and stacks read on it.
   local logicTicks = 0
   local slots = {}
@@ -90,14 +93,13 @@ function combathud.create(hud, deps)
   -- A varbit's change arrives under its base var's name.
   frames.watch(adapter.varbit)
 
+  -- What keeps the model of its element itself.
+  local keepers = { ammoIcon = ammo, ammoText = ammo, combatMode = mode }
   local tips = bartips.create({
     elements = elements,
     tooltip = deps.tooltip,
     model = function(name)
-      if name == "ammoIcon" or name == "ammoText" then
-        return ammo.model
-      end
-      return drawn[name] or drawn.bars[name]
+      return keepers[name] and keepers[name].model or drawn[name] or drawn.bars[name]
     end,
     look = deps.look,
   })
@@ -157,7 +159,7 @@ function combathud.create(hud, deps)
   -- Shows each cooldown bar's tiles for the worn weapon's style, with the queued ability's tile marked, each running
   -- buff's time and the ammo in use as last read, and the global cooldown over each ready tile and on its bar.
   -- Returns whether a bar's bounds changed.
-  local barReads = { buffs = buffs.buff }
+  local barReads = { buffs = buffs.buff, slotOf = mode.slotOf }
   function s.updateCooldowns()
     local running = globalCooldown()
     barReads.since = logicTicks * combathud.LOGIC_SECONDS
@@ -166,6 +168,7 @@ function combathud.create(hud, deps)
     barReads.global = running
     barReads.debuffs = settled and s.targetDebuff or nil
     barReads.sample = state.sample and s.needsFor or nil
+    barReads.auto = mode.model.mode == "auto" and not state.sample
     elements.globalbar.setGlobal(barReads.since, running and running.remaining, running and running.length)
     return bars.update(deps.rules(), barReads)
   end
@@ -257,6 +260,7 @@ function combathud.create(hud, deps)
     barsChanged = false
     local moved, playerReads, targetReads, target = updateBars(effects.debuffs())
     moved = updateBoss() or moved
+    moved = mode.update() or moved
     deps.followDeath(target)
     if wants.effects then
       effects.observe(targetReads.target, target.debuffs or NONE)

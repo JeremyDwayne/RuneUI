@@ -16,6 +16,8 @@ local timerrows = require("src/options/timerrows")
 local cooldownpage = {}
 
 local GLOBAL = { id = "default", label = "Inherit (Global)" }
+-- When the setting for abilities on no action bar counts.
+local OFF_BAR = "Only in Auto Revolution, which fills your main bar itself."
 
 -- The rows of the bar called name, by section.
 local function sections(ctx, name)
@@ -111,6 +113,7 @@ local function sections(ctx, name)
       own.pick("Active buff", "buffStyle", savedcooldownbars.BUFF_STYLES),
       own.tick("Ready border", "readyBorder"),
       own.tick("Ready flash", "readyFlash"),
+      own.tick("Revolution mark", "revolution"),
       expiring,
     }),
     visibility = {
@@ -120,7 +123,14 @@ local function sections(ctx, name)
         set("rule", rule)
       end),
       rows.when("Display mode", asIcons, {
-        own.pick("Abilities", "abilities", savedcooldownbars.ABILITIES),
+        own.pick("Abilities", "abilities", savedcooldownbars.ABILITIES, {
+          gear = function()
+            return {
+              own.pick("Not on an action bar", "offBar", savedcooldownbars.OFF_BAR),
+              { kind = "help", label = OFF_BAR },
+            }
+          end,
+        }),
         own.tick("Also show on buff bar", "buffRow"),
       }),
     },

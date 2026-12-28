@@ -1,5 +1,5 @@
 -- The previews of the Unit frames page: the player's frame and the target's side by side, the one being set in a ring,
--- and the boss's on its own.
+-- the boss's on its own, and the symbols of each combat mode.
 local bossmodel = require("src/track/bossmodel")
 local frames = require("src/track/frames")
 local previewstage = require("src/options/previewstage")
@@ -9,6 +9,14 @@ local tooltip = require("src/ui/tooltip")
 local framespreview = {}
 
 local GAP = 14
+-- Every combat mode as src/track/combatmode gives it, with auto retaliate off in the last.
+local MODES = {
+  { mode = "auto", multiple = false, retaliates = true },
+  { mode = "auto", multiple = true, retaliates = true },
+  { mode = "revolution", retaliates = true },
+  { mode = "classic", retaliates = true },
+  { mode = nil, retaliates = false },
+}
 
 -- Both frames on layer, for view, src/elements/view. Returns { player, target } and show(ctx), which draws them by the
 -- settings of ctx, a src/options/context.
@@ -43,6 +51,24 @@ function framespreview.boss(layer, stage)
       frame.setLook(stage.ctx.hudLook())
       frame.update(model.update(samplefight.BOSS, saved.appearance().bossLifepoints))
       previewstage.line({ frame }, stage, 0, false)
+    end,
+  }
+end
+
+-- The combat mode's symbols, once for each mode.
+function framespreview.modes(layer, stage)
+  local shown = {}
+  for i in ipairs(MODES) do
+    shown[i] = stage.ctx.view.combatMode(layer)
+  end
+  return {
+    show = function()
+      for i, symbols in ipairs(shown) do
+        symbols.setLook(stage.ctx.hudLook())
+        symbols.update(MODES[i], true)
+      end
+      previewstage.line(shown, stage, 3 * GAP, true)
+      stage.say("Auto Revolution on single or multiple targets, Revolution, Classic, Manual with auto retaliate off")
     end,
   }
 end

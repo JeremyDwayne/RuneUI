@@ -310,7 +310,10 @@ describe("adapter.barSlots", function()
         [86] = { content = "" },
       },
     })
-    assert.are.same({ [13309] = { keybind = "Q", usable = true }, [14385] = { usable = false } }, adapter.barSlots())
+    assert.are.same({
+      [13309] = { keybind = "Q", usable = true, main = 1 },
+      [14385] = { usable = false, main = 2 },
+    }, adapter.barSlots())
   end)
 
   it("keeps the keybind of an ability on two bars from the bar that has one", function()
@@ -320,6 +323,26 @@ describe("adapter.barSlots", function()
       [1673] = { [16] = { spriteID = 13309, rgb = 0xffffff }, [23] = { content = "" } },
     })
     assert.are.equal("Q", adapter.barSlots()[13309].keybind)
+  end)
+
+  it("keeps an ability's first slot on the main bar, also when another bar has its keybind, and nil off it", function()
+    -- Concentrated Blast on the main bar's slots 0 and 1 with no keybind and on action bar 5's slot 0 with Q, whose
+    -- slot 1 has Wild Magic.
+    loadBars({
+      [1430] = {
+        [66] = { spriteID = 13309, rgb = 0xffffff },
+        [73] = { content = "" },
+        [79] = { spriteID = 13309, rgb = 0xffffff },
+      },
+      [1673] = {
+        [16] = { spriteID = 13309, rgb = 0xffffff },
+        [23] = { content = "Q" },
+        [29] = { spriteID = 14385, rgb = 0xffffff },
+      },
+    })
+    local slots = adapter.barSlots()
+    assert.are.same({ keybind = "Q", usable = true, main = 1 }, slots[13309])
+    assert.is_nil(slots[14385].main)
   end)
 
   it("reads a slot's keybind label again only when its icon changes, or every 8 ticks", function()
@@ -349,7 +372,10 @@ describe("adapter.barSlots", function()
         [79] = { spriteID = 14520, associatedObjectID = 385, rgb = 0xffffff },
       },
     })
-    assert.are.same({ [-48951] = { keybind = "V", usable = true }, [-385] = { usable = true } }, adapter.barSlots())
+    assert.are.same({
+      [-48951] = { keybind = "V", usable = true, main = 1 },
+      [-385] = { usable = true, main = 2 },
+    }, adapter.barSlots())
     assert.are.equal(-385, adapter.slotSprite(1003, 2))
   end)
 
@@ -647,6 +673,39 @@ describe("adapter.abilityInfo", function()
     }
     assert.are.equal("Inflict searing pain on the target.", adapter.abilityInfo("MAGIC_FINGER_OF_DEATH"))
     assert.is_nil(adapter.abilityInfo("MAGIC_DRAGON_BREATH"))
+  end)
+end)
+
+describe("adapter.abilityKind", function()
+  it("reads an ability's kind once, and nil for one revolution skips, one with no kind and a missing struct", function()
+    local kind, skipped, reads = { id = 1 }, { id = 2 }, 0
+    -- The struct of an ability with params, by param.
+    local function struct(params)
+      return {
+        HasParam = function(_, p)
+          return params[p] ~= nil
+        end,
+        GetParamValue = function(_, p)
+          reads = reads + 1
+          return params[p]
+        end,
+      }
+    end
+    _G.config = {
+      Param = { COMBATV2_ABILITY_ADRENALINE_TYPE = kind, COMBATV2_SHOULD_REVOLUTION_IGNORE = skipped },
+      Struct = {
+        COMBATV2_ABILITY_MAGIC_WRACK = struct({ [kind] = 1 }),
+        COMBATV2_ABILITY_MAGIC_SURGE = struct({ [kind] = 1, [skipped] = true }),
+        MAGIC_SPELL = struct({}),
+      },
+    }
+    assert.are.equal(1, adapter.abilityKind("MAGIC_WRACK"))
+    local before = reads
+    assert.are.equal(1, adapter.abilityKind("MAGIC_WRACK"))
+    assert.are.equal(before, reads)
+    assert.is_nil(adapter.abilityKind("MAGIC_SURGE"))
+    assert.is_nil(adapter.abilityKind("MAGIC_SPELL"))
+    assert.is_nil(adapter.abilityKind("MAGIC_GONE"))
   end)
 end)
 
@@ -1088,9 +1147,9 @@ describe("adapter.relationNames", function()
       }
     end
     local lists = {
-      ["550:7"] = list(true, "Oakhelm", "<img=3><col=ffffff>Iron Oak", ""),
-      ["1110:83"] = list(false, "Brunt"),
-      ["1110:38"] = list(true),
+      ["550:9"] = list(true, "Oakhelm", "<img=3><col=ffffff>Iron Oak", ""),
+      ["1110:85"] = list(false, "Brunt"),
+      ["1110:41"] = list(true),
     }
     local friends = { "Oakhelm", "Iron Oak" }
     _G.ui = {
@@ -1105,12 +1164,12 @@ describe("adapter.relationNames", function()
     assert.are.same({ guest = {} }, adapter.relationNames())
     assert.are.same({ friend = friends, guest = {} }, adapter.relationNames(true))
     assert.are.same({ friend = friends, clan = { "Brunt" }, guest = {} }, adapter.relationNames(false, true))
-    lists["550:7"].visibleGlobal = false
+    lists["550:9"].visibleGlobal = false
     assert.are.same({ guest = {} }, adapter.relationNames())
-    lists["550:7"].visibleGlobal = true
+    lists["550:9"].visibleGlobal = true
     assert.are.same({ friend = friends, guest = {} }, adapter.relationNames())
     -- A closed window with no names says nothing of who is on its list.
-    lists["1110:83"] = list(false)
+    lists["1110:85"] = list(false)
     assert.are.same({ friend = friends, guest = {} }, adapter.relationNames(false, true))
   end)
 end)
@@ -1142,7 +1201,7 @@ describe("adapter.ignoredNames", function()
         end
       end,
     }
-    local parts = { ["550:52"] = box, ["550:88"] = { content = "1/400" } }
+    local parts = { ["550:53"] = box, ["550:89"] = { content = "1/400" } }
     _G.ui = {
       Interfaces = {
         GetComponent = function(_, interfaceID, staticID)
@@ -1152,13 +1211,13 @@ describe("adapter.ignoredNames", function()
     }
     -- A name taken off the list stays in its row.
     assert.are.same({ "Grudge" }, adapter.ignoredNames())
-    parts["550:88"].content = "0/400"
+    parts["550:89"].content = "0/400"
     assert.are.same({}, adapter.ignoredNames())
-    parts["550:88"], parts["550:89"] = nil, { content = "Ignore List<br><col=ffffff>2/400</col>" }
+    parts["550:89"], parts["550:88"] = nil, { content = "Ignore List<br><col=ffffff>2/400</col>" }
     assert.are.same({ "Grudge", "Forgiven" }, adapter.ignoredNames())
     rows = {}
     assert.is_nil(adapter.ignoredNames())
-    parts["550:89"].content = ""
+    parts["550:88"].content = ""
     assert.is_nil(adapter.ignoredNames())
     parts = {}
     assert.is_nil(adapter.ignoredNames())

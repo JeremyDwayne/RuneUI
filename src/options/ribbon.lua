@@ -5,6 +5,7 @@
 local autohide = require("src/settings/autohide")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local windowpalette = require("src/settings/windowpalette")
 
 local ribbon = {}
 
@@ -77,7 +78,7 @@ function ribbon.create(layer, deps)
   controls.gameButton(layer, "Options", OPTIONS_X, OPTIONS_Y, OPTIONS_W, OPTIONS_H, deps.open)
   local heading = draw.text(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, OPTIONS_X, PROFILE_Y, LABEL_W, LINE_H)
   draw.set(heading, "content", "Profile")
-  draw.set(heading, "rgb", draw.WINDOW.accent)
+  draw.set(heading, "rgb", windowpalette.PLAIN.accent)
   -- The profiles' version when the dropdown last listed them, and whether a pick on it is being put in use. The
   -- dropdown shows its own pick, so it is not listed again from inside its own event.
   local listed = nil

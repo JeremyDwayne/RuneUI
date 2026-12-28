@@ -1,7 +1,8 @@
 -- Sample models and elements the HUD element specs share: ready cooldown tiles, a configured cooldown bar, a
--- combat buffs row, the Asphyxiate channel, a combat buff with time left, a look from the default appearance
--- with changes, and ways to find a bar's marks and a label among the fake's components.
+-- combat buffs row, the Asphyxiate channel, a combat buff with time left, saved fights, a look from the default
+-- appearance with changes, and ways to find a bar's marks and a label among the fake's components.
 local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
 local abilitybook = require("src/track/abilitybook")
 local bardefs = require("src/settings/bardefs")
 local draw = require("src/ui/draw")
@@ -10,6 +11,7 @@ local party = require("src/track/party")
 local presets = require("src/data/presets")
 local savedappearance = require("src/settings/savedappearance")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
+local savedfights = require("src/settings/savedfights")
 local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
 local view = require("src/elements/view")
@@ -264,14 +266,19 @@ function samples.behind(c)
   return out
 end
 
+-- The rgb that name, a draw.WINDOW colour, draws in now.
+function samples.windowRgb(name)
+  return draw.opaque(name) >> 8
+end
+
 -- Whether shown label c is marked as chosen: on dark gold with a gold edge 1px wide on every side.
 function samples.chosen(c)
   local face, edge = table.unpack(samples.behind(c))
-  if face == nil or face.rgb ~= draw.WINDOW.pick then
+  if face == nil or face.rgb ~= samples.windowRgb("pick") then
     return false
   end
   local sides = { face.x - edge.x, face.y - edge.y, edge.w - face.w, edge.h - face.h }
-  return edge.rgb == draw.WINDOW.accent and table.concat(sides, " ") == "1 1 2 2"
+  return edge.rgb == samples.windowRgb("accent") and table.concat(sides, " ") == "1 1 2 2"
 end
 
 -- What the list of profiles shows from the top, given their src/settings/profilegroups, as one line with each group and
@@ -289,6 +296,32 @@ function samples.profiles(groups)
     end
   end
   return table.concat(out, " ")
+end
+
+-- A finished src/track/fights fight on boss of ticks and damage: Galeshot once, then Greater Ricochet ricochets
+-- times.
+local function fight(boss, ticks, damage, ricochets)
+  local casts = { { 0, "GALESHOT" } }
+  for i = 1, ricochets do
+    casts[#casts + 1] = { 3 * i, "RICOCHET" }
+  end
+  return {
+    name = boss,
+    boss = true,
+    ticks = ticks,
+    damage = damage,
+    casts = casts,
+    abilities = { GALESHOT = { name = "Galeshot" }, RICOCHET = { name = "Greater Ricochet" } },
+  }
+end
+
+-- Saved fights, oldest first: the best Vorago kill, a Raksha kill, then a slower Vorago kill.
+function samples.fights()
+  local saved = savedfights.load(fakeStore(), "c0000aaaa")
+  saved.add(fight("Vorago", 500, 4300000, 2), "20:58")
+  saved.add(fight("Raksha", 380, 3400000, 1), "21:03")
+  saved.add(fight("Vorago", 570, 4100000, 4), "21:14")
+  return saved
 end
 
 -- The contrast ratio of two opaque colours, as WCAG works it out.

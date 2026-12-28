@@ -9,26 +9,31 @@ local savedwindows = require("src/settings/savedwindows")
 local style = require("src/settings/style")
 local windowtrim = require("src/ui/windowtrim")
 
--- The game's interfaces as the client builds them for six windows from src/data/windowframes. Two are open: the
+-- The game's interfaces as the client builds them for eight windows from src/data/windowframes. Two are open: the
 -- backpack, with sprites under its background :104, border :108 and tab strip :110 plus a label under the border, and
 -- its tabs :111, a selected and an unselected tab's background with an icon between them, and the main action bar's
 -- window, whose frame is other sprites. show(window) opens the rest: the loot window, which open() shows too, the
--- Metrics window, the minimap, and the Slayer counter, whose frame is in an interface of its own, its statics counted
--- from OWN. Every write and component lookup counts. A rectangle built on a static joins its children until it is
--- destroyed.
+-- Metrics window, the Minigame one, Combat options, the minimap, and the Slayer counter, whose frame is in an interface
+-- of its own, its statics counted from OWN. Every write and component lookup counts. A rectangle built on a static or
+-- on a window joins its children until it is destroyed. Building one on a window's tabs raises, since the game takes
+-- whatever is there for part of a tab, which leaves its tabs unable to switch.
+-- The screen place of every window is stub.at. Its tabs start 2 across and 3 down from it, are 160 wide and scrolled
+-- by stub.scrolled.
 -- A border's line over what the window holds is one sprite with tabs and another without, and an action bar's frame
 -- has no title bar over it. lock() replaces every child of a frame's statics with a new sprite in the game's look, as
 -- locking the interface does, which takes the title bar off the rest.
 local OWN = (1639 - 1477) << 16
 local FRAMES = {
   { window = 103, background = 104, border = 108, strip = 110, tabs = 111 },
-  { window = 612, background = 613, border = 615 },
+  { window = 634, background = 635, border = 637 },
   { window = 69, background = 70, border = 71, skin = "bar" },
-  { window = 343, background = 344, border = 348, strip = 349 },
+  { window = 343, background = 344, border = 348, strip = 349, tabs = 350 },
+  { window = 290, background = 291, border = 294, strip = 295, tabs = 297 },
+  { window = 556, background = 557, border = 561, strip = 563, tabs = 564 },
   { window = 94, background = 95, border = 100 },
   { window = OWN + 5, background = OWN + 7, border = OWN + 9, skin = "small" },
 }
--- Each static's sprites as { sprite, y } each.
+-- Each static's sprites as { sprite, y, x } each, x 0 when nil.
 local SPRITES = {
   background = { { 18035, 28 }, { 18026, 0 }, { 18026, 0 } },
   border = { { 18002, 0 }, { 18025, 12 }, { 18032, 16 } },
@@ -36,7 +41,11 @@ local SPRITES = {
   bareBorder = { { -1, 0 }, { 18025, 0 }, { 18032, 4 } },
   bareTabbedBorder = { { -1, 0 }, { 20456, 0 }, { 18032, 32 } },
   strip = { { 18027, 0 }, { 18028, 0 }, { 18038, 24 } },
-  tabs = { { id.Sprite.RS3_CHILD_TAB_SELECTED, 0 }, { 18772, 3 }, { id.Sprite.RS3_CHILD_TAB_UNSELECTED, 0 } },
+  tabs = {
+    { id.Sprite.RS3_CHILD_TAB_SELECTED, 6, 4 },
+    { 18772, 9, 14 },
+    { id.Sprite.RS3_CHILD_TAB_UNSELECTED, 6, 48 },
+  },
 }
 -- The sprites of an action bar's frame and of a small window's, which have no title bar.
 local SKINS = {
@@ -45,10 +54,15 @@ local SKINS = {
 }
 
 local function loadWindows()
-  local stub = { writes = 0, lookups = 0, statics = {}, windows = {} }
+  local stub = { writes = 0, lookups = 0, statics = {}, windows = {}, at = { x = 300.4, y = 200.4 }, scrolled = 0 }
   local function proxy(data)
     return setmetatable({}, {
-      __index = data,
+      __index = function(_, key)
+        if key == "xyGlobal" then
+          return { x = stub.at.x + 2 + data.x - stub.scrolled, y = stub.at.y + 3 + data.y }
+        end
+        return data[key]
+      end,
       __newindex = function(_, key, value)
         stub.writes = stub.writes + 1
         data[key] = value
@@ -71,6 +85,9 @@ local function loadWindows()
         rgb = 0xffffff,
         alpha = 1,
         y = sprite[2],
+        x = sprite[3] or 0,
+        width = 44,
+        height = 28,
         position = { x = 0, y = sprite[2], xParentPc = 0, yParentPc = 0, xSelfPc = 0, ySelfPc = 0 },
         size = { width = 0, height = -sprite[2], widthParentPc = 1, heightParentPc = 1 },
       })
@@ -93,11 +110,23 @@ local function loadWindows()
       end
     end
   end
+  -- Builds the tabs of window and their strip anew, the first tab x further along, as docking another window with it
+  -- does, which leaves the rest of the frame alone.
+  function stub.dock(window, x)
+    for _, data in pairs(stub.statics) do
+      if data.frame.window == window and (data.part == "strip" or data.part == "tabs") then
+        data.children = children(data.part, data.frame)
+        data.children[1].x = data.children[1].x + x
+      end
+    end
+  end
   for _, frame in ipairs(FRAMES) do
-    stub.windows[frame.window] = { visibleGlobal = frame.window == 103 or frame.window == 69 }
+    local open = frame.window == 103 or frame.window == 69
+    stub.windows[frame.window] = { visibleGlobal = open, children = {}, xyGlobal = stub.at }
     for part in pairs(SPRITES) do
       if frame[part] ~= nil then
-        local data = { part = part, frame = frame, children = children(part, frame) }
+        local data = { part = part, frame = frame, children = children(part, frame), width = 160 }
+        data.xyGlobal = { x = stub.at.x + 2, y = stub.at.y + 3 }
         function data.IterateDynamicComponents(_, fn)
           for _, child in ipairs(data.children) do
             fn(child)
@@ -111,7 +140,7 @@ local function loadWindows()
     stub.windows[window].visibleGlobal = true
   end
   function stub.open()
-    stub.show(612)
+    stub.show(634)
   end
   -- Every child's field, rgb unless given, under staticID, in order, without the rectangles.
   function stub.rgbs(staticID, field)
@@ -123,10 +152,10 @@ local function loadWindows()
     end
     return out
   end
-  -- The rectangles drawn on staticID in order, each one's fields.
+  -- The rectangles drawn on staticID, a static or a window, in order, each one's fields.
   function stub.drawn(staticID, ...)
     local out = {}
-    for _, child in ipairs(stub.statics[staticID].children) do
+    for _, child in ipairs((stub.statics[staticID] or stub.windows[staticID]).children) do
       if child.fill ~= nil then
         local row = {}
         for i, field in ipairs({ ... }) do
@@ -140,6 +169,7 @@ local function loadWindows()
   _G.ui = {
     Rectangle = {
       new = function(static)
+        assert(static.part ~= "tabs", "the game counts what is on a window's tabs")
         local data = { categoryID = 0, dynamicID = 0 }
         for _, child in ipairs(static.children) do
           data.dynamicID = math.max(data.dynamicID, child.dynamicID + 1)
@@ -174,10 +204,7 @@ local function loadWindows()
           return nil
         end
         staticID = (interfaceID - 1477 << 16) + staticID
-        if stub.windows[staticID] then
-          return stub.windows[staticID]
-        end
-        local data = stub.statics[staticID]
+        local data = stub.statics[staticID] or stub.windows[staticID]
         if data and dynamicID ~= nil then
           for _, child in ipairs(data.children) do
             if child.dynamicID == dynamicID then
@@ -231,8 +258,8 @@ describe("windowskin", function()
     assert.are.same({ FRAME, FRAME, FRAME, WHITE }, stub.rgbs(108))
     assert.are.same({ FRAME, FRAME, FRAME }, stub.rgbs(110))
     assert.are.same({ WHITE, WHITE, WHITE }, stub.rgbs(111))
-    assert.are.same({ WHITE, WHITE, WHITE, WHITE }, stub.rgbs(615))
-    assert.are.same({}, stub.drawn(615))
+    assert.are.same({ WHITE, WHITE, WHITE, WHITE }, stub.rgbs(637))
+    assert.are.same({}, stub.drawn(637))
     stub.windows[343].visibleGlobal = true
     windowskin.apply(SKIN)
     assert.are.same({ FRAME, FRAME, FRAME, WHITE }, stub.rgbs(348))
@@ -280,24 +307,112 @@ describe("windowskin", function()
       local stub, windowskin = loadWindows()
       stub.open()
       windowskin.apply(SKIN)
-      assert.are.same({ { 1, 1 }, { 1, 13 } }, { stub.drawn(615, "pos")[3][1], stub.drawn(615, "pos")[4][1] })
-      assert.are.same({ 10, 8 }, { #stub.drawn(615), #stub.drawn(71) })
+      assert.are.same({ { 1, 1 }, { 1, 13 } }, { stub.drawn(637, "pos")[3][1], stub.drawn(637, "pos")[4][1] })
+      assert.are.same({ 10, 8 }, { #stub.drawn(637), #stub.drawn(71) })
       stub.lock()
       windowskin.onFrame()
-      assert.are.same({ 8, 8, 8 }, { #stub.drawn(615), #stub.drawn(71), #stub.drawn(108) })
+      assert.are.same({ 8, 8, 8 }, { #stub.drawn(637), #stub.drawn(71), #stub.drawn(108) })
     end
   )
+
+  it("draws a brighter line under the tab of the window that shows, unless the window has the game's look", function()
+    local stub, windowskin = loadWindows()
+    -- On the window, over the edge the tab's own sprite covers, 25 px down it and from one of its sides to the other.
+    local place = { { 8, 34 }, { 40, 2 } }
+    windowskin.apply(SKIN)
+    assert.are.same({ { style.brighter(BLUE), table.unpack(place) } }, stub.drawn(103, "rgb", "pos", "box"))
+    -- With the game's colours it is brighter than the game's own frame.
+    windowskin.apply(look({ windowFrameColour = "game", windowBackgroundColour = "game", windowOpacity = 60 }))
+    assert.are.same(
+      { { style.brighter(style.GAME_WINDOW.frame), table.unpack(place) } },
+      stub.drawn(103, "rgb", "pos", "box")
+    )
+    windowskin.apply(GAME)
+    assert.are.same({}, stub.drawn(103))
+  end)
+
+  it("draws that line again as the game moves the tabs or builds them anew, with the lines on their strip", function()
+    local stub, windowskin = loadWindows()
+    windowskin.apply(SKIN)
+    local strip = #stub.drawn(110)
+    stub.dock(103, 20)
+    windowskin.apply(SKIN)
+    assert.are.same({ strip, { { { 28, 34 } } } }, { #stub.drawn(110), stub.drawn(103, "pos") })
+    -- Another tab of the window goes, so this one takes its place, or the third tab shows in place of the first.
+    local tabs = stub.statics[111].children
+    tabs[1].x = 90
+    windowskin.apply(SKIN)
+    assert.are.same({ { { 94, 34 } } }, stub.drawn(103, "pos"))
+    tabs[1].spriteID, tabs[3].spriteID = tabs[3].spriteID, tabs[1].spriteID
+    windowskin.apply(SKIN)
+    assert.are.same({ { { 52, 34 } } }, stub.drawn(103, "pos"))
+    -- A window on its own has no tabs until another is docked with it.
+    stub.statics[111].children = {}
+    windowskin.apply(SKIN)
+    assert.are.same({}, stub.drawn(103))
+    stub.dock(103, 0)
+    windowskin.apply(SKIN)
+    assert.are.equal(1, #stub.drawn(103))
+    stub.writes = 0
+    windowskin.apply(SKIN)
+    assert.are.equal(0, stub.writes)
+  end)
+
+  it("keeps that line within the tabs of a window too narrow for them, wherever they are scrolled to", function()
+    local stub, windowskin = loadWindows()
+    windowskin.apply(SKIN)
+    -- The tab runs from 4 to 48 across them: with 20 scrolled away its first 20 px are out of sight.
+    stub.scrolled = 20
+    windowskin.apply(SKIN)
+    assert.are.same({ { { 4, 34 }, { 24, 2 } } }, stub.drawn(103, "pos", "box"))
+    -- With 44 there are only the 4 px of its side in sight.
+    stub.scrolled = 44
+    windowskin.apply(SKIN)
+    assert.are.same({}, stub.drawn(103))
+    stub.writes = 0
+    windowskin.apply(SKIN)
+    assert.are.equal(0, stub.writes)
+    stub.scrolled = 0
+    windowskin.apply(SKIN)
+    stub.statics[111].width = 40
+    windowskin.apply(SKIN)
+    assert.are.same({ { { 8, 34 }, { 32, 2 } } }, stub.drawn(103, "pos", "box"))
+  end)
+
+  it("keeps that line through a lock on a window whose own sprites the skin leaves alone", function()
+    local stub, windowskin = loadWindows()
+    -- The Metrics window keeps the game's background, all this skin colours.
+    stub.show(343)
+    local backgroundOnly = look({ windowFrameColour = "game", windowBackgroundColour = GREY })
+    windowskin.apply(backgroundOnly)
+    assert.are.equal(1, #stub.drawn(343))
+    -- The game clears a window as it builds it again.
+    stub.lock()
+    stub.windows[343].children = {}
+    windowskin.apply(backgroundOnly)
+    assert.are.equal(1, #stub.drawn(343))
+  end)
+
+  it("draws that line under the legacy interface's tabs, and under the Minigame and Combat options windows'", function()
+    local stub, windowskin = loadWindows()
+    stub.statics[111].children[1].spriteID = id.Sprite.RS3_LEGACY_CHILD_TAB_SELECTED
+    stub.show(290)
+    stub.show(556)
+    windowskin.apply(SKIN)
+    assert.are.same({ 1, 1, 1 }, { #stub.drawn(103), #stub.drawn(290), #stub.drawn(556) })
+    assert.are.same({ #stub.drawn(108), #stub.drawn(104) }, { #stub.drawn(561), #stub.drawn(557) })
+  end)
 
   it("draws a window's edges again as it opens, since a lock while it was closed takes them away", function()
     local stub, windowskin = loadWindows()
     stub.open()
     windowskin.apply(SKIN)
-    stub.windows[612].visibleGlobal = false
+    stub.windows[634].visibleGlobal = false
     windowskin.apply(SKIN)
     stub.lock()
     stub.open()
     windowskin.apply(SKIN)
-    assert.are.equal(8, #stub.drawn(615))
+    assert.are.equal(8, #stub.drawn(637))
   end)
 
   it("draws nothing on a window the game shows without its frame, whatever it does to the frame's sprites", function()
@@ -376,22 +491,22 @@ describe("windowskin", function()
     stub.open()
     windowskin.apply(styled, nil, nil)
     assert.are.same({ BLUE }, stub.drawn(108, "rgb")[1])
-    stub.windows[612].visibleGlobal = false
+    stub.windows[634].visibleGlobal = false
     stub.writes = 0
     windowskin.apply(styled, nil, "melee")
     local melee = style.windowRgb("windowFrameColour", "style", "melee")
     assert.are.same({ { melee }, { melee }, { melee }, { melee } }, {
       stub.drawn(108, "rgb")[1],
       stub.drawn(104, "rgb")[1],
-      stub.drawn(615, "rgb")[1],
-      stub.drawn(613, "rgb")[1],
+      stub.drawn(637, "rgb")[1],
+      stub.drawn(635, "rgb")[1],
     })
     -- One write for each rectangle: ten lines and a wash on two frames, eight and a wash on the action bar's, which has
-    -- no title bar, and six lines on the tab strip.
-    assert.are.equal(2 * 11 + 9 + 6, stub.writes)
+    -- no title bar, six lines on the tab strip and the bar under its tab.
+    assert.are.equal(2 * 11 + 9 + 6 + 1, stub.writes)
     windowskin.apply(styled, nil, "melee")
     windowskin.onFrame()
-    assert.are.equal(2 * 11 + 9 + 6, stub.writes)
+    assert.are.equal(2 * 11 + 9 + 6 + 1, stub.writes)
   end)
 
   it("colours the border of the Metrics window alone, whose rows cover its background", function()
@@ -451,10 +566,10 @@ describe("windowskin", function()
     interfaces.GROUP_FRAME.window = 103
     windowskin.apply(SKIN)
     windowskin.apply(SKIN, nil, nil, true)
-    local held = { stub.drawn(104), stub.drawn(108), stub.drawn(110) }
+    local held = { stub.drawn(104), stub.drawn(108), stub.drawn(110), stub.drawn(103) }
     windowskin.apply(SKIN, nil, nil, false)
     interfaces.GROUP_FRAME.window = window
-    assert.are.same({ {}, {}, {} }, held)
+    assert.are.same({ {}, {}, {}, {} }, held)
     assert.are.same({ { GREY, 0.15 } }, stub.drawn(104, "rgb", "alpha"))
   end)
 
@@ -505,7 +620,7 @@ describe("windowskin", function()
     stub.windows[103].visibleGlobal = false
     stub.open()
     windowskin.onFrame()
-    assert.are.same({ 0.4, 0.4, 0.4 }, stub.rgbs(613, "alpha"))
+    assert.are.same({ 0.4, 0.4, 0.4 }, stub.rgbs(635, "alpha"))
   end)
 
   it("restyles the window a tab switch shows on the rendered frame it hides the last one", function()
@@ -514,9 +629,9 @@ describe("windowskin", function()
     stub.windows[103].visibleGlobal = false
     stub.open()
     windowskin.onFrame()
-    assert.are.same({ FRAME, FRAME, FRAME, WHITE }, stub.rgbs(615))
-    assert.are.same({ BACK, BACK, BACK }, stub.rgbs(613))
-    assert.are.same({ { BLUE }, { GREY } }, { stub.drawn(615, "rgb")[1], stub.drawn(613, "rgb")[1] })
+    assert.are.same({ FRAME, FRAME, FRAME, WHITE }, stub.rgbs(637))
+    assert.are.same({ BACK, BACK, BACK }, stub.rgbs(635))
+    assert.are.same({ { BLUE }, { GREY } }, { stub.drawn(637, "rgb")[1], stub.drawn(635, "rgb")[1] })
   end)
 
   it("restyles a window that opens on the next server tick", function()
@@ -524,9 +639,9 @@ describe("windowskin", function()
     windowskin.apply(SKIN)
     stub.open()
     windowskin.apply(SKIN)
-    assert.are.same({ FRAME, FRAME, FRAME, WHITE }, stub.rgbs(615))
-    assert.are.same({ BACK, BACK, BACK }, stub.rgbs(613))
-    assert.are.same({ { BLUE }, { GREY } }, { stub.drawn(615, "rgb")[1], stub.drawn(613, "rgb")[1] })
+    assert.are.same({ FRAME, FRAME, FRAME, WHITE }, stub.rgbs(637))
+    assert.are.same({ BACK, BACK, BACK }, stub.rgbs(635))
+    assert.are.same({ { BLUE }, { GREY } }, { stub.drawn(637, "rgb")[1], stub.drawn(635, "rgb")[1] })
   end)
 
   it("restyles a window that draws its own frame on the rendered frame it opens or is built again", function()
@@ -575,9 +690,9 @@ describe("windowskin", function()
     local stub, windowskin = loadWindows()
     stub.open()
     windowskin.apply(SKIN)
-    stub.windows[612].visibleGlobal = false
+    stub.windows[634].visibleGlobal = false
     windowskin.restore()
-    for _, staticID in ipairs({ 104, 108, 110, 613, 615 }) do
+    for _, staticID in ipairs({ 104, 108, 110, 635, 637 }) do
       assert.are.same({ WHITE, WHITE, WHITE }, { table.unpack(stub.rgbs(staticID), 1, 3) })
       assert.are.same({}, stub.drawn(staticID))
     end
@@ -700,7 +815,7 @@ describe("windowskin", function()
       ownStyles({ INVENTORY_WINDOW = { windowOpacity = 100 }, LOOT_WINDOW = { windowOpacity = 20 } })
     )
     assert.are.same({ 1, 1, 1 }, stub.rgbs(104, "alpha"))
-    assert.are.same({ 0.2, 0.2, 0.2 }, stub.rgbs(613, "alpha"))
+    assert.are.same({ 0.2, 0.2, 0.2 }, stub.rgbs(635, "alpha"))
   end)
 
   it("draws a window's own colours over those of all windows, following them for what it leaves alone", function()
@@ -710,12 +825,12 @@ describe("windowskin", function()
       INVENTORY_WINDOW = { windowFrameColour = 0x00ff00, windowBackgroundColour = "game", windowOpacity = 40 },
     })
     windowskin.apply(look({ windowFrameColour = 0x0000ff }), styles)
-    assert.are.same({ 0x00ff00, 0x0000ff }, { stub.drawn(108, "rgb")[1][1], stub.drawn(615, "rgb")[1][1] })
-    assert.are.same({ 0, 1 }, { #stub.drawn(104), #stub.drawn(613) })
+    assert.are.same({ 0x00ff00, 0x0000ff }, { stub.drawn(108, "rgb")[1][1], stub.drawn(637, "rgb")[1][1] })
+    assert.are.same({ 0, 1 }, { #stub.drawn(104), #stub.drawn(635) })
     assert.are.same({ 0.4, 0.4, 0.4 }, stub.rgbs(104, "alpha"))
     -- Brightness is left at that of all windows, and a new one reaches it.
     windowskin.apply(look({ windowFrameColour = 0x0000ff, windowFrameBrightness = 0 }), styles)
-    assert.are.equal(stub.drawn(615, "rgb")[1][1], stub.drawn(108, "rgb")[1][1])
+    assert.are.equal(stub.drawn(637, "rgb")[1][1], stub.drawn(108, "rgb")[1][1])
     windowskin.apply(look({ windowFrameColour = 0x0000ff }), {})
     assert.are.same({ 0x0000ff, 1 }, { stub.drawn(108, "rgb")[1][1], #stub.drawn(104) })
   end)
@@ -725,7 +840,7 @@ describe("windowskin", function()
     stub.open()
     local styles = ownStyles({ INVENTORY_WINDOW = { windowFrameColour = "blue" } })
     windowskin.apply(GAME, styles)
-    assert.are.same({ true, 0 }, { #stub.drawn(108) > 0, #stub.drawn(615) })
+    assert.are.same({ true, 0 }, { #stub.drawn(108) > 0, #stub.drawn(637) })
     stub.writes = 0
     windowskin.apply(GAME, styles)
     windowskin.onFrame()

@@ -7,9 +7,11 @@ local draw = require("src/ui/draw")
 local editmode = require("src/editmode/editmode")
 local presets = require("src/data/presets")
 local samples = require("spec/support/samples")
+local savedappearance = require("src/settings/savedappearance")
 local settings = require("src/settings/settings")
 local showrules = require("src/track/showrules")
 local spirits = require("src/data/spirits")
+local style = require("src/settings/style")
 local unlocks = require("src/track/unlocks")
 local view = require("src/elements/view")
 
@@ -47,9 +49,8 @@ local function setup()
         end
         return tiles
       end,
-      onBar = function(key, slots)
-        return tracker.onBar(key, slots)
-      end,
+      onBar = tracker.onBar,
+      held = tracker.held,
     },
     book = {
       version = function()
@@ -68,7 +69,10 @@ local function setup()
   h.state = { style = "magic", hands = "two", inCombat = false, hasTarget = false }
   function h.update(buffs, inUse, debuffs)
     local reads = { since = 0, slots = h.slots or {}, buffs = buffs, ammo = inUse, debuffs = debuffs }
-    reads.sample = h.sample
+    reads.sample, reads.auto = h.sample, h.auto
+    function reads.slotOf(model)
+      return h.pressed and h.pressed[model.key]
+    end
     return h.bars.update(h.state, reads)
   end
   return h
@@ -104,6 +108,89 @@ describe("cooldownbars", function()
     h.bars.step(0.02, 0.02)
     h.bars.press(nil)
     assert.are.same({ 0, created }, { fake.writes, #fake.created })
+  end)
+
+  it("marks the tiles revolution presses on every bar set to, but for the sample fight's", function()
+    local h = setup()
+    -- How many loops show.
+    local function marks()
+      local count = 0
+      for _, c in ipairs(fake.created) do
+        if c.sprite == id.Sprite.RS3_ICON_LOBBY_REFRESH_1 and fake.shown(c) then
+          count = count + 1
+        end
+      end
+      return count
+    end
+    local last
+    for _ = 1, 2 do
+      last = h.saved.addCooldownBar()
+      h.saved.addAbility(last, "magic", KEYS[1])
+      h.saved.addAbility(last, "magic", KEYS[2])
+    end
+    h.update()
+    assert.are.equal(0, marks())
+    h.pressed = { [KEYS[1]] = 2 }
+    h.update()
+    assert.are.equal(2, marks())
+    fake.writes = 0
+    h.update()
+    assert.are.equal(0, fake.writes)
+    h.saved.setCooldownBar(last, "revolution", false)
+    h.update()
+    assert.are.equal(1, marks())
+    -- A new look draws each bar again from the models they share.
+    for _, element in pairs(h.elements) do
+      element.setLook(style.look(savedappearance.defaults()))
+    end
+    assert.are.equal(1, marks())
+    h.sample = function() end
+    h.update()
+    assert.are.equal(0, marks())
+  end)
+
+  it("greys out or hides what no action bar holds, only in Auto Revolution, as each bar is set to", function()
+    local h = setup()
+    h.tracker.seed({ MAGIC_A = { name = "A", icon = 501 }, MAGIC_B = { name = "B", icon = 502 } })
+    h.slots = { [501] = { keybind = "1", usable = true } }
+    local names = {}
+    for _, off in ipairs({ "grey", "hide", "show" }) do
+      names[off] = h.saved.addCooldownBar()
+      h.saved.addAbility(names[off], "magic", "MAGIC_A")
+      h.saved.addAbility(names[off], "magic", "MAGIC_B")
+    end
+    h.saved.setCooldownBar(names.hide, "offBar", "hide")
+    h.saved.setCooldownBar(names.show, "offBar", "show")
+    -- The icons each bar shows, greyed ones as 0.
+    local function icons()
+      local shown = {}
+      for off, name in pairs(names) do
+        shown[off] = {}
+        for _, c in ipairs(fake.created) do
+          if (c.sprite == 501 or c.sprite == 502) and fake.under(c, h.elements[name].layer) and fake.shown(c) then
+            table.insert(shown[off], c.rgb == 0x333333 and 0 or c.sprite)
+          end
+        end
+      end
+      return shown
+    end
+    local both = { 501, 502 }
+    h.update()
+    assert.are.same({ grey = both, hide = both, show = both }, icons())
+    h.auto = true
+    h.update()
+    assert.are.same({ grey = { 501, 0 }, hide = { 501 }, show = both }, icons())
+    fake.writes = 0
+    h.update()
+    assert.are.equal(0, fake.writes)
+    -- A bar its rule hides keeps only the room it takes when it shows.
+    local width = h.elements[names.hide].bounds.w
+    h.saved.setCooldownBar(names.hide, "rule", showrules.with(h.saved.cooldownBar(names.hide).rule, "show", "combat"))
+    h.update()
+    assert.are.equal(width, h.elements[names.hide].bounds.w)
+    h.slots[502] = { keybind = "2", usable = true }
+    h.update()
+    assert.are.same({ grey = both, hide = {}, show = both }, icons())
   end)
 
   it("leaves a buff out of the buff rows only while a bar that says so shows its time", function()

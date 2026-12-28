@@ -109,6 +109,13 @@ describe("style hsv", function()
   end)
 end)
 
+describe("style.contrast", function()
+  it("goes from 1 for two alike to 21 for black and white, in either order", function()
+    local contrasts = { style.contrast(0x808080, 0x808080), style.contrast(0, 0xffffff), style.contrast(0xffffff, 0) }
+    assert.are.same({ 1, 21, 21 }, contrasts)
+  end)
+end)
+
 describe("style.dark", function()
   it("wants dark text over a fill above the luminance cut", function()
     assert.is_true(style.dark(0xffb000))
@@ -318,6 +325,23 @@ describe("style.look", function()
     assert.are.same({ game[1], game[2], game[3], game[4], 0x4d4d4d }, colours(skin))
     skin.windowBackgroundBrightness = 40
     assert.are.equal(0x393938, colours(skin)[5])
+  end)
+
+  it("brightens a colour by a quarter, white at most, and leaves its opacity", function()
+    assert.are.same({ 0x4c4e4f, 0xad915a, 0xffffff }, {
+      style.brighter(0x3d3e3f),
+      style.brighter(0x8a7448),
+      style.brighter(0xffffff),
+    })
+    assert.are.equal(colour.with(0x4c4e4f, 40), style.brighter(colour.with(0x3d3e3f, 40)))
+  end)
+
+  it("tints a sprite to the colour wanted, or as near as the sprite's own light parts allow", function()
+    local art = 0xfad394
+    assert.are.equal(0xffffff, style.tint(art, art))
+    assert.are.equal(0x80ffff, style.tint(0x7dffff, art))
+    -- How see-through the colour is stays with it.
+    assert.are.equal(60, colour.opacity(style.tint(colour.with(art, 60), art)))
   end)
 
   it("gives the damage meter its own background and border until it matches the game's windows", function()

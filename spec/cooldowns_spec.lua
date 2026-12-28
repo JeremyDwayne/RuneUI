@@ -1,6 +1,7 @@
 local bufftimes = require("src/track/bufftimes")
 local cooldowns = require("src/track/cooldowns")
 local frames = require("src/track/frames")
+local ids = require("src/data/ids")
 local presets = require("src/data/presets")
 local unlocks = require("src/track/unlocks")
 
@@ -597,8 +598,17 @@ describe("cooldowns.tracker", function()
       return tracker.tiles({ "WEAPON_SANGUINE_VOLLEY" }, {})[1].icon
     end
     assert.are.equal(SPECIAL_ICON, icon())
+    -- Worn or not, the Weapon Special Attack slot holds it.
+    local function held()
+      return {
+        tracker.held("WEAPON_SANGUINE_VOLLEY", {}),
+        tracker.held("WEAPON_SANGUINE_VOLLEY", { [SPECIAL_ICON] = {} }),
+      }
+    end
+    assert.are.same({ false, true }, held())
     tracker.wear({ { id = 64191, lower = "malachi's tooth" } })
     assert.are.equal(-64191, icon())
+    assert.are.same({ false, true }, held())
     tracker.wear({})
     assert.are.equal(-64191, icon())
   end)
@@ -851,6 +861,31 @@ describe("cooldowns.tracker charges and recast stages", function()
       tracker.onBar("MAGIC_SUNSHINE", { [2] = { keybind = "Q" } }),
       tracker.onBar("MAGIC_CHAIN", {}),
     })
+  end)
+
+  it("says whether an action bar holds what a tile shows, in any form, as a conjure or as its command", function()
+    local tracker = cooldowns.tracker(nil, unlocks.create({}))
+    tracker.seed({
+      MAGIC_SUNSHINE = { name = "Sunshine", icon = 1, forms = { { name = "Greater", icon = 2 } } },
+      NECROMANCY_CONJURE_SKELETON_WARRIOR = { name = "Conjure", icon = 3 },
+      NECROMANCY_COMMAND_SKELETON_WARRIOR = { name = "Command", icon = 4 },
+    })
+    local slot = { keybind = "Q" }
+    local function held(key, slots)
+      return tracker.held(key, slots)
+    end
+    assert.are.same({ false, true, true }, {
+      held("MAGIC_SUNSHINE", { [3] = slot }),
+      held("MAGIC_SUNSHINE", { [1] = slot }),
+      held("MAGIC_SUNSHINE", { [2] = slot }),
+    })
+    assert.are.same({ false, true, true }, {
+      held("NECROMANCY_CONJURE_SKELETON_WARRIOR", {}),
+      held("NECROMANCY_CONJURE_SKELETON_WARRIOR", { [4] = slot }),
+      held("NECROMANCY_COMMAND_SKELETON_WARRIOR", { [3] = slot }),
+    })
+    -- Ammo in use is no ability.
+    assert.is_true(held(ids.AMMO_KEY, {}))
   end)
 
   it("takes the form the player has off the action bars, and the one a bar shows on them", function()

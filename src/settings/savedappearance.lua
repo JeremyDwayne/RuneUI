@@ -40,8 +40,15 @@ savedappearance.PLATE_SIDES = {
   { id = "right", label = "Right" },
 }
 savedappearance.PLATE_PER = { min = 1, max = 10 }
--- The range of a buff row's icon size, and of the icons on the target's nameplate and under the boss frame.
+-- The range of a buff row's icon size, of the icons on the target's nameplate and under the boss frame, and of the
+-- combat mode's symbols.
 savedappearance.BUFF_ICON = { min = 18, max = 56 }
+-- When auto retaliate's symbol shows.
+savedappearance.RETALIATE = {
+  { id = "always", label = "Always" },
+  { id = "on", label = "Only while on" },
+  { id = "never", label = "Never" },
+}
 -- The game's action bars, numbered 1 for the main bar to 5.
 savedappearance.ACTION_BARS = 5
 -- The percent an opacity moves by, the range of an action bar's, a game window's or a window colour's brightness,
@@ -82,6 +89,8 @@ savedappearance.FIELDS = {
     readyColour = fields.colour(styling.HIGHLIGHT_COLOURS, "default"),
     readyBorder = fields.option(styling.HIGHLIGHT_BORDERS, "solid"),
     queuedColour = fields.colour(styling.HIGHLIGHT_COLOURS, "default"),
+    -- The mark on an icon revolution presses, and Auto Revolution's letter.
+    revolutionColour = fields.colour(styling.HIGHLIGHT_COLOURS, "default"),
     alertBorder = alerts.FIELDS.alertBorder,
     alertFlash = alerts.FIELDS.alertFlash,
   },
@@ -128,6 +137,11 @@ savedappearance.FIELDS = {
     prayerHeight = fields.strict(savedappearance.PRAYER_HEIGHT, 6),
     prayerColour = fields.colour(styling.BAR_COLOURS, "default"),
     prayerText = fields.option(frames.PRAYER, "points"),
+    -- Draws the combat mode and auto retaliate as symbols this big, and when each does.
+    combatMode = fields.bool(true),
+    combatModeIcon = fields.strict(savedappearance.BUFF_ICON, 24),
+    combatModeSymbol = fields.bool(true),
+    retaliateSymbol = fields.option(savedappearance.RETALIATE, "always"),
   },
   -- Draws the cooldown bars, and the ammo icon and text.
   cooldowns = { cooldownBars = fields.bool(true) },

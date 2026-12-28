@@ -24,6 +24,8 @@ local DATA = {
   "data/families",
   "data/spirits",
   "elements/unitframe",
+  "elements/modesymbols",
+  "elements/cooldowntile",
   "ui/form",
   "options/globalpreview",
   "options/partypreview",
@@ -54,6 +56,8 @@ for _, module in ipairs(DATA) do
         varbits[name] = true
       elseif part == "window" or part == "background" or part == "border" or part == "tabs" then
         wanted.Component[owner .. "__" .. name] = true
+        -- The tabs on a strip have no line of their own there.
+        wanted.Component[owner .. "__" .. name:gsub("_TAB_BACKGROUND", "_TABS")] = true
       end
     end
   end
@@ -87,9 +91,16 @@ end)
 eachRow("Obj.tsv", function(f)
   found.Obj[f[2]] = wanted.Obj[f[2]] and tonumber(f[1]) or nil
 end)
+-- The game's window frames, by their border's name, that src/data/windowframes has no line for. A game update adds
+-- some. Those of the bank, of purchases and of Jagex's own tools stay out, and a few are empty round a window that
+-- draws its own frame.
+local bare = {}
 eachRow("Component.tsv", function(f)
   local taken = wanted.Component[f[4]] or whole[f[4]:match("^(.-)__")]
   found.Component[f[4]] = taken and tonumber(f[3]) or nil
+  if not taken and f[4]:match("^TOPLEVEL_V2__.*WINDOW.*_BORDER") then
+    bare[#bare + 1] = f[4]
+  end
 end)
 local varNames, foundVarbits = {}, {}
 eachRow("VarPlayer.tsv", function(f)
@@ -141,6 +152,10 @@ for name in pairs(varbits) do
   if foundVarbits[name] == nil then
     io.stderr:write("no varbit named ", name, "\n")
   end
+end
+
+for _, name in ipairs(bare) do
+  io.stderr:write("no window skin for ", name, "\n")
 end
 
 local file = assert(io.open("spec/support/names.lua", "w"))

@@ -14,6 +14,7 @@ local COLOURS = draw.COLOURS
 
 -- How deep a bar is, a stacks bar while any of it holds a whole cast, and a buff's, whose fill is a pixel in from it.
 local DEPTH, LIT, DRAIN = 3, 5, 5
+tilebars.DEEPEST = LIT
 -- The space between the bars of two charges, and what shows of a bar where it is not full.
 local CHARGE_GAP = 2
 local CHARGE_TRACK = 0x5a5a5a

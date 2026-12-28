@@ -5,6 +5,7 @@ local colour = require("src/lib/colour")
 local id = require("src/data/gameids")
 local scaling = require("src/ui/scaling")
 local style = require("src/settings/style")
+local windowpalette = require("src/settings/windowpalette")
 
 local draw = {}
 
@@ -50,28 +51,18 @@ draw.COLOURS = {
   spotEdge = 0x6b645c,
 }
 
--- Options window palette: black panels and parchment text. What is chosen is filled with pick, a dark gold, inside a
--- thin accent edge. What is being changed or dragged is marked with ring, white, and accentText is dark text on a white
--- mark. A key it shares with draw.COLOURS names the same role.
-draw.WINDOW = {
-  border = 0x000000,
-  edge = 0x5a4b33,
-  panel = 0x0c0b09,
-  sidebar = 0x000000,
-  row = 0x17140f,
-  rowAlt = 0x201c16,
-  line = 0x3a3326,
-  popup = 0x17140f,
-  button = 0x2b261f,
-  buttonHover = 0x3d362c,
-  bronze = 0x7a6a4c,
-  accent = 0xf2c66d,
-  pick = 0x3b2f14,
-  accentText = 0x140e03,
-  ring = 0xffffff,
-  text = 0xf4ead2,
-  mutedText = 0xe0d3b2,
-}
+-- The names of the colours RuneUI's own windows draw in, those of src/settings/windowpalette. One goes wherever these
+-- functions take an rgb, and a component given one follows it through draw.recolour. A name draw.COLOURS has too is the
+-- same role.
+draw.WINDOW = {}
+for name in pairs(windowpalette.PLAIN) do
+  draw.WINDOW[name] = name
+end
+-- The colour each name stands for now, the name each component was last given as its rgb, and what draw.onRecolour runs
+-- for each canvas.
+local worn = windowpalette.PLAIN
+local named = setmetatable({}, { __mode = "k" })
+local repaints = setmetatable({}, { __mode = "k" })
 
 local warned = {}
 -- Last value written per component and field, so per-tick redraws only touch what changed.
@@ -117,9 +108,11 @@ local hudHidden = false
 local allHidden = false
 -- draw.conceal layers, hidden whatever their element sets.
 local concealed = setmetatable({}, { __mode = "k" })
--- Each component built through draw.new and its parent, so draw.fade finds the components under a HUD layer. Each
--- component's root, the HUD layer it sits under or false, is cached until the next draw.hudLayer.
-local parents = setmetatable({}, { __mode = "k" })
+-- Each component built through draw.new and its parent, for draw.recolour, draw.fade, draw.scale and draw.forget to
+-- find. This holds each until it is destroyed, since Lua would collect one that no other code holds, such as a
+-- background, while the client still draws it. Each component's root, the HUD layer it sits under or false, is cached
+-- until the next draw.hudLayer.
+local parents = {}
 local roots = setmetatable({}, { __mode = "k" })
 -- The alpha each component was last given through draw.set, before draw.fade scales it, and the fade level.
 local alphas = setmetatable({}, { __mode = "k" })
@@ -224,10 +217,10 @@ local function ownAlpha(obj)
 end
 
 -- Writes a component property unless it already holds value, logging the first failure per property. An "rgb" can be a
--- see-through src/lib/colour, which scales the component's alpha. A draw.edgedText label's edge copies take the same
--- write while its edge is on. A HUD layer stays hidden while draw.hideHud hides it, and then takes the hidden state set
--- meanwhile. A component under one takes its alpha scaled by the draw.fade level. Runs on every redraw, so it passes
--- assign to pcall rather than building a closure per write.
+-- draw.WINDOW name, or a see-through src/lib/colour, which scales the component's alpha. A draw.edgedText label's edge
+-- copies take the same write while its edge is on. A HUD layer stays hidden while draw.hideHud hides it, and then takes
+-- the hidden state set meanwhile. A component under one takes its alpha scaled by the draw.fade level. Runs on every
+-- redraw, so it passes assign to pcall rather than building a closure per write.
 function draw.set(obj, field, value)
   local raw = value
   if field == "font" then
@@ -242,6 +235,11 @@ function draw.set(obj, field, value)
     end
     value = value or concealed[obj] == true
   elseif field == "rgb" then
+    local rgb = worn[value]
+    if rgb ~= nil or named[obj] ~= nil then
+      named[obj] = rgb and value
+      value = rgb or value
+    end
     local opacity = colour.opacity(value) / 100
     value = colour.plain(value)
     if opacity ~= (tints[obj] or 1) then
@@ -259,6 +257,31 @@ function draw.set(obj, field, value)
     end
   end
   write(obj, field, value, raw)
+end
+
+-- Runs repaint() each time draw.recolour changes the colours, until canvas is destroyed. For one painted in draw.WINDOW
+-- colours, which keeps those it was painted in. repaint only paints, and builds no component.
+function draw.onRecolour(canvas, repaint)
+  repaints[canvas] = repaint
+end
+
+-- Has the draw.WINDOW names stand for colours, a src/settings/windowpalette one, and draws all that is in them again
+-- where it is. Writes nothing when none changed.
+function draw.recolour(colours)
+  local changed = false
+  for name, rgb in pairs(colours) do
+    changed = changed or worn[name] ~= rgb
+  end
+  if not changed then
+    return
+  end
+  worn = colours
+  for c, name in pairs(named) do
+    draw.set(c, "rgb", name)
+  end
+  for _, repaint in pairs(repaints) do
+    repaint()
+  end
 end
 
 -- Stand-ins draw.new returned for creates the client refused, and whether one was refused in the draw.whole under way.
@@ -398,13 +421,14 @@ local function under(c, layer)
   return false
 end
 
--- What draw.on runs for each component, a list of { fn }. It holds the component too, since one that no other code
--- holds, such as a button's hit area, has to be here when its layer is destroyed.
+-- What draw.on runs for each component, a list of { fn }.
 local hooked = {}
 
--- Has c's hooks run nothing more. The client keeps the callbacks of a destroyed component, so what they run is let go
--- here, with all that holds. They stay subscribed, since an Unsubscribe inside c's own callback can close the game.
-local function unhook(c)
+-- Lets go of c, and has its hooks run nothing more. The client keeps the callbacks of a destroyed component, so what
+-- they run is let go here, with all that holds. They stay subscribed, since an Unsubscribe inside c's own callback can
+-- close the game.
+local function release(c)
+  parents[c], named[c], repaints[c] = nil, nil, nil
   for _, run in ipairs(hooked[c] or {}) do
     run.fn = nil
   end
@@ -416,12 +440,11 @@ function draw.drop(c)
   local edge = edges[c]
   if edge ~= nil then
     for _, copy in ipairs(edge.copies) do
-      parents[copy] = nil
+      release(copy)
       copy:Destroy()
     end
   end
-  parents[c] = nil
-  unhook(c)
+  release(c)
   c:Destroy()
 end
 
@@ -434,8 +457,7 @@ function draw.forget(layer)
     end
   end
   for _, c in ipairs(gone) do
-    parents[c] = nil
-    unhook(c)
+    release(c)
   end
 end
 
@@ -956,7 +978,7 @@ end
 local configs = setmetatable({}, { __mode = "k" })
 
 -- How src/ui/paint writes text on a canvas: in font, a ui.AlignMode across its box and centred down it, in rgb, with a
--- shadow unless plain is true.
+-- shadow unless plain is true. One in a draw.WINDOW colour is made anew after draw.recolour.
 function draw.textConfig(font, horizontal, rgb, plain)
   local config = ui.TextDataConfig.new()
   -- Nil for a font the client lacks.
@@ -986,9 +1008,10 @@ end
 
 -- Canvas colours are 0xRRGGBBAA. draw.opaque gives rgb as one, and draw.rgba a colour the player picks, at its opacity.
 function draw.opaque(rgb)
-  return colour.plain(rgb) << 8 | 0xFF
+  return colour.plain(worn[rgb] or rgb) << 8 | 0xFF
 end
 function draw.rgba(rgb)
+  rgb = worn[rgb] or rgb
   return colour.plain(rgb) << 8 | math.floor(colour.opacity(rgb) * 2.55 + 0.5)
 end
 

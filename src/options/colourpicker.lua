@@ -302,8 +302,10 @@ local function build(page, setting, opener)
     end)
   end
 
-  -- Draws the chips with a ring round chosen, an id or nil.
-  local function drawChips(chosen)
+  -- Draws the chips with a ring round the one picked, if any.
+  local function drawChips()
+    local value = target.get()
+    local chosen = type(value) == "string" and colour.split(value) or nil
     local key = tostring(chosen)
     for _, choice in ipairs(setting.choices) do
       key = key .. ":" .. target.rgbOf(choice.id)
@@ -313,6 +315,10 @@ local function build(page, setting, opener)
       addChips(chips, box.chips, setting.choices, chosen, target.rgbOf)
     end
   end
+  draw.onRecolour(chips, function()
+    chipsDrawn = nil
+    drawChips()
+  end)
 
   -- Draws the Before and Now swatches and the recent colours.
   local function drawSwatches(rgb)
@@ -386,9 +392,8 @@ local function build(page, setting, opener)
     if fits then
       footRows.show(rows)
     end
-    local value = target.get()
-    drawChips(type(value) == "string" and colour.split(value) or nil)
-    mark(target.rgbOf(value))
+    drawChips()
+    mark(target.rgbOf(target.get()))
   end
 
   -- Puts back a colour that is held, and frees what the popup has outside its own layer.

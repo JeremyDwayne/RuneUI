@@ -34,6 +34,7 @@ describe("combathud", function()
       player = view.playerFrame(root),
       target = view.targetFrame(root),
       boss = view.bossFrame(root, view.tooltip(root), none),
+      combatMode = view.combatMode(root),
       ammoIcon = view.ammoIcon(root),
       ammoText = view.ammoText(root),
     }
@@ -241,6 +242,67 @@ describe("combathud", function()
     out[4], out[5] = moved(), moved()
     assert.are.same({ false, true, false, true, false }, out)
   end)
+
+  it(
+    "shows a combat mode and auto retaliate the client changed without a var change on the next server tick",
+    function()
+      local kept = { playerVar = adapter.playerVar, barSlots = adapter.barSlots, abilityKind = adapter.abilityKind }
+      finally(function()
+        for name, read in pairs(kept) do
+          adapter[name] = read
+        end
+      end)
+      local vars = { OPTION_NODEF = 0, COMBATV2_COMBAT_MODE = 0, COMBATV2_CONSERVATION_LENGTH = 9 }
+      function adapter.playerVar(name)
+        return vars[name]
+      end
+      function adapter.barSlots()
+        return { [500] = { usable = true, main = 2 } }
+      end
+      function adapter.abilityKind()
+        return 1
+      end
+      local saved = settings.load(fakeStore())
+      local bar = saved.addCooldownBar()
+      saved.addAbility(bar, "magic", "MAGIC_A")
+      saved.addAbility(bar, "magic", "MAGIC_B")
+      local on = { cooldownBars = true, combatMode = true }
+      local combat, tracker, state = hud(saved, on, unlocks.create({}))
+      tracker.seed({ MAGIC_A = { name = "A", icon = 500 }, MAGIC_B = { name = "B", icon = 501 } })
+      tracker.onVar("COMBATV2_MAINHAND_STYLE", 0, 1)
+      -- Whether the emblem, auto retaliate's symbol for on and a loop on an icon show.
+      local function shown()
+        local emblem = fake.find(function(_, d)
+          return d.sprite == id.Sprite.RS3_ICON_COMBAT_MODE_REVOLUTION
+        end)
+        local retaliate = fake.find(function(c, d)
+          return d.sprite == id.Sprite.RS3_HUD_COMBAT_BAR_ICON_AUTOATTACK_ON and fake.shown(c)
+        end)
+        local loop = fake.find(function(_, d)
+          return d.sprite == id.Sprite.RS3_ICON_LOBBY_REFRESH_1
+        end)
+        return { emblem ~= nil, retaliate ~= nil, loop ~= nil }
+      end
+      combat.update()
+      assert.are.same({ false, true, false }, shown())
+      vars.COMBATV2_COMBAT_MODE, vars.OPTION_NODEF = 1, 1
+      combat.update()
+      assert.are.same({ true, false, true }, shown())
+      -- Auto Revolution greys out what it leaves on no action bar, but not in the sample fight.
+      local function off()
+        return fake.find(function(_, d)
+          return d.sprite == 501
+        end).rgb
+      end
+      assert.are.equal(0xffffff, off())
+      vars.COMBATV2_AUTO_REVOLUTION_ENABLED = 1
+      combat.update()
+      assert.are.equal(0x333333, off())
+      state.sample = true
+      combat.update()
+      assert.are.equal(0xffffff, off())
+    end
+  )
 
   it("leaves a buff read between server ticks to its cooldown icon at once, with the ammo in use shown too", function()
     local spell, hands = adapter.spell, adapter.hands

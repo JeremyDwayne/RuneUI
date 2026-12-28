@@ -86,6 +86,18 @@ describe("bartips.content", function()
     )
   end)
 
+  it("names the combat mode and auto retaliate, which the symbols do not", function()
+    local function tip(mode, retaliates, multiple)
+      local model = { mode = mode, retaliates = retaliates, multiple = multiple }
+      local content = bartips.content("combatMode", model, LOOK)
+      return { content.title, content.left, content.right }
+    end
+    assert.are.same({ "Combat mode", "Manual", "Retaliate off" }, tip(nil, false))
+    assert.are.same({ "Combat mode", "Auto Revolution, single target", "Retaliate on" }, tip("auto", true, false))
+    assert.are.same({ "Combat mode", "Auto Revolution, multiple targets", "Retaliate on" }, tip("auto", true, true))
+    assert.are.same({ "Combat mode", "Classic" }, tip("classic", nil))
+  end)
+
   it("shows an ammo bar's timer in place of its stacks", function()
     local row = { key = "wenStacks", count = 8, max = 10, gold = 0, timer = "buff", text = "Icy 7s" }
     local content = bartips.content("wenStacks", row, LOOK)
@@ -107,6 +119,7 @@ describe("bartips.content", function()
     local models = {
       player = { lifepoints = 100 },
       target = { name = "War", lifepoints = 6800, percent = "58%" },
+      combatMode = { mode = "auto", retaliates = true },
       ammoIcon = { name = "Ruby bolts (e)" },
       ammoText = { name = "Deathspore arrows", bar = "ammoStacks", count = 7, max = 12 },
       resource = { fill = 0.5, text = "50%", markers = {} },
@@ -135,6 +148,7 @@ describe("bartips.create", function()
     local h = { models = {}, elements = view.resourceBars(root) }
     h.elements.player, h.elements.target = view.playerFrame(root), view.targetFrame(root)
     h.elements.boss = view.bossFrame(root, view.tooltip(root), function() end)
+    h.elements.combatMode = view.combatMode(root)
     h.elements.ammoIcon, h.elements.ammoText = view.ammoIcon(root), view.ammoText(root)
     h.tooltip = view.tooltip(root, true)
     h.tips = bartips.create({

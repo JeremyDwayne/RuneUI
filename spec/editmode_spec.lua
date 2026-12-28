@@ -51,6 +51,7 @@ local function openOptions(extra, data, typed)
     player = view.playerFrame(hud),
     target = view.targetFrame(hud),
     boss = view.bossFrame(hud, view.tooltip(hud)),
+    combatMode = view.combatMode(hud),
     major = group(hud, tooltip, "major"),
     rotation = group(hud, tooltip, "rotation"),
     utility = group(hud, tooltip, "utility"),

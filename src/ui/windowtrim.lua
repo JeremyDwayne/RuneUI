@@ -1,7 +1,8 @@
 -- The colour RuneUI lays over the frame of a game window. The game draws each edge of a frame 4 pixels wide: a dark
 -- line, a light one, a middle one and a dark one. RuneUI's lines go over the light and the middle one, so the edge
--- keeps its shape, and a wash goes over the background. Each is built on the frame's own component, so the game draws
--- it under what the window holds and hides it with the frame. src/game/windowskin places and colours them.
+-- keeps its shape, a wash goes over the background, and a bar under the tab that shows. All but the bar are built on
+-- the frame's own components, so the game draws them under what the window holds and hides them with the frame.
+-- src/game/windowskin places and colours them.
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local interfaces = require("src/game/interfaces")
@@ -10,6 +11,8 @@ local style = require("src/settings/style")
 local windowtrim = {}
 
 local LINES = style.WINDOW_LINES
+-- What the two sides of a tab take of its width, which the bar under it leaves free.
+windowtrim.TAB_SIDES = 4
 
 -- Adds a filled rectangle on parent to shapes, in share of their colour. Returns it. Every line is one of these.
 local function add(shapes, parent, share)
@@ -59,6 +62,17 @@ function windowtrim.tabs(parent, line)
     sides(shapes, parent, l, 0, 0)
     across(shapes, parent, l, line)
   end
+  return shapes
+end
+
+-- A bar on parent, a window, along the bottom of tab, the background of its tab that shows as { x, y, width, height }.
+-- That covers the line across the strip with its last 4 pixels, between its own sides. The game draws what is added to
+-- a window over all of it.
+function windowtrim.tab(parent, tab)
+  local shapes = {}
+  local bar = add(shapes, parent, 1)
+  bar:SetPos(tab.x + windowtrim.TAB_SIDES // 2, tab.y + tab.height - 3)
+  bar:SetSize(tab.width - windowtrim.TAB_SIDES, 2)
   return shapes
 end
 

@@ -143,6 +143,8 @@ style.GAME_TOOLTIP = { 0x2e251a, 0x665a3a, 0x59482e, 0x33281d, 0x0f0e0c }
 -- The lines a window skin colours on such an edge: the pixels between each and the edge's outside, and its share of the
 -- colour.
 style.WINDOW_LINES = { { at = 1, share = 1 }, { at = 2, share = 0.8 } }
+-- The tints that darken the game's own frame and background under what a skin draws over them.
+style.WINDOW_TINTS = { frame = 0x606060, background = 0x808080 }
 -- A highlight's colours, Default reading as Gold.
 style.HIGHLIGHT_COLOURS = { { id = "default", label = "Gold" } }
 for _, choice in ipairs(style.COLOURS) do
@@ -337,6 +339,15 @@ function style.rgb(h, s, v)
   return (channel(5) << 16) | (channel(3) << 8) | channel(1)
 end
 
+-- rgb a quarter brighter, 255 at most in each channel, at rgb's opacity.
+function style.brighter(rgb)
+  local r, g, b = channels(rgb)
+  local function channel(from)
+    return math.min(255, math.floor(from * 1.25 + 0.5))
+  end
+  return rgb >> 24 << 24 | channel(r) << 16 | channel(g) << 8 | channel(b)
+end
+
 -- rgb with share, 0 to 1, of into mixed in, at rgb's opacity.
 function style.mix(rgb, into, share)
   local r, g, b = channels(rgb)
@@ -345,6 +356,18 @@ function style.mix(rgb, into, share)
     return math.floor(lerp(from, to, share) + 0.5)
   end
   return rgb >> 24 << 24 | channel(r, r2) << 16 | channel(g, g2) << 8 | channel(b, b2)
+end
+
+-- What a sprite's channel at from is tinted with to come out at want, 255 at most.
+local function tinted(want, from)
+  return math.min(255, (want * 255 + from // 2) // math.max(1, from))
+end
+
+-- The tint that draws the parts of a sprite that are art, an rgb, as close to rgb as a tint can, which only darkens.
+function style.tint(rgb, art)
+  local r, g, b = channels(rgb)
+  local r2, g2, b2 = channels(art)
+  return rgb >> 24 << 24 | tinted(r, r2) << 16 | tinted(g, g2) << 8 | tinted(b, b2)
 end
 
 -- sRGB relative luminance above which a fill needs dark text.
@@ -359,6 +382,12 @@ end
 local function luminance(rgb)
   local r, g, b = channels(rgb)
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+end
+
+-- The contrast ratio of two colours, from 1 for alike to 21 for black and white.
+function style.contrast(a, b)
+  a, b = luminance(a), luminance(b)
+  return (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05)
 end
 
 -- Whether Auto draws dark text over a fill of rgb.
@@ -378,10 +407,11 @@ function style.highlightRgb(appearance, field)
 end
 
 -- Each highlight's { rgb, border } by kind: run for a running buff, next for a buffed next hit or cast, ready for a
--- ready ability, and queued for a queued ability or a pressed key, which keeps its own shapes and has no border.
+-- ready ability, queued for a queued ability or a pressed key, which keeps its own shapes and has no border, and
+-- revolution for what marks an ability it presses, which has none either.
 local function highlights(appearance)
   local out = {}
-  for _, kind in ipairs({ "run", "next", "ready", "queued" }) do
+  for _, kind in ipairs({ "run", "next", "ready", "queued", "revolution" }) do
     out[kind] = { rgb = style.highlightRgb(appearance, kind .. "Colour"), border = appearance[kind .. "Border"] }
   end
   return out
@@ -574,7 +604,7 @@ end
 
 -- background, one the game draws, under a window skin's wash at alpha, as src/game/windowskin has it: at half its
 -- brightness, with the colour over it.
-local function washed(background, wash, alpha)
+function style.washed(background, wash, alpha)
   return style.mix(style.mix(0x000000, background, 0.5), wash, alpha * colour.opacity(wash) / 100)
 end
 
@@ -592,15 +622,14 @@ local function tooltipLook(appearance, equippedStyle)
   local out = { table.unpack(style.GAME_TOOLTIP) }
   if line ~= nil then
     for i = 1, #out - 1 do
-      -- The tint src/game/windowskin darkens a frame with, before it draws the lines.
-      out[i] = style.mix(0x000000, out[i], 0x60 / 0xff)
+      out[i] = style.mix(0x000000, out[i], (style.WINDOW_TINTS.frame & 0xff) / 0xff)
     end
     for _, l in ipairs(style.WINDOW_LINES) do
       out[l.at + 1] = style.mix(out[l.at + 1], style.mix(0x000000, line, l.share), colour.opacity(line) / 100)
     end
   end
   if wash ~= nil then
-    local face = washed(out[#out], wash, alpha)
+    local face = style.washed(out[#out], wash, alpha)
     while luminance(face) > TOOLTIP_LUMINANCE do
       face = style.mix(face, 0x000000, 0.1)
     end
@@ -611,7 +640,7 @@ end
 
 -- The rgb of the frame and the background of a panel that matches the game's windows, as appearance has them drawn with
 -- a weapon of equippedStyle worn. The background is as see-through as theirs.
-local function windowPanel(appearance, equippedStyle)
+function style.windowPanel(appearance, equippedStyle)
   local frame, background = style.GAME_WINDOW.frame, style.GAME_WINDOW.background
   if not appearance.restyleWindows then
     return frame, background
@@ -621,7 +650,7 @@ local function windowPanel(appearance, equippedStyle)
     frame = style.mix(WINDOW_DARK, line, colour.opacity(line) / 100)
   end
   if wash ~= nil then
-    background = washed(background, wash, alpha)
+    background = style.washed(background, wash, alpha)
   end
   return frame, colour.with(background, appearance.windowOpacity)
 end
@@ -631,7 +660,7 @@ end
 -- cut.
 local function meterLook(appearance, equippedStyle)
   if appearance.meterMatchWindows then
-    local frame, background = windowPanel(appearance, equippedStyle)
+    local frame, background = style.windowPanel(appearance, equippedStyle)
     return { background = background, line = frame, border = tileborder.new(frame, 2, false, true) }
   end
   return {
@@ -705,11 +734,17 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
         reversed = appearance.bossReversed,
       },
     },
+    -- What src/elements/modesymbols shows: the combat mode's symbol, and auto retaliate's "always", "on" or "never".
+    modes = {
+      size = appearance.combatModeIcon,
+      symbol = appearance.combatModeSymbol,
+      retaliate = appearance.retaliateSymbol,
+    },
     -- By src/settings/bardefs name, src/track/party tier id and src/data/buffrows name.
     bars = barLooks(savedBars, appearance, equippedStyle),
     party = partyLooks(savedTiers or party.TIER_DEFAULTS, appearance, equippedStyle),
     buffRows = rowSizes,
-    -- { rgb, border } for run, next, ready and queued.
+    -- { rgb, border } for run, next, ready, queued and revolution.
     highlights = highlights(appearance),
     -- The src/settings/alerts border and flash of what is kept up.
     alerts = alerts.shared(appearance),

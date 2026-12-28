@@ -34,6 +34,12 @@ savedcooldownbars.ABILITIES = {
   { id = "ready", label = "Ready" },
   { id = "cooling", label = "On cooldown" },
 }
+-- What a bar does, in Auto Revolution, with an ability that no action bar holds.
+savedcooldownbars.OFF_BAR = {
+  { id = "grey", label = "Grey out" },
+  { id = "hide", label = "Hide" },
+  { id = "show", label = "Show" },
+}
 -- The ranges of a bar's icon size, icons per row and spacing, of its icons' opacity on cooldown and of the global
 -- cooldown wipe's, both in percent, and the longest title.
 savedcooldownbars.SIZE = { min = 24, max = 56 }
@@ -88,8 +94,9 @@ end
 
 -- Each of a bar's settings, a title, size, icons per row, grow and shared starting at the bar's own. buffRow says
 -- whether the buff rows still show a buff while one of the bar's icons shows its time, targetTime whether an icon
--- shows the time its ability's debuff has left on the target, and swipe whether the global cooldown runs as a clock
--- wipe over each ready icon.
+-- shows the time its ability's debuff has left on the target, revolution whether one has a mark while revolution
+-- presses its ability, offBar what one does while Auto Revolution leaves its ability on no action bar, and swipe
+-- whether the global cooldown runs as a clock wipe over each ready icon.
 local SETTINGS = {
   on = fields.bool(true),
   title = {
@@ -105,8 +112,10 @@ local SETTINGS = {
   cooling = fields.number(savedcooldownbars.COOLING, 38),
   rule = { check = showrules.read },
   abilities = fields.option(savedcooldownbars.ABILITIES, "all"),
+  offBar = fields.option(savedcooldownbars.OFF_BAR, "grey"),
   readyBorder = fields.bool(false),
   readyFlash = fields.bool(false),
+  revolution = fields.bool(true),
   buffStyle = fields.option(savedcooldownbars.BUFF_STYLES, "large"),
   indicators = fields.option(savedcooldownbars.INDICATORS, "top"),
   buffRow = fields.bool(false),

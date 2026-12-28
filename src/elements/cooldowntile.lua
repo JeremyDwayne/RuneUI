@@ -1,6 +1,7 @@
 -- One ability's tile on a cooldown bar: its icon or initials, dim while it cools, with labels for its keybind,
 -- seconds left, count and name. Bars along one edge show its charges or stacks. A border marks it queued, its effect
--- running, whose time then shows large in the icon, or it ready, and the global cooldown runs over it as a clock wipe.
+-- running, whose time then shows large in the icon, or it ready, a loop in a corner that revolution presses it, and the
+-- global cooldown runs over it as a clock wipe.
 -- Each label stays where its setting puts it, whatever else shows there.
 local cooldowntile = {}
 
@@ -9,6 +10,7 @@ local buffmatch = require("src/track/buffmatch")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local flash = require("src/elements/flash")
+local gameids = require("src/data/gameids")
 local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
@@ -83,6 +85,12 @@ local SPOTS = {
   end,
 }
 SPOTS.itemName = SPOTS.name
+-- The corners of an icon as labels.place squares, in the order the mark of revolution tries them, and its least side.
+local CORNERS = { 1, 3, 9, 7 }
+local LOOP_MIN = 10
+-- The loop of that mark, the game's two arrows in a circle, which leave an eighth of the sprite clear on each side,
+-- and about the colour the game has them in.
+local LOOP, LOOP_RGB = gameids.Sprite.RS3_ICON_LOBBY_REFRESH_1, 0xfad394
 local MATCH_HUD = { size = "hud" }
 local function role(id, size)
   return id == "seconds" and size >= LARGE_TILE and "seconds" or ROLES[id]
@@ -109,9 +117,26 @@ local function labelStyle(layer, id, setting, size, look)
   return text, id ~= "buff" and look.outline and draw.outlineFont(layer, text.font) == nil
 end
 
+-- The first of CORNERS that no label of styles is in, or the first of all with one in each. A name is as wide as its
+-- icon, so it takes both corners of its row. An item's does not count, since revolution presses no item.
+local function freeCorner(styles)
+  for _, corner in ipairs(CORNERS) do
+    local free = true
+    for id in pairs(SPOTS) do
+      local r = styles[id]
+      local inRow = id == "name" and (r.place - 1) // 3 == (corner - 1) // 3
+      free = free and (id == "itemName" or not r.on or r.outside or not inRow and r.place ~= corner)
+    end
+    if free then
+      return corner
+    end
+  end
+  return CORNERS[1]
+end
+
 -- What the tiles of a bar on layer showing display, a src/settings/savedcooldownbars record, draw by in look: each
--- label's labelStyle by id, their labels.reach, and its background and border. Also returns whether a label, or the
--- initials, needs a copy of its text on each side for its outline.
+-- label's labelStyle by id, their labels.reach, its background and border, and the corner that marks revolution. Also
+-- returns whether a label, or the initials, needs a copy of its text on each side for its outline.
 function cooldowntile.styles(layer, display, look)
   local out = {
     background = tileicon.forRecord(display, "background", look.hudBorder),
@@ -124,6 +149,7 @@ function cooldowntile.styles(layer, display, look)
     out[id], copied = labelStyle(layer, id, setting, display.size, look)
     edged = edged or copied
   end
+  out.corner = freeCorner(out)
   return out, edged
 end
 
@@ -143,6 +169,7 @@ function cooldowntile.ownStyles(layer, styles, art, display, look)
     edged = edged or copied
   end
   out.reach = labels.reach(settings)
+  out.corner = freeCorner(out)
   return out, edged
 end
 
@@ -315,11 +342,22 @@ local function showLight(parts, rgb, clock)
   placeLight(parts, clock)
 end
 
+-- Whether a tile of model is greyed out, as its bar, by shown, can do in Auto Revolution to one on no action bar.
+function cooldowntile.greyed(model, shown)
+  return model.offBar == true and shown.display.offBar == "grey"
+end
+
 -- Runs the wipe of the global cooldown shown holds over a tile of model, once for each global cooldown, or hides it.
--- A cooling tile shows its own time instead, and a passive one, such as Ammo in use, casts nothing.
+-- A cooling tile shows its own time instead, and a passive one, such as Ammo in use, or a greyed one casts nothing.
 local function showSwipe(parts, model, shown)
   local global = shown.global
-  if global == nil or parts.swipe == nil or model.ready ~= true or model.passive then
+  if
+    global == nil
+    or parts.swipe == nil
+    or model.ready ~= true
+    or model.passive
+    or cooldowntile.greyed(model, shown)
+  then
     if parts.swipeStart ~= nil then
       parts.swipeStart = nil
       set(parts.swipe, "hidden", true)
@@ -346,6 +384,41 @@ local function showLock(parts, locked)
     end
     pos(parts.lock, parts.left + parts.lockX, parts.top + parts.lockY)
   end
+end
+
+-- Marks a tile with a loop in rgb on a black square in corner, its styles', as one that revolution presses, clear of
+-- the bars along its edge while barred, or takes the mark off for rgb nil.
+local function showLoop(parts, rgb, corner, barred)
+  local shown = rgb ~= nil and LOOP ~= nil
+  if parts.loop == nil then
+    if not shown then
+      return
+    end
+    parts.loopBack = addPart(parts, rect(parts.edges, COLOURS.border, 0, 0, 0, 0))
+    parts.loop = addPart(parts, draw.new(ui.Sprite, parts.edges))
+    draw.icon(parts.loop, LOOP)
+  end
+  set(parts.loopBack, "hidden", not shown)
+  set(parts.loop, "hidden", not shown)
+  if not shown then
+    return
+  end
+  set(parts.loop, "rgb", style.tint(rgb, LOOP_RGB))
+  -- The arrows come to within a unit of the square's sides.
+  local size = math.max(LOOP_MIN, parts.side * 3 // 8)
+  local spriteSide = (size - 2) * 4 // 3
+  draw.size(parts.loopBack, size, size)
+  draw.size(parts.loop, spriteSide, spriteSide)
+  local far, edge = parts.side - size, barred and parts.barEdge
+  local x, y = corner % 3 == 0 and far or 0, corner > 3 and far or 0
+  if edge == "left" or edge == "right" then
+    x = clamp(x, edge == "left" and tilebars.DEEPEST or 0, edge == "right" and far - tilebars.DEEPEST or far)
+  elseif edge then
+    y = clamp(y, edge == "top" and tilebars.DEEPEST or 0, edge == "bottom" and far - tilebars.DEEPEST or far)
+  end
+  pos(parts.loopBack, parts.left + x, parts.top + y)
+  local clear = (spriteSide - size) // 2
+  pos(parts.loop, parts.left + x - clear, parts.top + y - clear)
 end
 
 -- Hides a tile with all that is drawn over it, and forgets that it was cooling, so showing it again never flashes.
@@ -450,7 +523,8 @@ local function showMark(parts, model, shown, running, upkeep, alert)
   elseif running then
     rgb, edge = kinds.run.rgb, kinds.run.border
   end
-  if edge == "none" and shown.display.readyBorder and model.ready == true and not (model.empty or model.locked) then
+  local usable = model.ready == true and not (model.empty or model.locked or cooldowntile.greyed(model, shown))
+  if edge == "none" and shown.display.readyBorder and usable then
     rgb, edge = kinds.ready.rgb, kinds.ready.border
   end
   highlight.show(parts, "mark", rgb, edge, width)
@@ -526,7 +600,7 @@ function cooldowntile.show(parts, model, shown, styles, art)
   local debuff = buff == nil and display.targetTime and model.debuff or nil
   local barred = display.buffStyle == "bar" or model.recast == true
   -- The action bar marks an ability unusable while it cools, so a tile whose buff runs is drawn usable.
-  local usable = model.usable ~= false or buff ~= nil
+  local usable = model.usable ~= false and not cooldowntile.greyed(model, shown) or buff ~= nil
   parts.barEdge = display.indicators
   parts.keyed = model.keybind ~= nil and styles.keybind.on and styles.keybind or nil
   showIcon(parts, model, shown, styles, art, buff, usable)
@@ -573,7 +647,11 @@ function cooldowntile.show(parts, model, shown, styles, art)
     timeColour = colour.plain(alert.colour)
   end
   showLabel(parts, "buffTime", styles.buff, buff and buff.text or debuff and debuff.text, look, timeColour)
-  tilebars.drain(parts, barred and buff ~= nil and buff.fill or nil, run)
+  local drain = barred and buff ~= nil and buff.fill or nil
+  tilebars.drain(parts, drain, run)
+  local banded = model.charges ~= nil or model.stacks ~= nil or drain ~= nil
+  local pressed = shown.display.revolution and model.revolution
+  showLoop(parts, pressed and look.highlights.revolution.rgb or nil, styles.corner, banded)
   showLock(parts, model.locked)
 end
 

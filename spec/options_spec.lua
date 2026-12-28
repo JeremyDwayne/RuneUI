@@ -161,7 +161,7 @@ describe("options", function()
     r.window.open("frames")
     local function marked()
       return #rig.all(function(c)
-        return c.rgb == draw.WINDOW.ring and fake.hasHook(c, "ONCLICK")
+        return c.rgb == samples.windowRgb("ring") and fake.hasHook(c, "ONCLICK")
       end)
     end
     local out = { marked() }
@@ -512,7 +512,7 @@ describe("options", function()
     end)
     for _, chosen in ipairs({ samples.label("Buffs and debuffs"), samples.label("Buffs"), entry }) do
       assert.is_true(samples.chosen(chosen), chosen.content)
-      assert.is_true(samples.contrast(chosen.rgb, draw.WINDOW.pick) >= 4.5, chosen.content)
+      assert.is_true(samples.contrast(chosen.rgb, samples.windowRgb("pick")) >= 4.5, chosen.content)
     end
     for _, other in ipairs({ "Party frames", "Debuffs", "Upkeep buffs" }) do
       assert.is_false(samples.chosen(samples.label(other)), other)

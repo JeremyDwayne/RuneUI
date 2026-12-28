@@ -386,14 +386,6 @@ function controls.stepper(parent, x, y, low, high, step, save, fontOf)
   }
 end
 
--- A group of options window choice buttons, such as a row of choices, that draws every button's frame on one
--- canvas on parent. controls.option adds a button to it; a hover or a change of choice redraws the canvas.
-function controls.optionGroup(parent)
-  local canvas = draw.new(ui.Canvas, parent)
-  draw.pos(canvas, 0, 0)
-  return { canvas = canvas, options = {}, w = 0, h = 0 }
-end
-
 -- Adds o's frame to canvas: its edge, then its face 1px inside.
 local function addFrame(canvas, o)
   local W = draw.WINDOW
@@ -406,6 +398,18 @@ local function redrawFrames(group)
   for _, o in ipairs(group.options) do
     addFrame(group.canvas, o)
   end
+end
+
+-- A group of options window choice buttons, such as a row of choices, that draws every button's frame on one
+-- canvas on parent. controls.option adds a button to it; a hover or a change of choice redraws the canvas.
+function controls.optionGroup(parent)
+  local canvas = draw.new(ui.Canvas, parent)
+  draw.pos(canvas, 0, 0)
+  local group = { canvas = canvas, options = {}, w = 0, h = 0 }
+  draw.onRecolour(canvas, function()
+    redrawFrames(group)
+  end)
+  return group
 end
 
 -- An options window choice button at x, y sized w by h: dark with a bronze edge and lighter while hovered, or once

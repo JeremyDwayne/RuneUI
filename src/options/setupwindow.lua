@@ -90,11 +90,16 @@ local function swatches(parent, right, y, colours)
   local canvas = draw.new(ui.Canvas, parent)
   draw.pos(canvas, right - #colours * step + SWATCH_GAP, y + (CHOICE_H - SWATCH) // 2)
   draw.size(canvas, #colours * step, SWATCH)
-  for i, rgb in ipairs(colours) do
-    local x = (i - 1) * step
-    paint.rect(canvas, x, 0, SWATCH, SWATCH, draw.opaque(COLOURS.bronze))
-    paint.box(canvas, x + 1, 1, SWATCH - 2, SWATCH - 2, draw.opaque(COLOURS.border), draw.opaque(rgb))
+  local function redraw()
+    canvas:Clear()
+    for i, rgb in ipairs(colours) do
+      local x = (i - 1) * step
+      paint.rect(canvas, x, 0, SWATCH, SWATCH, draw.opaque(COLOURS.bronze))
+      paint.box(canvas, x + 1, 1, SWATCH - 2, SWATCH - 2, draw.opaque(COLOURS.border), draw.opaque(rgb))
+    end
   end
+  redraw()
+  draw.onRecolour(canvas, redraw)
 end
 
 -- Buttons side by side that end at the content's right edge, each { label, width, onPress }, the last one rightmost.

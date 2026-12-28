@@ -1110,11 +1110,11 @@ local function slotIcon(c, sprite)
   return objID and objID >= 0 and -objID or sprite
 end
 
--- { [icon] = { keybind, usable } } for every filled action bar slot, by its icon's sprite id, or minus the item id
--- for a slot holding an item. keybind is nil on a slot with none, and usable is false while the client dims the
--- slot's icon. An ability on several bars reads from the first bar, main bar first, whose slot has a keybind. Reads
--- each slot's icon every tick, and its keybind label and item only when the icon changed or every KEYBIND_TICKS
--- ticks.
+-- { [icon] = { keybind, usable, main } } for every filled action bar slot, by its icon's sprite id, or minus the item
+-- id for a slot holding an item. keybind is nil on a slot with none, usable is false while the client dims the slot's
+-- icon, and main is the first slot of the main bar with that icon, counted from 1, or nil. An ability on several bars
+-- reads from the first bar, main bar first, whose slot has a keybind. Reads each slot's icon every tick, and its
+-- keybind label and item only when the icon changed or every KEYBIND_TICKS ticks.
 function adapter.barSlots()
   keybindTicks = keybindTicks + 1
   local rereadKeybinds = keybindTicks >= KEYBIND_TICKS
@@ -1144,10 +1144,12 @@ function adapter.barSlots()
           }
           cache[slot] = entry
         end
-        if slots[entry.icon] == nil or slots[entry.icon].keybind == nil then
+        local first = slots[entry.icon]
+        if first == nil or first.keybind == nil then
           slots[entry.icon] = {
             keybind = entry.keybind,
             usable = read(icon, "rgb") ~= interfaces.SLOT_DIM,
+            main = first and first.main or bar.id == MAIN_BAR and slot + 1 or nil,
           }
         end
       end
@@ -1323,6 +1325,33 @@ function adapter.abilityInfo(key)
     abilityInfo[key] = text(readAbilityInfo, key) or text(readStructInfo, key) or false
   end
   return abilityInfo[key] or nil
+end
+
+local function readAbilityKind(name)
+  local struct, params = config.Struct[name], config.Param
+  local kind, skipped = params.COMBATV2_ABILITY_ADRENALINE_TYPE, params.COMBATV2_SHOULD_REVOLUTION_IGNORE
+  -- A struct without its kind would read as the param's default.
+  if not struct:HasParam(kind) or skipped == nil or isOn(struct, skipped) then
+    return nil
+  end
+  return struct:GetParamValue(kind)
+end
+
+-- What abilityKind gave for each struct key, false for nil.
+local abilityKinds = {}
+
+-- The COMBATV2_ABILITY_ADRENALINE_TYPE of the ability with struct key, as abilityInfo takes it, for
+-- src/track/combatmode, or nil for one the game has revolution skip and for a spell or an item. Each key reads the
+-- client once.
+function adapter.abilityKind(key)
+  if abilityKinds[key] == nil then
+    local ok, kind = pcall(readAbilityKind, "COMBATV2_ABILITY_" .. key)
+    if not ok then
+      ok, kind = pcall(readAbilityKind, key)
+    end
+    abilityKinds[key] = ok and kind or false
+  end
+  return abilityKinds[key] or nil
 end
 
 -- The name of obj, an item's config, or nil for an item with none, which the game can call "null".
