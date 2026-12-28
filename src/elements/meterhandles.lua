@@ -34,7 +34,7 @@ end
 -- resize, move          the two drags, each { start(), by(dx, dy), finish(), cancel() }, by and cancel returning
 --                       whether they changed the panel
 -- moved()               run as one did
--- turn(delta)           scrolls by a turn of the wheel
+-- turn(units)           scrolls by a turn of the wheel, as src/ui/scrollbar gives it
 -- setLocked(locked)     locks or unlocks the panel
 --
 -- Returns the functions below, and areas, the hit areas on root.
@@ -148,9 +148,7 @@ function meterhandles.create(root, layer, panelArea, deps)
       showMarks()
     end)
   end
-  on(panelArea, "ONSCROLLWHEEL", function(_, delta)
-    deps.turn(delta)
-  end)
+  scrollbar.wheel(panelArea, deps.turn)
   on(lockArea, "ONCLICK", function()
     deps.setLocked(not locked)
   end)
