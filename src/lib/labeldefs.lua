@@ -19,6 +19,13 @@ function labeldefs.outside(id, place, align)
   return def
 end
 
+-- One at place that starts with a text size of its own, in points.
+function labeldefs.sized(id, place, size)
+  local def = labeldefs.new(id, place)
+  def.default.size = size
+  return def
+end
+
 -- Each of list's default settings by id, in new tables.
 function labeldefs.defaults(list)
   local out = {}

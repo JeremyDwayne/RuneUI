@@ -4,6 +4,7 @@
 local alerts = require("src/settings/alerts")
 local autohide = require("src/settings/autohide")
 local buffrows = require("src/data/buffrows")
+local colour = require("src/lib/colour")
 local edits = require("src/settings/edits")
 local fields = require("src/settings/fields")
 local frames = require("src/track/frames")
@@ -110,12 +111,12 @@ savedappearance.FIELDS = {
     bossWidth = fields.strict(savedappearance.FRAME_WIDTH, 300),
     bossHeight = fields.strict(savedappearance.FRAME_HEIGHT, 40),
     -- The icons with the boss frame that say what the boss is doing: their size, where they go, how many to a line, and
-    -- their background and border, "default" for the background every icon starts with and the frame's border.
+    -- their background and border, which start as none, as the game draws those icons.
     bossIcon = fields.strict(savedappearance.BUFF_ICON, 27),
     bossIconPlace = fields.option(tagplaces.PLACES, "bottom1"),
     bossIconPer = fields.strict(savedappearance.PLATE_PER, 10),
-    bossIconBackground = fields.colour({ "default" }, "default"),
-    bossIconBorder = tileborder.field("default"),
+    bossIconBackground = fields.colour({}, colour.with(0x000000, 0)),
+    bossIconBorder = tileborder.field(tileborder.NONE),
     -- Whether each unit frame's bars empty from the left.
     playerReversed = fields.bool(false),
     targetReversed = fields.bool(false),
@@ -246,7 +247,7 @@ savedappearance.LABELS = {
     labeldefs.outside("bossPhase", 8, "right"),
     labeldefs.outside("bossEnrage", 8, "right"),
     labeldefs.new("bossStacks", 9),
-    labeldefs.new("bossOrder", 1),
+    labeldefs.sized("bossOrder", 1, 9),
   },
   meter = {
     labeldefs.new("meterName", 1),

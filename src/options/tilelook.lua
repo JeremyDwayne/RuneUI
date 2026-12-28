@@ -62,7 +62,13 @@ end
 -- same value in another colour, off(value) one that draws nothing, and gear(read, save, source) the rows for the rest
 -- of the value that read() gives and save(value) keeps.
 local FIELDS = {
-  background = { rgbOf = same, with = same },
+  background = {
+    rgbOf = same,
+    with = same,
+    off = function()
+      return CLEAR
+    end,
+  },
   border = {
     rgbOf = borderRgb,
     with = borderIn,
@@ -168,7 +174,7 @@ end
 -- alertFlash, and source is
 --
 -- get(field)                    the icons' own, or "default" or nil while they follow what is above them
--- above(field)                  what they follow
+-- above(field)                  what they follow, left out with nothing to follow
 -- set(field, value, unsaved)    saves their own
 -- unset                         what is saved for them to follow again, "default" for a bar and nil for an icon
 -- follow                        by field, the choice that has them follow, { id, label }, nil with nothing to follow

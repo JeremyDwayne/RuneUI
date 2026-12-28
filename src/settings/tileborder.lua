@@ -32,11 +32,13 @@ tileborder.HUD = {
 tileborder.DEBUFF = tileborder.new(0xff8a1f, 1, false, false)
 -- What the damage meter has until the player picks another.
 tileborder.METER = tileborder.new(0x5c6570, 1, false, false)
+-- One that draws nothing.
+tileborder.NONE = tileborder.new(0x000000, 0, false, false)
 -- A border saved before one had a colour and a width, by the word it was saved as.
 local WORDS = {
   rounded = tileborder.HUD.rounded,
   square = tileborder.HUD.square,
-  none = tileborder.new(0x000000, 0, false, false),
+  none = tileborder.NONE,
 }
 
 -- How wide border draws in a box whose shorter side is size pixels, with the dark line of a rounded one, or of any for

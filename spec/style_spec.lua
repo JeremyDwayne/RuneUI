@@ -195,17 +195,6 @@ describe("style.look", function()
     assert.are.same({ { "game", red, blue }, { blue, red, blue }, blue }, borders(own, bars, tiers))
   end)
 
-  it("gives the boss's icons the frame's border until they have one, or the HUD's for the game's frame", function()
-    local red, blue = tileborder.new(0xff0000, 3, false, true), tileborder.new(0x0000ff, 2, false)
-    local function border(changes)
-      return samples.look(changes).frames.boss.iconBorder
-    end
-    assert.are.equal(red, border({ hudBorder = red }))
-    assert.are.equal(blue, border({ hudBorder = red, bossBorder = blue }))
-    assert.are.equal(red, border({ hudBorder = red, bossBorder = "game" }))
-    assert.are.equal(blue, border({ hudBorder = red, bossIconBorder = blue }))
-  end)
-
   it("leaves Combat style to each channel on the cast bar, and takes the worn style's on any other bar", function()
     local bars = { resource = bardefs.defaults("resource"), castbar = bardefs.defaults("castbar") }
     bars.resource.colour, bars.castbar.colour = "style", "style"

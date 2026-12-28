@@ -212,6 +212,19 @@ describe("bossframe", function()
     assert.is_true(fake.shown(label("500 | 50%")))
   end)
 
+  it("draws the icons as the game does, with nothing round or behind them, until they have a look", function()
+    local _, show = boss()
+    show(500, { icons = { { sprite = POISON } } })
+    local icon, seen = icons()[1], 0
+    fake.find(function(c, d)
+      -- What fills a rectangle as big as the icon in the icon's own place, seen or not.
+      if fake.shown(c) and d.rgb and d.content == nil and d.width == icon.width and d.height == icon.height then
+        seen = seen + (d.alpha or 1)
+      end
+    end)
+    assert.are.same({ 27, 0 }, { icon.width, seen })
+  end)
+
   it("draws the icons in a background and border of their own, and their texts where they are set", function()
     local blue = tileborder.new(0x0000ff, 3, true, false)
     local frame, show = boss({ bossIconBackground = 0x112233, bossIconBorder = blue })

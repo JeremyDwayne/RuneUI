@@ -437,6 +437,20 @@ describe("options pages", function()
     end
   )
 
+  it("starts the boss's icons with no background or border, and takes one picked off again", function()
+    local style = listed(part("boss").sections().style)
+    for _, label in ipairs({ "Icon background", "Icon border" }) do
+      local row = style[label]
+      assert.are.equal("none", row.get())
+      row.set("white")
+      assert.are.equal("white", row.get())
+      row.set("none")
+      assert.are.equal("none", row.get())
+    end
+    local order = listed(listed(part("boss").sections().text)["Icon order number"].gear())
+    assert.are.equal(9, order["Text size"].get())
+  end)
+
   it("puts a boss text at the square picked, on the bar or off it", function()
     local position = listed(listed(part("boss").sections().text)["Phase text"].gear()).Position
     for _, place in ipairs({ "top3", "left2", "in5" }) do

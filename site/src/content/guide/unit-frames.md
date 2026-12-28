@@ -41,7 +41,7 @@ The name, lifepoints, phase and enrage texts each have a gear on the **Boss** ta
 | --- | --- |
 | Icon size | How big the boss's icons are. |
 | Icon position | Which square the icons start from, and how many go in a row. |
-| Icon background, Icon border | The look of every boss icon. The border follows the frame's until you pick one. |
+| Icon background, Icon border | The look of every boss icon. Both start at None, which leaves the icons as the game draws them. |
 | Phase text, Enrage text | Turns each on or off, and sets its place, text size and colour. Some bosses show a wave, a mode or a team size there. |
 | Icon stacks, Icon order number | The same for the numbers on the icons, inside or outside each icon. |
 

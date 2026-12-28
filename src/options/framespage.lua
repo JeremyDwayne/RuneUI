@@ -5,7 +5,6 @@ local rows = require("src/options/rows")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
 local textrows = require("src/options/textrows")
-local tileicon = require("src/settings/tileicon")
 local tilelook = require("src/options/tilelook")
 
 local framespage = {}
@@ -46,20 +45,13 @@ local function iconLook(saved, hudRows)
   local fields = { background = "bossIconBackground", border = "bossIconBorder" }
   return tilelook.rows({
     named = true,
-    follow = {
-      background = { id = "default", label = "Default" },
-      border = { id = "default", label = "Inherit (Frame)" },
-    },
+    follow = {},
     get = function(field)
       return saved.appearance()[fields[field]]
-    end,
-    above = function(field)
-      return tileicon.default(field, style.bossIconBorder(saved.appearance()))
     end,
     set = function(field, value, unsaved)
       hudRows.set(fields[field], value, unsaved)
     end,
-    unset = "default",
   })
 end
 
