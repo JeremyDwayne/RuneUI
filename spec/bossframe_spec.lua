@@ -153,6 +153,15 @@ describe("bossframe", function()
       frame.bounds.first.w,
       frame.bounds.first.h,
     })
+    -- They stay under the boss's own bar as it makes room for a text over it.
+    local function under(text)
+      return fake.place(label(text)).y - frame.origin.y
+    end
+    local anima, vorkath = under("Anima: 40%"), under("300 | 30%")
+    frame.setLook(look({ labels = labelled({ bossName = { outside = true, place = 2 } }) }))
+    assert.is_true(frame.origin.y > 0)
+    assert.are.same({ anima, vorkath }, { under("Anima: 40%"), under("300 | 30%") })
+    frame.setLook(look())
     show(500)
     assert.is_nil(label("Vorkath"))
     assert.is_nil(label("Anima: 40%"))
@@ -207,6 +216,9 @@ describe("bossframe", function()
     assert.are.same({ origin.x, origin.y, 300, 40 }, { bar.x, bar.y, bar.width, bar.height })
     local name, phase, enrage = label("Zamorak"), label("Phase: 3"), label("Enrage: 120%")
     assert.is_true(name.x + name.width < origin.x)
+    -- Aligned to the bar.
+    assert.are.same({ ui.AlignMode.BOTTOMRIGHT, ui.AlignMode.TOPLEFT }, { name.alignHorizontal, phase.alignHorizontal })
+    assert.is_true(enrage.x + enrage.width <= frame.layer.width)
     assert.are.same({ origin.x, 0x123456 }, { phase.x, phase.rgb })
     assert.is_true(phase.y + phase.height < origin.y and phase.height > enrage.height)
     assert.are.equal(origin.x + 300 + 5, enrage.x + enrage.width)
@@ -236,9 +248,13 @@ describe("bossframe", function()
     assert.are.equal(27 + 2 * 3, filled(0x0000ff).width)
     assert.is_not_nil(filled(0x112233))
     assert.is_true(fake.shown(label("1")) and fake.shown(label("12")))
+    frame.setLook(look({ labels = labelled({ bossStacks = { size = 15, colour = 0x123456 } }) }))
+    assert.are.same({ "MUSEO_SANS_15PT_BOLD", 0x123456 }, { label("12").font, label("12").rgb })
     frame.setLook(look({ labels = labelled({ bossStacks = { on = false } }) }))
     assert.is_true(fake.shown(label("1")))
     assert.is_nil(label("12"))
+    frame.setLook(look({ labels = labelled({ bossOrder = { on = false } }) }))
+    assert.is_nil(label("1"))
   end)
 
   it("boxes the order number in its background and border, on the icon and outside it", function()
@@ -256,7 +272,9 @@ describe("bossframe", function()
       end)
       local face, line = canvas.rects[1], canvas.rects[2]
       assert.are.same({ canvas.width, canvas.height }, { number.width, number.height })
-      return { canvas.width, face.x, face.w, face.rgba, line and line.rgba }, number.rgb, fake.place(canvas)
+      local at, reach = fake.place(canvas), order.outside and draw.FLOAT or { x = 0, y = 0 }
+      local place = { x = at.x - reach.x, y = at.y - reach.y }
+      return { canvas.width, face.x, face.w, face.rgba, line and line.rgba }, number.rgb, place
     end
     local black, white, blue = 0x000000FF, 0xFFFFFFFF, 0x0000FFFF
     local usual = { 12, 1, 10, black, white }
@@ -266,12 +284,18 @@ describe("bossframe", function()
     assert.are.same({ 15, 15 }, { last.x - first.x, last.y - first.y })
     local outside, _, under = box({ outside = true, place = 8 })
     assert.are.same(usual, outside)
-    assert.is_true(under.y >= first.y + 27)
+    assert.are.same({ first.x + (27 - 12) // 2, true }, { under.x, under.y >= first.y + 27 })
+    local _, _, left = box({ outside = true, place = 4 })
+    assert.is_true(left.x + 12 <= first.x)
     local thick = { bossOrderBorder = tileborder.new(0x0000ff, 3, true, false), bossOrderBackground = 0xffffff }
     thick.textColour = "auto"
     local own, rgb = box({}, thick)
     assert.are.same({ 16, 3, 10, white, blue }, own)
     assert.are.equal(style.DARK_TEXT, rgb)
+    thick.bossOrderBackground = colour.with(0xffffff, 40)
+    assert.are_not.equal(style.DARK_TEXT, select(2, box({}, thick)))
+    thick.bossOrderBackground = 0xffffff
+    assert.are.equal(0x123456, select(2, box({ colour = 0x123456 }, thick)))
     local bare = { bossOrderBorder = tileborder.NONE, bossOrderBackground = colour.with(0x000000, 0) }
     assert.are.same({ 10, 0, 10, 0x00000000 }, (box({}, bare)))
   end)
@@ -346,7 +370,12 @@ describe("bossframe", function()
     -- The look is made again as the player swaps weapon.
     frame.setLook(util.copy(shown))
     assert.are.same({ false, x }, { shownAt(9) })
-    assert.is_true(select(2, shownAt(9, "percent")) < x)
+    local percent = select(2, shownAt(9, "percent"))
+    assert.is_true(percent < x)
+    -- A smaller size takes less room at once.
+    shown.labels = labelled({ bossValue = { outside = true, place = 6, size = 9 } })
+    frame.setLook(shown)
+    assert.is_true(icons()[1].x < percent)
   end)
 
   it("says that it moved when the bar alone changes size", function()

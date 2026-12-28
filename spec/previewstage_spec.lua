@@ -21,6 +21,13 @@ describe("previewstage.line", function()
 
   before_each(fake.reset)
 
+  it("keeps the part it is placed by in sight across the stage too", function()
+    local element = { layer = fake.component(), bounds = { x = -200, y = 0, w = 600, h = 40 } }
+    element.bounds.first = { x = 0, y = 0, w = 100, h = 40 }
+    previewstage.line({ element }, STAGE, 4, true)
+    assert.are.equal(344 // 2 - 50, element.layer.x)
+  end)
+
   it("puts what fits in the middle", function()
     assert.are.same({ 31 }, tops({ { x = 0, y = -10, w = 300, h = 40 } }))
     assert.are.same({ 19, 53 }, tops({ { x = 0, y = 0, w = 300, h = 30 }, { x = 0, y = 0, w = 300, h = 30 } }))

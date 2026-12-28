@@ -99,7 +99,6 @@ local function iconBox(bar, stacks, icons)
       end
     end
   end
-  per = math.tointeger(per)
   local w, h = (per - 1) * icons.step + one, (icons.count - 1) // per * icons.step + one
   if not across and place.side then
     local _, y = corner(bar, place, w, h, 0)
