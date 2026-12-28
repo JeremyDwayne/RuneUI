@@ -198,6 +198,7 @@ local damageMeter = damagemeter.create(hud, over, top, {
 elements.meter = damageMeter.element
 elements.ammoIcon = view.ammoIcon(hud)
 elements.ammoText = view.ammoText(hud)
+elements.combatMode = view.combatMode(hud)
 for name, bar in pairs(view.resourceBars(hud)) do
   elements[name] = bar
 end
@@ -494,6 +495,7 @@ Event.GameStateChanged.Subscribe("login", function(e)
   if entered then
     damageMeter.onLogin()
     skills.onLogin()
+    combat.onLogin()
   end
 end)
 

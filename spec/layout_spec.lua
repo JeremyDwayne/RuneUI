@@ -14,6 +14,7 @@ local function fullBounds()
   return {
     player = { x = 0, y = 0, w = 220, h = 40 },
     target = { x = 0, y = 0, w = 220, h = 40 },
+    combatMode = { x = 0, y = 0, w = 24, h = 49 },
     globalbar = { x = 0, y = 0, w = 376, h = 4 },
     resource = { x = 0, y = 0, w = 376, h = 14 },
     stacks = none,
@@ -231,6 +232,7 @@ describe("layout", function()
     table.sort(rotationChain)
     assert.are.same({
       "castbar",
+      "combatMode",
       "custom1",
       "custom2",
       "custom3",
@@ -305,7 +307,7 @@ describe("layout", function()
     for _, name in ipairs(bardefs.STACKS) do
       rects[name] = nil
     end
-    local skipped = { player = true, playerDebuffs = true, upkeepBuffs = true, custom2 = true }
+    local skipped = { player = true, playerDebuffs = true, upkeepBuffs = true, custom2 = true, combatMode = true }
     local targets = layout.snapTargets(rects, savedlayout.DEFAULT_ANCHORS, "player")
     local count = 0
     for name in pairs(rects) do

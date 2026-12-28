@@ -18,6 +18,7 @@ Cooldown bars show the time left on your abilities, spells and weapon specials. 
 | Clock sweeping over it | The global cooldown. |
 | Gold border | It is queued, or its key is pressed. |
 | Two lights running round the edge | Its buff is active. |
+| Small loop in a corner | Revolution or Auto Revolution uses it for you, from your main action bar. Its tooltip says which slot. |
 
 ## Change a bar
 
@@ -34,6 +35,10 @@ The preview shows each icon on the bar with no times, keybinds or stacks over it
 | Start a new bar | Press **New bar** in the list of bars. |
 | Choose when it shows | Under Visibility, pick Always, In combat or With a target, the combat styles, and two-handed or dual wield. |
 | Show timer bars in place of icons | Set **Display mode** to Bars. |
+
+## What revolution uses
+
+The loop follows your main action bar and the game's own Revolution settings, so your cooldown bars can be in any order. It takes a corner of the icon with no text in it. Untick **Revolution mark**, under Glows, to turn it off for a bar. Its colour is on [Global settings](/guide/global-settings/).
 
 ## An ability is missing
 

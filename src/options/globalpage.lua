@@ -93,6 +93,7 @@ function globalpage.create(ctx)
         glow("Proc", "next", style.HIGHLIGHT_BORDERS),
         glow("Ready", "ready", style.HIGHLIGHT_BORDERS),
         glow("Queued or pressed", "queued"),
+        glow("Revolution mark", "revolution"),
         tilelook.alerts({
           follow = {},
           get = function(field)

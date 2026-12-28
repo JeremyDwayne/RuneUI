@@ -22,11 +22,13 @@ end
 -- The default places with full first rows: 9 major, 9 rotation, 4 utility and 10 Defensives tiles, 220 by 40 frames,
 -- and no stacks or familiar. The major bar sits on top, the rotation bar under it with a frame either side, then the
 -- global cooldown on the adrenaline bar, the stack bars, the cast bar, utility, the defensives and the familiar's bars
--- stack centred below. Debuffs sit under each frame, and the upkeep buffs and conjures above the player's.
+-- stack centred below. Debuffs sit under each frame, the upkeep buffs and conjures above the player's, and the combat
+-- mode left of it.
 savedlayout.DEFAULT_POSITIONS = {
   major = spot(-165, -396),
   rotation = spot(-188, -357),
   player = spot(-408, -357),
+  combatMode = spot(-435, -362),
   target = spot(188, -357),
   -- In a 1710 by 1041 window, BOSS_LEFT of its width right of the middle and BOSS_TOP of the way down it.
   boss = spot(171, -854),
@@ -67,6 +69,7 @@ savedlayout.DEFAULT_ANCHORS = {
   rotation = { target = "major", side = "bottom", align = "center", gap = 4, offset = 0 },
   player = { target = "rotation", side = "left", align = "center", gap = 0, offset = 0 },
   target = { target = "rotation", side = "right", align = "center", gap = 0, offset = 0 },
+  combatMode = { target = "player", side = "left", align = "center", gap = 3, offset = 0 },
   resource = { target = "rotation", side = "bottom", align = "center", gap = 6, offset = 0 },
   globalbar = { target = "resource", side = "top", align = "center", gap = 0, offset = 0 },
   stacks = { target = "resource", side = "bottom", align = "center", gap = 2, offset = 0 },

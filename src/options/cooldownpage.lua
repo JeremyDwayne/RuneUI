@@ -111,6 +111,7 @@ local function sections(ctx, name)
       own.pick("Active buff", "buffStyle", savedcooldownbars.BUFF_STYLES),
       own.tick("Ready border", "readyBorder"),
       own.tick("Ready flash", "readyFlash"),
+      own.tick("Revolution mark", "revolution"),
       expiring,
     }),
     visibility = {

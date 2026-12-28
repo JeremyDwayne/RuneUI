@@ -65,8 +65,8 @@ local function shownBuff(model, upkeep, display, styles)
   return upkeep == "missing" and buffmatch.DEBUFFS[model.key] == nil and model.icon or nil
 end
 
--- What the tooltip of model's tile reads, left being the seconds the tile shows.
-local function tooltipOf(model, left, info)
+-- What the tooltip of model's tile reads in look, left being the seconds the tile shows.
+local function tooltipOf(model, left, info, look)
   local cooling = not model.locked and not model.ready
   return {
     icon = model.icon,
@@ -76,6 +76,9 @@ local function tooltipOf(model, left, info)
     timed = cooling,
     under = model.cooldown and (model.cooldown .. "s cooldown") or nil,
     info = info,
+    key = model.revolution and {
+      { rgb = look.highlights.revolution.rgb, label = "Revolution presses it, slot " .. model.revolution },
+    } or nil,
   }
 end
 
@@ -141,7 +144,7 @@ function cooldownbar.create(root, tooltip, describe, artOf)
       tooltip.hide()
       return
     end
-    local content = tooltipOf(model, tiles[i].secondsShown, describe and describe(model))
+    local content = tooltipOf(model, tiles[i].secondsShown, describe and describe(model), shown.look)
     tooltip.show(content, layer, tiles[i].x, tiles[i].y, tiles[i].size)
   end
 

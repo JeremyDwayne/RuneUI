@@ -321,6 +321,7 @@ describe("templates", function()
       "playerFrame",
       "targetFrame",
       "bossFrame",
+      "combatMode",
       "cooldownBars",
       "resourceBars",
       "castBar",

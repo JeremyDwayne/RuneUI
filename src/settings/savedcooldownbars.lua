@@ -88,8 +88,8 @@ end
 
 -- Each of a bar's settings, a title, size, icons per row, grow and shared starting at the bar's own. buffRow says
 -- whether the buff rows still show a buff while one of the bar's icons shows its time, targetTime whether an icon
--- shows the time its ability's debuff has left on the target, and swipe whether the global cooldown runs as a clock
--- wipe over each ready icon.
+-- shows the time its ability's debuff has left on the target, revolution whether one has a mark while revolution
+-- presses its ability, and swipe whether the global cooldown runs as a clock wipe over each ready icon.
 local SETTINGS = {
   on = fields.bool(true),
   title = {
@@ -107,6 +107,7 @@ local SETTINGS = {
   abilities = fields.option(savedcooldownbars.ABILITIES, "all"),
   readyBorder = fields.bool(false),
   readyFlash = fields.bool(false),
+  revolution = fields.bool(true),
   buffStyle = fields.option(savedcooldownbars.BUFF_STYLES, "large"),
   indicators = fields.option(savedcooldownbars.INDICATORS, "top"),
   buffRow = fields.bool(false),

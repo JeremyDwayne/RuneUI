@@ -6,6 +6,7 @@ local ammo = require("src/track/ammo")
 local bardefs = require("src/settings/bardefs")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
+local savedappearance = require("src/settings/savedappearance")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
 local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
@@ -876,6 +877,76 @@ describe("cooldownbar", function()
     g.update(tiles, 0.1)
     g.step(0.2, 0.1)
     assert.are.equal(0, fake.writes)
+  end)
+
+  -- The loop shown on g's only tile, a canvas of black with rgb over it, or nil.
+  local function loopOf(g, rgb)
+    return fake.find(function(c)
+      local first, second = c.rects and c.rects[1], c.rects and c.rects[2]
+      return fake.under(c, g.layer) and first and second and first.w == first.h and second.rgba == draw.opaque(rgb)
+    end)
+  end
+
+  it("marks what revolution presses with a loop in its colour, naming the slot in the tooltip", function()
+    local root = fake.component()
+    local g = view.cooldownBar(root, view.tooltip(root))
+    local pressed = readyTiles(1)
+    pressed[1].revolution = 4
+    g.configure(savedcooldownbars.bar({}))
+    g.update(readyTiles(1))
+    assert.is_nil(loopOf(g, style.HIGHLIGHT_GOLD))
+    g.update(pressed)
+    assert.is_not_nil(loopOf(g, style.HIGHLIGHT_GOLD))
+    fake.hook(
+      fake.find(function(c, d)
+        return fake.under(c, g.layer) and d.fill and fake.hasHook(c, "ONMOUSEOVER")
+      end),
+      "ONMOUSEOVER"
+    )
+    assert.is_not_nil(label("Revolution presses it, slot 4"))
+    g.setLook(style.look(setmetatable({ revolutionColour = 0x5fd3ff }, { __index = savedappearance.defaults() })))
+    g.update(pressed)
+    assert.is_nil(loopOf(g, style.HIGHLIGHT_GOLD))
+    assert.is_not_nil(loopOf(g, 0x5fd3ff))
+    fake.writes = 0
+    g.update(pressed)
+    assert.are.equal(0, fake.writes)
+    g.update(readyTiles(1))
+    assert.is_nil(loopOf(g, 0x5fd3ff))
+  end)
+
+  it("puts that loop in the first corner without a label, clear of a charge bar along its edge", function()
+    local tiles = readyTiles(1)
+    tiles[1].revolution = 1
+    -- Where the loop is on a 40 px icon with the labels in places, with a charge bar along edge, and with art its own.
+    local function spot(places, edge, art)
+      local g = view.cooldownBar(fake.component(), view.tooltip(fake.component()), nil, function()
+        return art
+      end)
+      local record = savedcooldownbars.bar({ size = 40, perRow = 1, indicators = edge })
+      for id, own in pairs(record.labels) do
+        own.on, own.outside = places[id] ~= nil, false
+        own.place = places[id] or own.place
+      end
+      g.configure(record)
+      tiles[1].charges = edge and { FULL, FULL } or nil
+      g.update(tiles)
+      local loop = loopOf(g, style.HIGHLIGHT_GOLD)
+      return { loop.x, loop.y }
+    end
+    local near, far = 1, 39 - 14
+    assert.are.same({ near, near }, spot({}))
+    assert.are.same({ far, near }, spot({ keybind = 1 }))
+    assert.are.same({ far, far }, spot({ keybind = 1, count = 3 }))
+    assert.are.same({ near, far }, spot({ keybind = 1, count = 3, seconds = 9 }))
+    assert.are.same({ near, near }, spot({ keybind = 1, count = 3, seconds = 9, buff = 7 }))
+    assert.are.same({ far, near }, spot({ buff = 1 }))
+    assert.are.same({ far, near }, spot({}, nil, tileicon.read({ labels = { keybind = setting({ place = 1 }) } })))
+    assert.are.same({ far, far }, spot({ name = 2 }))
+    assert.are.same({ near, near + 5 }, spot({}, "top"))
+    assert.are.same({ near + 5, near }, spot({}, "left"))
+    assert.are.same({ far - 5, near }, spot({ keybind = 1 }, "right"))
+    assert.are.same({ far, far - 5 }, spot({ keybind = 1, count = 3 }, "bottom"))
   end)
 
   it("shows an ability's icon, key, time left, cooldown and description in its tooltip", function()

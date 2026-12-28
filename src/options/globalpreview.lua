@@ -12,7 +12,8 @@ local tooltip = require("src/ui/tooltip")
 local globalpreview = {}
 
 local GAP, SPREAD, SIZE = 6, 18, 36
--- An ability that is ready, one whose buff runs, one that is queued and one whose effect runs out.
+-- An ability that is ready, one whose buff runs, one that is queued and that revolution presses, and one whose effect
+-- runs out.
 local TILES = {
   { name = "Living Death", icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_LIVING_DEATH, keybind = "T" },
   {
@@ -25,6 +26,7 @@ local TILES = {
     icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_DEATH_TOUCH,
     keybind = "Q",
     queued = true,
+    revolution = 1,
   },
   {
     name = "Invoke Death",

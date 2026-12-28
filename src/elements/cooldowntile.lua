@@ -1,6 +1,7 @@
 -- One ability's tile on a cooldown bar: its icon or initials, dim while it cools, with labels for its keybind,
 -- seconds left, count and name. Bars along one edge show its charges or stacks. A border marks it queued, its effect
--- running, whose time then shows large in the icon, or it ready, and the global cooldown runs over it as a clock wipe.
+-- running, whose time then shows large in the icon, or it ready, a loop in a corner that revolution presses it, and the
+-- global cooldown runs over it as a clock wipe.
 -- Each label stays where its setting puts it, whatever else shows there.
 local cooldowntile = {}
 
@@ -83,6 +84,9 @@ local SPOTS = {
   end,
 }
 SPOTS.itemName = SPOTS.name
+-- The corners of an icon as labels.place squares, in the order the mark of revolution tries them, and its least side.
+local CORNERS = { 1, 3, 9, 7 }
+local LOOP_MIN = 10
 local MATCH_HUD = { size = "hud" }
 local function role(id, size)
   return id == "seconds" and size >= LARGE_TILE and "seconds" or ROLES[id]
@@ -109,9 +113,26 @@ local function labelStyle(layer, id, setting, size, look)
   return text, id ~= "buff" and look.outline and draw.outlineFont(layer, text.font) == nil
 end
 
+-- The first of CORNERS that no label of styles is in, or the first of all with one in each. A name is as wide as its
+-- icon, so it takes both corners of its row. An item's does not count, since revolution presses no item.
+local function freeCorner(styles)
+  for _, corner in ipairs(CORNERS) do
+    local free = true
+    for id in pairs(SPOTS) do
+      local r = styles[id]
+      local inRow = id == "name" and (r.place - 1) // 3 == (corner - 1) // 3
+      free = free and (id == "itemName" or not r.on or r.outside or not inRow and r.place ~= corner)
+    end
+    if free then
+      return corner
+    end
+  end
+  return CORNERS[1]
+end
+
 -- What the tiles of a bar on layer showing display, a src/settings/savedcooldownbars record, draw by in look: each
--- label's labelStyle by id, their labels.reach, and its background and border. Also returns whether a label, or the
--- initials, needs a copy of its text on each side for its outline.
+-- label's labelStyle by id, their labels.reach, its background and border, and the corner that marks revolution. Also
+-- returns whether a label, or the initials, needs a copy of its text on each side for its outline.
 function cooldowntile.styles(layer, display, look)
   local out = {
     background = tileicon.forRecord(display, "background", look.hudBorder),
@@ -124,6 +145,7 @@ function cooldowntile.styles(layer, display, look)
     out[id], copied = labelStyle(layer, id, setting, display.size, look)
     edged = edged or copied
   end
+  out.corner = freeCorner(out)
   return out, edged
 end
 
@@ -143,6 +165,7 @@ function cooldowntile.ownStyles(layer, styles, art, display, look)
     edged = edged or copied
   end
   out.reach = labels.reach(settings)
+  out.corner = freeCorner(out)
   return out, edged
 end
 
@@ -346,6 +369,31 @@ local function showLock(parts, locked)
     end
     pos(parts.lock, parts.left + parts.lockX, parts.top + parts.lockY)
   end
+end
+
+-- Marks a tile with a loop in rgb in corner, its styles', as one that revolution presses, clear of the bars along its
+-- edge while barred, or takes the mark off for rgb nil. Painted again only for another size or colour.
+local function showLoop(parts, rgb, corner, barred)
+  if parts.loop == nil and rgb == nil then
+    return
+  end
+  parts.loop = parts.loop or addPart(parts, draw.new(ui.Canvas, parts.edges))
+  set(parts.loop, "hidden", rgb == nil)
+  if rgb == nil then
+    return
+  end
+  local size = math.max(LOOP_MIN, parts.side * 3 // 8)
+  if draw.stale(parts.loop, size, rgb) then
+    paint.loop(parts.loop, size, rgb)
+  end
+  local far, edge = parts.side - size, barred and parts.barEdge
+  local x, y = corner % 3 == 0 and far or 0, corner > 3 and far or 0
+  if edge == "left" or edge == "right" then
+    x = clamp(x, edge == "left" and tilebars.DEEPEST or 0, edge == "right" and far - tilebars.DEEPEST or far)
+  elseif edge then
+    y = clamp(y, edge == "top" and tilebars.DEEPEST or 0, edge == "bottom" and far - tilebars.DEEPEST or far)
+  end
+  pos(parts.loop, parts.left + x, parts.top + y)
 end
 
 -- Hides a tile with all that is drawn over it, and forgets that it was cooling, so showing it again never flashes.
@@ -573,7 +621,10 @@ function cooldowntile.show(parts, model, shown, styles, art)
     timeColour = colour.plain(alert.colour)
   end
   showLabel(parts, "buffTime", styles.buff, buff and buff.text or debuff and debuff.text, look, timeColour)
-  tilebars.drain(parts, barred and buff ~= nil and buff.fill or nil, run)
+  local drain = barred and buff ~= nil and buff.fill or nil
+  tilebars.drain(parts, drain, run)
+  local banded = model.charges ~= nil or model.stacks ~= nil or drain ~= nil
+  showLoop(parts, model.revolution and look.highlights.revolution.rgb or nil, styles.corner, banded)
   showLock(parts, model.locked)
 end
 

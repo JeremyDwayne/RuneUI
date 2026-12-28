@@ -272,6 +272,8 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
       charges = charges,
       stacks = spender,
       queued = waiting ~= nil and slot == waiting,
+      -- Its slot on the main action bar, which revolution counts by.
+      main = slot and slot.main or nil,
     }
   end
 
@@ -297,8 +299,8 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
     return buffmatch.sprites(key, a.icon, a.forms)
   end
 
-  -- The tile model of each of keys, in order. slots is { [icon sprite] = { keybind, usable } } from the native bars,
-  -- stacks a src/track/frames model's byAbility, queuedIcon the icon of the queued ability's slot, and built the
+  -- The tile model of each of keys, in order. slots is what src/game/adapter barSlots gives of the native bars, stacks
+  -- a src/track/frames model's byAbility, queuedIcon the icon of the queued ability's slot, and built the
   -- models this update has made by key, which bars share. buffs(sprite) gives the src/track/bufftimes model of a
   -- running buff or nil, and debuffs(sprite) of a debuff on the target, left out with no target.
   function tracker.tiles(keys, slots, stacks, queuedIcon, built, buffs, debuffs)

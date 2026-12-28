@@ -1,4 +1,5 @@
--- The Unit frames page: a tab for the player's frame, one for the target's and one for the boss's.
+-- The Unit frames page: a tab for the player's frame, one for the target's, one for the boss's and one for the combat
+-- mode.
 local frames = require("src/track/frames")
 local framespreview = require("src/options/framespreview")
 local rows = require("src/options/rows")
@@ -130,6 +131,31 @@ local function unit(ctx, name, label)
   }
 end
 
+-- The part of the combat mode's and auto retaliate's symbols.
+local function modes(ctx)
+  local hudRows = ctx.hudRows
+  return {
+    id = "combatMode",
+    label = "Combat mode",
+    group = "unit frames",
+    element = "combatMode",
+    enable = ctx.switch("Enable symbols", "combatMode"),
+    fades = true,
+    preview = framespreview.modes,
+    sections = function()
+      return {
+        layout = { hudRows.number("Icon size", "combatModeIcon", savedappearance.BUFF_ICON) },
+        style = { rows.onGlobal(ctx, "Revolution colour") },
+        visibility = {
+          hudRows.tick("Combat mode", "combatModeSymbol"),
+          hudRows.pick("Auto retaliate", "retaliateSymbol", savedappearance.RETALIATE),
+          rows.onGlobal(ctx, "Out of combat"),
+        },
+      }
+    end,
+  }
+end
+
 function framespage.create(ctx)
   return {
     id = "frames",
@@ -139,6 +165,7 @@ function framespage.create(ctx)
       { id = "player", label = "Player", parts = { unit(ctx, "player", "Player") } },
       { id = "target", label = "Target", parts = { unit(ctx, "target", "Target") } },
       { id = "boss", label = "Boss", parts = { unit(ctx, "boss", "Boss") } },
+      { id = "combatMode", label = "Combat mode", parts = { modes(ctx) } },
     },
   }
 end

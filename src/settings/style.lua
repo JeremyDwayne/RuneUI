@@ -378,10 +378,11 @@ function style.highlightRgb(appearance, field)
 end
 
 -- Each highlight's { rgb, border } by kind: run for a running buff, next for a buffed next hit or cast, ready for a
--- ready ability, and queued for a queued ability or a pressed key, which keeps its own shapes and has no border.
+-- ready ability, queued for a queued ability or a pressed key, which keeps its own shapes and has no border, and
+-- revolution for what marks an ability it presses, which has none either.
 local function highlights(appearance)
   local out = {}
-  for _, kind in ipairs({ "run", "next", "ready", "queued" }) do
+  for _, kind in ipairs({ "run", "next", "ready", "queued", "revolution" }) do
     out[kind] = { rgb = style.highlightRgb(appearance, kind .. "Colour"), border = appearance[kind .. "Border"] }
   end
   return out
@@ -705,11 +706,17 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
         reversed = appearance.bossReversed,
       },
     },
+    -- What src/elements/modesymbols shows: the combat mode's symbol, and auto retaliate's "always", "on" or "never".
+    modes = {
+      size = appearance.combatModeIcon,
+      symbol = appearance.combatModeSymbol,
+      retaliate = appearance.retaliateSymbol,
+    },
     -- By src/settings/bardefs name, src/track/party tier id and src/data/buffrows name.
     bars = barLooks(savedBars, appearance, equippedStyle),
     party = partyLooks(savedTiers or party.TIER_DEFAULTS, appearance, equippedStyle),
     buffRows = rowSizes,
-    -- { rgb, border } for run, next, ready and queued.
+    -- { rgb, border } for run, next, ready, queued and revolution.
     highlights = highlights(appearance),
     -- The src/settings/alerts border and flash of what is kept up.
     alerts = alerts.shared(appearance),

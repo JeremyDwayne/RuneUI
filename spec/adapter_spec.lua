@@ -310,7 +310,10 @@ describe("adapter.barSlots", function()
         [86] = { content = "" },
       },
     })
-    assert.are.same({ [13309] = { keybind = "Q", usable = true }, [14385] = { usable = false } }, adapter.barSlots())
+    assert.are.same({
+      [13309] = { keybind = "Q", usable = true, main = 1 },
+      [14385] = { usable = false, main = 2 },
+    }, adapter.barSlots())
   end)
 
   it("keeps the keybind of an ability on two bars from the bar that has one", function()
@@ -320,6 +323,26 @@ describe("adapter.barSlots", function()
       [1673] = { [16] = { spriteID = 13309, rgb = 0xffffff }, [23] = { content = "" } },
     })
     assert.are.equal("Q", adapter.barSlots()[13309].keybind)
+  end)
+
+  it("keeps an ability's first slot on the main bar, also when another bar has its keybind, and nil off it", function()
+    -- Concentrated Blast on the main bar's slots 0 and 1 with no keybind and on action bar 5's slot 0 with Q, whose
+    -- slot 1 has Wild Magic.
+    loadBars({
+      [1430] = {
+        [66] = { spriteID = 13309, rgb = 0xffffff },
+        [73] = { content = "" },
+        [79] = { spriteID = 13309, rgb = 0xffffff },
+      },
+      [1673] = {
+        [16] = { spriteID = 13309, rgb = 0xffffff },
+        [23] = { content = "Q" },
+        [29] = { spriteID = 14385, rgb = 0xffffff },
+      },
+    })
+    local slots = adapter.barSlots()
+    assert.are.same({ keybind = "Q", usable = true, main = 1 }, slots[13309])
+    assert.is_nil(slots[14385].main)
   end)
 
   it("reads a slot's keybind label again only when its icon changes, or every 8 ticks", function()
@@ -349,7 +372,10 @@ describe("adapter.barSlots", function()
         [79] = { spriteID = 14520, associatedObjectID = 385, rgb = 0xffffff },
       },
     })
-    assert.are.same({ [-48951] = { keybind = "V", usable = true }, [-385] = { usable = true } }, adapter.barSlots())
+    assert.are.same({
+      [-48951] = { keybind = "V", usable = true, main = 1 },
+      [-385] = { usable = true, main = 2 },
+    }, adapter.barSlots())
     assert.are.equal(-385, adapter.slotSprite(1003, 2))
   end)
 
@@ -647,6 +673,39 @@ describe("adapter.abilityInfo", function()
     }
     assert.are.equal("Inflict searing pain on the target.", adapter.abilityInfo("MAGIC_FINGER_OF_DEATH"))
     assert.is_nil(adapter.abilityInfo("MAGIC_DRAGON_BREATH"))
+  end)
+end)
+
+describe("adapter.abilityKind", function()
+  it("reads an ability's kind once, and nil for one revolution skips, one with no kind and a missing struct", function()
+    local kind, skipped, reads = { id = 1 }, { id = 2 }, 0
+    -- The struct of an ability with params, by param.
+    local function struct(params)
+      return {
+        HasParam = function(_, p)
+          return params[p] ~= nil
+        end,
+        GetParamValue = function(_, p)
+          reads = reads + 1
+          return params[p]
+        end,
+      }
+    end
+    _G.config = {
+      Param = { COMBATV2_ABILITY_ADRENALINE_TYPE = kind, COMBATV2_SHOULD_REVOLUTION_IGNORE = skipped },
+      Struct = {
+        COMBATV2_ABILITY_MAGIC_WRACK = struct({ [kind] = 1 }),
+        COMBATV2_ABILITY_MAGIC_SURGE = struct({ [kind] = 1, [skipped] = true }),
+        MAGIC_SPELL = struct({}),
+      },
+    }
+    assert.are.equal(1, adapter.abilityKind("MAGIC_WRACK"))
+    local before = reads
+    assert.are.equal(1, adapter.abilityKind("MAGIC_WRACK"))
+    assert.are.equal(before, reads)
+    assert.is_nil(adapter.abilityKind("MAGIC_SURGE"))
+    assert.is_nil(adapter.abilityKind("MAGIC_SPELL"))
+    assert.is_nil(adapter.abilityKind("MAGIC_GONE"))
   end)
 end)
 

@@ -10,6 +10,7 @@ local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
 local showrules = require("src/track/showrules")
 local spirits = require("src/data/spirits")
+local style = require("src/settings/style")
 local unlocks = require("src/track/unlocks")
 local view = require("src/elements/view")
 
@@ -69,6 +70,9 @@ local function setup()
   function h.update(buffs, inUse, debuffs)
     local reads = { since = 0, slots = h.slots or {}, buffs = buffs, ammo = inUse, debuffs = debuffs }
     reads.sample = h.sample
+    function reads.slotOf(model)
+      return h.pressed and h.pressed[model.key]
+    end
     return h.bars.update(h.state, reads)
   end
   return h
@@ -104,6 +108,42 @@ describe("cooldownbars", function()
     h.bars.step(0.02, 0.02)
     h.bars.press(nil)
     assert.are.same({ 0, created }, { fake.writes, #fake.created })
+  end)
+
+  it("marks the tiles revolution presses on every bar set to, but for the sample fight's", function()
+    local h = setup()
+    local mark = draw.opaque(style.HIGHLIGHT_GOLD)
+    -- How many loops show, each a canvas of black with the colour over it.
+    local function marks()
+      local count = 0
+      for _, c in ipairs(fake.created) do
+        local first, second = c.rects and c.rects[1], c.rects and c.rects[2]
+        if first and second and fake.shown(c) and first.w == first.h and second.rgba == mark then
+          count = count + 1
+        end
+      end
+      return count
+    end
+    local last
+    for _ = 1, 2 do
+      last = h.saved.addCooldownBar()
+      h.saved.addAbility(last, "magic", KEYS[1])
+      h.saved.addAbility(last, "magic", KEYS[2])
+    end
+    h.update()
+    assert.are.equal(0, marks())
+    h.pressed = { [KEYS[1]] = 2 }
+    h.update()
+    assert.are.equal(2, marks())
+    fake.writes = 0
+    h.update()
+    assert.are.equal(0, fake.writes)
+    h.saved.setCooldownBar(last, "revolution", false)
+    h.update()
+    assert.are.equal(1, marks())
+    h.sample = function() end
+    h.update()
+    assert.are.equal(0, marks())
   end)
 
   it("leaves a buff out of the buff rows only while a bar that says so shows its time", function()

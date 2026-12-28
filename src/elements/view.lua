@@ -15,6 +15,7 @@ local draw = require("src/ui/draw")
 local globalbar = require("src/elements/globalbar")
 local layout = require("src/lib/layout")
 local meter = require("src/elements/meter")
+local modesymbols = require("src/elements/modesymbols")
 local partyframe = require("src/elements/partyframe")
 local resourcebar = require("src/elements/resourcebar")
 local stackbar = require("src/elements/stackbar")
@@ -35,6 +36,7 @@ view.partyGrid = partyframe.create
 view.meter = meter.create
 view.ammoIcon = ammoicon.create
 view.ammoText = ammotext.create
+view.combatMode = modesymbols.create
 view.stackGroup = stackgroup.create
 view.BUFF_ROWS = buffrow.ROWS
 

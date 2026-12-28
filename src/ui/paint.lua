@@ -125,6 +125,39 @@ function paint.padlock(canvas, size, open)
   return (size - w - swing - 1) * unit, (size - h - 1) * unit
 end
 
+-- Has canvas be a loop with an arrowhead in rgb on a black square, size units to a side, for the corner of an icon.
+function paint.loop(canvas, size, rgb)
+  -- Worked out pixel by pixel, a row at a time, since a canvas draws no curves. n is the side inside a rim of one.
+  local unit, rgba = draw.px(canvas, 1), draw.rgba(rgb)
+  local n = scaling.whole(canvas, size) - 2
+  local outer, middle, thick = n / 2 - 0.2, (n - 1) / 2, math.max(1.8, n / 6)
+  -- The arrowhead's height, and how far under it the loop starts.
+  local head, gap = math.max(4, math.floor(n * 0.42 + 0.5)), math.max(1, n // 12)
+  canvas:Clear()
+  draw.size(canvas, size, size)
+  rect(canvas, 0, 0, size, size, draw.opaque(draw.COLOURS.border))
+  local function filled(x, y)
+    if x >= n then
+      return false
+    elseif y < head and x >= n - 1 - y then
+      return true
+    end
+    local from = math.sqrt((x - middle) ^ 2 + (y - middle) ^ 2)
+    return from <= outer and from >= outer - thick and not (x > middle and y >= head and y < head + gap)
+  end
+  for y = 0, n - 1 do
+    local start = nil
+    for x = 0, n do
+      if filled(x, y) then
+        start = start or x
+      elseif start ~= nil then
+        rect(canvas, (start + 1) * unit, (y + 1) * unit, (x - start) * unit, unit, rgba)
+        start = nil
+      end
+    end
+  end
+end
+
 local DASH = 6
 local DASH_GAP = 4
 

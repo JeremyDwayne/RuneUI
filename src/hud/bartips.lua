@@ -1,6 +1,6 @@
--- The tooltips of the player, target and boss frames, the resource bars, the cast bar and the ammo in use, shown while
--- Shift is held: what each one is, its numbers now, and a key to its colours and marks. They state what the game
--- shows and never what to press.
+-- The tooltips of the player, target and boss frames, the combat mode, the resource bars, the cast bar and the ammo in
+-- use, shown while Shift is held: what each one is, its numbers now, and a key to its colours and marks. They state
+-- what the game shows and never what to press.
 local bartips = {}
 
 local bardefs = require("src/settings/bardefs")
@@ -205,6 +205,28 @@ local function ammoTip(model)
   return { icon = model.icon, title = model.name, left = left, right = right, timed = timed, info = info }
 end
 
+-- What the game does in each src/track/combatmode mode, "manual" for its nil.
+local MODES = {
+  manual = { name = "Manual", info = "You use each ability yourself." },
+  revolution = { name = "Revolution", info = "The game uses the abilities in your main action bar's first slots." },
+  auto = { name = "Auto Revolution", info = "The game fills your main action bar and uses the abilities on it." },
+  classic = { name = "Classic", info = "You attack without abilities." },
+}
+
+local function modeTip(model)
+  local mode = MODES[model.mode or "manual"]
+  local retaliates = nil
+  if model.retaliates ~= nil then
+    retaliates = model.retaliates and "Retaliate on" or "Retaliate off"
+  end
+  return {
+    title = "Combat mode",
+    left = mode.name,
+    right = retaliates,
+    info = mode.info .. " With auto retaliate on, you attack back when something attacks you.",
+  }
+end
+
 -- Each element's tooltip from its display model, its bar's look and the whole look. A bar's title is its label unless
 -- its tooltip gives one.
 local TIPS = {
@@ -239,6 +261,7 @@ local TIPS = {
       key = marked and { { rgb = model.colour, label = "A phase starts", mark = true } } or nil,
     }
   end,
+  combatMode = modeTip,
   ammoIcon = ammoTip,
   ammoText = ammoTip,
   resource = adrenalineTip,
@@ -275,8 +298,9 @@ function bartips.content(name, model, look)
   return content
 end
 
--- Every element with one of these tooltips: the frames, the ammo displays and each src/settings/bardefs bar.
-bartips.NAMES = { "player", "target", "boss", "ammoIcon", "ammoText" }
+-- Every element with one of these tooltips: the frames, the combat mode, the ammo displays and each
+-- src/settings/bardefs bar.
+bartips.NAMES = { "player", "target", "boss", "combatMode", "ammoIcon", "ammoText" }
 for _, def in ipairs(bardefs.BARS) do
   bartips.NAMES[#bartips.NAMES + 1] = def.name
 end
