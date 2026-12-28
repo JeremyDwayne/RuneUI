@@ -31,11 +31,11 @@ describe("unitframe", function()
 
   it("draws the player and target frames the same height, with or without a prayer bar", function()
     local elements = frames()
-    -- A frame's box is the tallest full-width component on its layer: its black border.
+    -- A frame's box is the tallest full-width part of its layer: its black border.
     local function boxHeight(frame)
       local tallest = 0
-      fake.find(function(_, d)
-        if d.parent == frame.layer and d.width == frame.bounds.w then
+      fake.find(function(c, d)
+        if fake.under(c, frame.layer) and d.width == frame.bounds.w then
           tallest = math.max(tallest, d.height or 0)
         end
       end)
@@ -114,10 +114,10 @@ describe("unitframe", function()
         changes.texture = "flat"
         view.setLook(elements, look(changes))
         local prayer = fake.find(function(c, d)
-          return c.parent == elements.player.layer and d.rgb == (changes.prayerColour or style.FRAME_COLOURS.prayer)
+          return fake.under(c, elements.player.layer) and d.rgb == (changes.prayerColour or style.FRAME_COLOURS.prayer)
         end)
         local health = fake.find(function(c, d)
-          return c.parent == elements.player.layer and d.rgb == style.FRAME_COLOURS.player
+          return fake.under(c, elements.player.layer) and d.rgb == style.FRAME_COLOURS.player
         end)
         return { health.height, prayer.y, prayer.height, elements.player.bounds.h }
       end
@@ -136,7 +136,7 @@ describe("unitframe", function()
       view.setLook(elements, look({ texture = texture, playerReversed = reversed, playerWidth = 102 }))
       local out = {}
       for _, c in ipairs(fake.created) do
-        if c.parent == elements.player.layer and fake.shown(c) then
+        if fake.under(c, elements.player.layer) and fake.shown(c) then
           local rgb = c.rgb
           if rgb == style.FRAME_COLOURS.player or rgb == style.FRAME_COLOURS.prayer then
             out[#out + 1] = { c.x, c.width }
@@ -205,9 +205,10 @@ describe("unitframe", function()
     local moved = samples.labels({ targetName = { place = 6, x = -55 }, targetValue = { colour = "white" } })
     view.setLook(elements, look({ targetColour = 0xffea00, labels = moved }))
     local name = label("Aviansie")
+    local origin = elements.target.origin
     assert.are.same({ 49, 1, 140, 36, ui.AlignMode.BOTTOMRIGHT }, {
-      name.x,
-      name.y,
+      name.x - origin.x,
+      name.y - origin.y,
       name.width,
       name.height,
       name.alignHorizontal,
@@ -228,8 +229,8 @@ describe("unitframe", function()
       elements.target.update({ hidden = false, name = "Aviansie", valueText = "", fill = fill })
     end
     target(0.58)
-    local canvas = fake.find(function(_, d)
-      return d.parent == elements.target.layer and (d.clears or 0) > 0
+    local canvas = fake.find(function(c, d)
+      return fake.under(c, elements.target.layer) and (d.clears or 0) > 0
     end)
     local clears = canvas.clears
     target(0.4)
@@ -276,12 +277,12 @@ describe("unitframe", function()
     local elements = frames()
     local function healthWidth(kind)
       return fake.find(function(c, d)
-        return c.parent == elements[kind].layer and d.rgb == style.FRAME_COLOURS[kind]
+        return fake.under(c, elements[kind].layer) and d.rgb == style.FRAME_COLOURS[kind]
       end).width
     end
     local function prayerWidth()
       return fake.find(function(c, d)
-        return c.parent == elements.player.layer and d.rgb == style.FRAME_COLOURS.prayer
+        return fake.under(c, elements.player.layer) and d.rgb == style.FRAME_COLOURS.prayer
       end).width
     end
     local inner = elements.player.bounds.w - 2
@@ -323,7 +324,7 @@ describe("unitframe", function()
     local function shownSprites(frame)
       local n = 0
       for _, c in ipairs(fake.created) do
-        if c.parent == frame.layer and c.isTiling ~= nil and fake.shown(c) then
+        if fake.under(c, frame.layer) and c.isTiling ~= nil and fake.shown(c) then
           n = n + 1
         end
       end
@@ -331,7 +332,7 @@ describe("unitframe", function()
     end
     local function edgeShown(frame)
       return fake.find(function(c, d)
-        return c.parent == frame.layer and d.rgb == draw.COLOURS.border
+        return fake.under(c, frame.layer) and d.rgb == draw.COLOURS.border
       end) ~= nil
     end
     assert.are.same({ 0, true }, { shownSprites(elements.player), edgeShown(elements.player) })

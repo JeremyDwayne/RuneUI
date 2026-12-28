@@ -51,11 +51,12 @@ function tilelooks.create(layer, artOf)
     return edged, clipped
   end
 
-  -- How far the borders of the first count of models reach past their icons.
+  -- How far the borders and the nudged labels of the first count of models reach past their icons.
   function looks.reach(models, count)
     local out = 0
     for i = 1, count do
-      out = math.max(out, icontile.reach(layer, looks.of(models[i]).styles.border, shown.display.size))
+      local styles = looks.of(models[i]).styles
+      out = math.max(out, icontile.reach(layer, styles.border, shown.display.size), styles.reach)
     end
     return out
   end

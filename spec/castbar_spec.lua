@@ -45,8 +45,8 @@ describe("castbar", function()
     bar.update(asphyxiate())
     local name = label("Asphyxiate")
     assert.are.same({ 9, 1, 183, 16, ui.AlignMode.BOTTOMRIGHT, "CINZEL_13PT_BOLD", 0xffea00 }, {
-      name.x,
-      name.y,
+      name.x - bar.origin.x,
+      name.y - bar.origin.y,
       name.width,
       name.height,
       name.alignHorizontal,
@@ -140,7 +140,7 @@ describe("castbar", function()
     bar.update(asphyxiate())
     local function filled(rgb)
       return fake.find(function(c, d)
-        return c.parent == bar.layer and d.rgb == rgb
+        return fake.under(c, bar.layer) and d.rgb == rgb
       end) ~= nil
     end
     assert.is_true(filled(BLUE))
@@ -199,7 +199,7 @@ describe("castbar", function()
     assert.are.same({ 400, 34, 400, 34 }, { bar.layer.width, bar.layer.height, bar.bounds.w, bar.bounds.h })
     local squares = 0
     for _, c in ipairs(fake.created) do
-      if c.parent == bar.layer and c.width == 32 and c.height == 32 then
+      if fake.under(c, bar.layer) and c.width == 32 and c.height == 32 then
         squares = squares + 1
       end
     end

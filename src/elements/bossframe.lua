@@ -77,6 +77,8 @@ function bossframe.create(root, tooltip, info)
   local shown = nil
   local looks, texts = {}, {}
   local stacks, order = nil, nil
+  -- The hudparts.margin the icons' labels need.
+  local margin = 0
 
   local function showTooltip(i)
     local icon, tile = model.icons[i], tiles[i]
@@ -252,16 +254,17 @@ function bossframe.create(root, tooltip, info)
     local placed, icons = textsNow(), iconsNow()
     local x, y, w, h = bosslayout.arrange({ w = boss.width, h = boss.height, foot = foot }, placed, icons)
     -- On whole pixels, so the bar stays where it is as what is round it comes and goes.
-    local originX = draw.px(layer, math.ceil(draw.pixels(layer, -x)))
-    local originY = draw.px(layer, math.ceil(draw.pixels(layer, -y)))
+    local out = math.max(margin, main.origin.x)
+    local originX = out + draw.px(layer, math.ceil(draw.pixels(layer, -x)))
+    local originY = out + draw.px(layer, math.ceil(draw.pixels(layer, -y)))
     local moved = hudparts.setOrigin(frame, originX, originY)
-    draw.pos(main.layer, originX, originY)
+    draw.pos(main.layer, originX - main.origin.x, originY - main.origin.y)
     for _, bar in pairs(bars) do
       draw.pos(bar.layer, originX, originY + bar.y)
     end
     showTexts(placed)
     showIcons(icons)
-    draw.size(layer, originX + x + w, originY + y + h)
+    draw.size(layer, originX + x + w + out, originY + y + h + out)
     return hudparts.setBounds(frame, x, y, w, h, main.bounds) or moved
   end
 
@@ -301,6 +304,7 @@ function bossframe.create(root, tooltip, info)
     local wide = look.frames.boss.icon - 3
     stacks.spot = { w = wide, h = math.max(12, stacks.points + 2), padX = 2, padY = 1 }
     order.spot = { w = wide, h = math.max(12, order.points + 2), padX = 2, padY = 1 }
+    margin = hudparts.margin(layer, { stacks.setting, order.setting })
     return show()
   end
 

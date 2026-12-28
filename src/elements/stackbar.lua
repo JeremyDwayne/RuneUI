@@ -30,8 +30,8 @@ function stackbar.create(root, name)
   local layer = draw.new(ui.Layer, root)
   local canvas = draw.new(ui.Canvas, layer)
   local label = nil
-  -- The look shown, the bar's own part of it, its width and its label's resolved style.
-  local shown, own, width, textStyle = nil, nil, 0, nil
+  -- The look shown, the bar's own part of it, its width, the margin round it and its label's resolved style.
+  local shown, own, width, margin, textStyle = nil, nil, 0, 0, nil
   local last = nil
 
   -- Draws a box w wide at x filled with rgb inside its border, over black unless it has none, and returns how wide
@@ -129,8 +129,8 @@ function stackbar.create(root, name)
     local named = last and last.name
     local reach = math.max(0, (textStyle.points + 5 - own.height) // 2)
     local pad = (words ~= nil or text ~= nil or on and named) and reach or 0
-    draw.size(layer, width, own.height + 2 * pad)
-    draw.pos(canvas, 0, pad)
+    draw.size(layer, width + 2 * margin, own.height + 2 * (pad + margin))
+    draw.pos(canvas, margin, pad + margin)
     if label == nil then
       if not on then
         return pad
@@ -139,7 +139,7 @@ function stackbar.create(root, name)
     end
     set(label, "hidden", not on)
     local spot = { w = width - 8, h = textStyle.points + 4, padX = 4, padY = 0 }
-    hudparts.placeLabel(label, textStyle.setting, spot, 0, pad, width, own.height)
+    hudparts.placeLabel(label, textStyle.setting, spot, margin, pad + margin, width, own.height)
     local content = last and (named and named .. " " or "") .. last.count or ""
     if words ~= nil then
       content = content .. ", " .. words
@@ -150,8 +150,8 @@ function stackbar.create(root, name)
     return pad
   end
 
-  local bar = barshell.create(layer, name, function(newOwn, look, w)
-    shown, own, width = look, newOwn, w
+  local bar = barshell.create(layer, name, function(newOwn, look, w, newMargin)
+    shown, own, width, margin = look, newOwn, w, newMargin
     textStyle = hudparts.resolve(own.labels.value, look, role, own.family)
     draw.size(canvas, w, own.height)
     if last ~= nil then

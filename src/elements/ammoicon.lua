@@ -92,11 +92,12 @@ function ammoicon.create(root)
     local nameW, nameH = labels.width(name, text.points), text.points + 4
     local blocked = settings.stacks == "blocks" and own.stacks.on and model.max ~= nil and not earned
 
-    -- Everything sits this far into the layer, which a border outside the icon draws in.
     local border = tileicon.forRecord(settings, "border", look.hudBorder)
-    local out = icontile.reach(layer, border, size)
+    local around = icontile.reach(layer, border, size)
+    -- Everything sits this far into the layer, which a border outside the icon and nudged labels draw in.
+    local out = math.max(around, hudparts.margin(layer, own))
     -- The icon's place and the end of what is under it so far, from there.
-    local w, h, iconX, foot = size, size, 0, size + out
+    local w, h, iconX, foot = size, size, 0, size + around
     local nameX, nameY, nameBoxW, column = 0, 0, 0, CENTRE
     if mode == "under" then
       w = math.max(size, nameW)
@@ -105,7 +106,7 @@ function ammoicon.create(root)
       foot = nameY + nameH
       h = foot
     elseif mode == "beside" then
-      nameX, nameBoxW, column = size + out + GAP, nameW, LEFT
+      nameX, nameBoxW, column = size + around + GAP, nameW, LEFT
       w = nameX + nameW
     end
     if not blocked then

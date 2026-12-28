@@ -67,19 +67,21 @@ local FLASH_LEVELS = { 1, 0.8, 0.65 }
 -- fill smoothly up to the next server tick, and hides the bar once its last tick runs out.
 function castbar.create(root)
   local layer = draw.new(ui.Layer, root)
-  local border = boxborder.create(layer)
-  local track = rect(layer, COLOURS.track, 1, 1, 0, 0)
+  -- The labels go on layer, and the bar under them on a layer of its own.
+  local body = draw.new(ui.Layer, layer)
+  local border = boxborder.create(body)
+  local track = rect(body, COLOURS.track, 1, 1, 0, 0)
   -- How far in from the bar's edges what it holds goes, and the fill's left edge and width, right of the icon, set by
   -- resize.
   local edge, barX, barWidth = 1, 0, 0
-  local fill = fillbar.create(layer, CAST_COLOUR, COLOURS.track, 0, 1, 0, 0)
+  local fill = fillbar.create(body, CAST_COLOUR, COLOURS.track, 0, 1, 0, 0)
   local marks = {}
   for i = 1, MAX_HITS do
-    marks[i] = barMark(layer, 0, 1, 0)
+    marks[i] = barMark(body, 0, 1, 0)
     set(marks[i], "hidden", true)
   end
   local sparkWidth = SPARK_GLOW + SPARK_CORE
-  local spark = draw.new(ui.Layer, layer)
+  local spark = draw.new(ui.Layer, body)
   local glow = {}
   for i = 1, SPARK_GLOW do
     glow[i] = rect(spark, COLOURS.highlight, i - 1, 0, 1, 0)
@@ -88,8 +90,8 @@ function castbar.create(root)
   -- The glow level shown, and seconds left in a flash.
   local glowLevel = nil
   local flashLeft = 0
-  local iconBack = rect(layer, tileicon.BACKGROUND, 1, 1, 0, 0)
-  local icon = draw.new(ui.Sprite, layer)
+  local iconBack = rect(body, tileicon.BACKGROUND, 1, 1, 0, 0)
+  local icon = draw.new(ui.Sprite, body)
   border.cover()
   local name = draw.edgedText(layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, 0, 0)
   local time = draw.edgedText(layer, FONTS.body, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
@@ -288,15 +290,16 @@ function castbar.create(root)
     end
   end
 
-  -- Sizes every part for a w by h bar, the icon a square filling its height, and redraws a running channel.
-  local function resize(w, h)
+  -- Sizes every part for a w by h bar with margin round it, the icon a square filling its height, and redraws a running
+  -- channel.
+  local function resize(w, h, margin)
     local _
     _, _, w, h = draw.snap(layer, 0, 0, w, h)
     edge = border.place(0, 0, w, h, own.border)
     local inner = h - 2 * edge
     barX = edge + inner + draw.px(layer, ICON_LINE)
     barWidth = w - barX - edge
-    draw.size(layer, w, h)
+    hudparts.frame(layer, body, w, h, margin)
     for _, part in ipairs({ track, iconBack, icon }) do
       pos(part, edge, edge)
     end
@@ -319,9 +322,9 @@ function castbar.create(root)
   end
 
   -- The fills are all dark, so Auto keeps the text light.
-  bar = barshell.create(layer, "castbar", function(newOwn, look, newWidth)
+  bar = barshell.create(layer, "castbar", function(newOwn, look, newWidth, margin)
     own, width = newOwn, newWidth
-    resize(width, own.height)
+    resize(width, own.height, margin)
     fill.setTexture(own.texture)
     if current ~= nil then
       fill.setColour(castRgb(current))
@@ -331,7 +334,7 @@ function castbar.create(root)
       local text = hudparts.resolve(own.labels[labelID], look, ROLE, own.family)
       local w = labelID == "time" and CAST_TIME_W or math.max(0, width - barX - LABEL_PAD - CAST_TIME_W)
       local spot = { w = w, h = text.points + 4, padX = LABEL_PAD, padY = 0 }
-      hudparts.placeLabel(label, text.setting, spot, barX, edge, barWidth, inner)
+      hudparts.placeLabel(label, text.setting, spot, margin + barX, margin + edge, barWidth, inner)
       hudparts.styleFont(label, text.font, look, false, text.rgb)
       set(label, "hidden", not text.on)
     end

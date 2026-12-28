@@ -5,6 +5,8 @@ local samples = require("spec/support/samples")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local grab = require("src/ui/grab")
+local labels = require("src/settings/labels")
+local savedammo = require("src/settings/savedammo")
 local savedappearance = require("src/settings/savedappearance")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
 local settings = require("src/settings/settings")
@@ -220,6 +222,113 @@ local function meterMark(meter, count)
     return d.parent == meter.layer and d.rects ~= nil and #d.rects == count
   end)
 end
+
+-- Whether every layer c is on, up to the root, is big enough to show all of it.
+local function whole(c)
+  local at, layer = fake.place(c), fake.parentOf(c)
+  while fake.parentOf(layer) ~= nil do
+    local on = fake.place(layer)
+    local right, foot = on.x + layer.width, on.y + layer.height
+    if at.x < on.x or at.y < on.y or at.x + c.width > right or at.y + c.height > foot then
+      return false
+    end
+    layer = fake.parentOf(layer)
+  end
+  return true
+end
+
+describe("a label nudged past its icon or bar", function()
+  before_each(fake.reset)
+
+  -- all, label settings by id, each moved x and y pixels.
+  local function nudged(all, x, y)
+    local out = {}
+    for id, setting in pairs(all) do
+      out[id] = labels.with(labels.with(setting, "x", x), "y", y)
+    end
+    return out
+  end
+
+  -- What shows each label that can be nudged, by the text it reads: show(root, x, y) draws it nudged so far, and
+  -- returns its element.
+  local CASES = {
+    Jeremy = function(root, x, y)
+      local frame = view.playerFrame(root)
+      frame.setLook(look({ labels = nudged(look().labels, x, y) }))
+      frame.update({ hidden = false, name = "Jeremy", valueText = "78%", fill = 0.78 })
+      return frame
+    end,
+    Zamorak = function(root, x, y)
+      local frame = view.bossFrame(root, view.tooltip(root))
+      frame.setLook(look({ labels = nudged(look().labels, x, y) }))
+      frame.update({ main = { name = "Zamorak", valueText = "58%", fill = 0.58 }, bars = {}, icons = {} })
+      return frame
+    end,
+    ["80%"] = function(root, x, y)
+      local bar = view.resourceBar(root, "resource")
+      bar.setLook(look(nil, { resource = { labels = nudged(look().bars.resource.labels, x, y) } }))
+      bar.show({ fill = 0.8, text = "80%", markers = {} })
+      return bar
+    end,
+    Asphyxiate = function(root, x, y)
+      local bar = view.resourceBar(root, "castbar")
+      bar.setLook(look(nil, { castbar = { labels = nudged(look().bars.castbar.labels, x, y) } }))
+      bar.update(samples.asphyxiate())
+      return bar
+    end,
+    ["2"] = function(root, x, y)
+      local bar = view.resourceBar(root, "souls")
+      local own = nudged(look().bars.souls.labels, x, y)
+      own.value.on = true
+      bar.setLook(look(nil, { souls = { labels = own } }))
+      bar.show({ key = "souls", count = 2, max = 3, gold = 0 })
+      return bar
+    end,
+    ["12"] = function(root, x, y)
+      local row = view.buffRow(root, view.BUFF_ROWS.combatBuffs, view.tooltip(root), function()
+        return {}
+      end)
+      row.setLook(look({ labels = nudged(look().labels, x, y) }))
+      row.update(samples.incite(12))
+      return row
+    end,
+    V = function(root, x, y)
+      local bar = view.cooldownBar(root, view.tooltip(root))
+      local display = savedcooldownbars.bar({ size = 40 })
+      display.labels = nudged(display.labels, x, y)
+      bar.configure(display)
+      local tiles = readyTiles(1)
+      tiles[1].keybind = "V"
+      bar.update(tiles)
+      return bar
+    end,
+    ["7"] = function(root, x, y)
+      local icon, own = view.ammoIcon(root), savedammo.load(fakeStore()).ammo().icon
+      own.labels = nudged(own.labels, x, y)
+      icon.update({ icon = -1, name = "Arrows", short = "Arrows", bar = "ammoStacks", count = 7 }, own, true, true)
+      return icon
+    end,
+  }
+
+  for text, show in pairs(CASES) do
+    it("draws whole, with what it is on where it was, for the one reading " .. text, function()
+      -- Where the label is from the place of its element.
+      local function from(element)
+        local at = fake.place(label(text))
+        return { at.x - element.origin.x, at.y - element.origin.y }
+      end
+      local still = show(fake.component(), 0, 0)
+      local at = from(still)
+      for _, by in ipairs({ -40, 40 }) do
+        fake.reset()
+        local element = show(fake.component(), by, by)
+        assert.is_true(whole(label(text)))
+        assert.are.same({ at[1] + by, at[2] + by }, from(element))
+        assert.are.same(still.bounds, element.bounds)
+      end
+    end)
+  end
+end)
 
 describe("view.meter", function()
   before_each(fake.reset)

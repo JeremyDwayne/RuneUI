@@ -126,6 +126,19 @@ function hudparts.resolveTime(setting, look, size)
   return text
 end
 
+-- The margin layer needs round an icon or a bar on it for the labels of settings, src/settings/labels ones, nudged past
+-- that, as a layer clips what it holds. In whole pixels, so what is inside the margin stays where it is.
+function hudparts.margin(layer, settings)
+  return draw.px(layer, math.ceil(draw.pixels(layer, labels.reach(settings))))
+end
+
+-- Sizes body, a layer on layer, w by h, and layer to have margin on every side of it.
+function hudparts.frame(layer, body, w, h, margin)
+  draw.size(layer, w + 2 * margin, h + 2 * margin)
+  draw.pos(body, margin, margin)
+  draw.size(body, w, h)
+end
+
 -- Moves, sizes and aligns label where its src/settings/labels setting puts it in the box bx, by, bw, bh, as
 -- labels.place does with spot and no growth: its text aligns to its place's column. Every write skips an unchanged
 -- value. Returns the label's x, width and column.

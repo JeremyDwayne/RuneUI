@@ -42,10 +42,10 @@ describe("resourcebar", function()
     local bar = adrenaline()
     bar.show({ fill = 0.4, text = "40%", markers = { { at = 0.5 }, { at = 1 } } })
     assert.is_true(bar.setLook(look(nil, { resource = { width = 402, height = 30 } })))
-    assert.are.same({ 402, 402, 30 }, { bar.layer.width, bar.bounds.w, bar.bounds.h })
+    assert.are.same({ 402, 402, 30 }, { bar.layer.width - 2 * bar.origin.x, bar.bounds.w, bar.bounds.h })
     local xs = {}
     for _, c in ipairs(fake.created) do
-      if c.parent == bar.layer and c.width == 1 and c.height == 28 then
+      if fake.under(c, bar.layer) and c.width == 1 and c.height == 28 then
         xs[#xs + 1] = c.x
       end
     end
@@ -71,7 +71,7 @@ describe("resourcebar", function()
     local label = samples.label("50%")
     assert.are.same(
       { 0, 1, 278, 14, ui.AlignMode.CENTRE, "NOTOSANS_BOLD_11" },
-      { label.x, label.y, label.width, label.height, label.alignHorizontal, label.font }
+      { label.x - bar.origin.x, label.y - bar.origin.y, label.width, label.height, label.alignHorizontal, label.font }
     )
   end)
 
@@ -88,7 +88,7 @@ describe("resourcebar", function()
     local text = samples.label("50%")
     assert.are.same(
       { 4, 1, 270, 14, ui.AlignMode.TOPLEFT },
-      { text.x, text.y, text.width, text.height, text.alignHorizontal }
+      { text.x - bar.origin.x, text.y - bar.origin.y, text.width, text.height, text.alignHorizontal }
     )
     assert.are.equal(0xffffff, text.rgb)
     fake.reset()

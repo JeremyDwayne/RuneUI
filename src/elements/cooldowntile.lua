@@ -110,12 +110,13 @@ local function labelStyle(layer, id, setting, size, look)
 end
 
 -- What the tiles of a bar on layer showing display, a src/settings/savedcooldownbars record, draw by in look: each
--- label's labelStyle by id, and its background and border. Also returns whether a label, or the initials, needs a copy
--- of its text on each side for its outline.
+-- label's labelStyle by id, their labels.reach, and its background and border. Also returns whether a label, or the
+-- initials, needs a copy of its text on each side for its outline.
 function cooldowntile.styles(layer, display, look)
   local out = {
     background = tileicon.forRecord(display, "background", look.hudBorder),
     border = tileicon.forRecord(display, "border", look.hudBorder),
+    reach = labels.reach(display.labels),
   }
   local edged = look.outline and draw.outlineFont(layer, look.fonts.small) == nil
   for id, setting in pairs(display.labels) do
@@ -132,13 +133,16 @@ function cooldowntile.ownStyles(layer, styles, art, display, look)
   local out, edged = util.copy(styles), false
   out.background = art.background or out.background
   out.border = art.border or out.border
+  local settings = {}
   for id, setting in pairs(display.labels) do
     local own, copied = tileicon.label(art, id, setting), false
+    settings[id] = own
     if own ~= setting then
       out[id], copied = labelStyle(layer, id, own, display.size, look)
     end
     edged = edged or copied
   end
+  out.reach = labels.reach(settings)
   return out, edged
 end
 

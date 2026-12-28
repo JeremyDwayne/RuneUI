@@ -285,6 +285,18 @@ local function alignColumn(setting)
   end
 end
 
+-- How far past their icon or bar the nudges of settings, a table of them, can take the labels that show on it, with the
+-- pixel their outline takes, 0 for none nudged.
+function labels.reach(settings)
+  local reach = 0
+  for _, setting in pairs(settings) do
+    if setting.on and not setting.outside then
+      reach = math.max(reach, math.abs(setting.x), math.abs(setting.y))
+    end
+  end
+  return reach > 0 and reach + 1 or 0
+end
+
 -- The src/lib/tagplaces id of where setting puts a text on or round a bar.
 function labels.barPlace(setting)
   local place = labels.shownPlace(setting)
