@@ -276,10 +276,10 @@ local function build(page, setting, opener)
 
   addLabels(layer, box)
   local hex = controls.inputField(layer, box.hex.x, box.hex.y, box.hex.w, box.hex.h, 7)
-  -- A typed colour saves on Enter. The field may report after the popup has closed.
+  -- A typed colour saves on Enter.
   controls.onEdit(hex, function(_, reason, contents)
     local rgb = style.parseHex(contents)
-    if layer ~= nil and reason == ui.InputFieldActionResult.SUBMIT and rgb ~= nil then
+    if reason == ui.InputFieldActionResult.SUBMIT and rgb ~= nil then
       commitColour(rgb)
     end
   end)
@@ -391,19 +391,13 @@ local function build(page, setting, opener)
     mark(target.rgbOf(value))
   end
 
-  -- Puts back a colour that is held, frees what the popup has outside its own layer, and has its fields save nothing
-  -- more.
+  -- Puts back a colour that is held, and frees what the popup has outside its own layer.
   function view.destroy()
     for _, held in ipairs(holds) do
       held.cancel()
     end
-    percent.close()
     footRows.close()
-    if strip ~= nil then
-      strip.close()
-    end
     draw.destroy(over)
-    layer = nil
   end
 
   restart()

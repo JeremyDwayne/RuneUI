@@ -74,7 +74,7 @@ local function styleIcon(parent, style, x, y, w, side)
 end
 
 -- How each kind of row draws its control: build(parent, x, y, cell, popups) builds it and returns show(value) and, for
--- one with a field, close(), run before it is destroyed. cell.row is the row it shows at the time. side(row) is that of
+-- a slider, close(), run before it is destroyed. cell.row is the row it shows at the time. side(row) is that of
 -- a square one, w the width of one wider than the rest, and opens marks a list that opens over the rows under it.
 local KINDS = {}
 
@@ -100,8 +100,7 @@ KINDS.number = {
     return function(n)
       stepper.limit(cell.row.limits.min, cell.row.limits.max)
       stepper.show(n)
-    end,
-      stepper.close
+    end
   end,
 }
 
@@ -209,9 +208,9 @@ KINDS.field = {
   build = function(parent, x, y, cell)
     local field = controls.inputField(parent, x, y, CONTROL_W, CONTROL_H, cell.row.max)
     draw.set(field, "emptyText", cell.row.empty)
-    local known, closed = nil, false
+    local known = nil
     controls.onEdit(field, function(_, reason, typed)
-      if reason == ui.InputFieldActionResult.CONTENT_CHANGE and not closed then
+      if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
         cell.row.set(typed)
         known = cell.row.get()
       end
@@ -221,8 +220,6 @@ KINDS.field = {
         known = value
         draw.set(field, "content", value)
       end
-    end, function()
-      closed = true
     end
   end,
 }

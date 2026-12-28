@@ -101,13 +101,7 @@ function slider.withBox(parent, x, y, limits, pick)
   local box = controls.numberField(parent, x, y, BOX_W, slider.H, limits.min, limits.max, pick, limits.step, "%")
   local left = x + BOX_W + BOX_GAP
   local bar = slider.create(parent, left, y, controls.W, slider.H, limits, box.show, pick)
-  return {
-    show = bar.show,
-    close = function()
-      bar.close()
-      box.close()
-    end,
-  }
+  return bar
 end
 
 return slider

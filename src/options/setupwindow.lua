@@ -258,11 +258,7 @@ STEPS[2] = function(content, deps)
     fonts.show(saved.appearance().font)
     stepper.show(style.ROLES.body + saved.appearance().textStep)
   end
-  local function close()
-    popup.close()
-    stepper.close()
-  end
-  return redraw, close, popup
+  return redraw, popup.close, popup
 end
 
 -- Saving it under a name, and where to find things later.
