@@ -108,9 +108,11 @@ local hudHidden = false
 local allHidden = false
 -- draw.conceal layers, hidden whatever their element sets.
 local concealed = setmetatable({}, { __mode = "k" })
--- Each component built through draw.new and its parent, so draw.fade finds the components under a HUD layer. Each
--- component's root, the HUD layer it sits under or false, is cached until the next draw.hudLayer.
-local parents = setmetatable({}, { __mode = "k" })
+-- Each component built through draw.new and its parent, for draw.recolour, draw.fade, draw.scale and draw.forget to
+-- find. This holds each until it is destroyed, since Lua would collect one that no other code holds, such as a
+-- background, while the client still draws it. Each component's root, the HUD layer it sits under or false, is cached
+-- until the next draw.hudLayer.
+local parents = {}
 local roots = setmetatable({}, { __mode = "k" })
 -- The alpha each component was last given through draw.set, before draw.fade scales it, and the fade level.
 local alphas = setmetatable({}, { __mode = "k" })
@@ -419,8 +421,7 @@ local function under(c, layer)
   return false
 end
 
--- What draw.on runs for each component, a list of { fn }. It holds the component too, since one that no other code
--- holds, such as a button's hit area, has to be here when its layer is destroyed.
+-- What draw.on runs for each component, a list of { fn }.
 local hooked = {}
 
 -- Lets go of c, and has its hooks run nothing more. The client keeps the callbacks of a destroyed component, so what
@@ -439,7 +440,7 @@ function draw.drop(c)
   local edge = edges[c]
   if edge ~= nil then
     for _, copy in ipairs(edge.copies) do
-      parents[copy] = nil
+      release(copy)
       copy:Destroy()
     end
   end

@@ -177,17 +177,8 @@ function fake.place(c)
   return { x = x, y = y }
 end
 
-function fake.component(parent)
-  if parent ~= nil and fake.limit ~= nil then
-    local top = parent
-    while dataOf[top].parent ~= nil do
-      top = dataOf[top].parent
-    end
-    if fake.live(top) >= fake.limit then
-      error("Failed to create component (category=0 ID=4096) - invalid dynamic ID")
-    end
-  end
-  local data = { hooks = {}, parent = parent, x = 0, y = 0 }
+-- What Lua holds of the component whose data is data. Two of one component are equal, but not the same table key.
+local function handle(data)
   local c = setmetatable({}, {
     __index = function(self, key)
       if key == "Subscribe" then
@@ -215,8 +206,41 @@ function fake.component(parent)
         data.hooks.ONCONTENTCHANGED(self, ui.InputFieldActionResult.CONTENT_CHANGE, value)
       end
     end,
+    __eq = function(a, b)
+      return dataOf[a] == dataOf[b]
+    end,
   })
   dataOf[c] = data
+  return c
+end
+
+-- Has Lua collect what the plugin holds nothing of. The client keeps a component that is still in its parent, but the
+-- plugin's own weak tables lose it.
+function fake.collect()
+  local anew = {}
+  for i, c in ipairs(fake.created) do
+    local data = dataOf[c]
+    anew[data] = handle(data)
+    fake.created[i] = anew[data]
+  end
+  for data in pairs(anew) do
+    data.parent = anew[dataOf[data.parent]]
+  end
+  collectgarbage()
+  collectgarbage()
+end
+
+function fake.component(parent)
+  if parent ~= nil and fake.limit ~= nil then
+    local top = parent
+    while dataOf[top].parent ~= nil do
+      top = dataOf[top].parent
+    end
+    if fake.live(top) >= fake.limit then
+      error("Failed to create component (category=0 ID=4096) - invalid dynamic ID")
+    end
+  end
+  local c = handle({ hooks = {}, parent = parent, x = 0, y = 0 })
   fake.created[#fake.created + 1] = c
   return c
 end

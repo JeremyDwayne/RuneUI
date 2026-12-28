@@ -35,6 +35,7 @@ end
 -- Checks that what open() shows looks the same after a change of skin as it does opened anew in that.
 local function follows(name, open, close)
   open()
+  fake.collect()
   local plain = shown()
   draw.recolour(skin("blue", "red"))
   local changed = shown()

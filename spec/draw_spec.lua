@@ -235,6 +235,34 @@ describe("draw", function()
     assert.are.equal(before - 3, fake.live(root))
   end)
 
+  -- Lua collects a component no code holds, and the client still draws it.
+  it("reaches what no other code holds, until it is destroyed", function()
+    local root = fake.component()
+    local layer = draw.new(ui.Layer, root)
+    draw.hudLayer(layer)
+    draw.rect(layer, draw.COLOURS.border, 0, 0, 10, 10)
+    fake.collect()
+    draw.fade(0.5)
+    draw.scale(root, 2)
+    assert.are.same({ 0.5, 20 }, { fake.created[#fake.created].alpha, fake.created[#fake.created].width })
+    draw.fade(1)
+    local held = setmetatable({}, { __mode = "k" })
+    local function watched(c)
+      held[c] = true
+      return c
+    end
+    watched(draw.rect(layer, draw.COLOURS.border, 0, 0, 10, 10))
+    local before = #fake.created
+    draw.drop(draw.edgedText(root, draw.FONTS.body, ui.AlignMode.CENTRE, 0, 0, 10, 10))
+    for i = before + 1, #fake.created do
+      watched(fake.created[i])
+    end
+    draw.destroy(layer)
+    fake.reset()
+    collectgarbage()
+    assert.is_nil(next(held))
+  end)
+
   it("lets go of what the callbacks of what it destroys hold, as the client keeps the callbacks", function()
     local root = fake.component()
     draw.setFront(root, draw.span(root))
