@@ -10,6 +10,7 @@ local buffmatch = require("src/track/buffmatch")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local flash = require("src/elements/flash")
+local gameids = require("src/data/gameids")
 local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
@@ -87,6 +88,9 @@ SPOTS.itemName = SPOTS.name
 -- The corners of an icon as labels.place squares, in the order the mark of revolution tries them, and its least side.
 local CORNERS = { 1, 3, 9, 7 }
 local LOOP_MIN = 10
+-- The loop of that mark, the game's two arrows in a circle, which leave an eighth of the sprite clear on each side,
+-- and about the colour the game has them in.
+local LOOP, LOOP_RGB = gameids.Sprite.RS3_ICON_LOBBY_REFRESH_1, 0xfad394
 local MATCH_HUD = { size = "hud" }
 local function role(id, size)
   return id == "seconds" and size >= LARGE_TILE and "seconds" or ROLES[id]
@@ -371,21 +375,29 @@ local function showLock(parts, locked)
   end
 end
 
--- Marks a tile with a loop in rgb in corner, its styles', as one that revolution presses, clear of the bars along its
--- edge while barred, or takes the mark off for rgb nil. Painted again only for another size or colour.
+-- Marks a tile with a loop in rgb on a black square in corner, its styles', as one that revolution presses, clear of
+-- the bars along its edge while barred, or takes the mark off for rgb nil.
 local function showLoop(parts, rgb, corner, barred)
-  if parts.loop == nil and rgb == nil then
+  local shown = rgb ~= nil and LOOP ~= nil
+  if parts.loop == nil then
+    if not shown then
+      return
+    end
+    parts.loopBack = addPart(parts, rect(parts.edges, COLOURS.border, 0, 0, 0, 0))
+    parts.loop = addPart(parts, draw.new(ui.Sprite, parts.edges))
+    draw.icon(parts.loop, LOOP)
+  end
+  set(parts.loopBack, "hidden", not shown)
+  set(parts.loop, "hidden", not shown)
+  if not shown then
     return
   end
-  parts.loop = parts.loop or addPart(parts, draw.new(ui.Canvas, parts.edges))
-  set(parts.loop, "hidden", rgb == nil)
-  if rgb == nil then
-    return
-  end
+  set(parts.loop, "rgb", style.tint(rgb, LOOP_RGB))
+  -- The arrows come to within a unit of the square's sides.
   local size = math.max(LOOP_MIN, parts.side * 3 // 8)
-  if draw.stale(parts.loop, size, rgb) then
-    paint.loop(parts.loop, size, rgb)
-  end
+  local spriteSide = (size - 2) * 4 // 3
+  draw.size(parts.loopBack, size, size)
+  draw.size(parts.loop, spriteSide, spriteSide)
   local far, edge = parts.side - size, barred and parts.barEdge
   local x, y = corner % 3 == 0 and far or 0, corner > 3 and far or 0
   if edge == "left" or edge == "right" then
@@ -393,7 +405,9 @@ local function showLoop(parts, rgb, corner, barred)
   elseif edge then
     y = clamp(y, edge == "top" and tilebars.DEEPEST or 0, edge == "bottom" and far - tilebars.DEEPEST or far)
   end
-  pos(parts.loop, parts.left + x, parts.top + y)
+  pos(parts.loopBack, parts.left + x, parts.top + y)
+  local clear = (spriteSide - size) // 2
+  pos(parts.loop, parts.left + x - clear, parts.top + y - clear)
 end
 
 -- Hides a tile with all that is drawn over it, and forgets that it was cooling, so showing it again never flashes.

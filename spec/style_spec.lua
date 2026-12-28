@@ -320,6 +320,14 @@ describe("style.look", function()
     assert.are.equal(0x393938, colours(skin)[5])
   end)
 
+  it("tints a sprite to the colour wanted, or as near as the sprite's own light parts allow", function()
+    local art = 0xfad394
+    assert.are.equal(0xffffff, style.tint(art, art))
+    assert.are.equal(0x80ffff, style.tint(0x7dffff, art))
+    -- How see-through the colour is stays with it.
+    assert.are.equal(60, colour.opacity(style.tint(colour.with(art, 60), art)))
+  end)
+
   it("gives the damage meter its own background and border until it matches the game's windows", function()
     -- The meter's background with its opacity, and its border.
     local function panel(changes, equippedStyle)

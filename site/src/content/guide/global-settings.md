@@ -17,7 +17,7 @@ Click the RuneUI button on the minimap to open the options. Global settings hold
 | Border | Colour, size and corners of the frame around bars and frames. |
 | Combat style colours | The colour each style uses wherever you pick Combat style as a colour. |
 | Active buff, Proc, Ready, Queued or pressed | How an icon lights up for each. |
-| Revolution mark | The colour of the loop on cooldown icons that revolution uses, and of the A on Auto Revolution's symbol. |
+| Revolution mark | The colour of the loop on cooldown icons that revolution uses, and of the S or M on Auto Revolution's symbol. |
 | Expiring border, Expiring flash | How a buff looks as it runs out, or while one you keep up is missing. |
 | Font, Text size, Font outline, Text colour | The text of the whole HUD. |
 

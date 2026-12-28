@@ -16,6 +16,8 @@ local view = require("src/elements/view")
 local readyTiles = samples.readyTiles
 local cooldownBar = samples.cooldownBar
 local label = samples.label
+-- The game's arrows that mark what revolution presses.
+local LOOP = require("spec/support/names").id.Sprite.RS3_ICON_LOBBY_REFRESH_1
 -- A charge ready to use, as src/track/cooldowns gives it.
 local FULL = { remaining = 0, length = 10.2 }
 
@@ -879,12 +881,20 @@ describe("cooldownbar", function()
     assert.are.equal(0, fake.writes)
   end)
 
-  -- The loop shown on g's only tile, a canvas of black with rgb over it, or nil.
-  local function loopOf(g, rgb)
-    return fake.find(function(c)
-      local first, second = c.rects and c.rects[1], c.rects and c.rects[2]
-      return fake.under(c, g.layer) and first and second and first.w == first.h and second.rgba == draw.opaque(rgb)
+  -- The loop shown on g's only tile, the game's arrows, or nil, and the black square of 14 behind them.
+  local function loopOf(g)
+    local function shown(matches)
+      return fake.find(function(c)
+        return fake.under(c, g.layer) and fake.shown(c) and matches(c)
+      end)
+    end
+    local arrows = shown(function(c)
+      return c.sprite == LOOP
     end)
+    local square = shown(function(c)
+      return c.fill and c.width == 14 and c.height == 14 and c.rgb == draw.COLOURS.border
+    end)
+    return arrows, square
   end
 
   it("marks what revolution presses with a loop in its colour, naming the slot in the tooltip", function()
@@ -894,9 +904,9 @@ describe("cooldownbar", function()
     pressed[1].revolution = 4
     g.configure(savedcooldownbars.bar({}))
     g.update(readyTiles(1))
-    assert.is_nil(loopOf(g, style.HIGHLIGHT_GOLD))
+    assert.are.same({}, { loopOf(g) })
     g.update(pressed)
-    assert.is_not_nil(loopOf(g, style.HIGHLIGHT_GOLD))
+    local gold = loopOf(g).rgb
     fake.hook(
       fake.find(function(c, d)
         return fake.under(c, g.layer) and d.fill and fake.hasHook(c, "ONMOUSEOVER")
@@ -906,13 +916,12 @@ describe("cooldownbar", function()
     assert.is_not_nil(label("Revolution presses it, slot 4"))
     g.setLook(style.look(setmetatable({ revolutionColour = 0x5fd3ff }, { __index = savedappearance.defaults() })))
     g.update(pressed)
-    assert.is_nil(loopOf(g, style.HIGHLIGHT_GOLD))
-    assert.is_not_nil(loopOf(g, 0x5fd3ff))
+    assert.is_true(loopOf(g).rgb & 0xff > gold & 0xff)
     fake.writes = 0
     g.update(pressed)
     assert.are.equal(0, fake.writes)
     g.update(readyTiles(1))
-    assert.is_nil(loopOf(g, 0x5fd3ff))
+    assert.are.same({}, { loopOf(g) })
   end)
 
   it("puts that loop in the first corner without a label, clear of a charge bar along its edge", function()
@@ -931,8 +940,10 @@ describe("cooldownbar", function()
       g.configure(record)
       tiles[1].charges = edge and { FULL, FULL } or nil
       g.update(tiles)
-      local loop = loopOf(g, style.HIGHLIGHT_GOLD)
-      return { loop.x, loop.y }
+      local loop, square = loopOf(g)
+      -- The arrows' sprite is clear along its edges, which reach a pixel past each side of the square.
+      assert.are.same({ square.x - 1, square.y - 1, 16, 16 }, { loop.x, loop.y, loop.width, loop.height })
+      return { square.x, square.y }
     end
     local near, far = 1, 39 - 14
     assert.are.same({ near, near }, spot({}))

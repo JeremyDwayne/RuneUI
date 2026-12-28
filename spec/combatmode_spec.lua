@@ -22,6 +22,18 @@ describe("combatmode", function()
     end
   end)
 
+  it("says which targets Auto Revolution is set to, and nothing for the other modes", function()
+    local function multiple(auto, profile)
+      return model({
+        COMBATV2_COMBAT_MODE = 1,
+        COMBATV2_AUTO_REVOLUTION_ENABLED = auto,
+        COMBATV2_AUTO_REVOLUTION_PROFILE = profile,
+      }).multiple
+    end
+    assert.are.same({ false, true }, { multiple(1, 0), multiple(1, 1) })
+    assert.is_nil(multiple(0, 1))
+  end)
+
   it("has Revolution press the first slots the player set, but for the kinds they left out", function()
     local revolution = model({
       COMBATV2_COMBAT_MODE = 1,

@@ -10,7 +10,6 @@ local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
 local showrules = require("src/track/showrules")
 local spirits = require("src/data/spirits")
-local style = require("src/settings/style")
 local unlocks = require("src/track/unlocks")
 local view = require("src/elements/view")
 
@@ -112,13 +111,11 @@ describe("cooldownbars", function()
 
   it("marks the tiles revolution presses on every bar set to, but for the sample fight's", function()
     local h = setup()
-    local mark = draw.opaque(style.HIGHLIGHT_GOLD)
-    -- How many loops show, each a canvas of black with the colour over it.
+    -- How many loops show.
     local function marks()
       local count = 0
       for _, c in ipairs(fake.created) do
-        local first, second = c.rects and c.rects[1], c.rects and c.rects[2]
-        if first and second and fake.shown(c) and first.w == first.h and second.rgba == mark then
+        if c.sprite == id.Sprite.RS3_ICON_LOBBY_REFRESH_1 and fake.shown(c) then
           count = count + 1
         end
       end

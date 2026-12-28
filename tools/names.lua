@@ -25,6 +25,7 @@ local DATA = {
   "data/spirits",
   "elements/unitframe",
   "elements/modesymbols",
+  "elements/cooldowntile",
   "ui/form",
   "options/globalpreview",
   "options/partypreview",

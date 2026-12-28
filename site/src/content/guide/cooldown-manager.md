@@ -18,7 +18,7 @@ Cooldown bars show the time left on your abilities, spells and weapon specials. 
 | Clock sweeping over it | The global cooldown. |
 | Gold border | It is queued, or its key is pressed. |
 | Two lights running round the edge | Its buff is active. |
-| Small loop in a corner | Revolution or Auto Revolution uses it for you, from your main action bar. Its tooltip says which slot. |
+| Two arrows in a small loop, in a corner | Revolution or Auto Revolution uses it for you, from your main action bar. Its tooltip says which slot. |
 
 ## Change a bar
 

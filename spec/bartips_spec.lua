@@ -87,12 +87,14 @@ describe("bartips.content", function()
   end)
 
   it("names the combat mode and auto retaliate, which the symbols do not", function()
-    local function tip(mode, retaliates)
-      local content = bartips.content("combatMode", { mode = mode, retaliates = retaliates }, LOOK)
+    local function tip(mode, retaliates, multiple)
+      local model = { mode = mode, retaliates = retaliates, multiple = multiple }
+      local content = bartips.content("combatMode", model, LOOK)
       return { content.title, content.left, content.right }
     end
     assert.are.same({ "Combat mode", "Manual", "Retaliate off" }, tip(nil, false))
-    assert.are.same({ "Combat mode", "Auto Revolution", "Retaliate on" }, tip("auto", true))
+    assert.are.same({ "Combat mode", "Auto Revolution, single target", "Retaliate on" }, tip("auto", true, false))
+    assert.are.same({ "Combat mode", "Auto Revolution, multiple targets", "Retaliate on" }, tip("auto", true, true))
     assert.are.same({ "Combat mode", "Classic" }, tip("classic", nil))
   end)
 

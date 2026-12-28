@@ -1,6 +1,7 @@
 -- The player's combat mode over whether they auto retaliate, each as the symbol the game has for it: nothing for
--- Manual, the game's revolution emblem, with an A in its corner for Auto Revolution, and its combat icon for Classic.
--- The two move as one, and the one that shows alone takes the first place.
+-- Manual, the game's revolution emblem, and its combat icon for Classic. Auto Revolution's emblem has a letter in its
+-- corner, S for a single target and M for multiple ones, as the game's action bar does. The two move as one, and the
+-- one that shows alone takes the first place.
 local draw = require("src/ui/draw")
 local hudparts = require("src/elements/hudparts")
 local id = require("src/data/gameids")
@@ -30,7 +31,6 @@ function modesymbols.create(root)
   local badge = draw.rect(layer, draw.COLOURS.border, 0, 0, BADGE, BADGE)
   local letter = draw.text(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, BADGE, BADGE)
   set(letter, "isShadowed", false)
-  set(letter, "content", "A")
   set(layer, "hidden", true)
   local look = hudparts.DEFAULT_LOOK
   local model = nil
@@ -65,6 +65,7 @@ function modesymbols.create(root)
     set(badge, "hidden", not lettered)
     set(letter, "hidden", not lettered)
     if lettered then
+      set(letter, "content", model.multiple and "M" or "S")
       draw.pos(badge, size - BADGE, size - BADGE)
       draw.pos(letter, size - BADGE, size - BADGE)
       set(letter, "rgb", look.highlights.revolution.rgb)

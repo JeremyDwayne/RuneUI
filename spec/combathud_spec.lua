@@ -7,7 +7,6 @@ local bossbar = require("src/game/bossbar")
 local bufftimes = require("src/track/bufftimes")
 local combathud = require("src/hud/combathud")
 local cooldowns = require("src/track/cooldowns")
-local draw = require("src/ui/draw")
 local samplefight = require("src/track/samplefight")
 local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
@@ -244,47 +243,51 @@ describe("combathud", function()
     assert.are.same({ false, true, false, true, false }, out)
   end)
 
-  it("shows a change of combat mode on its symbols and the marked icons on the next logic tick", function()
-    local kept = { playerVar = adapter.playerVar, barSlots = adapter.barSlots, abilityKind = adapter.abilityKind }
-    finally(function()
-      for name, read in pairs(kept) do
-        adapter[name] = read
+  it(
+    "shows a combat mode and auto retaliate the client changed without a var change on the next server tick",
+    function()
+      local kept = { playerVar = adapter.playerVar, barSlots = adapter.barSlots, abilityKind = adapter.abilityKind }
+      finally(function()
+        for name, read in pairs(kept) do
+          adapter[name] = read
+        end
+      end)
+      local vars = { OPTION_NODEF = 0, COMBATV2_COMBAT_MODE = 0, COMBATV2_CONSERVATION_LENGTH = 9 }
+      function adapter.playerVar(name)
+        return vars[name]
       end
-    end)
-    local vars = { OPTION_NODEF = 0, COMBATV2_COMBAT_MODE = 0, COMBATV2_CONSERVATION_LENGTH = 9 }
-    function adapter.playerVar(name)
-      return vars[name]
+      function adapter.barSlots()
+        return { [500] = { usable = true, main = 2 } }
+      end
+      function adapter.abilityKind()
+        return 1
+      end
+      local saved = settings.load(fakeStore())
+      saved.addAbility(saved.addCooldownBar(), "magic", "MAGIC_A")
+      local on = { cooldownBars = true, combatMode = true }
+      local combat, tracker = hud(saved, on, unlocks.create({}))
+      tracker.seed({ MAGIC_A = { name = "A", icon = 500 } })
+      tracker.onVar("COMBATV2_MAINHAND_STYLE", 0, 1)
+      -- Whether the emblem, auto retaliate's symbol for on and a loop on an icon show.
+      local function shown()
+        local emblem = fake.find(function(_, d)
+          return d.sprite == id.Sprite.RS3_ICON_COMBAT_MODE_REVOLUTION
+        end)
+        local retaliate = fake.find(function(c, d)
+          return d.sprite == id.Sprite.RS3_HUD_COMBAT_BAR_ICON_AUTOATTACK_ON and fake.shown(c)
+        end)
+        local loop = fake.find(function(_, d)
+          return d.sprite == id.Sprite.RS3_ICON_LOBBY_REFRESH_1
+        end)
+        return { emblem ~= nil, retaliate ~= nil, loop ~= nil }
+      end
+      combat.update()
+      assert.are.same({ false, true, false }, shown())
+      vars.COMBATV2_COMBAT_MODE, vars.OPTION_NODEF = 1, 1
+      combat.update()
+      assert.are.same({ true, false, true }, shown())
     end
-    function adapter.barSlots()
-      return { [500] = { usable = true, main = 2 } }
-    end
-    function adapter.abilityKind()
-      return 1
-    end
-    local saved = settings.load(fakeStore())
-    saved.addAbility(saved.addCooldownBar(), "magic", "MAGIC_A")
-    local on = { cooldownBars = true, combatMode = true }
-    local combat, tracker = hud(saved, on, unlocks.create({}))
-    tracker.seed({ MAGIC_A = { name = "A", icon = 500 } })
-    tracker.onVar("COMBATV2_MAINHAND_STYLE", 0, 1)
-    -- Whether the emblem and a loop on an icon show.
-    local function shown()
-      local emblem = fake.find(function(_, d)
-        return d.sprite == id.Sprite.RS3_ICON_COMBAT_MODE_REVOLUTION
-      end)
-      local loop = fake.find(function(c)
-        return c.rects and c.rects[2] and c.rects[2].rgba == draw.opaque(styling.HIGHLIGHT_GOLD)
-      end)
-      return { emblem ~= nil, loop ~= nil }
-    end
-    combat.update()
-    assert.are.same({ false, false }, shown())
-    vars.COMBATV2_COMBAT_MODE = 1
-    combat.onVar("COMBATV2_COMBAT_MODE", 0, 1)
-    combat.step()
-    combat.redrawChanged()
-    assert.are.same({ true, true }, shown())
-  end)
+  )
 
   it("leaves a buff read between server ticks to its cooldown icon at once, with the ammo in use shown too", function()
     local spell, hands = adapter.spell, adapter.hands

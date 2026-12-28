@@ -11,7 +11,8 @@ local framespreview = {}
 local GAP = 14
 -- Every combat mode as src/track/combatmode gives it, with auto retaliate off in the last.
 local MODES = {
-  { mode = "auto", retaliates = true },
+  { mode = "auto", multiple = false, retaliates = true },
+  { mode = "auto", multiple = true, retaliates = true },
   { mode = "revolution", retaliates = true },
   { mode = "classic", retaliates = true },
   { mode = nil, retaliates = false },
@@ -67,7 +68,7 @@ function framespreview.modes(layer, stage)
         symbols.update(MODES[i], true)
       end
       previewstage.line(shown, stage, 3 * GAP, true)
-      stage.say("Auto Revolution, Revolution, Classic, then Manual with auto retaliate off")
+      stage.say("Auto Revolution on single or multiple targets, Revolution, Classic, Manual with auto retaliate off")
     end,
   }
 end

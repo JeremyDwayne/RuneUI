@@ -1,8 +1,8 @@
 -- The fight on the HUD: the player, target and boss frames, the combat mode, the resource bars, the cast bar, the
--- cooldown bars and the ammo in use. All of it redraws each server tick from what the client reads. The bars and the
--- combat mode also redraw on the logic tick after a var they show changes, and the bars count down between server
--- ticks. While the guided setup shows its sample fight, the client is read as ever and src/track/samplefight, which
--- stands still, is drawn in place of what it says.
+-- cooldown bars and the ammo in use. All of it redraws each server tick from what the client reads. The bars also
+-- redraw on the logic tick after a var they show changes, and count down between server ticks. While the guided setup
+-- shows its sample fight, the client is read as ever and src/track/samplefight, which stands still, is drawn in place
+-- of what it says.
 local adapter = require("src/game/adapter")
 local ammouse = require("src/hud/ammouse")
 local bartips = require("src/hud/bartips")
@@ -234,7 +234,7 @@ function combathud.create(hud, deps)
       adapter.gearChanged()
       barsChanged, iconsChanged = true, true
     end
-    if mode.onVar(name, old, new) or old ~= new and ammo.onVar(name) and s.readsBuffs() then
+    if old ~= new and ammo.onVar(name) and s.readsBuffs() then
       barsChanged, iconsChanged = true, true
     end
     cast.onVar(name, old, new)
@@ -259,7 +259,7 @@ function combathud.create(hud, deps)
     barsChanged = false
     local moved, playerReads, targetReads, target = updateBars(effects.debuffs())
     moved = updateBoss() or moved
-    moved = mode.update(true) or moved
+    moved = mode.update() or moved
     deps.followDeath(target)
     if wants.effects then
       effects.observe(targetReads.target, target.debuffs or NONE)
@@ -325,7 +325,6 @@ function combathud.create(hud, deps)
     barsChanged = false
     local had = state.hasTarget
     local moved = updateBars(NO_DEBUFFS)
-    moved = mode.update(false) or moved
     -- A cooldown bar can show only with a target.
     local stale = iconsChanged or state.hasTarget ~= had
     iconsChanged = false
@@ -337,7 +336,6 @@ function combathud.create(hud, deps)
   -- Lights the cooldown tiles bound to label, the key held or just tapped, or nil.
   s.press = bars.press
   s.updateTips = tips.update
-  s.onLogin = mode.refresh
 
   return s
 end

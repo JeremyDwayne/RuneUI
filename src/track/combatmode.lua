@@ -14,30 +14,21 @@ local LEFT_OUT = {
 -- The slots Auto Revolution fills with the abilities it presses.
 local AUTO_SLOTS = 12
 
--- Every var and varbit the mode comes from.
-combatmode.VARS = {
-  "TOPLEVEL_V2_LEGACY_COMBAT",
-  "COMBATV2_COMBAT_MODE",
-  "COMBATV2_AUTO_REVOLUTION_ENABLED",
-  "COMBATV2_CONSERVATION_LENGTH",
-  "COMBATV2_REVOLUTION_NO_BASICS",
-  "COMBATV2_REVOLUTION_NO_ENHANCED",
-  "COMBATV2_REVOLUTION_NO_THRESHOLDS",
-  "COMBATV2_REVOLUTION_NO_ULTIMATES",
-  "OPTION_NODEF",
-}
-
--- The player's combat settings from read(name), the value of a var or nil: { mode, retaliates, slots, kinds }. mode is
--- "revolution", "auto" for Auto Revolution, "classic", or nil for Manual. retaliates is nil while that does not read,
--- as before login. slots is how many slots of the main action bar, from its first, revolution presses, and kinds holds
--- as keys the kinds of ability it does.
+-- The player's combat settings from read(name), the value of a var or nil, as { mode, multiple, retaliates, slots,
+-- kinds }. mode is "revolution", "auto" for Auto Revolution, "classic", or nil for Manual. multiple is whether Auto
+-- Revolution is set to multiple targets over a single one, and nil in any other mode. retaliates is nil while that
+-- does not read, as before login. slots is how many slots of the main action bar, from its first, revolution presses,
+-- and kinds holds as keys the kinds of ability it does.
 function combatmode.model(read)
-  local model = { mode = nil, retaliates = nil, slots = 0, kinds = {} }
+  local model = { mode = nil, multiple = nil, retaliates = nil, slots = 0, kinds = {} }
   if read("TOPLEVEL_V2_LEGACY_COMBAT") == 1 then
     model.mode = "classic"
   elseif read("COMBATV2_COMBAT_MODE") == 1 then
     local auto = read("COMBATV2_AUTO_REVOLUTION_ENABLED") == 1
     model.mode = auto and "auto" or "revolution"
+    if auto then
+      model.multiple = read("COMBATV2_AUTO_REVOLUTION_PROFILE") == 1
+    end
     model.slots = auto and AUTO_SLOTS or read("COMBATV2_CONSERVATION_LENGTH") or 0
     for kind, setting in pairs(LEFT_OUT) do
       model.kinds[kind] = auto or read(setting) ~= 1 or nil

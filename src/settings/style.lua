@@ -347,6 +347,18 @@ function style.mix(rgb, into, share)
   return rgb >> 24 << 24 | channel(r, r2) << 16 | channel(g, g2) << 8 | channel(b, b2)
 end
 
+-- What a sprite's channel at from is tinted with to come out at want, 255 at most.
+local function tinted(want, from)
+  return math.min(255, (want * 255 + from // 2) // math.max(1, from))
+end
+
+-- The tint that draws the parts of a sprite that are art, an rgb, as close to rgb as a tint can, which only darkens.
+function style.tint(rgb, art)
+  local r, g, b = channels(rgb)
+  local r2, g2, b2 = channels(art)
+  return rgb >> 24 << 24 | tinted(r, r2) << 16 | tinted(g, g2) << 8 | tinted(b, b2)
+end
+
 -- sRGB relative luminance above which a fill needs dark text.
 local DARK_TEXT_LUMINANCE = 0.28
 

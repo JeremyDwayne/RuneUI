@@ -56,7 +56,8 @@ The game's own symbols for both start left of your frame, and move together in e
 | Symbol | What it means |
 | --- | --- |
 | Revolution emblem | Revolution. |
-| Revolution emblem with an A | Auto Revolution. |
+| Revolution emblem with an S | Auto Revolution, set to a single target. |
+| Revolution emblem with an M | Auto Revolution, set to multiple targets. |
 | Crossed swords, no ring | Classic. |
 | No mode symbol | Manual. |
 | Crossed swords in a gold ring | Auto retaliate is on. |

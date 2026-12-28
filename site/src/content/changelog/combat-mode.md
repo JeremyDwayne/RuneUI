@@ -10,14 +10,14 @@ Ever start a fight in the wrong combat mode, or with auto retaliate off? Both no
 ### New
 
 **Combat mode and auto retaliate**
-- The game's own symbols, left of your frame: its revolution emblem, with an A for Auto Revolution, and plain crossed swords for Classic
-- Manual shows no mode symbol
+- The game's own symbols, left of your frame: its revolution emblem, plain crossed swords for Classic, and none for Manual
+- Auto Revolution adds an S for a single target or an M for multiple targets
 - Auto retaliate shows the game's button for on and for off, or only while it is on if you pick that
 - Find them in Unit frames, on the **Combat mode** tab. They move together in edit mode
 - On in the profiles you already have too
 
 **Revolution mark**
-- A small gold loop in the corner of each cooldown icon that Revolution or Auto Revolution presses for you
+- Two small gold arrows in a loop, in the corner of each cooldown icon that Revolution or Auto Revolution presses for you
 - It goes by your main action bar, so your cooldown bars can be in any order
 - Hold Shift over an icon to see which slot it is in
 - Change its colour in Global settings, under Glows

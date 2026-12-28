@@ -219,9 +219,13 @@ local function modeTip(model)
   if model.retaliates ~= nil then
     retaliates = model.retaliates and "Retaliate on" or "Retaliate off"
   end
+  local targets = ""
+  if model.multiple ~= nil then
+    targets = model.multiple and ", multiple targets" or ", single target"
+  end
   return {
     title = "Combat mode",
-    left = mode.name,
+    left = mode.name .. targets,
     right = retaliates,
     info = mode.info .. " With auto retaliate on, you attack back when something attacks you.",
   }

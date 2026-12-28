@@ -15,7 +15,7 @@ local function symbols(changes)
   return element
 end
 
--- What element shows: each sprite with the y it is at, from the back, and the letter's colour.
+-- What element shows: each sprite with the y it is at, from the back, and the letter with its colour.
 local function shown(element)
   local sprites, letter = {}, nil
   for _, c in ipairs(fake.created) do
@@ -23,7 +23,7 @@ local function shown(element)
       if c.sprite ~= nil then
         sprites[#sprites + 1] = { c.sprite, c.y }
       end
-      letter = c.content == "A" and c.rgb or letter
+      letter = c.content and { c.content, c.rgb } or letter
     end
   end
   return sprites, letter
@@ -47,16 +47,18 @@ describe("modesymbols", function()
     end
   end)
 
-  it("tells Auto Revolution from Revolution by an A, in the colour of revolution's mark", function()
+  it("tells Auto Revolution by S or M for its targets, in the colour of revolution's mark", function()
     local element = symbols()
-    element.update({ mode = "auto", retaliates = true }, true)
+    element.update({ mode = "auto", multiple = false, retaliates = true }, true)
     local sprites, letter = shown(element)
-    assert.are.same({ EMBLEM, style.HIGHLIGHT_GOLD }, { sprites[1][1], letter })
+    assert.are.same({ EMBLEM, { "S", style.HIGHLIGHT_GOLD } }, { sprites[1][1], letter })
+    element.update({ mode = "auto", multiple = true, retaliates = true }, true)
+    assert.are.equal("M", select(2, shown(element))[1])
     element.update({ mode = "revolution", retaliates = true }, true)
     assert.is_nil(select(2, shown(element)))
     local steel = symbols({ revolutionColour = "steel" })
     steel.update({ mode = "auto", retaliates = true }, true)
-    assert.are.equal(style.highlightRgb({ revolutionColour = "steel" }, "revolutionColour"), select(2, shown(steel)))
+    assert.are.equal(style.highlightRgb({ revolutionColour = "steel" }, "revolutionColour"), select(2, shown(steel))[2])
   end)
 
   it("leaves out auto retaliate always, or only while it is off, and the mode, as set", function()

@@ -495,7 +495,6 @@ Event.GameStateChanged.Subscribe("login", function(e)
   if entered then
     damageMeter.onLogin()
     skills.onLogin()
-    combat.onLogin()
   end
 end)
 
