@@ -18,3 +18,4 @@ Spent hours on your setup, only for Export to say it is too long to share? A pro
 ### Fixed
 
 - A profile with thousands of changes no longer says it is too long to share
+- See-through colours stay just as you picked them after a reload. White turned black, and others lost some of their blue. Pick one that already changed again
