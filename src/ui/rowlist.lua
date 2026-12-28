@@ -71,11 +71,10 @@ function rowlist.create(parent, box, rowH, scrolls, build, fill, drag)
   if scrolls then
     local barX = box.w - scrollbar.WIDTH
     bar = scrollbar.create(list.layer, barX, 0, h, function(to)
-      local first = math.floor(scrollbar.snap(to, list.first * rowH, rowH) / rowH)
       -- No further than its end, or than it already is.
-      list.first = math.min(first, math.max(list.first, length - box.rows))
+      list.first = math.min(to // rowH, math.max(list.first, length - box.rows))
       list.refill()
-    end)
+    end, rowH)
     for _, row in ipairs(list.rows) do
       bar.wheel(row.bg)
     end

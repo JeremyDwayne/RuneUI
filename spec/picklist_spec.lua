@@ -5,6 +5,7 @@ local grab = require("src/ui/grab")
 local mouse = require("spec/support/mouse")
 local picklist = require("src/ui/picklist")
 local samples = require("spec/support/samples")
+local scrollbar = require("src/ui/scrollbar")
 
 -- A window's worth of layer.
 local function screen()
@@ -98,6 +99,29 @@ describe("picklist", function()
     assert.are.equal(6, #labels)
     assert.is_true(samples.chosen(samples.label("Bar 20")))
   end)
+
+  it(
+    "scrolls a row at a time as its thumb is dragged, never back and forth, with the cursor off the list too",
+    function()
+      open(13, { most = 12 })
+      local thumb = fake.place(fake.find(function(c)
+        return fake.hasHook(c, "ONRELEASE") and c.width == scrollbar.WIDTH
+      end))
+      local x, y, tops = thumb.x + 8, thumb.y + 40, {}
+      local function frame()
+        grab.follow()
+        local top = shown()[1]
+        if top ~= tops[#tops] then
+          tops[#tops + 1] = top
+        end
+      end
+      mouse.pull(x, y, x + 90, y + 60, frame, 1)
+      assert.are.same({ "Bar 1", "Bar 2", "Bar 3" }, tops)
+      mouse.up()
+      frame()
+      assert.are.equal(3, #tops)
+    end
+  )
 
   it(
     "moves an entry by its dots, but for the fixed ones and the one that adds, showing the order as it does",

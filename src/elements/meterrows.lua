@@ -135,7 +135,7 @@ function meterrows.create(layer, redraw)
       rows.destroy()
       barLayer = draw.new(ui.Layer, layer)
       size(barLayer, scrollbar.WIDTH, fit * ROW_H)
-      bar = scrollbar.create(barLayer, 0, 0, fit * ROW_H, scrollTo)
+      bar = scrollbar.create(barLayer, 0, 0, fit * ROW_H, scrollTo, ROW_H)
       bar.grip(barLayer, 0, 0)
       barRows = fit
     end
@@ -153,7 +153,7 @@ function meterrows.create(layer, redraw)
   function rows.show(w, h, y, abilities, fit)
     local scrolls = #abilities > fit and fit >= BAR_ROWS
     scroll = showBar(scrolls, w - PAD - scrollbar.WIDTH, y or 0, fit, #abilities * ROW_H)
-    paintRows(w, h, y, abilities, math.floor(scroll / ROW_H + 0.5), fit)
+    paintRows(w, h, y, abilities, scroll // ROW_H, fit)
   end
 
   -- Draws the rows' text in font from the next show.
@@ -165,9 +165,9 @@ function meterrows.create(layer, redraw)
     }
   end
 
-  -- Scrolls by a turn of the wheel.
-  function rows.turn(delta)
-    scrollTo(scroll + scrollbar.turned(delta))
+  -- Scrolls by units, as src/ui/scrollbar's wheel gives them.
+  function rows.turn(units)
+    scrollTo(scrollbar.moved(scroll, units, ROW_H))
   end
 
   return rows
