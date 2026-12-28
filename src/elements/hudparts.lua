@@ -5,6 +5,7 @@ local hudparts = {}
 
 local colours = require("src/lib/colour")
 local draw = require("src/ui/draw")
+local id = require("src/data/gameids")
 local labels = require("src/settings/labels")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")

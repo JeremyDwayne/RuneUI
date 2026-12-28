@@ -40,7 +40,7 @@ for name in assert(io.open("src/game/bossparts.lua")):read("a"):gmatch('within%(
 end
 for _, module in ipairs(DATA) do
   local source = assert(io.open("src/" .. module .. ".lua")):read("a")
-  for kind, name in source:gmatch("id%.(%u%a+)%.([%u%d_]+)") do
+  for kind, name in source:gmatch("ids?%.(%u%a+)%.([%u%d_]+)") do
     if wanted[kind] then
       wanted[kind][name] = true
     end

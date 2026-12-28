@@ -6,6 +6,7 @@
 --   lasts seconds. Any other buff is one to keep running, for the Upkeep buffs, and any other debuff is for the Player
 --   debuffs.
 -- - unit is what its number counts, such as charges, where that is not stacks.
+local id = require("src/data/gameids")
 local ids = require("src/data/ids")
 
 local item = ids.item

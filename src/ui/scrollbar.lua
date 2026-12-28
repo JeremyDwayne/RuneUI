@@ -3,6 +3,7 @@
 -- and a drag of the thumb move it.
 local draw = require("src/ui/draw")
 local grab = require("src/ui/grab")
+local id = require("src/data/gameids")
 
 local scrollbar = {}
 

@@ -3,6 +3,7 @@
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local id = require("src/data/gameids")
 local paint = require("src/ui/paint")
 local popupwindow = require("src/ui/popupwindow")
 local profiles = require("src/settings/profiles")
@@ -152,9 +153,9 @@ STEPS[1] = function(content, deps)
     end
   end)
   if own then
-    local dropdown = controls.dropdown(content, controlX, y + inset, slider.W, controls.H, function(id)
-      named = id
-      deps.pickProfile(id)
+    local dropdown = controls.dropdown(content, controlX, y + inset, slider.W, controls.H, function(picked)
+      named = picked
+      deps.pickProfile(picked)
     end)
     dropdown.show(list.list(), named)
   end
@@ -245,8 +246,8 @@ STEPS[2] = function(content, deps)
     },
   })
   local fontX = PAD + w - controls.W
-  local fonts = controls.choices(content, fontX, lineY, controls.W, controls.H, style.FAMILIES, function(id)
-    deps.pickText("font", id)
+  local fonts = controls.choices(content, fontX, lineY, controls.W, controls.H, style.FAMILIES, function(picked)
+    deps.pickText("font", picked)
   end)
   function redraw()
     for _, show in ipairs(shows) do

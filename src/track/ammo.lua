@@ -1,5 +1,6 @@
 -- The ammo or spell in use, as the ammo icon, text and cooldown tile show it, and each ammo's stacks, as its own bar
 -- does, built from what src/game/adapter reads and what the buff and debuff bars show. Pure data and logic.
+local id = require("src/data/gameids")
 local ids = require("src/data/ids")
 
 local ammo = {}

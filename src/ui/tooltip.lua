@@ -4,6 +4,7 @@
 local tooltip = {}
 
 local draw = require("src/ui/draw")
+local id = require("src/data/gameids")
 local style = require("src/settings/style")
 local util = require("src/lib/util")
 

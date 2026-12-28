@@ -1,6 +1,7 @@
 -- Where the game's boss bar keeps what src/game/bossbar reads and hides: its health bar, the extra bars, text and
 -- second health bar under it, the icons that say what the boss is doing, and the overlays a few bosses have. Unlike
 -- src/game/interfaces, a name the client lacks stops nothing: what needs it is left out.
+local id = require("src/data/gameids")
 local ids = require("src/data/ids")
 
 local bossparts = {}

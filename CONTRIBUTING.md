@@ -41,7 +41,7 @@ A bug fix starts with a spec that fails without it. `spec/rules_spec.lua` checks
 `main.lua` builds the parts of the HUD and passes them the game's events. Everything else is in `src`, one folder per layer. A folder requires only itself and the folders above it in this list, and a spec checks that.
 
 - `lib`: helpers on plain values.
-- `data`: game facts kept by hand, such as the combat buffs, one row per line. Data names every sprite, interface, component and varbit through the client's `id` and `var` tables, never a bare number, and `tools/names.lua` regenerates the names specs resolve them with.
+- `data`: game facts kept by hand, such as the combat buffs, one row per line. Data names every sprite, interface, component and varbit through the client's `var` table and its `id` tables as `gameids` reads them, never a bare number, and `tools/names.lua` regenerates the names specs resolve them with.
 - `track`: turns var changes and tick reads into what the HUD shows, with no drawing.
 - `settings`: everything RuneUI saves, with its defaults, checks and upgrades from earlier versions.
 - `game`: the only code that reads the game's state, writes to its interfaces or adds to its right click menu. It returns plain tables, so the rest runs in specs without the game.

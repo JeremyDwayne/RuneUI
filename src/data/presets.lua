@@ -1,6 +1,7 @@
 -- Preset cooldown bar lists: what each style's Major and Rotation bars, the shared Utility bar and a new install's
 -- Defensives and Conjures bars start with, and each preset ability's name and icon so its tile draws before the
 -- ability first fires. Pure data.
+local id = require("src/data/gameids")
 local ids = require("src/data/ids")
 
 local presets = {}

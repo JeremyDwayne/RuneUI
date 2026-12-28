@@ -4,7 +4,8 @@ local names = require("spec/support/names").id
 describe("the client's names", function()
   it("loads every module and opens every page with no sprite or item name left in the client", function()
     local whole = _G.id
-    _G.id = setmetatable({ Sprite = {}, Obj = {} }, {
+    local lacking = setmetatable({}, getmetatable(names.Sprite))
+    _G.id = setmetatable({ Sprite = lacking, Obj = lacking }, {
       __index = function(_, kind)
         return names[kind] or whole[kind]
       end,

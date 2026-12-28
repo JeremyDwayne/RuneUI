@@ -1,6 +1,7 @@
 -- Controls for the options window and edit mode, built on src/ui/draw: buttons, text and number fields, steppers,
 -- choice buttons and the close X, and the game's own button, check box and select list, which cost one component each.
 local draw = require("src/ui/draw")
+local id = require("src/data/gameids")
 local labels = require("src/settings/labels")
 local paint = require("src/ui/paint")
 local util = require("src/lib/util")
@@ -149,7 +150,7 @@ local function solidEntries(list)
 end
 
 -- A controls.dropdown of choices, { id, label } each, that never change. onPick(id) runs when the player picks another.
--- Returns { list, show(id) }: show picks id, writing only when the list shows another.
+-- Returns { list, show(chosen) }: show picks that id, writing only when the list shows another.
 function controls.choices(parent, x, y, w, h, choices, onPick)
   local entries = {}
   for i, choice in ipairs(choices) do
@@ -157,16 +158,16 @@ function controls.choices(parent, x, y, w, h, choices, onPick)
   end
   -- The id the list shows.
   local shown = NOTHING
-  local dropdown = controls.dropdown(parent, x, y, w, h, function(id)
-    shown = id
-    onPick(id)
+  local dropdown = controls.dropdown(parent, x, y, w, h, function(picked)
+    shown = picked
+    onPick(picked)
   end)
   return {
     list = dropdown.list,
-    show = function(id)
-      if id ~= shown then
-        shown = id
-        dropdown.show(entries, id)
+    show = function(chosen)
+      if chosen ~= shown then
+        shown = chosen
+        dropdown.show(entries, chosen)
       end
     end,
   }
@@ -188,9 +189,9 @@ function controls.dropdown(parent, x, y, w, h, onPick)
   -- number plus 1. A pick reports the old entry, then the new one as selected.
   local ids = {}
   draw.on(list, "ONSELECTIONCHANGED", function(_, entryID, kind)
-    local id = ids[util.whole(entryID) + 1]
-    if kind == ui.SelectionChangeEvent.SELECTED and id ~= nil then
-      onPick(id)
+    local picked = ids[util.whole(entryID) + 1]
+    if kind == ui.SelectionChangeEvent.SELECTED and picked ~= nil then
+      onPick(picked)
     end
   end)
   return {

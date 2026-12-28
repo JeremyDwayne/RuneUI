@@ -25,6 +25,7 @@ The client API is thinly documented. These facts came from testing in the game. 
 - PersistentDB returns every number as a float, so convert with `math.tointeger` before indexing. A structured value of 400 entries of about 70 bytes saved and 800 failed, with the setter returning `false`, so check its result.
 - `ui.Interfaces:GetComponent` refuses a nil in any argument given: a top-level layer takes its id alone, a static component the interface and static ids, and a dynamic child all four.
 - `pairs(id.Component)`, `pairs(id.StyleSheet)` and `pairs(id.Sprite)` yield number keys with name values. `id.Sprite.FromID(sprite)` returns one sprite's name, while `id.Sprite[sprite]` with a number raises.
+- A name the client lacks reads -1 on its id tables, tried on `id.Component`, `Interface`, `Inv`, `Obj`, `Sprite`, `Font`, `StyleSheet` and `NPC`. On `config.Struct`, `Enum` and `Param` and on `var.VarPlayer` and `VarClient` it reads nil. `src/data/gameids` turns the -1 into nil.
 - `Keyboard.IsShiftDown()` and `IsGameKeyDown(GameKey.SHIFT)` read false inside `Event.Logic` with Shift held. Track Shift from `KeyDown` and `KeyUp`, as edit mode does.
 - Hiding target panel components stops its debuff slots updating, even when only the frame containers `:25` and `:26` are hidden: a debuff appeared and never cleared. Make the panel transparent instead.
 - A server tick's var changes arrive right after its `Event.ServerLogic`, before the next Draw frame.

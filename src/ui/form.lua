@@ -4,6 +4,7 @@
 -- of its control, which opens a popup of further rows.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local id = require("src/data/gameids")
 local marks = require("src/ui/marks")
 local placepicker = require("src/ui/placepicker")
 local showrules = require("src/track/showrules")
@@ -117,8 +118,8 @@ KINDS.slider = {
 KINDS.pick = {
   opens = true,
   build = function(parent, x, y, cell)
-    return controls.choices(parent, x, y, CONTROL_W, CONTROL_H, cell.row.choices, function(id)
-      cell.row.set(id)
+    return controls.choices(parent, x, y, CONTROL_W, CONTROL_H, cell.row.choices, function(picked)
+      cell.row.set(picked)
     end).show
   end,
 }

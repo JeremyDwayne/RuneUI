@@ -225,7 +225,7 @@ function options.create(root, deps)
       draw.forget(ribbonLayer)
     end
     ribbonLayer = e.component
-    showRibbon = ribbon.create(e.component, {
+    showRibbon = ribbon.create(ribbonLayer, {
       saved = saved,
       open = open,
       useProfile = useProfile,

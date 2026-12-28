@@ -3,6 +3,7 @@
 -- src/data/skilling. Sprites are named through id.Sprite, items through id.Obj and structs by their config name. An
 -- entry whose sprite or item the client lacks is left out.
 
+local id = require("src/data/gameids")
 local item = require("src/data/ids").item
 local skilling = require("src/data/skilling")
 

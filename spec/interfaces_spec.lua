@@ -1,3 +1,5 @@
+local names = require("spec/support/names").id
+
 describe("interfaces", function()
   local function load()
     package.loaded["src/game/interfaces"] = nil
@@ -14,24 +16,20 @@ describe("interfaces", function()
 
   it("lists each name the client lacks", function()
     local name = "TOPLEVEL_V2_TARGET_INFO__NAME"
-    local ids = getmetatable(id.Component).__index
-    local saved = ids[name]
-    ids[name] = nil
+    local saved = names.Component[name]
+    names.Component[name] = nil
     local missing = load().missing
-    ids[name] = saved
+    names.Component[name] = saved
     assert.are.same({ "Component." .. name }, missing)
   end)
 
   it("starts without a window frame's piece the client lacks", function()
-    local sprites = getmetatable(id.Sprite).__index
-    local saved = sprites.RS3_LEGACY_CHILD_FRAME_SIDE
-    sprites.RS3_LEGACY_CHILD_FRAME_SIDE = nil
+    local saved = names.Sprite.RS3_LEGACY_CHILD_FRAME_SIDE
+    names.Sprite.RS3_LEGACY_CHILD_FRAME_SIDE = nil
     local interfaces = load()
-    sprites.RS3_LEGACY_CHILD_FRAME_SIDE = saved
-    assert.are.same({ {}, true, nil }, {
-      interfaces.missing,
-      interfaces.FRAME_SIDES[id.Sprite.RS3_CHILD_FRAME_SIDE],
-      interfaces.FRAME_SIDES[saved],
-    })
+    names.Sprite.RS3_LEGACY_CHILD_FRAME_SIDE = saved
+    local sides = interfaces.FRAME_SIDES
+    assert.are.same({}, interfaces.missing)
+    assert.are.same({ true, nil, nil }, { sides[id.Sprite.RS3_CHILD_FRAME_SIDE], sides[saved], sides[-1] })
   end)
 end)

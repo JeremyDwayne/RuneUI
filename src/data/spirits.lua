@@ -1,5 +1,7 @@
 -- The four necromancy spirits, each with its conjure's and command's cooldown keys and its buff's icon, and the icon
 -- of the ability that conjures them all, which RuneUI's one tracker for the four shows under. Pure data.
+local id = require("src/data/gameids")
+
 local spirits = {
   ARMY = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_GROUP,
   LIST = {

@@ -5,6 +5,7 @@ local buffhomes = require("src/data/buffhomes")
 local catalog = require("src/data/catalog")
 local debuffs = require("src/data/debuffs")
 local editor = require("src/lib/editor")
+local id = require("src/data/gameids")
 local ids = require("src/data/ids")
 local util = require("src/lib/util")
 

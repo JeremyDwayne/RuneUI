@@ -3,6 +3,7 @@
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local grab = require("src/ui/grab")
+local id = require("src/data/gameids")
 local popup = require("src/ui/popup")
 
 local popupwindow = {}

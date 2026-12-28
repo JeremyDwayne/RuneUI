@@ -2,6 +2,7 @@
 -- component builders and writers that skip unchanged values and log a refused property write once instead of
 -- erroring. src/ui/controls builds the window's buttons and fields on them.
 local colour = require("src/lib/colour")
+local id = require("src/data/gameids")
 local scaling = require("src/ui/scaling")
 local style = require("src/settings/style")
 
@@ -815,6 +816,9 @@ end
 
 -- Runs fn on hook of c, until draw.drop, draw.destroy or draw.forget.
 function draw.on(c, hook, fn)
+  if standIns[c] then
+    return
+  end
   local run = { fn = hook == "ONCLICK" and clicked(fn) or fn }
   hooked[c] = hooked[c] or {}
   table.insert(hooked[c], run)
@@ -955,7 +959,10 @@ local configs = setmetatable({}, { __mode = "k" })
 -- shadow unless plain is true.
 function draw.textConfig(font, horizontal, rgb, plain)
   local config = ui.TextDataConfig.new()
-  config.font = font
+  -- Nil for a font the client lacks.
+  if font ~= nil then
+    config.font = font
+  end
   config.alignHorizontal = horizontal
   config.alignVertical = ui.AlignMode.CENTRE
   config.rgba = draw.rgba(rgb)

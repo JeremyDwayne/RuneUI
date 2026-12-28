@@ -1,6 +1,7 @@
 -- The preview of the Damage meter page: the meter with a fight on it, as tall as the strip has room for.
 local draw = require("src/ui/draw")
 local fights = require("src/track/fights")
+local id = require("src/data/gameids")
 local previewstage = require("src/options/previewstage")
 
 local meterpreview = {}

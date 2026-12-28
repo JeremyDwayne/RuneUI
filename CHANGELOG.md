@@ -85,6 +85,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - An action bar closed while it was faded has its window frame put back when RuneUI stops.
 - The group sidebar keeps its size as the cursor comes and goes, and the game's tooltips over its buttons stay in one place.
 - RuneUI held on to a little more memory with each page of the options you opened, until you reloaded it. It now frees what a page used as you leave it.
+- If a game update renames an interface RuneUI cannot run without, RuneUI stops as it loads and names it in the log. It leaves out any other sprite, item or interface that is gone. Before, it took the -1 the game gives for a missing name for a real id.
 
 ## What moderators may want to know
 
