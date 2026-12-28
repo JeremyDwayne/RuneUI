@@ -128,9 +128,10 @@ function hudparts.resolveTime(setting, look, size)
 end
 
 -- The margin layer needs round an icon or a bar on it for the labels of settings, src/settings/labels ones, nudged past
--- that, as a layer clips what it holds. In whole pixels, so what is inside the margin stays where it is.
-function hudparts.margin(layer, settings)
-  return draw.px(layer, math.ceil(draw.pixels(layer, labels.reach(settings))))
+-- that, as a layer clips what it holds, and for spill, nil for 0, how far they reach past it unnudged. In whole pixels,
+-- so what is inside the margin stays where it is.
+function hudparts.margin(layer, settings, spill)
+  return draw.px(layer, math.ceil(draw.pixels(layer, labels.reach(settings) + (spill or 0))))
 end
 
 -- Sizes body, a layer on layer, w by h, and layer to have margin on every side of it.

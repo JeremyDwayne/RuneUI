@@ -451,6 +451,16 @@ describe("options pages", function()
     assert.are.equal(9, order["Text size"].get())
   end)
 
+  it("sets the box of the boss's order numbers behind their gear", function()
+    local order = listed(listed(part("boss").sections().text)["Icon order number"].gear())
+    assert.are.same({ 0x000000, "white" }, { order.Background.get(), order.Border.get() })
+    order.Background.set("gold")
+    order.Border.set("none")
+    local look = ctx.hudLook().frames.boss
+    assert.are.same({ order.Background.rgbOf("gold"), 0 }, { look.orderBackground, look.orderBorder.width })
+    assert.are.same({ "Border size", "Corners" }, select(2, listed(order.Border.gear())))
+  end)
+
   it("puts a boss text at the square picked, on the bar or off it", function()
     local position = listed(listed(part("boss").sections().text)["Phase text"].gear()).Position
     for _, place in ipairs({ "top3", "left2", "in5" }) do

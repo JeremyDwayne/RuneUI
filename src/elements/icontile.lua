@@ -43,8 +43,8 @@ function icontile.create(layer, debuffs, clipped, element)
   tile.all = { tile.frame, tile.edge, tile.background, tile.icon }
   tile.all[#tile.all + 1] = tile.band
   tile.all[#tile.all + 1] = tile.clip
-  -- The labels built so far, by key: those on the icon, and those outside it. Then the layer of each on the icon that
-  -- goes on another than the tile's.
+  -- Each icontile.part built so far, by key: those on the icon, and those outside it. Then the layer of each on the
+  -- icon that goes on another than the tile's.
   tile.inside, tile.outside, tile.labelLayers = {}, {}, {}
   return tile
 end
@@ -158,28 +158,34 @@ function icontile.labelBox(tile, outside)
 end
 
 -- A label of tile's on layer. It takes an outline, unless edged is false on a tile whose icons need none.
-local function buildLabel(tile, layer, key)
+local function buildLabel(layer, tile, key)
   local plain = tile.edged == false and key ~= "buffTime"
   local new = plain and draw.text or draw.edgedText
-  return icontile.add(tile, new(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0))
+  return new(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
 end
 
--- The component that shows tile's label key, which tile[key] then is: on its layer in tile.labelLayers or else the
--- tile's own, or while outside is true on its element's draw.float, as those clip. Each is built on its first use, and
+-- The part key of tile, which tile[key] then is: on its layer in tile.labelLayers or else the tile's own, or while
+-- outside is true on its element's draw.float, as those clip. build(layer, tile, key) builds each on its first use, and
 -- the other one hides.
-function icontile.label(tile, key, outside)
+function icontile.part(tile, key, outside, build)
   local here, there = tile.inside, tile.outside
   if outside then
     here, there = there, here
   end
   if here[key] == nil then
-    here[key] = buildLabel(tile, outside and draw.float(tile.element) or tile.labelLayers[key] or tile.layer, key)
+    local layer = outside and draw.float(tile.element) or tile.labelLayers[key] or tile.layer
+    here[key] = icontile.add(tile, build(layer, tile, key))
   end
   if there[key] ~= nil then
     set(there[key], "hidden", true)
   end
   tile[key] = here[key]
   return here[key]
+end
+
+-- The icontile.part that shows tile's label key.
+function icontile.label(tile, key, outside)
+  return icontile.part(tile, key, outside, buildLabel)
 end
 
 -- Places tile's label key by r, its src/elements/hudparts resolve with the spot, and any grow, labels.place takes, and

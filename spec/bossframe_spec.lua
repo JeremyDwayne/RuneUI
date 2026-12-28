@@ -2,8 +2,9 @@ local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local bossicons = require("src/data/bossicons")
 local bossmodel = require("src/track/bossmodel")
-local draw = require("src/ui/draw")
+local colour = require("src/lib/colour")
 local fillbar = require("src/ui/fillbar")
+local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
 local util = require("src/lib/util")
 local view = require("src/elements/view")
@@ -231,14 +232,60 @@ describe("bossframe", function()
     show(500, { icons = { { sprite = next(bossicons.MAGES) }, { sprite = BUBBLE, label = "12" } } })
     assert.are.equal(27 + 2 * 3, filled(0x0000ff).width)
     assert.is_not_nil(filled(0x112233))
-    local plate = filled(draw.COLOURS.highlight)
-    local x = plate.x
-    frame.setLook(look({ labels = labelled({ bossOrder = { place = 9 }, bossStacks = { on = false } }) }))
-    assert.is_true(plate.x > x and fake.shown(label("1")))
+    assert.is_true(fake.shown(label("1")) and fake.shown(label("12")))
+    frame.setLook(look({ labels = labelled({ bossStacks = { on = false } }) }))
+    assert.is_true(fake.shown(label("1")))
     assert.is_nil(label("12"))
-    frame.setLook(look({ labels = labelled({ bossOrder = { outside = true, place = 8 } }) }))
-    assert.is_true(fake.shown(label("1")) and not fake.shown(plate))
-    assert.is_true(fake.shown(label("12")))
+  end)
+
+  it("boxes the order number in its background and border, on the icon and outside it", function()
+    local frame, show = boss()
+    show(500, { icons = { { sprite = next(bossicons.MAGES) } } })
+    -- The box in changes, with the order number's label settings: how far it is from the icon, its side, and what is
+    -- painted on it, first the face, then the line. Then the number's own colour.
+    local function box(order, changes)
+      changes = changes or {}
+      changes.labels = labelled({ bossOrder = order })
+      frame.setLook(look(changes))
+      local number = label("1")
+      local canvas = fake.find(function(c, d)
+        return d.parent == fake.parentOf(number) and d.rects and fake.shown(c) and c.x == number.x and c.y == number.y
+      end)
+      local face, line = canvas.rects[1], canvas.rects[2]
+      assert.are.same({ canvas.width, canvas.height }, { number.width, number.height })
+      return { canvas.width, face.x, face.w, face.rgba, line and line.rgba }, number.rgb, fake.place(canvas)
+    end
+    local black, white, blue = 0x000000FF, 0xFFFFFFFF, 0x0000FFFF
+    local usual = { 12, 1, 10, black, white }
+    local got, _, first = box({})
+    assert.are.same(usual, got)
+    local _, _, last = box({ place = 9 })
+    assert.are.same({ 15, 15 }, { last.x - first.x, last.y - first.y })
+    local outside, _, under = box({ outside = true, place = 8 })
+    assert.are.same(usual, outside)
+    assert.is_true(under.y >= first.y + 27)
+    local thick = { bossOrderBorder = tileborder.new(0x0000ff, 3, true, false), bossOrderBackground = 0xffffff }
+    thick.textColour = "auto"
+    local own, rgb = box({}, thick)
+    assert.are.same({ 16, 3, 10, white, blue }, own)
+    assert.are.equal(style.DARK_TEXT, rgb)
+    local bare = { bossOrderBorder = tileborder.NONE, bossOrderBackground = colour.with(0x000000, 0) }
+    assert.are.same({ 10, 0, 10, 0x00000000 }, (box({}, bare)))
+  end)
+
+  it("makes room for a box wider than its icon", function()
+    local frame, show = boss()
+    show(500, { icons = { { sprite = next(bossicons.MAGES) } } })
+    for place = 1, 9 do
+      frame.setLook(look({
+        bossIcon = 18,
+        bossOrderBorder = tileborder.new(0xffffff, 8, false, true),
+        labels = labelled({ bossOrder = { place = place, size = 27 } }),
+      }))
+      local number, layer = label("1"), frame.layer
+      assert.is_true(number.x >= 0 and number.y >= 0)
+      assert.is_true(number.x + number.width <= layer.width and number.y + number.height <= layer.height)
+    end
   end)
 
   it("says what an icon is in its tooltip", function()

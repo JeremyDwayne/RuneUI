@@ -133,6 +133,8 @@ describe("savedappearance", function()
       bossIconPer = 10,
       bossIconBackground = colour.with(0x000000, 0),
       bossIconBorder = tileborder.NONE,
+      bossOrderBackground = 0x000000,
+      bossOrderBorder = tileborder.new(0xffffff, 1, false, false),
       prayerHeight = 6,
       playerReversed = false,
       targetReversed = false,

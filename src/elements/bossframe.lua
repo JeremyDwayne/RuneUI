@@ -8,6 +8,7 @@ local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labeldefs = require("src/lib/labeldefs")
 local labels = require("src/settings/labels")
+local ordernumber = require("src/elements/ordernumber")
 local style = require("src/settings/style")
 local unitframe = require("src/elements/unitframe")
 local util = require("src/lib/util")
@@ -165,36 +166,7 @@ function bossframe.create(root, tooltip, info)
     local tile = icontile.create(layer)
     tiles[#tiles + 1] = tile
     hover.add(tile)
-    -- What the order number stands on, so it reads over any icon: a light edge, and a dark face inside it.
-    tile.plate = icontile.add(tile, draw.rect(layer, draw.COLOURS.highlight, 0, 0, 0, 0))
-    tile.face = icontile.add(tile, draw.rect(layer, draw.COLOURS.border, 0, 0, 0, 0))
     return tile
-  end
-
-  -- Shows icon's order number on its placed tile, on a plate of its own unless it is outside the icon.
-  local function numberIcon(tile, icon)
-    local shows = icon.order ~= nil and order.on
-    local label
-    if order.outside then
-      label = icontile.placeLabel(tile, "order", order)
-    else
-      label = icontile.label(tile, "order")
-      local left, top, side = icontile.labelBox(tile)
-      local pixel, plate = draw.px(layer, 1), order.points + 3
-      local x = left + (side - plate) * ((order.place - 1) % 3) / 2 + order.setting.x
-      local y = top + (side - plate) * ((order.place - 1) // 3) / 2 + order.setting.y
-      for part, inset in pairs({ [tile.plate] = 0, [tile.face] = pixel, [label] = 0 }) do
-        draw.pos(part, x + inset, y + inset)
-        draw.size(part, plate - 2 * inset, plate - 2 * inset)
-      end
-      draw.align(label, ui.AlignMode.CENTRE)
-    end
-    for _, part in ipairs({ tile.plate, tile.face }) do
-      set(part, "hidden", order.outside or not shows)
-    end
-    set(label, "hidden", not shows)
-    set(label, "content", icon.order and tostring(icon.order) or "")
-    hudparts.styleFont(label, order.font, shown, false, order.rgb)
   end
 
   -- Shows icon's stacks or time on its placed tile.
@@ -231,7 +203,7 @@ function bossframe.create(root, tooltip, info)
       icontile.place(tile, x, y, boss.icon, boss.iconBackground, boss.iconBorder)
       draw.icon(tile.icon, icon.sprite)
       set(tile.icon, "hidden", false)
-      numberIcon(tile, icon)
+      ordernumber.show(tile, icon.order, order, shown)
       countIcon(tile, icon)
     end
     for i = #model.icons + 1, #tiles do
@@ -300,11 +272,10 @@ function bossframe.create(root, tooltip, info)
       texts[text.id] = hudparts.resolve(look.labels[text.id], look, text.role)
     end
     stacks = hudparts.resolve(look.labels.bossStacks, look, "small")
-    order = hudparts.resolve(look.labels.bossOrder, look, "small")
+    order = ordernumber.style(layer, look)
     local wide = look.frames.boss.icon - 3
     stacks.spot = { w = wide, h = math.max(12, stacks.points + 2), padX = 2, padY = 1 }
-    order.spot = { w = wide, h = math.max(12, order.points + 2), padX = 2, padY = 1 }
-    margin = hudparts.margin(layer, { stacks.setting, order.setting })
+    margin = hudparts.margin(layer, { stacks.setting, order.text.setting }, order.spill)
     return show()
   end
 

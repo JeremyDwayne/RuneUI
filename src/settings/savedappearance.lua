@@ -117,6 +117,9 @@ savedappearance.FIELDS = {
     bossIconPer = fields.strict(savedappearance.PLATE_PER, 10),
     bossIconBackground = fields.colour({}, colour.with(0x000000, 0)),
     bossIconBorder = tileborder.field(tileborder.NONE),
+    -- The box of the number that says in what order an icon came, white round black so it reads over any art.
+    bossOrderBackground = fields.colour({}, 0x000000),
+    bossOrderBorder = tileborder.field(tileborder.new(0xffffff, 1, false, false)),
     -- Whether each unit frame's bars empty from the left.
     playerReversed = fields.bool(false),
     targetReversed = fields.bool(false),

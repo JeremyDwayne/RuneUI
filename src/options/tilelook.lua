@@ -178,7 +178,7 @@ end
 -- set(field, value, unsaved)    saves their own
 -- unset                         what is saved for them to follow again, "default" for a bar and nil for an icon
 -- follow                        by field, the choice that has them follow, { id, label }, nil with nothing to follow
--- onBar                         true for the icons of timer bars, whose borders are always inside
+-- onBar                         true for what has its border always inside, such as the icons of timer bars
 -- named                         true to say in each label that it is the icons', in a part with a border of its own
 function tilelook.rows(source)
   return {

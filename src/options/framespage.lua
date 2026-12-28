@@ -40,11 +40,13 @@ local function iconPlaces(hudRows)
   }
 end
 
--- The rows for how the boss's icons look.
-local function iconLook(saved, hudRows)
-  local fields = { background = "bossIconBackground", border = "bossIconBorder" }
+-- The rows for the background and border saved in the fields that start with prefix: those of the boss's icons, which
+-- say so in their labels, or while isNumber is true of their order numbers, whose border stays inside the box.
+local function boxLook(saved, hudRows, prefix, isNumber)
+  local fields = { background = prefix .. "Background", border = prefix .. "Border" }
   return tilelook.rows({
-    named = true,
+    named = not isNumber,
+    onBar = isNumber,
     follow = {},
     get = function(field)
       return saved.appearance()[fields[field]]
@@ -94,18 +96,19 @@ local function unit(ctx, name, label)
         isPlayer and hudRows.colour("Prayer colour", "prayerColour", style.BAR_COLOURS, rgbOf("prayerColour")),
         tilelook.box(hudRows, name .. "Border", appearance.hudBorder, { side = side, game = true }),
         hudRows.tick("Reverse fill", name .. "Reversed"),
-        isBoss and iconLook(saved, hudRows),
+        isBoss and boxLook(saved, hudRows, "bossIcon", false),
       },
       text = {
         texts.tick("Name text", name .. "Name"),
         format("Lifepoints text", name .. "Value", name .. "Lifepoints", frames.LIFEPOINTS),
         isPlayer and format("Prayer text", "playerPrayer", "prayerText", frames.PRAYER),
-        isBoss and {
-          texts.tick("Phase text", "bossPhase"),
-          texts.tick("Enrage text", "bossEnrage"),
-          iconTexts.tick("Icon stacks", "bossStacks"),
-          iconTexts.tick("Icon order number", "bossOrder"),
-        },
+        isBoss
+          and {
+            texts.tick("Phase text", "bossPhase"),
+            texts.tick("Enrage text", "bossEnrage"),
+            iconTexts.tick("Icon stacks", "bossStacks"),
+            iconTexts.tick("Icon order number", "bossOrder", { more = boxLook(saved, hudRows, "bossOrder", true) }),
+          },
       },
       -- The boss's shows whenever the game's boss bar would, so the Out of combat setting leaves it.
       visibility = {

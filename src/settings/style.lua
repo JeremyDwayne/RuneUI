@@ -699,6 +699,8 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
         iconPer = appearance.bossIconPer,
         iconBackground = appearance.bossIconBackground,
         iconBorder = appearance.bossIconBorder,
+        orderBackground = appearance.bossOrderBackground,
+        orderBorder = appearance.bossOrderBorder,
         border = ownOr(appearance.bossBorder, appearance.hudBorder),
         reversed = appearance.bossReversed,
       },

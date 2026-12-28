@@ -42,10 +42,11 @@ local WORDS = {
 }
 
 -- How wide border draws in a box whose shorter side is size pixels, with the dark line of a rounded one, or of any for
--- a debuff. No border takes more than a quarter of its box.
+-- a debuff. No border takes more than a quarter of its box, unless size is nil, for a box that grows with its border.
 function tileborder.drawn(border, size, debuff)
   local line = (border.rounded or debuff) and border.width > 0 and 1 or 0
-  return math.min(border.width + line, size // 4)
+  local whole = border.width + line
+  return size and math.min(whole, size // 4) or whole
 end
 
 -- border rounded or square. One in the colour the HUD's has in its old shape takes the one it has in the new, as black

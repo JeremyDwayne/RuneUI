@@ -17,7 +17,7 @@ Want the phase on the left, the enrage on the right and the boss's icons over th
 **Boss icons**
 - **Icon position** moves the icons to any of those places and sets how many go in a row
 - They start as the game draws them, with nothing round or behind them. **Icon background** and **Icon border** add either
-- **Icon stacks** and **Icon order number** have their own place, size and colour
+- **Icon stacks** and **Icon order number** have their own place, size and colour, and the order number a background and border too
 - The background of any other icon, such as a buff's, can be None too
 
 ### Fixed

@@ -27,7 +27,8 @@ local BAR = { id = "bar", label = "Inherit (Bar)" }
 local OWN = { BAR, { id = "on", label = "On" }, OFF }
 
 -- Makers of rows for the texts of source. Each takes a label, the text's id and last options, optional: { placed,
--- styled }, false for a text whose place, or whose size and colour, the player cannot set.
+-- styled, more }, the first two false for a text whose place, or whose size and colour, the player cannot set, and more
+-- the rows that go under those.
 function textrows.over(source)
   local appearance = source.appearance
   local family = style.ownOr(source.font or "hud", appearance.font)
@@ -126,6 +127,7 @@ function textrows.over(source)
           raw = false,
         }),
       }),
+      options.more or false,
     }
   end
 
