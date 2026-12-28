@@ -1,6 +1,7 @@
 -- What each icon of a cooldown bar draws by: its bar's settings, or its own where the player changed it, each worked
 -- out once for the look shown.
 local cooldowntile = require("src/elements/cooldowntile")
+local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local tileicon = require("src/settings/tileicon")
 
@@ -58,7 +59,7 @@ function tilelooks.create(layer, artOf)
       local styles = looks.of(models[i]).styles
       out = math.max(out, icontile.reach(layer, styles.border, shown.display.size), styles.reach)
     end
-    return out
+    return hudparts.whole(layer, out)
   end
 
   return looks

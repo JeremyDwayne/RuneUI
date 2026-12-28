@@ -310,20 +310,67 @@ describe("a label nudged past its icon or bar", function()
     end,
   }
 
+  it("leaves its icon on the same pixels at any HUD scale", function()
+    -- Where the icons of the element show draws are, nudged so far.
+    local function icons(show, by, scale)
+      fake.reset()
+      local root = fake.component()
+      draw.scale(root, scale)
+      local element = show(root, by, by)
+      draw.pos(element.layer, 100 - element.origin.x, 100 - element.origin.y)
+      local out = {}
+      fake.find(function(c, d)
+        if d.sprite ~= nil then
+          local at = fake.place(c)
+          out[#out + 1] = { at.x, at.y }
+        end
+      end)
+      return out
+    end
+    for _, text in ipairs({ "12", "V", "7" }) do
+      for _, scale in ipairs({ 0.9, 1, 1.1, 1.35 }) do
+        local still = icons(CASES[text], 0, scale)
+        for _, by in ipairs({ 4, 7, 10 }) do
+          assert.are.same(still, icons(CASES[text], by, scale))
+        end
+      end
+    end
+  end)
+
+  it("draws a stack bar's words whole with its count off", function()
+    local bar = view.resourceBar(fake.component(), "ice")
+    local own = nudged(look().bars.ice.labels, 0, -20)
+    own.value.on = false
+    bar.setLook(look(nil, { ice = { labels = own } }))
+    bar.show({ key = "ice", count = 3, max = 5, gold = 0, text = "Icy 7s" })
+    assert.is_true(whole(label("Icy 7s")))
+  end)
+
   for text, show in pairs(CASES) do
     it("draws whole, with what it is on where it was, for the one reading " .. text, function()
-      -- Where the label is from the place of its element.
+      -- Where the label is from the place of its element, then all that shows and is not text.
       local function from(element)
-        local at = fake.place(label(text))
-        return { at.x - element.origin.x, at.y - element.origin.y }
+        local function place(c)
+          local at = fake.place(c)
+          return { at.x - element.origin.x, at.y - element.origin.y }
+        end
+        local others = {}
+        fake.find(function(c, d)
+          if (d.fill or d.sprite or d.rects) and fake.shown(c) then
+            others[#others + 1] = place(c)
+          end
+        end)
+        return place(label(text)), others
       end
       local still = show(fake.component(), 0, 0)
-      local at = from(still)
+      local at, others = from(still)
       for _, by in ipairs({ -40, 40 }) do
         fake.reset()
         local element = show(fake.component(), by, by)
         assert.is_true(whole(label(text)))
-        assert.are.same({ at[1] + by, at[2] + by }, from(element))
+        local moved, held = from(element)
+        assert.are.same({ at[1] + by, at[2] + by }, moved)
+        assert.are.same(others, held)
         assert.are.same(still.bounds, element.bounds)
       end
     end)

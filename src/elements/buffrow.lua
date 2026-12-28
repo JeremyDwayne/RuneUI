@@ -445,7 +445,7 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     local foot, grow = under - beside, timers ~= nil and timers.iconGrow or "default"
     local per = timers ~= nil and timers.iconsPer or most
     local line = layout.line(count, most, shown.size, foot, GAP, MARGIN, def.align, grow, beside - GAP, per)
-    layout.widen(line, math.max(0, reach - MARGIN))
+    layout.widen(line, hudparts.whole(layer, math.max(0, reach - MARGIN)))
     row.lineH = shown.size + foot
     local b = line.bounds
     local moved = hudparts.setBounds(row, b.x, b.y, b.w, b.h, line.first)

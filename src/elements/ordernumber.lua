@@ -15,22 +15,19 @@ local ordernumber = {}
 local set = draw.set
 
 -- How the numbers on the icons of the boss frame on layer draw in look, a src/settings/style look:
--- { text, dark, background, border, edge, side, spill }. text is their hudparts.resolve, dark whether the background
--- wants Auto's dark text, edge how many pixels wide the border draws, side the box's, which grows with that, and spill
--- how far past an icon a box inside it reaches.
+-- { text, dark, background, border, edge, side }. text is their hudparts.resolve, dark whether the background wants
+-- Auto's dark text, edge how many pixels wide the border draws and side the box's, which grows with that.
 function ordernumber.style(layer, look)
   local boss, text = look.frames.boss, hudparts.resolve(look.labels.bossOrder, look, "small")
   local background, border = boss.orderBackground, boss.orderBorder
   local edge = tileborder.drawn(border)
-  local side = draw.px(layer, math.ceil(draw.pixels(layer, text.points + 1)) + 2 * edge)
   return {
     text = text,
     dark = text.rgb == nil and look.auto and colour.opacity(background) > 50 and style.dark(background),
     background = background,
     border = border,
     edge = edge,
-    side = side,
-    spill = text.on and not text.outside and math.max(0, side - boss.icon) or 0,
+    side = hudparts.whole(layer, text.points + 1) + draw.px(layer, 2 * edge),
   }
 end
 
@@ -49,16 +46,17 @@ local function paintBox(box, order)
   boxborder.paint(box, 0, 0, side, side, order.border, order.edge)
 end
 
--- Where the box goes on the placed tile, or round it on its element's draw.float.
+-- Where the box goes on the placed tile, or round it on its element's draw.float, on whole pixels.
 local function corner(tile, order)
   local text, side = order.text, order.side
   local left, top, size = icontile.labelBox(tile, text.outside)
   if text.outside then
     local x, y, w, _, column = labels.outside(text.setting, side, left + draw.FLOAT.x, top + draw.FLOAT.y, size, size)
-    return x + (w - side) * column / 2, y
+    return x + draw.trim(tile.layer, (w - side) * column / 2), y
   end
-  local across, down = (text.place - 1) % 3 / 2, (text.place - 1) // 3 / 2
-  return left + (size - side) * across + text.setting.x, top + (size - side) * down + text.setting.y
+  local across = draw.trim(tile.layer, (size - side) * ((text.place - 1) % 3) / 2)
+  local down = draw.trim(tile.layer, (size - side) * ((text.place - 1) // 3) / 2)
+  return left + across + text.setting.x, top + down + text.setting.y
 end
 
 -- Shows number, nil for none, on the placed tile by order, an ordernumber.style of look.

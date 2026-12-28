@@ -135,8 +135,9 @@ function bossmodel.create()
       end
     end
     local filling = reads[FILLS[at]]
-    -- A bar that changes what it shows, or the most of it, is another, so that its fill jumps and nothing trails it.
-    local id = ("%d %d %d"):format(struct, at, filling.max)
+    -- A bar that changes what it shows, the most of it or its text's format is another, so that its fill jumps, nothing
+    -- trails it and its text gets room of its own.
+    local id = ("%d %d %d %s"):format(struct, at, filling.max, format)
     local second = reads.second
     local bars = {}
     for i, bar in ipairs(reads.bars) do

@@ -68,7 +68,13 @@ function hudparts.setBounds(element, x, y, w, h, first)
   else
     moved = moved or was ~= first
   end
-  b.x, b.y, b.w, b.h, b.first = x, y, w, h, first
+  b.x, b.y, b.w, b.h, b.first = x, y, w, h, nil
+  if first ~= nil then
+    -- Its own, as first can be another element's bounds, which change in place.
+    was = was or {}
+    was.x, was.y, was.w, was.h = first.x, first.y, first.w, first.h
+    b.first = was
+  end
   return moved
 end
 
@@ -127,11 +133,15 @@ function hudparts.resolveTime(setting, look, size)
   return text
 end
 
+-- units on layer up to the next whole pixel, for room at the left of or over what has to stay where it is.
+function hudparts.whole(layer, units)
+  return -draw.trim(layer, -units)
+end
+
 -- The margin layer needs round an icon or a bar on it for the labels of settings, src/settings/labels ones, nudged past
--- that, as a layer clips what it holds, and for spill, nil for 0, how far they reach past it unnudged. In whole pixels,
--- so what is inside the margin stays where it is.
+-- that, as a layer clips what it holds, and for spill, nil for 0, how far they reach past it unnudged.
 function hudparts.margin(layer, settings, spill)
-  return draw.px(layer, math.ceil(draw.pixels(layer, labels.reach(settings) + (spill or 0))))
+  return hudparts.whole(layer, labels.reach(settings) + (spill or 0))
 end
 
 -- Sizes body, a layer on layer, w by h, and layer to have margin on every side of it.

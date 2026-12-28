@@ -61,14 +61,14 @@ function icontile.hide(tile)
   tile.flashLeft = nil
 end
 
--- How far border goes round an icon on layer, size square, a debuff's when debuff is true.
-local function drawn(layer, border, size, debuff)
+-- How wide border draws on an icon on layer, size square, a debuff's when debuff is true.
+function icontile.borderWidth(layer, border, size, debuff)
   return draw.px(layer, tileborder.drawn(border, draw.pixels(layer, size), debuff))
 end
 
 -- How far border reaches out of an icon on layer, size square, a debuff's when debuff is true, 0 for one inside it.
 function icontile.reach(layer, border, size, debuff)
-  return border.outside and drawn(layer, border, size, debuff) or 0
+  return border.outside and icontile.borderWidth(layer, border, size, debuff) or 0
 end
 
 -- Paints tile's border on its frame, width with a dark line outside it when lined, and with nothing behind the icon.
@@ -99,7 +99,7 @@ function icontile.place(tile, x, y, size, background, border, debuff)
   local layer, pixel = tile.layer, draw.px(tile.layer, 1)
   x, y = draw.snap(layer, x, y, 0, 0)
   size = draw.trim(layer, size)
-  local width = drawn(layer, border, size, debuff)
+  local width = icontile.borderWidth(layer, border, size, debuff)
   local out = tile.snug and 0 or icontile.reach(layer, border, size, debuff)
   local inset = width - out
   -- A rounded border has its own dark line. What draws over the icon starts a pixel into the border of one lined, which

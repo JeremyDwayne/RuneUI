@@ -1,6 +1,7 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local bardefs = require("src/settings/bardefs")
+local labels = require("src/settings/labels")
 local resourcebar = require("src/elements/resourcebar")
 local style = require("src/settings/style")
 
@@ -62,6 +63,19 @@ describe("resourcebar", function()
     local below = { changeWhen = "below", changeAt = 60, changeColour = 0x123456 }
     bar.setLook(look({ texture = "flat" }, { resource = below }))
     assert.are.same({ true, false }, { filled(AMBER) ~= nil, filled(0x123456) ~= nil })
+  end)
+
+  it("takes Auto's dark text only while the fill is under it, wherever it was moved", function()
+    local bar = resourcebar.create(fake.component(), "resource")
+    local function rgbAt(x, fill)
+      local value = labels.with(look().bars.resource.labels.value, "x", x)
+      bar.setLook(look({ texture = "flat", textColour = "auto" }, { resource = { labels = { value = value } } }))
+      bar.show({ fill = fill, text = "50%", markers = {} })
+      bar.ease(1)
+      return samples.label("50%").rgb
+    end
+    local light = rgbAt(0, 0.1)
+    assert.are.same({ style.DARK_TEXT, light }, { rgbAt(-60, 0.5), rgbAt(60, 0.5) })
   end)
 
   it("draws adrenaline's percent at 11 pt across the bar, a pixel low to sit in the middle of its fill", function()

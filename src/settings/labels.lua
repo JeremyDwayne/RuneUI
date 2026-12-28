@@ -285,12 +285,12 @@ local function alignColumn(setting)
   end
 end
 
--- How far past their icon or bar the nudges of settings, a table of them, can take the labels that show on it, with the
--- pixel their outline takes, 0 for none nudged.
+-- How far past their icon or bar the nudges of settings, a table of them, can take the labels on it, with the pixel
+-- their outline takes, 0 for none nudged. One that is off counts, as a stack bar's words show where it would.
 function labels.reach(settings)
   local reach = 0
   for _, setting in pairs(settings) do
-    if setting.on and not setting.outside then
+    if not setting.outside then
       reach = math.max(reach, math.abs(setting.x), math.abs(setting.y))
     end
   end

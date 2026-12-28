@@ -80,6 +80,9 @@ function bossframe.create(root, tooltip, info)
   local stacks, order = nil, nil
   -- The hudparts.margin the icons' labels need.
   local margin = 0
+  -- The most room each text by id has taken in its font for the bar whose model.id is widestID. Keeping it holds what
+  -- is beside a number still as the number gets shorter.
+  local widest, widestID = {}, nil
 
   local function showTooltip(i)
     local icon, tile = model.icons[i], tiles[i]
@@ -122,14 +125,19 @@ function bossframe.create(root, tooltip, info)
   local function textsNow()
     local out, bar = {}, model.main or HIDDEN
     local reads = { bossName = bar.name, bossValue = bar.valueText, bossPhase = model.phase, bossEnrage = model.enrage }
+    if bar.id ~= widestID then
+      widest, widestID = {}, bar.id
+    end
     for _, text in ipairs(TEXTS) do
       local r, content = texts[text.id], reads[text.id]
       if r.on and content and content ~= "" and (r.outside or not text.onBar) then
+        local w = math.max(labels.width(content, r.points), labels.numberWidth(content, r.points, shown.family))
+        widest[text.id] = math.max(w, widest[text.id] or 0)
         out[#out + 1] = {
           id = text.id,
           content = content,
           place = labels.barPlace(r.setting),
-          w = labels.width(content, r.points),
+          w = widest[text.id],
           h = r.points + 3,
           dx = r.setting.x,
           dy = r.setting.y,
@@ -199,7 +207,7 @@ function bossframe.create(root, tooltip, info)
     local boss = shown.frames.boss
     for i, icon in ipairs(model.icons) do
       local tile, at = tiles[i] or newTile(), placed[i]
-      local x, y = frame.origin.x + at.x, frame.origin.y + at.y
+      local x, y = frame.origin.x + draw.trim(layer, at.x), frame.origin.y + at.y
       icontile.place(tile, x, y, boss.icon, boss.iconBackground, boss.iconBorder)
       draw.icon(tile.icon, icon.sprite)
       set(tile.icon, "hidden", false)
@@ -227,8 +235,7 @@ function bossframe.create(root, tooltip, info)
     local x, y, w, h = bosslayout.arrange({ w = boss.width, h = boss.height, foot = foot }, placed, icons)
     -- On whole pixels, so the bar stays where it is as what is round it comes and goes.
     local out = math.max(margin, main.origin.x)
-    local originX = out + draw.px(layer, math.ceil(draw.pixels(layer, -x)))
-    local originY = out + draw.px(layer, math.ceil(draw.pixels(layer, -y)))
+    local originX, originY = out + hudparts.whole(layer, -x), out + hudparts.whole(layer, -y)
     local moved = hudparts.setOrigin(frame, originX, originY)
     draw.pos(main.layer, originX - main.origin.x, originY - main.origin.y)
     for _, bar in pairs(bars) do
@@ -269,13 +276,23 @@ function bossframe.create(root, tooltip, info)
     looks.extra = barLook(look, EXTRA, smaller(value, look, 5, true), smaller(value, look, 6, false))
     looks.main = mainLook(look)
     for _, text in ipairs(TEXTS) do
-      texts[text.id] = hudparts.resolve(look.labels[text.id], look, text.role)
+      local was, now = texts[text.id], hudparts.resolve(look.labels[text.id], look, text.role)
+      if was == nil or was.font ~= now.font then
+        widest[text.id] = nil
+      end
+      texts[text.id] = now
     end
+    local boss = look.frames.boss
     stacks = hudparts.resolve(look.labels.bossStacks, look, "small")
     order = ordernumber.style(layer, look)
-    local wide = look.frames.boss.icon - 3
-    stacks.spot = { w = wide, h = math.max(12, stacks.points + 2), padX = 2, padY = 1 }
-    margin = hudparts.margin(layer, { stacks.setting, order.text.setting }, order.spill)
+    stacks.spot = { w = boss.icon - 3, h = math.max(12, stacks.points + 2), padX = 2, padY = 1 }
+    -- How far past an icon a label on it reaches that is tall high, as the icon's border takes it in from the edge.
+    local border = icontile.borderWidth(layer, boss.iconBorder, boss.icon)
+    local function spill(text, tall)
+      return text.on and not text.outside and math.max(0, tall + border - boss.icon) or 0
+    end
+    local most = math.max(spill(stacks, stacks.spot.h + stacks.spot.padY), spill(order.text, order.side))
+    margin = hudparts.margin(layer, { stacks.setting, order.text.setting }, most)
     return show()
   end
 

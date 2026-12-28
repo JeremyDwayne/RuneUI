@@ -3,7 +3,9 @@ local samples = require("spec/support/samples")
 local bossicons = require("src/data/bossicons")
 local bossmodel = require("src/track/bossmodel")
 local colour = require("src/lib/colour")
+local draw = require("src/ui/draw")
 local fillbar = require("src/ui/fillbar")
+local labels = require("src/settings/labels")
 local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
 local util = require("src/lib/util")
@@ -29,10 +31,11 @@ local function reads(health, fields)
   return out
 end
 
--- The frame in the default look with changes, with the tooltip its icons show, and show(health, fields) to draw those
--- reads, which returns what update does.
-local function boss(changes)
+-- The frame in the default look with changes, at scale, 1 for nil, and show(health, fields, format) to draw those reads
+-- with the lifepoints in format, "short" for nil, which returns what update does.
+local function boss(changes, scale)
   local root = fake.component()
+  draw.scale(root, scale or 1)
   local tip = view.tooltip(root)
   local frame = view.bossFrame(root, tip, function(sprite)
     return bossicons.NAMES[sprite] or {}
@@ -40,8 +43,8 @@ local function boss(changes)
   frame.setLook(look(changes))
   local model = bossmodel.create()
   return frame,
-    function(health, fields)
-      return frame.update(model.update(health and reads(health, fields) or nil, "short"))
+    function(health, fields, format)
+      return frame.update(model.update(health and reads(health, fields) or nil, format or "short"))
     end
 end
 
@@ -286,6 +289,72 @@ describe("bossframe", function()
       assert.is_true(number.x >= 0 and number.y >= 0)
       assert.is_true(number.x + number.width <= layer.width and number.y + number.height <= layer.height)
     end
+  end)
+
+  it("makes room for labels as tall as an icon that its border takes in, at any HUD scale", function()
+    local border = tileborder.new(0xffffff, 8, false, false)
+    for _, scale in ipairs({ 1, 1.25, 2 }) do
+      fake.reset()
+      local frame, show = boss(nil, scale)
+      show(500, { icons = { { sprite = next(bossicons.MAGES), label = "7" } } })
+      for place = 1, 9 do
+        local at = { place = place, size = 16 }
+        local labelsNow = labelled({ bossOrder = at, bossStacks = at })
+        frame.setLook(look({ bossIcon = 18, bossIconBorder = border, labels = labelsNow }))
+        for _, text in ipairs({ "1", "7" }) do
+          local c = label(text)
+          assert.is_true(c.y >= 0 and c.y + c.height <= frame.layer.height)
+        end
+      end
+    end
+  end)
+
+  it("places order numbers and a short line of icons on whole pixels", function()
+    local frame, show = boss()
+    show(500, { icons = { { sprite = next(bossicons.MAGES) }, { sprite = POISON }, { sprite = POISON } } })
+    for place = 1, 9 do
+      for _, outside in ipairs({ true, false }) do
+        frame.setLook(look({
+          bossIconPlace = "bottom2",
+          bossIconPer = 2,
+          labels = labelled({ bossOrder = { place = place, outside = outside } }),
+        }))
+        fake.find(function(c)
+          assert.are.same({ 0, 0 }, { (c.x or 0) % 1, (c.y or 0) % 1 })
+        end)
+      end
+    end
+  end)
+
+  it("keeps what is beside a number where it is as the number gets shorter", function()
+    local frame, show = boss({ labels = labelled({ bossValue = { outside = true, place = 6 } }) })
+    show(1000, { icons = { { sprite = POISON } } })
+    local shown = look({
+      bossIconPlace = "right2",
+      font = "verdana",
+      labels = labelled({ bossValue = { outside = true, place = 6 } }),
+    })
+    frame.setLook(shown)
+    local wide = labels.numberWidth("1,000 | 100%", 13, "verdana")
+    assert.is_true(label("1,000 | 100%").width >= wide)
+    local x = icons()[1].x
+    local function shownAt(health, format)
+      local moved = show(health, { icons = { { sprite = POISON } } }, format)
+      return moved, icons()[1].x
+    end
+    assert.are.same({ false, x }, { shownAt(9) })
+    -- The look is made again as the player swaps weapon.
+    frame.setLook(util.copy(shown))
+    assert.are.same({ false, x }, { shownAt(9) })
+    assert.is_true(select(2, shownAt(9, "percent")) < x)
+  end)
+
+  it("says that it moved when the bar alone changes size", function()
+    local frame, show = boss({ bossIconPlace = "left1", bossIconPer = 1 })
+    show(500, { icons = { { sprite = POISON }, { sprite = POISON }, { sprite = POISON } } })
+    local was = frame.bounds.h
+    assert.is_true(frame.setLook(look({ bossIconPlace = "left1", bossIconPer = 1, bossHeight = 60 })))
+    assert.are.equal(was, frame.bounds.h)
   end)
 
   it("says what an icon is in its tooltip", function()
