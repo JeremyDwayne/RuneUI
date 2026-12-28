@@ -13,7 +13,7 @@ local INK = { [draw.opaque(0x000000)] = "#", [draw.opaque(ROUNDED.colour)] = "o"
 -- The border shown on layer, or nil.
 local function shown(layer)
   return fake.find(function(c, d)
-    return c.parent == layer and d.rects ~= nil and fake.shown(c)
+    return fake.under(c, layer) and d.rects ~= nil and fake.shown(c)
   end)
 end
 
@@ -125,7 +125,7 @@ describe("boxborder", function()
       local out = {}
       for i, element in ipairs({ elements.target, elements.resource }) do
         local canvas = shown(element.layer)
-        local width = element.layer.width // 2
+        local width = element.bounds.w // 2
         out[i] = canvas and pixels(canvas)[2]:sub(width, width) or "none"
       end
       return out

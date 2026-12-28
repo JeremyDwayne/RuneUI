@@ -198,7 +198,9 @@ function samples.marks(bar, height)
   local dark = 0
   local light = 0
   for _, c in ipairs(fake.created) do
-    if fake.shown(c) and c.parent == bar.layer and c.width == 1 and c.height == (height or 16) then
+    -- The bar's parts are in a layer of their own on its layer.
+    local body = c.parent
+    if body ~= nil and body.parent == bar.layer and fake.shown(c) and c.width == 1 and c.height == (height or 16) then
       if c.rgb == draw.COLOURS.border then
         dark = dark + 1
       end

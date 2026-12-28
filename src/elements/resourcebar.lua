@@ -27,9 +27,11 @@ local LABEL_PAD = 4
 function resourcebar.create(root, name)
   local role = bardefs.BY_NAME[name].role
   local layer = draw.new(ui.Layer, root)
-  local border = boxborder.create(layer)
-  local track = rect(layer, COLOURS.track, 1, 1, 0, 0)
-  local fill = fillbar.create(layer, 0, COLOURS.track, 1, 1, 0, 0)
+  -- The label goes on layer, and the bar under it on a layer of its own.
+  local body = draw.new(ui.Layer, layer)
+  local border = boxborder.create(body)
+  local track = rect(body, COLOURS.track, 1, 1, 0, 0)
+  local fill = fillbar.create(body, 0, COLOURS.track, 1, 1, 0, 0)
   border.cover()
   local markers = {}
   local label = draw.edgedText(layer, draw.FONTS.body, ui.AlignMode.CENTRE, 0, 0, 0, 0)
@@ -62,17 +64,17 @@ function resourcebar.create(root, name)
     local inner, pixel = width - 2 * edge, draw.px(layer, 1)
     for i, marker in ipairs(last and last.markers or {}) do
       if markers[i] == nil then
-        markers[i] = hudparts.barMark(layer, 0, 1, 0)
+        markers[i] = hudparts.barMark(body, 0, 1, 0)
       end
       pos(markers[i], math.min(draw.trim(layer, marker.at * inner), inner - pixel) + edge, edge)
       draw.size(markers[i], pixel, own.height - 2 * edge)
     end
   end
 
-  local bar = barshell.create(layer, name, function(newOwn, look, w)
+  local bar = barshell.create(layer, name, function(newOwn, look, w, margin)
     shown, own, width = look, newOwn, w
     local h = own.height
-    draw.size(layer, w, h)
+    hudparts.frame(layer, body, w, h, margin)
     edge = border.place(0, 0, w, h, own.border)
     pos(track, edge, edge)
     draw.size(track, w - 2 * edge, h - 2 * edge)
@@ -80,7 +82,8 @@ function resourcebar.create(root, name)
     fill.setTexture(own.texture)
     text = hudparts.resolve(own.labels.value, look, role, own.family)
     local spot = { w = w - 2 * LABEL_PAD, h = text.points + 4, padX = LABEL_PAD, padY = 0 }
-    text.x, text.w, text.column = hudparts.placeLabel(label, text.setting, spot, 0, 0, w, h)
+    text.x, text.w, text.column = hudparts.placeLabel(label, text.setting, spot, margin, margin, w, h)
+    text.x = text.x - margin
     set(label, "hidden", not text.on)
     placeMarkers()
     styleFill()

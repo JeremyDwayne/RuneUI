@@ -62,7 +62,13 @@ end
 -- same value in another colour, off(value) one that draws nothing, and gear(read, save, source) the rows for the rest
 -- of the value that read() gives and save(value) keeps.
 local FIELDS = {
-  background = { rgbOf = same, with = same },
+  background = {
+    rgbOf = same,
+    with = same,
+    off = function()
+      return CLEAR
+    end,
+  },
   border = {
     rgbOf = borderRgb,
     with = borderIn,
@@ -168,13 +174,17 @@ end
 -- alertFlash, and source is
 --
 -- get(field)                    the icons' own, or "default" or nil while they follow what is above them
--- above(field)                  what they follow
+-- above(field)                  what they follow, left out with nothing to follow
 -- set(field, value, unsaved)    saves their own
 -- unset                         what is saved for them to follow again, "default" for a bar and nil for an icon
 -- follow                        by field, the choice that has them follow, { id, label }, nil with nothing to follow
--- onBar                         true for the icons of timer bars, whose borders are always inside
+-- onBar                         true for what has its border always inside, such as the icons of timer bars
+-- named                         true to say in each label that it is the icons', in a part with a border of its own
 function tilelook.rows(source)
-  return { colourRow(source, "Background", "background"), colourRow(source, "Border", "border") }
+  return {
+    colourRow(source, source.named and "Icon background" or "Background", "background"),
+    colourRow(source, source.named and "Icon border" or "Border", "border"),
+  }
 end
 
 -- The rows { border, flash } for what marks source's icons missing or running out.

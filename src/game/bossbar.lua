@@ -126,12 +126,14 @@ local function healthBar(part)
   }
 end
 
-local function linesNow()
-  local lines = {}
-  for _, line in ipairs(bossparts.LINES) do
-    lines[#lines + 1] = textOf(line.id, line.text)
+-- The text of the first of boxes, a bossparts list, that shows one, or nil.
+local function boxText(boxes)
+  for _, box in ipairs(boxes) do
+    local text = textOf(box.id, box.text)
+    if text then
+      return text
+    end
   end
-  return lines
 end
 
 local function barsNow()
@@ -198,9 +200,8 @@ end
 -- - struct, the boss's, and whether the game leaves the number off its bar, as hidesNumber
 -- - health, secondary and shield, each { value, max, colour }, one of which fills the bar
 -- - main, and second for a second boss or nil, each { name, missing, marks }, second with value, max and colour too
--- - lines, texts beside the bar, bars under it, each { text, value, max, colour }, and icons, each
---   { sprite, label } with minus an item's id for one that shows an item, nil unless filled says the game has
---   filled them
+-- - phase and enrage, the texts beside the bar or nil, and bars under it, each { text, value, max, colour }
+-- - icons, each { sprite, label }, sprite being minus an item's id for an item, nil unless filled is true
 function bossbar.read(filled)
   local struct = activeStruct()
   if struct == nil then
@@ -227,7 +228,8 @@ function bossbar.read(filled)
     shield = filling("shield", "SHIELD", "MAX_SHIELD"),
     main = healthBar(bossparts.MAIN),
     second = second,
-    lines = linesNow(),
+    phase = boxText(bossparts.PHASE),
+    enrage = boxText(bossparts.ENRAGE),
     bars = barsNow(),
     icons = filled and iconsNow() or nil,
   }

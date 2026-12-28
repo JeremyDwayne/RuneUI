@@ -39,19 +39,25 @@ function previewstage.put(element, x, y)
 end
 
 -- Puts elements in a line gap apart in the middle of stage, side by side when across is true or else one under another,
--- with ring, a previewstage.ring, round the one at chosen, or both nil. A line too long for stage has that one in its
--- middle.
+-- with ring, a previewstage.ring, round the one at chosen, or both nil. A line too long for stage fills it, with that
+-- one, or else the first, as near its middle as that allows.
 function previewstage.line(elements, stage, gap, across, ring, chosen)
   local room, long, middle = across and stage.w or stage.h, -gap, 0
   for i, element in ipairs(elements) do
-    local size = across and element.bounds.w or element.bounds.h
-    if i == chosen then
-      middle = long + gap + size // 2
+    local b = element.bounds
+    if i == (chosen or 1) then
+      -- The one its anchor places, where it shows more than that.
+      local first = b.first or b
+      middle = long + gap + (across and first.x - b.x + first.w // 2 or first.y - b.y + first.h // 2)
     end
-    long = long + gap + size
+    long = long + gap + (across and b.w or b.h)
   end
   -- How far along the line the next element goes.
-  local along = room // 2 - (long > room and middle or long // 2)
+  local along = room // 2 - long // 2
+  if long > room then
+    local around = ring and RING + RING_GAP or 0
+    along = clamp(room // 2 - middle, room - long - around, around)
+  end
   for i, element in ipairs(elements) do
     local b = element.bounds
     local x, y = (stage.w - b.w) // 2, (stage.h - b.h) // 2

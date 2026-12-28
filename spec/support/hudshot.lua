@@ -129,15 +129,15 @@ local function under(c, layer)
   return false
 end
 
--- The shown labels under layer, sorted by content, place and colour.
-local function labelsUnder(layer)
+-- The shown labels under layer, from origin in it, sorted by content, place and colour.
+local function labelsUnder(layer, origin)
   local out = {}
   for _, c in ipairs(fake.created) do
     if c.font ~= nil and c.content ~= nil and under(c, layer) and fake.shown(c) then
       out[#out + 1] = {
         content = c.content,
-        x = c.x,
-        y = c.y,
+        x = c.x - origin.x,
+        y = c.y - origin.y,
         w = c.width,
         h = c.height,
         alignH = c.alignHorizontal,
@@ -251,10 +251,10 @@ function hudshot.take(data, members)
   local elements = hudshot.draw(data, members)
   local record = {}
   for name, element in pairs(elements) do
-    local b = element.bounds
+    local b, o = element.bounds, element.origin or { x = 0, y = 0 }
     record[name] = {
-      at = { element.layer.x, element.layer.y, b.x, b.y, b.w, b.h },
-      labels = labelsUnder(element.layer),
+      at = { element.layer.x + o.x, element.layer.y + o.y, b.x, b.y, b.w, b.h },
+      labels = labelsUnder(element.layer, o),
     }
   end
   return record

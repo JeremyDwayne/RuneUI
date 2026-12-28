@@ -23,14 +23,16 @@ samplefight.PLAYER = {
 }
 samplefight.TARGET = { target = 1, name = "Rasial", lifepointsLabel = "58,000", healthPercent = 58, bossMax = 100000 }
 
--- What src/track/bossmodel takes as reads of the boss bar: Nex partway through, with three mages fallen.
+-- What src/track/bossmodel takes as reads of the boss bar: Nex partway through, with three mages fallen
+-- and the stones in her pillars.
 samplefight.BOSS = {
   struct = 0,
   health = { value = 1040000, max = 2000000, colour = 0x0a9900 },
   secondary = { value = 0, max = 0 },
   shield = { value = 0, max = 0 },
   main = { name = "Nex", marks = { 0.8, 0.6, 0.4, 0.2 } },
-  lines = { "Phase: 3" },
+  phase = "Phase: 3",
+  enrage = "Enrage: 120%",
   bars = {},
   icons = {},
 }
@@ -40,6 +42,9 @@ for _, mage in ipairs({ "Fumus", "Umbra", "Cruor" }) do
       table.insert(samplefight.BOSS.icons, { sprite = sprite })
     end
   end
+end
+if id.Sprite.EASTER2015_DISTRACTION_ZAROS_SYMBOL ~= nil then
+  table.insert(samplefight.BOSS.icons, { sprite = id.Sprite.EASTER2015_DISTRACTION_ZAROS_SYMBOL, label = "12" })
 end
 
 -- What the stack bar of each ammo shows in turn, as src/track/ammo rows gives it: some stacks, all of them, the buff

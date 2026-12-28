@@ -1,5 +1,6 @@
--- Where a party member's tags sit: the 21 places a set of tags starts from, nine inside the cell and three along each
--- of its sides, the two ways a set grows from each, and the box each tag takes. Pure.
+-- The 21 places on and round a box, nine inside it and three along each of its sides, which a party member's tags and
+-- the boss frame's texts and icons take. Then where a member's tags sit from one: the two ways a set grows from it, and
+-- the box each tag takes. Pure.
 local tagplaces = {}
 
 -- The space between two tags, and between a cell and the tags outside it.
@@ -15,10 +16,11 @@ local LABEL_ROOM = 48
 local ICON_ROOM = 15
 local LABEL_H = 13
 
--- Every place as { id, side, col, row }: side nil inside the cell, or the side of it the tags are on, and col and row
--- from 0 to 2 across and down the cell.
+-- Every place as { id, side, col, row }, and by id: side nil inside the box, or the side of it the place is on, and col
+-- and row from 0 to 2 across and down the box.
 tagplaces.PLACES = {}
-local byID = {}
+tagplaces.BY_ID = {}
+local byID = tagplaces.BY_ID
 
 local function add(id, side, col, row)
   local place = { id = id, side = side, col = col, row = row }

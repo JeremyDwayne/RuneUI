@@ -88,6 +88,13 @@ function rows.over(get, set)
     return made
   end
 
+  -- picker: the src/ui/placepicker one that shows the places.
+  function over.places(label, field, picker, more)
+    local made = row("places", label, field, more)
+    made.picker = picker
+    return made
+  end
+
   -- A src/options/colourpicker setting: rgbOf(value) is the colour a value stands for. more may have summary, the words
   -- its box shows in place of the colour's name, with summaries, { label } for each they can be.
   function over.colour(label, field, choices, rgbOf, more)
