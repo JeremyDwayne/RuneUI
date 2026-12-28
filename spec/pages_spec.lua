@@ -471,6 +471,21 @@ describe("options pages", function()
     assert.are.same({ false, 5 }, { phase.outside, phase.place })
   end)
 
+  it("offers Text align only for a text that can sit outside an icon", function()
+    local function offers(text)
+      for _, row in ipairs(util.flat(text.gear())) do
+        if row.label == "Text align" then
+          return true
+        end
+      end
+      return false
+    end
+    local boss = listed(part("boss").sections().text)
+    assert.is_true(offers(boss["Icon stacks"]))
+    assert.is_false(offers(boss["Phase text"]))
+    assert.is_false(offers(listed(part("player").sections().text)["Name text"]))
+  end)
+
   it("has Default give the line its shape starts with, the shape changed in the same popup too", function()
     local row = listed(part("global").sections().style).Border
     util.flat(row.gear())[2].set(false)

@@ -201,12 +201,14 @@ describe("partcopy", function()
     set("playerName", { outside = false, place = 7 })
     set("bossName", { outside = true, place = 4 })
     r.saved.setElementLabel("bossName", "size", 20)
+    r.saved.setElementLabel("bossName", "x", 30)
     partcopy.apply(boss, { player }, ALL)
     local name = r.saved.appearance().labels.playerName
-    assert.are.same({ false, 7, 20 }, { name.outside, name.place, name.size })
+    assert.are.same({ false, 7, 0, 20 }, { name.outside, name.place, name.x, name.size })
     set("bossName", { outside = false, place = 3 })
     partcopy.apply(boss, { player }, ALL)
-    assert.are.equal(3, r.saved.appearance().labels.playerName.place)
+    name = r.saved.appearance().labels.playerName
+    assert.are.same({ 3, 30 }, { name.place, name.x })
   end)
 
   it("lists the sections with a setting to copy", function()

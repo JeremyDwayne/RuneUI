@@ -24,4 +24,4 @@ Want the phase on the left, the enrage on the right and the boss's icons over th
 
 - The phase and enrage no longer take the lifepoints text's size and colour. If you changed those, set them again for each
 - A long name has the whole frame while its lifepoints text is off
-- Text moved past the edge of its frame, bar or icon with **X offset** or **Y offset** is no longer cut off
+- Text moved past the edge of a unit frame, bar or icon with **X offset** or **Y offset** is no longer cut off

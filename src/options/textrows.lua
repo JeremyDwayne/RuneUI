@@ -40,8 +40,8 @@ function textrows.over(source)
     return size == "hud" and source.points(id, appearance.textStep) or size
   end
 
-  -- The row for where text id sits, by over, src/options/rows makers for it. Apply to leaves one that has to sit on its
-  -- frame where it is when the text copied is outside its own.
+  -- The row for where text id sits, by over, src/options/rows makers for it. Its raw holds the text's offsets too, so
+  -- Apply to leaves one that has to sit on its frame where it is when the text copied is outside its own.
   local function placeRow(id, over)
     local function move(at)
       for field, value in pairs(at) do
@@ -53,7 +53,9 @@ function textrows.over(source)
     end
     local raw = {
       get = function()
-        return labels.atBarPlace(barPlace())
+        local at, setting = labels.atBarPlace(barPlace()), source.get(id)
+        at.x, at.y = setting.x, setting.y
+        return at
       end,
       set = function(at)
         if source.onBar or source.onIcon or not at.outside then
@@ -91,11 +93,10 @@ function textrows.over(source)
       rows.when(nil, options.placed ~= false, {
         source.onIcon and over.pick("Placement", "outside", PLACEMENTS) or false,
         placeRow(id, over),
-        rows.when("Placement", not source.onBar and labels.aligns(setting), {
-          over.pick("Text align", "align", labels.ALIGNS),
-        }),
-        over.number("X offset", "x", labels.NUDGE),
-        over.number("Y offset", "y", labels.NUDGE),
+        source.onIcon
+          and rows.when("Placement", labels.aligns(setting), { over.pick("Text align", "align", labels.ALIGNS) }),
+        over.number("X offset", "x", labels.NUDGE, { raw = false }),
+        over.number("Y offset", "y", labels.NUDGE, { raw = false }),
       }),
       rows.when(nil, options.styled ~= false, {
         over.number("Text size", "size", labels.SIZE, {

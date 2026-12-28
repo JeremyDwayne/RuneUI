@@ -35,7 +35,7 @@ To see the game's bar as well, untick **Hide game boss bar** under Visibility. T
 
 ### Move its texts and icons
 
-The name, lifepoints, phase and enrage texts each have a gear on the **Boss** tab. **Position** there has 21 squares, nine on the bar and twelve round it. Texts put on the same square stack.
+The name, lifepoints, phase and enrage texts each have a gear on the **Boss** tab. **Position** there has 21 squares, nine on the bar and twelve round it. Texts put on the same square round the bar stack. On the bar, give the phase and enrage a square that the name and lifepoints leave free, as they would cover each other.
 
 | Setting | What it does |
 | --- | --- |
