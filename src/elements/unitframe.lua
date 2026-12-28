@@ -140,10 +140,12 @@ local function unitFrame(root, kind)
   -- The model whose value the labels last made room for, or NO_MODEL since the look changed.
   local fittedID = NO_MODEL
 
-  -- Gives the value label room for text in look, as the client would wrap it at a space, and w at least, and the name
-  -- what that leaves of the frame. Returns whether that moved either.
+  -- Gives the value label room for text in look, as the client would wrap it at a space, and w at least, or none while
+  -- it is off, and the name what that leaves of the frame. Returns whether that moved either.
   local function share(look, text, w)
-    if text:find(" ", 1, true) then
+    if not look.labels[valuePart.id].on then
+      w = 0
+    elseif text:find(" ", 1, true) then
       local points = labels.points(look.labels[valuePart.id], look, valuePart.role)
       w = math.max(w, labels.numberWidth(text, points, look.family) + 1)
     end

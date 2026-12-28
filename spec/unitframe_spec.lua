@@ -84,6 +84,15 @@ describe("unitframe", function()
     assert.are.equal("Aviansie", name(250).content)
   end)
 
+  it("leaves the name the whole frame while the health text is off", function()
+    local target = frames().target
+    local labels = samples.look().labels
+    labels.targetValue.on = false
+    view.setLook({ target }, look({ labels = labels }))
+    target.update({ hidden = false, id = 1, name = "Aviansie", valueText = "12.2K | 78%", fill = 0.5 })
+    assert.is_true(label("Aviansie").width > 230)
+  end)
+
   it("widens the health text's box to what it holds, taking the room from the name, until the next target", function()
     local target = frames().target
     local function boxes(id, text)
