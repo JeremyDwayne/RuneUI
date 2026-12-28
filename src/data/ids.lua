@@ -1,4 +1,4 @@
--- Ids several modules share. The client gives nil for a name it lacks, which item and list leave out.
+-- Ids several modules share. A name the client lacks reads nil from src/data/gameids, which item and list leave out.
 local ids = {}
 
 -- What COMBATV2_MAINHAND_STYLE holds with no main-hand weapon.

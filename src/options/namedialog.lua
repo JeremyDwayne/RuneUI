@@ -40,9 +40,6 @@ function namedialog.create(parent, room)
     local field = controls.inputField(layer, PAD, PAD, WIDTH - 2 * PAD, controls.H, max)
     draw.set(field, "content", name)
     controls.onEdit(field, function(_, result, contents)
-      if typed == nil then
-        return
-      end
       typed = contents
       entered = result == ui.InputFieldActionResult.SUBMIT
     end)

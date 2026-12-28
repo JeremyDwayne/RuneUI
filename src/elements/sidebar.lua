@@ -249,8 +249,8 @@ function sidebar.create(root, deps)
   -- Destroys the panel, leaving the layer for src/elements/view to place.
   function s.destroy()
     if p ~= nil then
-      p.cover:Destroy()
-      p.layer:Destroy()
+      draw.destroy(p.cover)
+      draw.destroy(p.layer)
       p, over = nil, nil
     end
     s.hovered = false

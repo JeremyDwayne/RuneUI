@@ -5,6 +5,7 @@
 -- Two boxes that touch in units still touch in pixels, as a far edge rounds the way the near edge after it does.
 -- Borders and lines keep their width at every scale: draw.px gives it in units. A box that a canvas or an icon fills
 -- goes through draw.snap or draw.trim first, so that what is worked out from it falls on whole pixels too.
+local id = require("src/data/gameids")
 local style = require("src/settings/style")
 
 local scaling = {}
@@ -110,10 +111,10 @@ end
 -- The style.SIZED name of each font, and the font each draws in by scale, kept as they are looked up.
 local names, fonts = nil, {}
 
--- The font c draws text of font in, both the client's ids.
+-- The font c draws text of font in, both the client's ids, or nil for one the client lacks.
 function scaling.font(c, font)
   local scale = scales[c]
-  if scale == nil then
+  if scale == nil or font == nil then
     return font
   end
   if names == nil then

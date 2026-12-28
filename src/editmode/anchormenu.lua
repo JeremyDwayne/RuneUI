@@ -159,7 +159,7 @@ function anchormenu.create(root, deps)
   end
 
   function menu.destroy()
-    layer:Destroy()
+    draw.destroy(layer)
   end
 
   return menu

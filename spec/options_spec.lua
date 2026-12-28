@@ -228,6 +228,20 @@ describe("options", function()
     end
   )
 
+  it("lets go of the ribbon's last panel as the client builds the next, as the client keeps its callbacks", function()
+    local r = rig.create()
+    local last = panel()
+    local open = fake.find(function(_, d)
+      return d.parent == last and d.label == "Options"
+    end)
+    last:Destroy()
+    panel()
+    fake.hook(open, "ONBUTTONPRESSED")
+    assert.is_false(r.window.configuring())
+    fake.press("Options")
+    assert.is_true(r.window.configuring())
+  end)
+
   it("switches fading and the minimap button from the ribbon, saving, and shows what is saved", function()
     local r, seen = told()
     local layer = panel()

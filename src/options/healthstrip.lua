@@ -58,9 +58,8 @@ end
 
 -- The strips at x, y on parent for setting, a src/options/colourpicker setting with health, open says whether it is
 -- turned on. hold(box, handlers) holds a press on box, { x, y, w, h } on parent, as src/ui/grab's hold does, and
--- rechoose() runs once another mark is chosen. Returns { show(), close(), mark }: close comes before the layer is
--- destroyed, and mark is the chosen mark's colour as a setting of its own, { get(), rgbOf(value), set(value, unsaved)
--- }, or nil while turned off.
+-- rechoose() runs once another mark is chosen. Returns { show(), mark }: mark is the chosen mark's colour as a setting
+-- of its own, { get(), rgbOf(value), set(value, unsaved) }, or nil while turned off.
 function healthstrip.create(parent, x, y, setting, open, hold, rechoose)
   local health = setting.health
   local layer = draw.new(ui.Layer, parent)
@@ -92,7 +91,6 @@ function healthstrip.create(parent, x, y, setting, open, hold, rechoose)
     function strip.show()
       check.show(false)
     end
-    function strip.close() end
     return strip
   end
 
@@ -130,7 +128,6 @@ function healthstrip.create(parent, x, y, setting, open, hold, rechoose)
       change(healthcolour.move(health.get(), chosenPart, chosen, n))
     end
   end)
-  strip.close = stepper.close
   local function removeChosen()
     local value = healthcolour.remove(health.get(), chosenPart, chosen)
     chosen = math.min(chosen, #value[chosenPart])

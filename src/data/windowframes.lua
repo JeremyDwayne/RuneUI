@@ -7,6 +7,8 @@
 -- bar marks an action bar's, which src/game/actionbars can fade as a whole. held marks one whose alpha RuneUI holds
 -- elsewhere, which takes no opacity and no style of its own. covered marks one whose own solid rows hide its background
 -- but for gaps, which keeps the game's background colour.
+local id = require("src/data/gameids")
+
 -- stylua: ignore
 local frames = {
   { name = "BUTTONS_WINDOW", label = "Ribbon", window = "BUTTONS_WINDOW", background = "BUTTONS_WINDOW_BACKGROUND", border = "BUTTONS_WINDOW_BORDER" },

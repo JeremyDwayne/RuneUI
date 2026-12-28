@@ -2,6 +2,7 @@
 -- what the four rows of src/data/buffrows show. Pure: src/hud/buffhud feeds it src/game/adapter's reads of those bars
 -- once per server tick.
 local families = require("src/data/families")
+local id = require("src/data/gameids")
 local spirits = require("src/data/spirits")
 local util = require("src/lib/util")
 

@@ -2,6 +2,7 @@
 -- kept running through a fight, or hidden when another part of the HUD shows it or it never changes. A buff not listed
 -- here is filed by its time when the game first shows it. Pure data: a buff is its sprite, or minus an item's id where
 -- the buff bar shows the item, and a name the client lacks is left out.
+local id = require("src/data/gameids")
 local ids = require("src/data/ids")
 local spirits = require("src/data/spirits")
 

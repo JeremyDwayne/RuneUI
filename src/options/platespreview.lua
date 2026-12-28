@@ -2,6 +2,7 @@
 -- of players, or of a boss and another enemy.
 local bossnames = require("src/track/bossnames")
 local frames = require("src/track/frames")
+local id = require("src/data/gameids")
 local plate = require("src/elements/plate")
 local samplefight = require("src/track/samplefight")
 local targetplate = require("src/hud/targetplate")

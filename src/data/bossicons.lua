@@ -1,6 +1,7 @@
 -- The icons the game shows with its boss bar to say what the boss is doing. Some mean something else there than on the
--- player's buff bars, and the client gives nil for one it lacks, which is left out. Pure.
+-- player's buff bars, and one the client lacks is left out. Pure.
 local catalog = require("src/data/catalog")
+local id = require("src/data/gameids")
 
 local bossicons = {}
 

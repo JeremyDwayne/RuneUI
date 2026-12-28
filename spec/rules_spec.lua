@@ -38,10 +38,10 @@ local function expectNone(check)
   assert.are.same({}, found)
 end
 
--- Expects pattern in no file but the one at path, and calls what has it what.
-local function expectOnlyIn(path, pattern, what)
+-- Expects pattern in no file but the one at path, and the one at other when given, and calls what has it what.
+local function expectOnlyIn(path, pattern, what, other)
   expectNone(function(file, report)
-    for i, line in ipairs(file.path ~= path and file.lines or {}) do
+    for i, line in ipairs(file.path ~= path and file.path ~= other and file.lines or {}) do
       if line:match(pattern) then
         report(i, what)
       end
@@ -88,6 +88,12 @@ describe("the code", function()
 
   it("builds every component through draw.new", function()
     expectOnlyIn("src/ui/draw.lua", "ui%.%u%a+%.new", "a component built outside src/ui/draw")
+  end)
+
+  it("subscribes to components and destroys them through src/ui/draw, which lets go of their callbacks", function()
+    expectOnlyIn("src/ui/draw.lua", ":Destroy%(", "a component destroyed outside src/ui/draw")
+    expectOnlyIn("src/ui/draw.lua", ":Subscribe%(", "a callback added outside src/ui/draw", "src/game/hovers.lua")
+    expectOnlyIn("src/game/hovers.lua", ":Unsubscribe%(", "an Unsubscribe, which can close the game in a callback")
   end)
 
   it("draws on every canvas through src/ui/paint", function()

@@ -7,6 +7,7 @@ local alerts = require("src/settings/alerts")
 local buffhomes = require("src/data/buffhomes")
 local buffmatch = require("src/track/buffmatch")
 local buffrows = require("src/data/buffrows")
+local id = require("src/data/gameids")
 local ids = require("src/data/ids")
 local labels = require("src/settings/labels")
 local modules = require("src/data/modules")
@@ -106,8 +107,8 @@ end
 -- is on, and the Upkeep buffs and Player debuffs, as icons under them, show the rest of that list. Other combat buffs
 -- are hidden.
 local function skillingProfile(s)
-  for _, id in ipairs(SKILLING_OFF) do
-    modules.set(s, id, false)
+  for _, module in ipairs(SKILLING_OFF) do
+    modules.set(s, module, false)
   end
   s.setKeptFamilies(SKILLING_KEPT)
   local shared = skilling.SHARED
@@ -191,8 +192,8 @@ local ESSENTIALS_RESOURCE_BARS_OFF = { "familiarLife", "familiarPoints" }
 local ESSENTIALS_COOLDOWN_BARS_OFF = { "utility", "custom1", "custom2" }
 local function essentials(s)
   leveling(s)
-  for _, id in ipairs(ESSENTIALS_OFF) do
-    modules.set(s, id, false)
+  for _, module in ipairs(ESSENTIALS_OFF) do
+    modules.set(s, module, false)
   end
   for _, name in ipairs(ESSENTIALS_RESOURCE_BARS_OFF) do
     s.setResourceBar(name, "on", false)
@@ -266,8 +267,8 @@ local function base(s)
     s.setBuffTimer(row, "show", "bars")
     s.setBuffTimer(row, "width", FRAME.w)
   end
-  for id in pairs(s.partyTiers()) do
-    s.setPartyTier(id, "showSelf", true)
+  for tier in pairs(s.partyTiers()) do
+    s.setPartyTier(tier, "showSelf", true)
   end
 end
 

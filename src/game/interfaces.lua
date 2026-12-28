@@ -1,6 +1,7 @@
 -- Where RuneUI finds what it reads and restyles in the game's own interfaces, and guarded reads, writes and
 -- dynamic child walks of a game component. src/game/adapter reads through this map, and src/game/gameui and what it
 -- holds restyle through it.
+local gameids = require("src/data/gameids")
 local ids = require("src/data/ids")
 
 local interfaces = {}
@@ -13,7 +14,7 @@ interfaces.missing = {}
 local function recorded(kind)
   return setmetatable({}, {
     __index = function(_, name)
-      local value = _G.id[kind][name]
+      local value = gameids[kind][name]
       if value == nil then
         interfaces.missing[#interfaces.missing + 1] = kind .. "." .. name
       end
@@ -34,29 +35,29 @@ end
 -- The sprites that say where a window frame's edges are, in each skin the game gives a frame: most windows', the
 -- ribbon's and small windows', the action bars' and those of the legacy interface. A line runs over what the window
 -- holds, under its title bar, or at the top of a frame without one, as any is while the interface is locked. They are
--- read from the client's own table, so one it lacks is left out and stops nothing.
+-- read through src/data/gameids, so one the client lacks is left out and stops nothing.
 interfaces.FRAME_LINES = pieces(
-  id.Sprite.RS3_CHILD_CONTENT_HEADER_TILE,
-  id.Sprite.RS3_CHILD_TAB_BUFFER_TOP,
-  id.Sprite.RS3_LEGACY_CHILD_CONTENT_HEADER_TILE,
-  id.Sprite.RS3_LEGACY_CHILD_TAB_BUFFER_TOP
+  gameids.Sprite.RS3_CHILD_CONTENT_HEADER_TILE,
+  gameids.Sprite.RS3_CHILD_TAB_BUFFER_TOP,
+  gameids.Sprite.RS3_LEGACY_CHILD_CONTENT_HEADER_TILE,
+  gameids.Sprite.RS3_LEGACY_CHILD_TAB_BUFFER_TOP
 )
 interfaces.FRAME_SIDES = pieces(
-  id.Sprite.RS3_CHILD_FRAME_SIDE,
-  id.Sprite.RS3_HUD_WINDOW_SIDE_TILE,
-  id.Sprite.RS3_HUD_WINDOW_COMPACT_SIDE_TILE,
-  id.Sprite.RS3_LEGACY_CHILD_FRAME_SIDE,
-  id.Sprite.RS3_LEGACY_CHILD_FRAME_COMPACT_SIDE
+  gameids.Sprite.RS3_CHILD_FRAME_SIDE,
+  gameids.Sprite.RS3_HUD_WINDOW_SIDE_TILE,
+  gameids.Sprite.RS3_HUD_WINDOW_COMPACT_SIDE_TILE,
+  gameids.Sprite.RS3_LEGACY_CHILD_FRAME_SIDE,
+  gameids.Sprite.RS3_LEGACY_CHILD_FRAME_COMPACT_SIDE
 )
-interfaces.FRAME_TAB_BARS = pieces(id.Sprite.RS3_CHILD_TAB_BAR_TILE, id.Sprite.RS3_LEGACY_CHILD_TAB_BAR_TILE)
+interfaces.FRAME_TAB_BARS = pieces(gameids.Sprite.RS3_CHILD_TAB_BAR_TILE, gameids.Sprite.RS3_LEGACY_CHILD_TAB_BAR_TILE)
 interfaces.FRAME_CONTENTS = pieces(
-  id.Sprite.RS3_CHILD_CONTENT_TILE,
-  id.Sprite.RS3_HUD_WINDOW_CONTENT_TILE,
-  id.Sprite.RS3_LEGACY_CHILD_CONTENT_TILE
+  gameids.Sprite.RS3_CHILD_CONTENT_TILE,
+  gameids.Sprite.RS3_HUD_WINDOW_CONTENT_TILE,
+  gameids.Sprite.RS3_LEGACY_CHILD_CONTENT_TILE
 )
 
 -- The layer the game shows its hover tooltips in, above every window, or nil when the client lacks it.
-interfaces.TOOLTIPS = id.Component.TOPLEVEL_V2__TOOLTIPS_LAYER
+interfaces.TOOLTIPS = gameids.Component.TOPLEVEL_V2__TOOLTIPS_LAYER
 
 -- The client's ids, for the rest of this file, which note in interfaces.missing each name the client lacks.
 local id = {

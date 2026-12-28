@@ -3,6 +3,7 @@
 local ammo = require("src/track/ammo")
 local bossicons = require("src/data/bossicons")
 local families = require("src/data/families")
+local id = require("src/data/gameids")
 local showrules = require("src/track/showrules")
 local skilling = require("src/data/skilling")
 

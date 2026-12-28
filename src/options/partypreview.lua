@@ -1,6 +1,7 @@
 -- The preview of the Party frames page: a group of the size of its tab, with tags, a member low on lifepoints and one
 -- out of view, wrapped so that as many of them show as there is room for.
 local draw = require("src/ui/draw")
+local id = require("src/data/gameids")
 local party = require("src/track/party")
 local tooltip = require("src/ui/tooltip")
 

@@ -36,8 +36,8 @@ function popup.create(parent, face, edge, closed, room)
     if closed ~= nil then
       closed()
     end
-    going:Destroy()
-    under:Destroy()
+    draw.destroy(going)
+    draw.destroy(under)
   end
 
   -- Builds an empty popup, for place to show, over a black sheet at shade, clear when nil, that covers parent and
