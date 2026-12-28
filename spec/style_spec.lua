@@ -320,6 +320,13 @@ describe("style.look", function()
     assert.are.equal(0x393938, colours(skin)[5])
   end)
 
+  it("brightens a colour to its lightest, black to white", function()
+    assert.are.same(
+      { 0xffdc97, 0x5fb0ff, 0xffffff },
+      { style.bright(0x8a7448), style.bright(0x3a8dde), style.bright(0) }
+    )
+  end)
+
   it("tints a sprite to the colour wanted, or as near as the sprite's own light parts allow", function()
     local art = 0xfad394
     assert.are.equal(0xffffff, style.tint(art, art))

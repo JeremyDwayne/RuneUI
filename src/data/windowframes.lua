@@ -1,7 +1,8 @@
 -- The window frames RuneUI recolours, one line each, their components named without their interface's prefix and
 -- resolved to combined ids at load. name keys saved settings, and label is what the options call it. window is a layer
 -- visible while the window is open, and background, border and tabs the components whose dynamic children draw the
--- frame. of names the interface they are in for a window that draws its own frame, and the rest are in the game's top
+-- frame. tabs is the strip behind a window's tabs, and tabRow, added at load, the component that draws the tabs
+-- themselves. of names the interface they are in for a window that draws its own frame, and the rest are in the game's top
 -- level interface.
 --
 -- bar marks an action bar's, which src/game/actionbars can fade as a whole. held marks one whose alpha RuneUI holds
@@ -96,12 +97,13 @@ local frames = {
   { name = "ESCAPE_MENU", label = "Escape menu", of = "ESCAPE_MENU", window = "ROOT", background = "BACKGROUND_LAYER", border = "BORDER_LAYER" },
 }
 
-local PARTS = { "window", "background", "border", "tabs" }
+local PARTS = { "window", "background", "border", "tabs", "tabRow" }
 
 -- Each frame with its parts as combined ids, without a frame whose part the client lacks.
 local resolved = {}
 for _, frame in ipairs(frames) do
   local complete = true
+  frame.tabRow = frame.tabs and frame.tabs:gsub("_TAB_BACKGROUND", "_TABS") or nil
   for _, part in ipairs(PARTS) do
     if frame[part] ~= nil then
       frame[part] = id.Component[(frame.of or "TOPLEVEL_V2") .. "__" .. frame[part]]

@@ -13,6 +13,8 @@ Window skins recolour the game's own windows, such as your backpack, chat, minim
 | Background colour, Background brightness | The colour behind a window's content. |
 | Background opacity | How much of the game shows through. |
 
+Where windows share a frame as tabs, the open one has a bright line under its tab, in a light shade of the frame's colour.
+
 Pick **Combat style** as a colour and your windows change as you swap weapon.
 
 RuneUI's own tooltips take the colours of **All windows** too. Their background stays solid at any opacity, and a light colour is darker there, so the text is easy to read.

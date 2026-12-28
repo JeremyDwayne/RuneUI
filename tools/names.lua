@@ -56,6 +56,8 @@ for _, module in ipairs(DATA) do
         varbits[name] = true
       elseif part == "window" or part == "background" or part == "border" or part == "tabs" then
         wanted.Component[owner .. "__" .. name] = true
+        -- The tabs on a strip have no line of their own there.
+        wanted.Component[owner .. "__" .. name:gsub("_TAB_BACKGROUND", "_TABS")] = true
       end
     end
   end

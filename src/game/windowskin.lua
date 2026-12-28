@@ -1,11 +1,13 @@
 -- Restyles the game's window frames, listed by src/data/windowframes. A coloured frame's or background's own sprites
 -- take a dark tint, and src/ui/windowtrim draws the colour over them, since a tint of the game's brown can only darken
--- it. A window below 100 opacity fades its background and tab strip.
+-- it. A window below 100 opacity fades its background and tab strip. In any look but the game's, a bright bar marks the
+-- tab that shows, since the game marks it by covering the line under it, which a faded tab does only in part.
 --
 -- Locking or unlocking the interface replaces every frame's sprites and destroys what is drawn on them, so each check
 -- looks a sprite up again. A tab switch shows the next window on the same frame, and a window that draws its own frame,
 -- such as the escape menu, builds it as it opens. So onFrame reads one restyled sprite and the layer of each of those
--- windows on every rendered frame. A window that opens otherwise is restyled on the next server tick.
+-- windows on every rendered frame. A window that opens otherwise is restyled on the next server tick, as is one whose
+-- tabs the game builds anew, such as when another is docked with it.
 --
 -- Each window looks as all of them do unless it has a style of its own, from src/settings/savedwindows. Game for both
 -- colours of every window with all at 100, or restore on shutdown, writes the game's look back.
@@ -47,13 +49,14 @@ local ownLooks = {}
 local idle = true
 -- Frames restyled since every window was last in the game's look, by name, so closed ones are put back too.
 local painted = {}
--- What trim drew on each of those frames by name, as { border, tabs, background }, each nil while there is none.
+-- What trim drew on each of those frames by name, as { border, tabs, tabRow, background }, each nil while there is
+-- none, with marks, whether the tab that shows is to have its bar. That one's shapes also have what tabMoved looks up.
 local drawn = {}
 -- Whether the group window is held transparent, which leaves its frame undrawn.
 local groupHeld = false
 -- Each open frame's probe by name, a src/game/windowsprites one whose look says whether the frame is still restyled, or
--- false for a frame left in the game's look. nil until the frame is painted, and while the client has built no sprite
--- under it, so the next check tries again.
+-- false for one whose sprites are in the game's look. nil until the frame is painted, and while the client has built no
+-- sprite under it, so the next check tries again.
 local probes = {}
 -- The probe of the first open frame that has one, which onFrame reads; nil while nothing is restyled.
 local watch = nil
@@ -66,10 +69,42 @@ local function lookOf(frame)
   return ownLooks[frame.name] or sharedLook
 end
 
+-- Whether look is the game's own.
+local function isGames(look)
+  return look.line == nil and look.wash == nil and look.opacity == 100
+end
+
 -- The opacity in percent frame draws its background at, or nil for the game's own.
 local function opacityOf(frame)
   local percent = lookOf(frame).opacity
   return not frame.held and percent < 100 and percent or nil
+end
+
+-- The ids child, one of a static's dynamic children, is looked up by.
+local function idsOf(child)
+  return { category = read(child, "categoryID"), dynamic = read(child, "dynamicID") }
+end
+
+-- The colour of the bar in shapes, frame's tabRow ones, looked up again, so another once the game has destroyed it.
+local function barReads(frame, shapes)
+  return read(component(frame.tabRow, shapes.bar.category, shapes.bar.dynamic), "rgb")
+end
+
+-- Whether frame has to draw the bar under its tab again. Docking a window with it or closing one of its tabs moves the
+-- tabs or builds them anew, which takes the bar away, and leaves the sprites its probe reads as they were.
+local function tabMoved(frame)
+  local parts = drawn[frame.name]
+  if parts == nil or not parts.marks then
+    return false
+  end
+  local shapes = parts.tabRow
+  if shapes == nil then
+    return windowsprites.find(frame.tabRow, interfaces.TAB_SELECTED, frame.held) ~= nil
+  end
+  local tab = component(frame.tabRow, shapes.tab.category, shapes.tab.dynamic)
+  return not interfaces.TAB_SELECTED[read(tab, "spriteID")]
+    or read(tab, "x") ~= shapes.x
+    or barReads(frame, shapes) ~= shapes.reads
 end
 
 -- What draws the colour on each part of a frame, along the edges the game's own sprites show there, and nothing on a
@@ -84,6 +119,15 @@ local BUILD = {
   tabs = function(c, frame)
     local line = read(windowsprites.find(frame.tabs, interfaces.FRAME_TAB_BARS, frame.held), "y")
     return line and trim.tabs(c, line)
+  end,
+  tabRow = function(c, frame)
+    local tab = windowsprites.find(frame.tabRow, interfaces.TAB_SELECTED, frame.held)
+    local x, y, width, height = read(tab, "x"), read(tab, "y"), read(tab, "width"), read(tab, "height")
+    if x and y and width and height then
+      local shapes = trim.tab(c, { x = x, y = y, width = width, height = height })
+      shapes.tab, shapes.x, shapes.bar = idsOf(tab), x, idsOf(shapes[1].c)
+      return shapes
+    end
   end,
   background = function(c, frame)
     local content = windowsprites.find(frame.background, interfaces.FRAME_CONTENTS, frame.held)
@@ -115,18 +159,25 @@ local function drawFrame(frame, anew)
   local bare = groupHeld and frame.window & 0xFFFF == interfaces.GROUP_FRAME.window
   local look = lookOf(frame)
   local line, wash = not bare and look.line or nil, not bare and not frame.covered and look.wash or nil
-  drawn[frame.name] = drawn[frame.name] or {}
+  local parts = drawn[frame.name] or {}
+  drawn[frame.name] = parts
   drawPart(frame, "border", line, 1, anew)
   if frame.tabs ~= nil then
     drawPart(frame, "tabs", line, 1, anew)
+    parts.marks = not bare and not isGames(look)
+    drawPart(frame, "tabRow", parts.marks and style.bright(line or style.GAME_WINDOW.frame) or nil, 1, anew)
+    if parts.tabRow ~= nil then
+      parts.tabRow.reads = barReads(frame, parts.tabRow)
+    end
   end
   drawPart(frame, "background", wash, wash and look.alpha * (opacityOf(frame) or 100) / 100, anew)
 end
 
 -- Restyles every sprite of frame, draws the colours over them and returns its probe: a background sprite while the
 -- background is coloured or faded, a border sprite while only the frame is coloured or the background has no sprite
--- yet, and false for a frame left in the game's look, which reads the same before and after a lock. An action bar's
--- probe leaves out its alpha, which changes as the bar fades. Runs through actionbars.redraw, as drawFrame does.
+-- yet, and false for one whose sprites are left in the game's look, which read the same before and after a lock. An
+-- action bar's probe leaves out its alpha, which changes as the bar fades. Runs through actionbars.redraw, as drawFrame
+-- does.
 local function paint(frame)
   local look, percent = lookOf(frame), opacityOf(frame)
   local alpha = percent and percent / 100
@@ -137,10 +188,10 @@ local function paint(frame)
   windowsprites.paint({ id = frame.border, rgb = frameTint })
   if frame.tabs ~= nil then
     windowsprites.paint({ id = frame.tabs, rgb = frameTint, fades = true, alpha = alpha })
-    -- Under the static after, only a tab's background fades. The game's own curve: half again as fast as the window's
-    -- background, and no lower than half.
+    -- Of the tabs, only the backgrounds fade. The game's own curve: half again as fast as the window's background, and
+    -- no lower than half.
     local tabAlpha = percent and math.max(50, (3 * percent - 100) / 2) / 100
-    windowsprites.paint({ id = frame.tabs + 1, fades = true, sprites = interfaces.TAB_SPRITES, alpha = tabAlpha })
+    windowsprites.paint({ id = frame.tabRow, fades = true, sprites = interfaces.TAB_SPRITES, alpha = tabAlpha })
   end
   drawFrame(frame, true)
   painted[frame.name] = frame
@@ -156,13 +207,14 @@ local function paint(frame)
   return probe
 end
 
--- Whether frame's window is open, painting it if it was not since it opened, or if its probe reads otherwise.
+-- Whether frame's window is open, painting it if it was not since it opened, or if its probe or its tabs read
+-- otherwise.
 local function refresh(frame)
   if read(component(frame.window), "visibleGlobal") ~= true then
     return false
   end
   local probe = probes[frame.name]
-  if probe == nil or (probe and windowsprites.stale(probe)) then
+  if probe == nil or (probe and windowsprites.stale(probe)) or tabMoved(frame) then
     probes[frame.name] = actionbars.redraw(paint, frame)
   end
   return true
@@ -221,11 +273,6 @@ local function restyleAll(appearance, equippedStyle, styles)
     end
   end
   return recolour, repaint
-end
-
--- Whether look is the game's own.
-local function isGames(look)
-  return look.line == nil and look.wash == nil and look.opacity == 100
 end
 
 local function allGames()

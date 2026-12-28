@@ -22,3 +22,7 @@ Ever start a fight in the wrong combat mode, or with auto retaliate off? Both no
 - Hold Shift over an icon to see which slot it is in
 - Change its colour in Global settings, under Glows
 - Turn it off for a cooldown bar under that bar's Glows
+
+### Fixed
+
+- The open tab of a window with a skin has a bright line under it, not a dull one

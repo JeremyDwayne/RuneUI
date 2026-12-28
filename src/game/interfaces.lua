@@ -147,8 +147,14 @@ interfaces.QUEUED_SLOT_OFFSET = -1
 -- The window frames every action bar sits in: a bar root's parentStatic is its window's content static, with
 -- the background two statics before it, the border one before and the settings button one after.
 interfaces.WINDOWS = id.Interface.TOPLEVEL_V2
--- A window tab's background sprites, selected and not.
-interfaces.TAB_SPRITES = pieces(id.Sprite.RS3_CHILD_TAB_SELECTED, id.Sprite.RS3_CHILD_TAB_UNSELECTED)
+-- A window tab's background sprites, selected and not, and the selected ones alone, the legacy interface's last.
+interfaces.TAB_SPRITES = pieces(
+  gameids.Sprite.RS3_CHILD_TAB_SELECTED,
+  gameids.Sprite.RS3_CHILD_TAB_UNSELECTED,
+  gameids.Sprite.RS3_LEGACY_CHILD_TAB_SELECTED,
+  gameids.Sprite.RS3_LEGACY_CHILD_TAB_UNSELECTED
+)
+interfaces.TAB_SELECTED = pieces(gameids.Sprite.RS3_CHILD_TAB_SELECTED, gameids.Sprite.RS3_LEGACY_CHILD_TAB_SELECTED)
 
 -- The target panel: its highest static ID, which the client gives no name, its name and lifepoints labels, its
 -- background sprite, dynamic child :25:0:0, which the client rebuilds opaque on its own, and its debuff icon
