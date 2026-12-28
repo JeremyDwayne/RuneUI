@@ -59,8 +59,8 @@ function timerlist.order(entries, n, longest, grow, sorted)
   return sorted
 end
 
--- The src/lib/layout cells of a list of count of at most capacity bars, h tall and w wide, that grows the way of grow
--- in lines of up to per from its first bar's top left at x, y from its place. first is that bar's box, for a list
+-- The src/lib/layout cells of a list of count bars with room for capacity, h tall and w wide, that grows the way of
+-- grow in lines of up to per from its first bar's top left at x, y from its place. first is that bar's box, for a list
 -- that grows sideways.
 function timerlist.layout(count, capacity, w, h, grow, x, y, per)
   local g = { count = count, max = capacity, per = per, grow = grow, room = 1, lines = 1, x = x, y = y, w = w, h = h }
@@ -178,8 +178,8 @@ function timerlist.create(element, hover, debuffs)
   -- Shows the first n entries, sorted by time left, and returns whether the element's bounds or origin changed.
   -- settings holds t, a src/settings/timerbars record, the look, text, the { name, time, stacks } labels' resolved
   -- styles, rgb, background and border, the fill, icon background and src/settings/tileborder of an entry with none of
-  -- its own, x and y, the first bar's place, width, that of a bar in place of t's, capacity, the most bars, and since,
-  -- the seconds from the server tick the entries were read at.
+  -- its own, x and y, the first bar's place, width, that of a bar in place of t's, capacity, the bars it always has
+  -- room for, and since, the seconds from the server tick the entries were read at.
   function list.show(n, settings)
     timerlist.order(unsorted, n, settings.t.longest, settings.t.grow, sorted)
     return list.update(sorted, n, settings)

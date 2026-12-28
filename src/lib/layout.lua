@@ -22,8 +22,8 @@ function layout.rect(pos, bounds)
   return { x = pos.x + bounds.x, y = pos.y + bounds.y, w = bounds.w, h = bounds.h }
 end
 
--- The part of an element's bounds that its position or anchor places: first, the box of its first icon, for a line that
--- grows from there, else the whole.
+-- The part of an element's bounds that its position or anchor places: first, the box of its first icon or line, for one
+-- that grows from there, else the whole.
 function layout.placedPart(bounds)
   return bounds.first or bounds
 end
@@ -72,6 +72,25 @@ function layout.place(anchor, target, w, h)
   end
   local y = side == "top" and target.y - gap - h or target.y + target.h + gap
   return aligned(anchor.align, target.x, target.w, w) + offset, y
+end
+
+-- More lines of an element keep clear of what it is placed against while that is within so many lines of its first.
+local CLEAR_LINES = 3
+
+-- The way more lines of an element go, "up" or "down", from line, the rect of its first, in a window h tall: away from
+-- target, the rect it is placed against or nil, while that is close over or under it, or else from the nearer of the
+-- window's top and bottom. A way with no room for one more line is never taken.
+function layout.clearWay(line, target, h)
+  local up = line.y + line.h / 2 > -h / 2
+  if target ~= nil then
+    local under, over = target.y - line.y - line.h, line.y - target.y - target.h
+    local least, most = -line.h / 2, CLEAR_LINES * line.h
+    up = under > least and under < most or up and not (over > least and over < most)
+  end
+  if up then
+    return line.y - line.h < -h and "down" or "up"
+  end
+  return line.y + 2 * line.h > 0 and "up" or "down"
 end
 
 local NO_BOUNDS = { x = 0, y = 0, w = 0, h = 0 }
@@ -199,19 +218,20 @@ local function span(g, n, lines)
 end
 
 -- Lays out g and returns it. g holds:
---   count, max             the cells to lay out, and the most there can be
+--   count, max             the cells to lay out, and those the layer always has room for, more only while there are
 --   grow, per              the way they grow, a src/lib/grows id, and the most in a line where that stacks lines
 --   w, h, stepX, stepY     a cell's size, and how far the next one is
 --   x, y, room, lines      where they start from the element's place, and the cells and lines of room there, which they
 --                          fill from the end they grow from
 --   margin, least          the space the layer keeps round every cell, and the least cells the bounds of a line span
 --
--- This adds, all but bounds the same at any count:
+-- This adds, all but bounds the same at any count up to max:
 --   layerW, layerH         the layer's size
 --   originX, originY       the point in the layer that the element's place is
 --   bounds                 the box round the cells shown, at least one, from the place
 function layout.cells(g)
   g.way = grows.BY_ID[g.grow]
+  g.max = math.max(g.max, g.count)
   g.per = g.way.stacks and g.per or g.max
   local full = span(g, math.min(g.max, g.per), math.ceil(g.max / g.per))
   g.originX, g.originY = math.max(0, g.margin - full.x), math.max(0, g.margin - full.y)
@@ -231,15 +251,15 @@ function layout.at(g, i)
   else
     x, y = spot(way.x, g.room, n, at, g.stepX), spot(way.y, g.lines, 1, line, g.stepY)
   end
-  return g.originX + g.x + x, g.originY + g.y + y
+  return g.originX + (g.gather and g.gather(n) or g.x) + x, g.originY + g.y + y
 end
 
 -- The layout.cells of a cooldown bar's count icons, each size wide with gap between, in lines of up to per. The room
 -- it starts in, roomW wide, holds a line of per and as many lines as max icons fill, so the edge opposite its second
 -- way stays still as lines are added. An empty bar's bounds are one line deep with their ends meeting in its middle.
 function layout.grid(count, size, gap, per, grow, max, least)
-  local step, lines, most = size + gap, math.ceil(max / per), math.max(max, count)
-  local g = { count = count, max = most, per = per, grow = grow, room = per, lines = lines, least = least }
+  local step, lines = size + gap, math.ceil(max / per)
+  local g = { count = count, max = max, per = per, grow = grow, room = per, lines = lines, least = least }
   g.x, g.y, g.w, g.h, g.stepX, g.stepY, g.margin = 0, 0, size, size, step, step, 0
   layout.cells(g)
   g.roomW = (g.way.column and lines or per) * step - gap
@@ -263,11 +283,12 @@ function layout.widen(g, reach)
   return g
 end
 
--- The layout.cells of count icons of up to max, each size square over foot pixels of its own, gap apart in a layer
--- with a margin, and spread more, nil for none, about the place a line gap apart has. They grow the way of grow, in
--- lines of up to per, from where one alone sits at align, or gather in one line at align for "default". first is the
--- box of the icon they grow from, nil for "default".
-function layout.line(count, max, size, foot, gap, margin, align, grow, spread, per)
+-- The layout.cells of count icons, each size square over foot pixels of its own, gap apart in a layer with a margin and
+-- room for max, and spread more, nil for none, about the place a line gap apart has. They grow the way of grow, in
+-- lines of up to per, from where one alone sits at align. For "default" each line of up to max gathers at align, and
+-- more lines go over, "up" or "down", from the first. first is the box of the icon they grow from, and for "default" of
+-- the first of more lines than one, else nil.
+function layout.line(count, max, size, foot, gap, margin, align, grow, spread, per, over)
   spread = spread or 0
   local step, gathers = size + gap + spread, grow == "default"
   -- The left side of the first of n icons gathered at align.
@@ -275,14 +296,17 @@ function layout.line(count, max, size, foot, gap, margin, align, grow, spread, p
     local spare = max * (size + gap) + spread - n * step
     return margin + (align == "right" and spare or align == "centre" and spare // 2 or 0)
   end
-  local g =
-    { count = math.max(1, count), max = max, per = per, grow = gathers and "right" or grow, room = 1, lines = 1 }
+  local g = { count = math.max(1, count), max = max, per = per, grow = grow, room = 1, lines = 1 }
+  if gathers then
+    g.per, g.grow, g.gather = max, "right" .. over, first
+  end
   g.x, g.y, g.w, g.h, g.margin = first(gathers and max or 1), margin, size, size + foot, margin
   g.stepX, g.stepY = step, step + foot
   layout.cells(g)
   if gathers then
-    g.x = first(g.count)
-    g.bounds.x = g.x
+    local b = g.bounds
+    b.x = first(math.min(g.count, max))
+    g.first = g.count > max and { x = b.x, y = margin, w = b.w, h = g.h } or nil
   else
     g.first = span(g, 1, 1)
   end

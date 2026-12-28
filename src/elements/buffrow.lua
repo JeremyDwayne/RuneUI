@@ -1,5 +1,6 @@
--- A buff row: up to ten buff or debuff icons gathered at one end or growing the way the player picks, each with its
--- time left and stacks, and a highlight near its end, or shown as a src/elements/timerlist of bars sorted by time left.
+-- A buff row: buff or debuff icons gathered at one end in lines of up to ten or growing the way the player picks, each
+-- with its time left and stacks, and a highlight near its end, or shown as a src/elements/timerlist of bars sorted by
+-- time left.
 local buffrow = {}
 
 local alerts = require("src/settings/alerts")
@@ -30,7 +31,8 @@ for _, row in ipairs(buffrows) do
 end
 -- What a tooltip calls a model that says its kind, as a debuff in an added row does.
 local KINDS = { player = buffrow.ROWS.playerDebuffs.kind, target = buffrow.ROWS.targetDebuffs.kind }
-local MAX_TILES = 10
+-- The icons a row has room for in a line. A saved position leaves this much, so another number moves every placed row.
+local LINE = 10
 local GAP = 2
 -- Room around the tiles in the row's layer. Saved positions are the layer's, so another margin moves every placed
 -- row.
@@ -85,6 +87,25 @@ local function resolveText(settings, look, size, timeRole)
   text.reach = labels.reach(settings)
   text.bars = { name = time, time = time, stacks = text.stacks }
   return text
+end
+
+-- The icon size of the row def and its labels' settings by BUFF_LABELS id: look's, or those of added, the record of an
+-- added row, nil for a built-in one.
+local function rowStyle(def, added, look)
+  local settings = {}
+  for _, label in ipairs(tileicon.BUFF_LABELS) do
+    settings[label.id] = added and added.labels[label.id] or look.labels[def.name .. label.id]
+  end
+  return added and added.size or look.buffRows[def.name].size, settings
+end
+
+-- settings, a row's label settings by BUFF_LABELS id, with what own, an icon's src/settings/tileicon record, changes.
+local function iconStyle(own, settings)
+  local out = {}
+  for id, setting in pairs(settings) do
+    out[id] = tileicon.label(own, id, setting)
+  end
+  return out
 end
 
 -- The parts of the bar under an icon, a src/elements/icontile.
@@ -242,7 +263,7 @@ end
 
 -- Where timer bars w wide start, to line up with where the icons gather, size pixels square at align.
 local function barsAt(align, size, w)
-  local rowW = 2 * MARGIN + MAX_TILES * (size + GAP) - GAP
+  local rowW = 2 * MARGIN + LINE * (size + GAP) - GAP
   if align == "left" then
     return MARGIN
   elseif align == "right" then
@@ -251,26 +272,25 @@ local function barsAt(align, size, w)
   return (rowW - w) // 2
 end
 
--- A row of up to 10 icons, or def.most, on root, for def, a buffrow.ROWS entry, or for an added row one whose added is
--- its src/settings/savedbuffrows record. Its bounds span the shown icons, at least one, so edit mode can drag an empty
--- row, and lineH is how tall one line of them is.
+-- A row of icons on root for def, a buffrow.ROWS entry, or for an added row one whose added is its
+-- src/settings/savedbuffrows record. It shows every buff it is given, or the first def.most. Its bounds span the shown
+-- icons, at least one, so edit mode can drag an empty row, and lineH is how tall one line of them is.
 --
 -- - info(sprite, kind) is a src/data/icons index for the names and tooltips.
 -- - colour(sprite, colourBy, entry) gives the rgb of a buff's timer bar, or nil for the row's, asked while the row's
 --   record colours them per buff or by style. entry is what an added row holds the buff by.
 -- - art(sprite, entry) gives the src/settings/tileicon record of how the player changed an icon, or nil.
 function buffrow.create(root, def, tooltip, info, colour, art)
-  -- What the row draws by, from the last update and look: { look, size, settings, text, bars, timers, entries, edges,
-  -- background, border }, settings holding its labels' settings by src/settings/tileicon BUFF_LABELS id and text what
-  -- resolveText makes of them.
-  local shown = { bars = false }
+  -- What the row draws by, from the last update and look: { count, over, look, size, settings, text, bars, timers,
+  -- entries, edges, background, border }, count being how many buffs it shows, over the way row.stack has lines go,
+  -- settings its labels' settings by src/settings/tileicon BUFF_LABELS id and text what resolveText makes of them.
+  local shown = { bars = false, over = "up" }
   -- resolveText of each icon with labels of its own, by its record, which a change to it replaces.
   local ownText = nil
   local layer = draw.new(ui.Layer, root)
   local row = { layer = layer, bounds = { x = 0, y = MARGIN, w = 0, h = 0 }, origin = { x = 0, y = 0 } }
-  -- The most tiles, and those built so far, each as a buff first needs it, since building every spare one at load takes
-  -- seconds.
-  local most, tiles = def.most or MAX_TILES, {}
+  -- The tiles built so far, each as a buff first needs it, since building spare ones at load takes seconds.
+  local tiles = {}
 
   local current = {}
 
@@ -361,11 +381,7 @@ function buffrow.create(root, def, tooltip, info, colour, art)
       return shown.text
     end
     if ownText[own] == nil then
-      local settings = {}
-      for id, setting in pairs(shown.settings) do
-        settings[id] = tileicon.label(own, id, setting)
-      end
-      ownText[own] = resolveText(settings, shown.look, shown.size, def.timeRole)
+      ownText[own] = resolveText(iconStyle(own, shown.settings), shown.look, shown.size, def.timeRole)
     end
     return ownText[own]
   end
@@ -387,7 +403,7 @@ function buffrow.create(root, def, tooltip, info, colour, art)
       barHover = tooltip.hover({}, showBarTooltip)
       list = timerlist.create(row, barHover, debuffs)
     end
-    local n = math.min(#models, most)
+    local n = shown.count
     for i = 1, n do
       local m = models[i]
       local e = list.entry(i)
@@ -405,7 +421,7 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     s.t, s.look, s.rgb = t, look, timerbars.rgb(t.colour, "buff")
     s.background, s.border, s.text = shown.background, shown.border, shown.text.bars
     local w = row.width()
-    s.x, s.y, s.width, s.capacity, s.since = barsAt(def.align, shown.size, w), MARGIN, w, most, 0
+    s.x, s.y, s.width, s.capacity, s.since = barsAt(def.align, shown.size, w), MARGIN, w, LINE, 0
     -- What matches is fitted as the HUD is placed again, so starting or stopping counts as a move.
     local moved = list.show(n, s) or matched ~= t.match
     matched = t.match
@@ -420,7 +436,7 @@ function buffrow.create(root, def, tooltip, info, colour, art)
   -- background and border. entries lists what an added row holds each by, a sprite or an ability key, and edges the
   -- borders of its debuffs by kind. Returns whether bounds changed.
   function row.update(models, timers, entries, edges)
-    current = models
+    current, shown.count = models, math.min(#models, def.most or #models)
     local bars = timers ~= nil and timers.iconBar
     shown.bars, shown.timers, shown.entries, shown.edges = bars, timers, entries, edges
     shown.background = timerbars.tile(timers, "background")
@@ -433,7 +449,7 @@ function buffrow.create(root, def, tooltip, info, colour, art)
       list.hide()
       barHover.clear()
     end
-    local count = math.min(#models, most)
+    local count = shown.count
     local out = icontile.reach(layer, shown.border, shown.size, def.debuff)
     local reach = out
     for i = 1, count do
@@ -443,8 +459,8 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     end
     local beside, under = buffrow.gaps(out, bars)
     local foot, grow = under - beside, timers ~= nil and timers.iconGrow or "default"
-    local per = timers ~= nil and timers.iconsPer or most
-    local line = layout.line(count, most, shown.size, foot, GAP, MARGIN, def.align, grow, beside - GAP, per)
+    local per, spread = timers ~= nil and timers.iconsPer or LINE, beside - GAP
+    local line = layout.line(count, LINE, shown.size, foot, GAP, MARGIN, def.align, grow, spread, per, shown.over)
     layout.widen(line, hudparts.whole(layer, math.max(0, reach - MARGIN)))
     row.lineH = shown.size + foot
     local b = line.bounds
@@ -483,13 +499,9 @@ function buffrow.create(root, def, tooltip, info, colour, art)
   -- Sizes and styles the tiles for look and the row's own settings. Returns whether bounds changed.
   local function apply(look)
     shown.look = look
-    local newSize = added and added.size or look.buffRows[def.name].size
-    local settings = {}
-    for _, label in ipairs(tileicon.BUFF_LABELS) do
-      settings[label.id] = added and added.labels[label.id] or look.labels[def.name .. label.id]
-    end
-    shown.size, shown.settings = newSize, settings
-    shown.text, ownText = resolveText(settings, look, newSize, def.timeRole), setmetatable({}, { __mode = "k" })
+    shown.size, shown.settings = rowStyle(def, added, look)
+    shown.text = resolveText(shown.settings, look, shown.size, def.timeRole)
+    ownText = setmetatable({}, { __mode = "k" })
     return row.update(current, shown.timers, shown.entries, shown.edges)
   end
 
@@ -515,6 +527,12 @@ function buffrow.create(root, def, tooltip, info, colour, art)
       updateList()
     end
   end
+  -- Has lines past the first go way, "up" or "down", while Grow direction is Default. Returns whether bounds changed.
+  function row.stack(way)
+    local turned = way ~= shown.over
+    shown.over = way
+    return turned and shown.count > LINE and apply(shown.look)
+  end
   -- Gives an added row its record's icon size and labels. Returns whether bounds changed.
   function row.configure(record)
     added = record
@@ -531,10 +549,10 @@ function buffrow.create(root, def, tooltip, info, colour, art)
       return current[i], i
     end
   end
-  -- The box in the layer of the icon or timer bar of model i, { x, y, w, h }, or nil past the most there can be. Timer
-  -- bars take the models' order only while each has as long left.
+  -- The box in the layer of the icon or timer bar of model i, { x, y, w, h }, or nil past those the row shows.
+  -- Timer bars take the models' order only while each has as long left.
   function row.box(i)
-    if i > most then
+    if i > shown.count then
       return nil
     elseif shown.timers.show == "bars" then
       return list.box(i)

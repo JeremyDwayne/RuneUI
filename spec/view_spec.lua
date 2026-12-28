@@ -101,6 +101,77 @@ describe("view", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  local W, H = 1710, 1041
+  local TWELVE = {}
+  for i = 1, 12 do
+    TWELVE[i] = { sprite = 30000 + i, text = i .. "m", left = 60 * i, full = 720, fill = 0.5 }
+  end
+
+  local function hangs(target, side, gap)
+    return { target = target, side = side, align = "center", gap = gap or 4, offset = 0 }
+  end
+
+  -- hud() with the buff rows of names in a window W by H.
+  local function hudWith(names)
+    local elements = hud()
+    for _, name in ipairs(names) do
+      elements[name] = samples.buffRow(nil, nil, name)
+      local root = draw.screen(elements[name].layer)
+      root.width, root.height = W, H
+    end
+    return elements
+  end
+
+  it("keeps a buff row's first ten icons still, and its next line in sight and clear of what it hangs from", function()
+    -- By row, what it hangs from or its height over the window's bottom, and whether its next line goes up.
+    local cases = {
+      { "upkeepBuffs", hangs("player", "top"), true },
+      { "upkeepBuffs", hangs("player", "bottom"), false },
+      { "playerDebuffs", hangs("player", "top"), true },
+      { "combatBuffs", hangs("player", "left"), true },
+      -- Dragged far from what it hangs from, to the window's top, and from over the frame to under it.
+      { "upkeepBuffs", hangs("player", "top", 720), false },
+      { "upkeepBuffs", hangs("player", "top", -72), false },
+      { "upkeepBuffs", -H, false },
+      { "playerDebuffs", -40, true },
+    }
+    for i, case in ipairs(cases) do
+      fake.reset()
+      local name, at, up = table.unpack(case)
+      local elements = hudWith({ name })
+      local saved = settings.load(fakeStore(), H, W)
+      saved.setAnchor(name, type(at) == "table" and at or nil)
+      if type(at) == "number" then
+        saved.setPosition(name, { x = -800, y = at, anchorX = 0.5, anchorY = 1 })
+      end
+      -- Where icon n of count is on the screen.
+      local function placeOf(n, count)
+        elements[name].update({ table.unpack(TWELVE, 1, count) }, saved.buffTimers(name))
+        view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
+        local layer, box = elements[name].layer, elements[name].box(n)
+        return { layer.x + box.x, layer.y + box.y }
+      end
+      local first = placeOf(1, 10)
+      assert.are.same({ first, first }, { placeOf(1, 12), placeOf(1, 10) }, i)
+      assert.are.equal(up, placeOf(11, 12)[2] < first[2], i)
+    end
+  end)
+
+  it("places what hangs from a buff row at once as the row's lines turn", function()
+    local elements, saved = hudWith({ "upkeepBuffs", "combatBuffs" }), settings.load(fakeStore(), H, W)
+    local function arrange()
+      view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
+      return elements.combatBuffs.layer.y
+    end
+    elements.upkeepBuffs.update(TWELVE, saved.buffTimers("upkeepBuffs"))
+    elements.combatBuffs.update(TWELVE, saved.buffTimers("combatBuffs"))
+    saved.setAnchor("combatBuffs", hangs("upkeepBuffs", "bottom"))
+    for _, side in ipairs({ "top", "bottom", "top" }) do
+      saved.setAnchor("upkeepBuffs", hangs("player", side))
+      assert.are.equal(arrange(), arrange(), side)
+    end
+  end)
+
   it("writes each HUD label's font once when the font changes, and nothing else", function()
     local elements = shownHud()
     fake.writes = 0

@@ -430,12 +430,38 @@ describe("layout", function()
   end)
 end)
 
+describe("layout.clearWay", function()
+  -- The way from a line 30 tall at y, in a window 1000 tall, placed against a target 40 tall at targetY.
+  local function way(y, targetY)
+    local target = targetY and { x = 0, y = targetY, w = 200, h = 40 }
+    return layout.clearWay({ x = 0, y = y, w = 100, h = 30 }, target, 1000)
+  end
+
+  it(
+    "goes away from what is close over or under a line, and else from the nearer of the window's top and bottom",
+    function()
+      assert.are.same({ "down", "up" }, { way(-800), way(-200) })
+      for _, gap in ipairs({ -4, 0, 80 }) do
+        assert.are.same({ "up", "down" }, { way(-800, -800 + 30 + gap), way(-200, -200 - 40 - gap) }, gap)
+      end
+      -- Too far to cover, or beside the line.
+      assert.are.same({ "down", "up" }, { way(-800, -800 + 30 + 90), way(-200, -200 - 40 - 90) })
+      assert.are.same({ "down", "up" }, { way(-800, -805), way(-200, -205) })
+    end
+  )
+
+  it("never goes where not one more line is in the window", function()
+    assert.are.same({ "up", "down" }, { way(-970, -936), way(-971, -937) })
+    assert.are.same({ "down", "up" }, { way(-60, -104), way(-59, -103) })
+  end)
+end)
+
 describe("layout.line", function()
   local MAX, SIZE, GAP, MARGIN = 10, 30, 2, 3
 
   -- The line of count icons with foot pixels under each, up to per to a line, and each icon's top left from its place.
-  local function line(count, align, grow, foot, per)
-    local g = layout.line(count, MAX, SIZE, foot or 0, GAP, MARGIN, align, grow, nil, per or MAX)
+  local function line(count, align, grow, foot, per, over)
+    local g = layout.line(count, MAX, SIZE, foot or 0, GAP, MARGIN, align, grow, nil, per or MAX, over or "up")
     local icons = {}
     for i = 1, count do
       local x, y = layout.at(g, i)
@@ -451,6 +477,19 @@ describe("layout.line", function()
       assert.are.same({ { x, 3 }, { x + 32, 3 } }, icons)
       assert.are.same({ x = x, y = 3, w = 62, h = 30 }, g.bounds)
       assert.are.same({ 0, 0, 324, 36 }, { g.originX, g.originY, g.layerW, g.layerH })
+    end
+  end)
+
+  it("starts another line past the most it has room for, gathered at the same end over or under the first", function()
+    local starts = { left = 3, right = 3 + 7 * 32, centre = 3 + 7 * 16 }
+    for align, x in pairs(starts) do
+      for over, y in pairs({ up = 3 - 35, down = 3 + 35 }) do
+        local g, icons = line(MAX + 3, align, "default", 3, nil, over)
+        assert.are.same({ { 3, 3 }, { 3 + 9 * 32, 3 }, { x, y } }, { icons[1], icons[MAX], icons[MAX + 1] })
+        assert.are.same({ x = 3, y = math.min(3, y), w = 318, h = 33 + 35 }, g.bounds)
+        assert.are.same({ { x = 3, y = 3, w = 318, h = 33 } }, { g.first, (line(MAX, align, "default", 3)).first })
+        assert.are.same({ 0, over == "up" and 35 or 0, 324, 39 + 35 }, { g.originX, g.originY, g.layerW, g.layerH })
+      end
     end
   end)
 
@@ -482,12 +521,14 @@ describe("layout.line", function()
     for _, align in ipairs({ "left", "centre", "right" }) do
       for _, grow in ipairs(all) do
         local full = line(MAX, align, grow, 5, 4)
-        for count = 0, MAX do
+        for count = 0, MAX + 3 do
           local g, icons = line(count, align, grow, 5, 4)
-          assert.are.same(
-            { full.originX, full.originY, full.layerW, full.layerH },
-            { g.originX, g.originY, g.layerW, g.layerH }
-          )
+          if count <= MAX then
+            assert.are.same(
+              { full.originX, full.originY, full.layerW, full.layerH },
+              { g.originX, g.originY, g.layerW, g.layerH }
+            )
+          end
           local x1, y1, x2, y2 = math.huge, math.huge, -math.huge, -math.huge
           for _, icon in ipairs(count > 0 and icons or { select(2, line(1, align, grow, 5, 4))[1] }) do
             x1, y1 = math.min(x1, icon[1]), math.min(y1, icon[2])
