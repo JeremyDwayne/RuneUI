@@ -235,6 +235,40 @@ describe("draw", function()
     assert.are.equal(before - 3, fake.live(root))
   end)
 
+  it("lets go of what the callbacks of what it destroys hold, as the client keeps the callbacks", function()
+    local root = fake.component()
+    draw.setFront(root, draw.span(root))
+    local layer = draw.new(ui.Layer, root)
+    local kept, held = {}, setmetatable({}, { __mode = "k" })
+    local function hooked(parent)
+      local c = draw.rect(parent, 0, 0, 0, 10, 10)
+      held[c] = true
+      rawset(c, "Subscribe", function(_, _, callback)
+        kept[#kept + 1] = callback
+      end)
+      for _, hook in ipairs({ "ONCLICK", "ONMOUSEOVER" }) do
+        local rows = {}
+        held[rows] = true
+        draw.on(c, hook, function()
+          rows[1] = true
+        end)
+      end
+      return c
+    end
+    hooked(layer)
+    hooked(draw.float(layer))
+    draw.drop(hooked(root))
+    -- Only the client holds the components now, as it does a button's hit area.
+    fake.reset()
+    collectgarbage()
+    draw.destroy(layer)
+    collectgarbage()
+    for _, callback in ipairs(kept) do
+      callback()
+    end
+    assert.are.same({ 6, nil }, { #kept, next(held) })
+  end)
+
   it("puts a float beside its layer where nothing gave their root a front, as on a preview", function()
     local stage = fake.component()
     local layer = draw.new(ui.Layer, stage)
@@ -338,15 +372,19 @@ describe("draw", function()
       draw.new(ui.Layer, root)
     end
     assert.is_true(draw.whole(first))
+    local held = setmetatable({}, { __mode = "k" })
     local whole = draw.whole(function()
       local layer = draw.new(ui.Layer, root)
       draw.set(layer, "hidden", true)
       layer:SetPos(4, 8)
       local child = draw.rect(layer, draw.COLOURS.border, 0, 0, 10, 10)
       draw.on(child, "ONCLICK", function() end)
+      held[child] = true
       draw.new(ui.Rectangle, root)
     end)
     _G.log = realLog
+    collectgarbage()
+    assert.is_nil(next(held))
     assert.is_false(whole)
     assert.are.equal(1, fake.live(root))
     assert.are.equal(1, logged)

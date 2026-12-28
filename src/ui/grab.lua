@@ -220,7 +220,7 @@ function grab.over(layer, handlers)
 
   function over.destroy()
     over.cancel()
-    over.area:Destroy()
+    draw.destroy(over.area)
   end
 
   set(over.area, "alpha", 0)

@@ -3,6 +3,7 @@
 local ammo = require("src/track/ammo")
 local frames = require("src/track/frames")
 local framespreview = require("src/options/framespreview")
+local id = require("src/data/gameids")
 local previewstage = require("src/options/previewstage")
 local samplefight = require("src/track/samplefight")
 local savedcooldownbars = require("src/settings/savedcooldownbars")

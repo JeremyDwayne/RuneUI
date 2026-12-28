@@ -2,6 +2,7 @@
 -- the game's buff bar, so an elder overload salve keeps up Overload, Prayer renewal, Antifire and Antipoison at once.
 -- A buff bar slot shows an effect's own sprite or an item, so each family's members are its effect's sprite and the
 -- potions, flasks and mixes that give it, picked by the client's item names, each at its full dose. Pure.
+local id = require("src/data/gameids")
 local ids = require("src/data/ids")
 
 local families = {}

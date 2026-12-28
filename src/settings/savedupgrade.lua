@@ -17,6 +17,7 @@ local savedlayout = require("src/settings/savedlayout")
 local savedresourcebars = require("src/settings/savedresourcebars")
 local savedstacks = require("src/settings/savedstacks")
 local showrules = require("src/track/showrules")
+local sprites = require("src/data/gameids").Sprite
 local styling = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
 local util = require("src/lib/util")
@@ -28,7 +29,7 @@ local tableOr = util.tableOr
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
 local VERSION = 27
 local KEY = "upgraded"
-local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
+local BONE_SHIELD = tostring(sprites.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
 -- Abilities no longer in the game, and the two that are now casts of Dismember, whose tile shows them.
 local REMOVED = {

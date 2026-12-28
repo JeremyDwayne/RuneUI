@@ -2,6 +2,7 @@
 -- books, one a call, so an ability the game adds or removes needs no update here. Until all have been read a list kept
 -- here stands in. Pure: client reads the books.
 local ammo = require("src/track/ammo")
+local id = require("src/data/gameids")
 local ids = require("src/data/ids")
 local presets = require("src/data/presets")
 local spells = require("src/data/spells")

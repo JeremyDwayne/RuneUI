@@ -6,6 +6,7 @@
 local icons = require("src/data/icons")
 local ids = require("src/data/ids")
 local interfaces = require("src/game/interfaces")
+local sprites = require("src/data/gameids").Sprite
 local util = require("src/lib/util")
 
 local adapter = {}
@@ -1377,7 +1378,7 @@ end)
 
 -- The config name of a sprite id, for src/data/icons, or nil.
 function adapter.spriteName(sprite)
-  return text(id.Sprite.FromID, sprite)
+  return text(sprites.FromID, sprite)
 end
 
 -- Saved data ------------------------------------------------------------------------------------------------

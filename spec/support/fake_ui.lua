@@ -556,7 +556,7 @@ local function byName(ids)
   return setmetatable({}, {
     __index = function(_, name)
       assert(type(name) == "string", "stack index 2, expected string, received " .. type(name))
-      return ids[name] or name
+      return rawget(ids, name) or name
     end,
   })
 end

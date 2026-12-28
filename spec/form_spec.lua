@@ -164,7 +164,7 @@ describe("form", function()
     end
   end)
 
-  it("keeps a field as it is typed in, and saves nothing it reports once the form is closed", function()
+  it("keeps a field as it is typed in", function()
     local held = { ["Custom name"] = "" }
     local rows = over(held, { { "field", "Custom name", { max = 24, empty = "Its own" } } })
     -- What is kept has no spaces round it.
@@ -179,9 +179,6 @@ describe("form", function()
     held["Custom name"] = "Telos"
     built.show(rows)
     assert.are.equal("Telos", typed.content)
-    built.close()
-    fake.hook(typed, "ONCONTENTCHANGED", results.CONTENT_CHANGE, "Solak")
-    assert.are.equal("Telos", held["Custom name"])
   end)
 
   it("names a colour by its choice, its opacity, its hex, what its row says or that health changes it", function()

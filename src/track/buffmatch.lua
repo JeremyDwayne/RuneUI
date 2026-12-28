@@ -2,6 +2,7 @@
 -- cooldown key, else under the tile's icon or one of the ability's forms' icons. Also names the debuff an ability
 -- leaves on the target. Pure data and lookup.
 local debuffs = require("src/data/debuffs")
+local id = require("src/data/gameids")
 local ids = require("src/data/ids")
 local spirits = require("src/data/spirits")
 

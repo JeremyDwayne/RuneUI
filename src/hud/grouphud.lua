@@ -158,7 +158,7 @@ function grouphud.create(hud, over, tooltip, deps)
   -- Destroys what is not one of the HUD's elements.
   function s.destroy()
     picker.close()
-    cells.layer:Destroy()
+    draw.destroy(cells.layer)
     cellTooltip.destroy()
   end
 

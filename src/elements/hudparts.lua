@@ -5,6 +5,7 @@ local hudparts = {}
 
 local colours = require("src/lib/colour")
 local draw = require("src/ui/draw")
+local id = require("src/data/gameids")
 local labels = require("src/settings/labels")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
@@ -47,7 +48,7 @@ function hudparts.logo(layer, image, box, size)
     if hudparts.showImage(sprite, image) then
       return sprite, inset
     end
-    sprite:Destroy()
+    draw.destroy(sprite)
   end
   local letter = draw.text(layer, draw.FONTS.seconds, ui.AlignMode.CENTRE, 0, 0, box, box)
   set(letter, "content", "R")

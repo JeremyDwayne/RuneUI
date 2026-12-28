@@ -1,5 +1,6 @@
 -- The debuffs on a target that RuneUI reads, times or tracks: one row each, for src/track/targeteffects,
 -- src/track/bufflists and src/track/buffmatch. Pure data.
+local id = require("src/data/gameids")
 local ids = require("src/data/ids")
 
 -- In order of importance, as the target debuffs row shows them. A length is in ticks of 0.6 s: what the debuff's

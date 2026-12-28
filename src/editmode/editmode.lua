@@ -365,7 +365,7 @@ function editmode.create(root, deps)
     for _, part in ipairs({ edit.drag, edit.panel, edit.toolbar, edit.menu, stackPanel }) do
       part.destroy()
     end
-    edit.hud:Destroy()
+    draw.destroy(edit.hud)
     stackPanel = nil
   end
 

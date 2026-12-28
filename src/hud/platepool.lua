@@ -66,7 +66,7 @@ function platepool.create(root)
   end
 
   function p.destroy()
-    layer:Destroy()
+    draw.destroy(layer)
   end
 
   p.fit()

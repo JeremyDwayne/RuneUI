@@ -247,7 +247,7 @@ function overlappanel.create(edit)
       conceal(name, false)
     end
     if parts ~= nil then
-      parts.layer:Destroy()
+      draw.destroy(parts.layer)
     end
   end
 

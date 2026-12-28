@@ -1,6 +1,7 @@
 -- Controls for the options window and edit mode, built on src/ui/draw: buttons, text and number fields, steppers,
 -- choice buttons and the close X, and the game's own button, check box and select list, which cost one component each.
 local draw = require("src/ui/draw")
+local id = require("src/data/gameids")
 local labels = require("src/settings/labels")
 local paint = require("src/ui/paint")
 local util = require("src/lib/util")
@@ -149,7 +150,7 @@ local function solidEntries(list)
 end
 
 -- A controls.dropdown of choices, { id, label } each, that never change. onPick(id) runs when the player picks another.
--- Returns { list, show(id) }: show picks id, writing only when the list shows another.
+-- Returns { list, show(chosen) }: show picks that id, writing only when the list shows another.
 function controls.choices(parent, x, y, w, h, choices, onPick)
   local entries = {}
   for i, choice in ipairs(choices) do
@@ -157,16 +158,16 @@ function controls.choices(parent, x, y, w, h, choices, onPick)
   end
   -- The id the list shows.
   local shown = NOTHING
-  local dropdown = controls.dropdown(parent, x, y, w, h, function(id)
-    shown = id
-    onPick(id)
+  local dropdown = controls.dropdown(parent, x, y, w, h, function(picked)
+    shown = picked
+    onPick(picked)
   end)
   return {
     list = dropdown.list,
-    show = function(id)
-      if id ~= shown then
-        shown = id
-        dropdown.show(entries, id)
+    show = function(chosen)
+      if chosen ~= shown then
+        shown = chosen
+        dropdown.show(entries, chosen)
       end
     end,
   }
@@ -188,9 +189,9 @@ function controls.dropdown(parent, x, y, w, h, onPick)
   -- number plus 1. A pick reports the old entry, then the new one as selected.
   local ids = {}
   draw.on(list, "ONSELECTIONCHANGED", function(_, entryID, kind)
-    local id = ids[util.whole(entryID) + 1]
-    if kind == ui.SelectionChangeEvent.SELECTED and id ~= nil then
-      onPick(id)
+    local picked = ids[util.whole(entryID) + 1]
+    if kind == ui.SelectionChangeEvent.SELECTED and picked ~= nil then
+      onPick(picked)
     end
   end)
   return {
@@ -216,8 +217,7 @@ end
 -- range on a step calls onChoose(n); Enter, Esc or focus loss calls it with a typed number other than the one shown,
 -- rounded to a step and clamped, then shows the chosen value again, so the field never keeps text it did not take.
 -- Half typed text goes as another control redraws the page. unit, optional, shows after the number. Returns { field,
--- show(n), limit(low, high), close() }: limit gives another range, and close, for a field about to go, drops late
--- reports.
+-- show(n), limit(low, high) }: limit gives another range.
 function controls.numberField(parent, x, y, w, h, low, high, onChoose, step, unit)
   unit = unit or ""
   local field = controls.inputField(parent, x, y, w, h, math.max(#tostring(low), #tostring(high)) + #unit)
@@ -231,7 +231,6 @@ function controls.numberField(parent, x, y, w, h, low, high, onChoose, step, uni
   -- Whether show dropped what was typed, which the client still reports, as the focus loss comes after the click that
   -- caused it.
   local dropped = false
-  local closed = false
 
   function number.show(n)
     shown = tostring(n) .. unit
@@ -250,14 +249,7 @@ function controls.numberField(parent, x, y, w, h, low, high, onChoose, step, uni
     low, high = from, to
   end
 
-  function number.close()
-    closed = true
-  end
-
   controls.onEdit(field, function(_, reason, contents)
-    if closed then
-      return
-    end
     local n = math.tointeger(tonumber((contents or ""):match("^%s*(%-?%d+)%s*%%?%s*$")))
     if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
       typing, dropped, chosen = true, false, nil
@@ -342,9 +334,9 @@ controls.FADED = 0.45
 
 -- A "- number +" stepper at x, y on parent, of the size every control has: a numberField between two game buttons that
 -- move the number by step from low to high. save(n) takes each new one. Returns { show(n), fade(faded), limit(low,
--- high), close() }: show puts n in the field, fade dims it all while its setting has no effect, and limit and close are
--- the numberField's. fontOf(n), optional, is the font the client has for text of size n. Several sizes share one, so
--- the buttons skip to the next size that looks different, and one with none left is dimmed.
+-- high) }: show puts n in the field, fade dims it all while its setting has no effect, and limit is the numberField's.
+-- fontOf(n), optional, is the font the client has for text of size n. Several sizes share one, so the buttons skip to
+-- the next size that looks different, and one with none left is dimmed.
 function controls.stepper(parent, x, y, low, high, step, save, fontOf)
   local w, h, inset = controls.W, controls.H, STEP_W + controls.GAP
   local field = controls.numberField(parent, x + inset, y, w - 2 * inset, h, low, high, save, step)
@@ -378,7 +370,6 @@ function controls.stepper(parent, x, y, low, high, step, save, fontOf)
     draw.set(field.field, "alpha", dimmed and controls.FADED or 1)
   end
   return {
-    close = field.close,
     limit = function(from, to)
       low, high = from, to
       field.limit(from, to)

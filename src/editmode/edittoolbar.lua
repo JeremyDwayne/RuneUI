@@ -86,7 +86,7 @@ function edittoolbar.create(edit, onReset, onDone)
   end
 
   function toolbar.destroy()
-    layer:Destroy()
+    draw.destroy(layer)
   end
 
   return toolbar

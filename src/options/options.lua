@@ -1,6 +1,7 @@
 -- Setting RuneUI up in the game: the src/options/optionswindow, the src/options/ribbon panel that opens it, the
 -- src/editmode/editmode it opens, the dialogs over them and the src/options/setup a new character gets, with the
 -- profile switches any of them makes.
+local draw = require("src/ui/draw")
 local editmode = require("src/editmode/editmode")
 local grab = require("src/ui/grab")
 local optionsdialogs = require("src/options/optionsdialogs")
@@ -218,8 +219,13 @@ function options.create(root, deps)
   end
 
   -- The client builds the ribbon's content layer afresh each time it opens, so the panel is built each time.
+  local ribbonLayer = nil
   Event.ContentLayerReady.Subscribe("runeuiRibbon", function(e)
-    showRibbon = ribbon.create(e.component, {
+    if ribbonLayer ~= nil then
+      draw.forget(ribbonLayer)
+    end
+    ribbonLayer = e.component
+    showRibbon = ribbon.create(ribbonLayer, {
       saved = saved,
       open = open,
       useProfile = useProfile,

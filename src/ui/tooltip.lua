@@ -4,6 +4,7 @@
 local tooltip = {}
 
 local draw = require("src/ui/draw")
+local id = require("src/data/gameids")
 local style = require("src/settings/style")
 local util = require("src/lib/util")
 
@@ -355,9 +356,9 @@ function tooltip.create(root, shiftOnly)
   end
 
   function tip.destroy()
-    layer:Destroy()
+    draw.destroy(layer)
     for _, side in ipairs(highlight) do
-      side:Destroy()
+      draw.destroy(side)
     end
   end
 
@@ -372,7 +373,7 @@ function tooltip.create(root, shiftOnly)
       count = count + 1
       local i = count
       local entry = { hover = hover, i = i, show = show }
-      item.edge:Subscribe(ui.Hook.ONMOUSEOVER, function()
+      draw.on(item.edge, "ONMOUSEOVER", function()
         hover.over = i
         if shiftOnly and not shiftDown then
           waiting = entry
@@ -380,7 +381,7 @@ function tooltip.create(root, shiftOnly)
           showItem(entry)
         end
       end)
-      item.edge:Subscribe(ui.Hook.ONMOUSELEAVE, function()
+      draw.on(item.edge, "ONMOUSELEAVE", function()
         if hover.over == i then
           hover.over = nil
         end

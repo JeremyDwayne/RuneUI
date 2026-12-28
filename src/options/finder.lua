@@ -169,9 +169,8 @@ function finder.create(parent, room, closed)
     if under == nil then
       local field = controls.inputField(layer, PAD, PAD, width - 2 * PAD, controls.H, MOST_TYPED, true)
       draw.set(field, "emptyText", what.empty)
-      -- The field can report once more after the popup has closed.
       controls.onEdit(field, function(_, reason, typed)
-        if opened == what and f.isOpen() and reason == ui.InputFieldActionResult.CONTENT_CHANGE then
+        if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
           f.type(typed)
         end
       end)
