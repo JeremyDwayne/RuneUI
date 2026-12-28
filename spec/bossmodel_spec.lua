@@ -14,7 +14,6 @@ local function reads(fields)
     secondary = NONE,
     shield = NONE,
     main = { name = "Zamorak", marks = { 0.5 } },
-    lines = {},
     bars = {},
     icons = {},
   }

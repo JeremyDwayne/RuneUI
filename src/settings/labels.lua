@@ -2,9 +2,10 @@
 -- outside, align, x, y, size, colour }: place 1 to 9 across then down from the top left of its element, outside to sit
 -- off that side of an icon and not on it, align which edge of the icon one above or below it lines up with, x and y a
 -- nudge in pixels, size "hud" to follow Global settings' text size or points, and colour "hud" to follow the element's
--- own text colour, a COLOURS id or 0xRRGGBB. Only what draws icons takes outside and align. Pure.
+-- own text colour, a COLOURS id or 0xRRGGBB. Only what draws icons, and the boss frame, takes outside and align. Pure.
 local fields = require("src/settings/fields")
 local style = require("src/settings/style")
+local tagplaces = require("src/lib/tagplaces")
 local util = require("src/lib/util")
 
 local labels = {}
@@ -275,6 +276,37 @@ function labels.shownPlace(setting)
   return setting.outside and setting.place == 5 and 8 or setting.place
 end
 
+-- The column setting's align stands for, 0 left, 1 centre and 2 right.
+local function alignColumn(setting)
+  for i, align in ipairs(labels.ALIGNS) do
+    if align.id == setting.align then
+      return i - 1
+    end
+  end
+end
+
+-- The src/lib/tagplaces id of where setting puts a text on or round a bar.
+function labels.barPlace(setting)
+  local place = labels.shownPlace(setting)
+  local col, row = (place - 1) % 3, (place - 1) // 3
+  if not setting.outside then
+    return "in" .. place
+  elseif col == 1 then
+    return (row == 0 and "top" or "bottom") .. alignColumn(setting) + 1
+  end
+  return (col == 0 and "left" or "right") .. row + 1
+end
+
+-- What a setting holds for barPlace to give id, as { outside, place, align }, align only where it moves the text.
+function labels.atBarPlace(id)
+  local at = tagplaces.BY_ID[id]
+  local place = at.row * 3 + at.col + 1
+  if at.side == "top" or at.side == "bottom" then
+    return { outside = true, place = at.row * 3 + 2, align = labels.ALIGNS[at.col + 1].id }
+  end
+  return { outside = at.side ~= nil, place = place }
+end
+
 -- Whether a label's align moves it, as it does one above or below its icon.
 function labels.aligns(setting)
   return setting.outside and labels.shownPlace(setting) % 3 == 2
@@ -287,9 +319,7 @@ function labels.outside(setting, h, bx, by, bw, bh)
   local side, row = (place - 1) % 3, (place - 1) // 3
   local x, y, column
   if side == 1 then
-    for i, align in ipairs(labels.ALIGNS) do
-      column = align.id == setting.align and i - 1 or column
-    end
+    column = alignColumn(setting)
     x, y = bx + (bw - w) * column // 2, row == 0 and by - OUTSIDE_GAP - h or by + bh + OUTSIDE_GAP
   else
     column = 2 - side

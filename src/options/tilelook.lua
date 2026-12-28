@@ -173,8 +173,12 @@ end
 -- unset                         what is saved for them to follow again, "default" for a bar and nil for an icon
 -- follow                        by field, the choice that has them follow, { id, label }, nil with nothing to follow
 -- onBar                         true for the icons of timer bars, whose borders are always inside
+-- named                         true to say in each label that it is the icons', in a part with a border of its own
 function tilelook.rows(source)
-  return { colourRow(source, "Background", "background"), colourRow(source, "Border", "border") }
+  return {
+    colourRow(source, source.named and "Icon background" or "Background", "background"),
+    colourRow(source, source.named and "Icon border" or "Border", "border"),
+  }
 end
 
 -- The rows { border, flash } for what marks source's icons missing or running out.

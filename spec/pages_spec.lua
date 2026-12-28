@@ -425,13 +425,26 @@ describe("options pages", function()
     assert.are.same({ "Ability breakdown", "Match window skins" }, select(2, style()))
   end)
 
-  it("has no colour for the boss's health, which keeps the game's, but a border and a size as the target's", function()
-    local boss, target = part("boss").sections(), part("target").sections()
-    assert.are.same({ "Lifepoints colour", "Border", "Reverse fill" }, select(2, listed(target.style)))
-    assert.are.same({ "Border", "Reverse fill" }, select(2, listed(boss.style)))
-    assert.are.same({ "Width", "Height", "Icon size" }, select(2, listed(boss.layout)))
-    -- It shows out of combat too, as the game's bar does.
-    assert.are.same({ "Hide game boss bar" }, select(2, listed(boss.visibility)))
+  it(
+    "has no colour for the boss's health, which keeps the game's, but a border, a size and a look for its icons",
+    function()
+      local boss, target = part("boss").sections(), part("target").sections()
+      assert.are.same({ "Lifepoints colour", "Border", "Reverse fill" }, select(2, listed(target.style)))
+      assert.are.same({ "Border", "Reverse fill", "Icon background", "Icon border" }, select(2, listed(boss.style)))
+      assert.are.same({ "Width", "Height", "Icon size", "Icon position" }, select(2, listed(boss.layout)))
+      -- It shows out of combat too, as the game's bar does.
+      assert.are.same({ "Hide game boss bar" }, select(2, listed(boss.visibility)))
+    end
+  )
+
+  it("puts a boss text at the square picked, on the bar or off it", function()
+    local position = listed(listed(part("boss").sections().text)["Phase text"].gear()).Position
+    for _, place in ipairs({ "top3", "left2", "in5" }) do
+      position.set(place)
+      assert.are.equal(place, position.get())
+    end
+    local phase = saved.appearance().labels.bossPhase
+    assert.are.same({ false, 5 }, { phase.outside, phase.place })
   end)
 
   it("has Default give the line its shape starts with, the shape changed in the same popup too", function()

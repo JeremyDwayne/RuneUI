@@ -63,8 +63,9 @@ end
 
 -- Builds the models of one boss frame. create() returns { update(reads, format) }: what the frame shows for reads, a
 -- src/game/bossbar read's result or nil, with lifepoints as a frames.LIFEPOINTS format, as { hidden, main, second,
--- bars, lines, icons }: main, second, nil for none, and each of bars as src/elements/unitframe takes a model, and icons
--- as { sprite, label, order, name, info }, name and info only where the icon alone does not say what it is.
+-- bars, phase, enrage, icons }: main, second, nil for none, and each of bars as src/elements/unitframe takes a model,
+-- phase and enrage texts or nil, and icons as { sprite, label, order, name, info }, name and info only where the icon
+-- alone does not say what it is.
 -- Reads without icons keep the last ones. A boss that appears is hidden for its first server tick, since the game sets
 -- its values over two while its own bar fades in.
 function bossmodel.create()
@@ -150,7 +151,8 @@ function bossmodel.create()
       main = main,
       second = second and barModel(struct, second, second.value, second.max, format, reads.hidesNumber, true) or nil,
       bars = bars,
-      lines = reads.lines,
+      phase = reads.phase,
+      enrage = reads.enrage,
       icons = icons,
     }
   end

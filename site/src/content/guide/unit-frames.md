@@ -13,7 +13,6 @@ Your frame shows your lifepoints over your prayer. The target's shows its name a
 | Width, Height | Any width from 10 to 4000 pixels and any height from 4 to 2000. |
 | Prayer bar height | How much of your frame the prayer bar takes. |
 | Lifepoints colour | One colour, your combat style's, or a colour that changes with health. |
-| Icon size | How big the icons under the boss's bar are. |
 | Border | The colour, size and corners of the border, the game's own frame, or none. |
 | Reverse fill | Empties the bar from the left, so the target's can mirror yours. |
 | Name text, Lifepoints text, Prayer text | Turns each on or off, and sets its place, size and format, such as 12.2K / 15.6K or a percent. |
@@ -33,6 +32,22 @@ Angel of Death's mages are numbered in the order they died, and Zamorak's runes 
 The game also uses this bar outside of fights, such as for a ritual. The frame shows that too, whatever **Out of combat** is set to.
 
 To see the game's bar as well, untick **Hide game boss bar** under Visibility. Turning the frame off brings it back by itself.
+
+### Move its texts and icons
+
+The name, lifepoints, phase and enrage texts each have a gear on the **Boss** tab. **Position** there has 21 squares, nine on the bar and twelve round it. Texts put on the same square stack.
+
+| Setting | What it does |
+| --- | --- |
+| Icon size | How big the boss's icons are. |
+| Icon position | Which square the icons start from, and how many go in a row. |
+| Icon background, Icon border | The look of every boss icon. The border follows the frame's until you pick one. |
+| Phase text, Enrage text | Turns each on or off, and sets its place, text size and colour. Some bosses show a wave, a mode or a team size there. |
+| Icon stacks, Icon order number | The same for the numbers on the icons, inside or outside each icon. |
+
+For the phase at the left, the enrage at the right and the icons over the middle, pick the middle square of the left side for **Phase text**, of the right side for **Enrage text** and of the top for **Icon position**.
+
+The game decides which icons show, so you cannot change those.
 
 ## Change colour with health
 

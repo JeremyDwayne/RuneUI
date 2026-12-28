@@ -5,6 +5,7 @@ local rows = require("src/options/rows")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
 local textrows = require("src/options/textrows")
+local tileicon = require("src/settings/tileicon")
 local tilelook = require("src/options/tilelook")
 
 local framespage = {}
@@ -19,6 +20,49 @@ local WAITS = {
   end,
 }
 
+-- The text role of each text that is smaller than the frame's name.
+local SMALL =
+  { playerPrayer = "small", bossPhase = "small", bossEnrage = "small", bossStacks = "small", bossOrder = "small" }
+
+-- The rows for where the boss's icons go.
+local function iconPlaces(hudRows)
+  return {
+    hudRows.number("Icon size", "bossIcon", savedappearance.BUFF_ICON),
+    {
+      kind = "gear",
+      label = "Icon position",
+      gear = function()
+        return {
+          hudRows.places("Position", "bossIconPlace", "tags"),
+          hudRows.number("Icons per row", "bossIconPer", savedappearance.PLATE_PER),
+        }
+      end,
+    },
+  }
+end
+
+-- The rows for how the boss's icons look.
+local function iconLook(saved, hudRows)
+  local fields = { background = "bossIconBackground", border = "bossIconBorder" }
+  return tilelook.rows({
+    named = true,
+    follow = {
+      background = { id = "default", label = "Default" },
+      border = { id = "default", label = "Inherit (Frame)" },
+    },
+    get = function(field)
+      return saved.appearance()[fields[field]]
+    end,
+    above = function(field)
+      return tileicon.default(field, style.bossIconBorder(saved.appearance()))
+    end,
+    set = function(field, value, unsaved)
+      hudRows.set(fields[field], value, unsaved)
+    end,
+    unset = "default",
+  })
+end
+
 -- A frame's part. name, "player", "target" or "boss", starts the names of its fields. A boss's health keeps the game's
 -- colours, so its part has none to set.
 local function unit(ctx, name, label)
@@ -32,7 +76,8 @@ local function unit(ctx, name, label)
   end
 
   local function sections()
-    local texts = textrows.element(ctx, { playerPrayer = "small" })
+    local texts = textrows.element(ctx, SMALL, nil, { onBar = isBoss })
+    local iconTexts = textrows.element(ctx, SMALL, nil, { onIcon = true })
     -- The row of a text that has formats. choices lists them, and the appearance setting called field keeps the one
     -- picked.
     local function format(title, id, field, choices)
@@ -50,18 +95,25 @@ local function unit(ctx, name, label)
         hudRows.number("Width", name .. "Width", savedappearance.FRAME_WIDTH),
         hudRows.number("Height", name .. "Height", savedappearance.FRAME_HEIGHT),
         isPlayer and hudRows.number("Prayer bar height", "prayerHeight", savedappearance.PRAYER_HEIGHT),
-        isBoss and hudRows.number("Icon size", "bossIcon", savedappearance.BUFF_ICON),
+        isBoss and iconPlaces(hudRows),
       },
       style = {
         not isBoss and hudRows.healthColour("Lifepoints colour", colour, health, style.BAR_COLOURS, rgbOf(colour)),
         isPlayer and hudRows.colour("Prayer colour", "prayerColour", style.BAR_COLOURS, rgbOf("prayerColour")),
         tilelook.box(hudRows, name .. "Border", appearance.hudBorder, { side = side, game = true }),
         hudRows.tick("Reverse fill", name .. "Reversed"),
+        isBoss and iconLook(saved, hudRows),
       },
       text = {
         texts.tick("Name text", name .. "Name"),
         format("Lifepoints text", name .. "Value", name .. "Lifepoints", frames.LIFEPOINTS),
         isPlayer and format("Prayer text", "playerPrayer", "prayerText", frames.PRAYER),
+        isBoss and {
+          texts.tick("Phase text", "bossPhase"),
+          texts.tick("Enrage text", "bossEnrage"),
+          iconTexts.tick("Icon stacks", "bossStacks"),
+          iconTexts.tick("Icon order number", "bossOrder"),
+        },
       },
       -- The boss's shows whenever the game's boss bar would, so the Out of combat setting leaves it.
       visibility = {

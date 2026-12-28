@@ -11,6 +11,14 @@ function labeldefs.new(id, place, on)
   return { id = id, default = default }
 end
 
+-- One that starts outside the box it goes with: at place, 2 above it or 8 below it, lined up by align, "left",
+-- "center" or "right".
+function labeldefs.outside(id, place, align)
+  local def = labeldefs.new(id, place)
+  def.default.outside, def.default.align = true, align
+  return def
+end
+
 -- Each of list's default settings by id, in new tables.
 function labeldefs.defaults(list)
   local out = {}

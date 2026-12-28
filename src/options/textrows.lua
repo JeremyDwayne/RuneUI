@@ -10,10 +10,12 @@
 -- set(id, field, value, unsaved)    saves one field of it
 -- points(id, step)                  its size while it follows the text size, step points from what it was made for
 -- onIcon                            true when the texts are on an icon, which they can also sit outside
+-- onBar                             true when they can go at any of the places on and round a bar
 local labels = require("src/settings/labels")
 local rows = require("src/options/rows")
 local style = require("src/settings/style")
 local tileicon = require("src/settings/tileicon")
+local util = require("src/lib/util")
 
 local textrows = {}
 
@@ -37,6 +39,44 @@ function textrows.over(source)
     return size == "hud" and source.points(id, appearance.textStep) or size
   end
 
+  -- The row for where text id sits, by over, src/options/rows makers for it. Apply to leaves one that has to sit on its
+  -- frame where it is when the text copied is outside its own.
+  local function placeRow(id, over)
+    local function move(at)
+      for field, value in pairs(at) do
+        source.set(id, field, value)
+      end
+    end
+    local function barPlace()
+      return labels.barPlace(source.get(id))
+    end
+    local raw = {
+      get = function()
+        return labels.atBarPlace(barPlace())
+      end,
+      set = function(at)
+        if source.onBar or source.onIcon or not at.outside then
+          move(at)
+        end
+      end,
+    }
+    if source.onBar then
+      return over.places("Position", "place", "tags", {
+        get = barPlace,
+        set = function(place)
+          move(labels.atBarPlace(place))
+        end,
+        raw = raw,
+      })
+    end
+    return over.places("Position", "place", source.get(id).outside and "outside" or "inside", {
+      get = function()
+        return labels.shownPlace(source.get(id))
+      end,
+      raw = raw,
+    })
+  end
+
   -- The rows for where text id sits, how big it is and its colour.
   local function settingRows(id, options)
     local setting, partRgb = source.get(id), source.colourOf and source.colourOf(id)
@@ -46,22 +86,13 @@ function textrows.over(source)
     end, function(field, value, unsaved)
       source.set(id, field, value, unsaved)
     end)
-    local position = {
-      kind = "places",
-      label = "Position",
-      picker = setting.outside and "outside" or "inside",
-      get = function()
-        return labels.shownPlace(source.get(id))
-      end,
-      set = function(place)
-        source.set(id, "place", place)
-      end,
-    }
     return {
       rows.when(nil, options.placed ~= false, {
         source.onIcon and over.pick("Placement", "outside", PLACEMENTS) or false,
-        position,
-        rows.when("Placement", labels.aligns(setting), { over.pick("Text align", "align", labels.ALIGNS) }),
+        placeRow(id, over),
+        rows.when("Placement", not source.onBar and labels.aligns(setting), {
+          over.pick("Text align", "align", labels.ALIGNS),
+        }),
         over.number("X offset", "x", labels.NUDGE),
         over.number("Y offset", "y", labels.NUDGE),
       }),
@@ -144,22 +175,23 @@ function textrows.over(source)
 end
 
 -- textrows.over for the texts saved with the appearance. roles names the src/settings/style role each draws in by id,
--- body for one it leaves out, and colours, optional, has the rgb of each that draws in one of its own.
-function textrows.element(ctx, roles, colours)
+-- body for one it leaves out. Optional are colours, the rgb of each that draws in one of its own, and more, any other
+-- keys of the source.
+function textrows.element(ctx, roles, colours, more)
   local saved = ctx.saved
-  return textrows.over({
-    appearance = saved.appearance(),
-    get = function(id)
-      return saved.appearance().labels[id]
-    end,
-    set = ctx.saves("setElementLabel"),
-    points = function(id, step)
-      return style.ROLES[roles[id] or "body"] + step
-    end,
-    colourOf = function(id)
-      return colours and colours[id]
-    end,
-  })
+  local source = util.copy(more)
+  source.appearance = saved.appearance()
+  source.get = function(id)
+    return saved.appearance().labels[id]
+  end
+  source.set = ctx.saves("setElementLabel")
+  source.points = function(id, step)
+    return style.ROLES[roles[id] or "body"] + step
+  end
+  source.colourOf = function(id)
+    return colours and colours[id]
+  end
+  return textrows.over(source)
 end
 
 -- Makers of rows for the texts of one icon, which follow its bar's until they have settings of their own. bar is the

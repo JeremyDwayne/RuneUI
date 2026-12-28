@@ -187,7 +187,7 @@ describe("bossbar", function()
     show("RAID1_BEASTMASTER_BUFFBAR__RAID1_BEASTMASTER_PET1_DEAD", { spriteID = 77, visibleGlobal = false })
     assert.is_nil(bossbar.read().icons)
     local reads = bossbar.read(true)
-    assert.are.same({ "Edicts active: 2", "Enrage: 300%" }, reads.lines)
+    assert.are.same({ "Edicts active: 2", "Enrage: 300%" }, { reads.phase, reads.enrage })
     assert.are.same({
       { text = "30%", value = 3, max = 10, colour = 0x123456 },
       { value = 40, max = 160, colour = 0x2f6f9e },
@@ -220,7 +220,7 @@ describe("bossparts", function()
     local parts = require("src/game/bossparts")
     names.id.Component[name] = component
     package.loaded["src/game/bossparts"] = bossparts
-    assert.are.same({ 2, 3, 3 }, { #parts.LINES, #parts.BARS, #parts.OVERLAYS })
+    assert.are.same({ 1, 1, 3, 3 }, { #parts.PHASE, #parts.ENRAGE, #parts.BARS, #parts.OVERLAYS })
     assert.are.same(bossparts.MAIN, parts.MAIN)
   end)
 end)

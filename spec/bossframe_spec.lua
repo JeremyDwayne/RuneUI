@@ -2,8 +2,10 @@ local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local bossicons = require("src/data/bossicons")
 local bossmodel = require("src/track/bossmodel")
+local draw = require("src/ui/draw")
 local fillbar = require("src/ui/fillbar")
 local tileborder = require("src/settings/tileborder")
+local util = require("src/lib/util")
 local view = require("src/elements/view")
 
 local look = samples.look
@@ -19,7 +21,7 @@ local function reads(health, fields)
   local out = { struct = 5, secondary = none, shield = none }
   out.health = { value = health, max = 1000, colour = GREEN }
   out.main = { name = "Zamorak", marks = { 0.75, 0.25 } }
-  out.lines, out.bars, out.icons = {}, {}, {}
+  out.bars, out.icons = {}, {}
   for field, value in pairs(fields or {}) do
     out[field] = value
   end
@@ -40,6 +42,18 @@ local function boss(changes)
     function(health, fields)
       return frame.update(model.update(health and reads(health, fields) or nil, "short"))
     end
+end
+
+-- The default labels with changes, { [id] = { [field] = value } }.
+local function labelled(changes)
+  local out = {}
+  for id, setting in pairs(look().labels) do
+    out[id] = util.copy(setting)
+    for field, value in pairs(changes[id] or {}) do
+      out[id][field] = value
+    end
+  end
+  return out
 end
 
 -- The shown rectangle in rgb, or nil.
@@ -151,7 +165,7 @@ describe("bossframe", function()
     assert.are.equal(8, #icons())
     assert.are.equal(icons()[1].y, icons()[8].y)
     local short = frame.bounds.h
-    show(500, { icons = eight, lines = { "Enrage: 120%", "Phase: 3" } })
+    show(500, { icons = eight, phase = "Phase: 3", enrage = "Enrage: 120%" })
     assert.is_true(icons()[8].y > icons()[1].y and frame.bounds.h > short)
     assert.is_true(fake.shown(label("Enrage: 120%")) and fake.shown(label("Phase: 3")))
     show(500)
@@ -169,6 +183,51 @@ describe("bossframe", function()
     assert.is_nil(label("12"))
   end)
 
+  it("puts each text and the icons where they are set, making room round the bar without moving it", function()
+    local frame, show = boss({
+      bossIconPlace = "top2",
+      labels = labelled({
+        bossName = { outside = true, place = 4 },
+        bossPhase = { place = 2, align = "left", size = 20, colour = 0x123456 },
+        bossEnrage = { place = 2, x = 5, y = -7 },
+      }),
+    })
+    show(500, { icons = { { sprite = POISON } }, phase = "Phase: 3", enrage = "Enrage: 120%" })
+    local origin, first = frame.origin, frame.bounds.first
+    assert.are.same({ 0, 0, 300, 40 }, { first.x, first.y, first.w, first.h })
+    assert.is_true(frame.bounds.x < 0 and frame.bounds.y < 0)
+    -- The boss's own bar is the first part on the frame.
+    local bar = fake.find(function(_, d)
+      return d.parent == frame.layer
+    end)
+    assert.are.same({ origin.x, origin.y, 300, 40 }, { bar.x, bar.y, bar.width, bar.height })
+    local name, phase, enrage = label("Zamorak"), label("Phase: 3"), label("Enrage: 120%")
+    assert.is_true(name.x + name.width < origin.x)
+    assert.are.same({ origin.x, 0x123456 }, { phase.x, phase.rgb })
+    assert.is_true(phase.y + phase.height < origin.y and phase.height > enrage.height)
+    assert.are.equal(origin.x + 300 + 5, enrage.x + enrage.width)
+    assert.are.equal(origin.y - 3 - 7, enrage.y + enrage.height)
+    local icon = icons()[1]
+    assert.is_true(math.abs(origin.x + 150 - (icon.x + icon.width / 2)) <= 1 and icon.y < phase.y)
+    assert.is_true(fake.shown(label("500 | 50%")))
+  end)
+
+  it("draws the icons in a background and border of their own, and their texts where they are set", function()
+    local blue = tileborder.new(0x0000ff, 3, true, false)
+    local frame, show = boss({ bossIconBackground = 0x112233, bossIconBorder = blue })
+    show(500, { icons = { { sprite = next(bossicons.MAGES) }, { sprite = BUBBLE, label = "12" } } })
+    assert.are.equal(27 + 2 * 3, filled(0x0000ff).width)
+    assert.is_not_nil(filled(0x112233))
+    local plate = filled(draw.COLOURS.highlight)
+    local x = plate.x
+    frame.setLook(look({ labels = labelled({ bossOrder = { place = 9 }, bossStacks = { on = false } }) }))
+    assert.is_true(plate.x > x and fake.shown(label("1")))
+    assert.is_nil(label("12"))
+    frame.setLook(look({ labels = labelled({ bossOrder = { outside = true, place = 8 } }) }))
+    assert.is_true(fake.shown(label("1")) and not fake.shown(plate))
+    assert.is_true(fake.shown(label("12")))
+  end)
+
   it("says what an icon is in its tooltip", function()
     local _, show = boss()
     show(500, { icons = { { sprite = POISON, label = "3" } } })
@@ -184,7 +243,7 @@ describe("bossframe", function()
   it("takes the size, border and icon size it is given, and draws in any of them", function()
     local thick = tileborder.new(0xffffff, 8, true, false)
     local fields =
-      { icons = { { sprite = POISON } }, lines = { "Phase: 3" }, bars = { { text = "9s", value = 1, max = 0 } } }
+      { icons = { { sprite = POISON } }, phase = "Phase: 3", bars = { { text = "9s", value = 1, max = 0 } } }
     fields.second = { name = "Vorkath", colour = RED, value = 300, max = 1000 }
     local frame, show = boss()
     show(500, fields)
@@ -192,7 +251,7 @@ describe("bossframe", function()
       for _, border in ipairs({ "game", thick, tileborder.HUD.rounded }) do
         local changes = { bossWidth = size[1], bossHeight = size[2], bossIcon = size[3], bossBorder = border }
         assert.is_true(frame.setLook(look(changes)) or border ~= "game")
-        assert.are.same({ size[1], size[2] }, { frame.bounds.w, frame.bounds.first.h })
+        assert.are.same({ size[1], size[2] }, { frame.bounds.first.w, frame.bounds.first.h })
         for _, c in ipairs(fake.created) do
           assert.is_true((c.width or 0) >= 0 and (c.height or 0) >= 0, table.concat(size, " by "))
         end
@@ -201,19 +260,27 @@ describe("bossframe", function()
   end)
 
   it("writes nothing while the boss stays as it is", function()
-    local frame, show = boss()
-    local fields = { icons = { { sprite = next(bossicons.MAGES) }, { sprite = POISON, label = "3" } } }
-    fields.lines, fields.bars = { "Phase: 3" }, { { text = "Anima: 40%", value = 40, max = 100, colour = GREY } }
-    fields.second = { name = "Vorkath", colour = RED, value = 300, max = 1000 }
-    show(500, fields)
-    fake.writes = 0
-    assert.is_false(show(500, fields))
-    frame.ease(0.02)
-    assert.are.equal(0, fake.writes)
-    show(nil)
-    fake.writes = 0
-    show(nil)
-    frame.ease(0.02)
-    assert.are.equal(0, fake.writes)
+    local round = labelled({
+      bossName = { outside = true, place = 6 },
+      bossPhase = { outside = false, place = 5 },
+      bossStacks = { outside = true, place = 8 },
+      bossOrder = { outside = true, place = 2 },
+    })
+    for _, changes in ipairs({ {}, { bossIconPlace = "left2", labels = round } }) do
+      local frame, show = boss(changes)
+      local fields = { icons = { { sprite = next(bossicons.MAGES) }, { sprite = POISON, label = "3" } } }
+      fields.phase, fields.bars = "Phase: 3", { { text = "Anima: 40%", value = 40, max = 100, colour = GREY } }
+      fields.second = { name = "Vorkath", colour = RED, value = 300, max = 1000 }
+      show(500, fields)
+      fake.writes = 0
+      assert.is_false(show(500, fields))
+      frame.ease(0.02)
+      assert.are.equal(0, fake.writes)
+      show(nil)
+      fake.writes = 0
+      show(nil)
+      frame.ease(0.02)
+      assert.are.equal(0, fake.writes)
+    end
   end)
 end)

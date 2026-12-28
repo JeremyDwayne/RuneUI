@@ -641,6 +641,13 @@ local function meterLook(appearance, equippedStyle)
   }
 end
 
+-- The border of the boss's icons while they have none of their own: its frame's, or the HUD's where that is the game's
+-- window border, which only bars can have.
+function style.bossIconBorder(appearance)
+  local border = ownOr(appearance.bossBorder, appearance.hudBorder)
+  return border == "game" and appearance.hudBorder or border
+end
+
 -- The look every element's setLook takes, from src/settings/settings appearance, the worn weapon's combat style,
 -- src/settings/savedresourcebars bars and src/settings/savedparty tiers, each at its defaults when nil. Build it only
 -- when one of them changes, as setLook skips a look it already shows. A label with a size of its own takes its font
@@ -695,6 +702,12 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
         width = appearance.bossWidth,
         height = appearance.bossHeight,
         icon = appearance.bossIcon,
+        iconPlace = appearance.bossIconPlace,
+        iconPer = appearance.bossIconPer,
+        -- Nil for the background every icon starts with.
+        iconBackground = appearance.bossIconBackground ~= "default" and appearance.bossIconBackground or nil,
+        iconBorder = appearance.bossIconBorder == "default" and style.bossIconBorder(appearance)
+          or appearance.bossIconBorder,
         border = ownOr(appearance.bossBorder, appearance.hudBorder),
         reversed = appearance.bossReversed,
       },

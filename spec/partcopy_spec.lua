@@ -192,6 +192,23 @@ describe("partcopy", function()
     assert.are.same({ "icons", 300 }, { timers.show, timers.width })
   end)
 
+  it("leaves a text on its frame where it is when the boss's is off its own", function()
+    local boss, player = part("boss").part, part("player").part
+    local function set(id, place)
+      r.saved.setElementLabel(id, "outside", place.outside)
+      r.saved.setElementLabel(id, "place", place.place)
+    end
+    set("playerName", { outside = false, place = 7 })
+    set("bossName", { outside = true, place = 4 })
+    r.saved.setElementLabel("bossName", "size", 20)
+    partcopy.apply(boss, { player }, ALL)
+    local name = r.saved.appearance().labels.playerName
+    assert.are.same({ false, 7, 20 }, { name.outside, name.place, name.size })
+    set("bossName", { outside = false, place = 3 })
+    partcopy.apply(boss, { player }, ALL)
+    assert.are.equal(3, r.saved.appearance().labels.playerName.place)
+  end)
+
   it("lists the sections with a setting to copy", function()
     local function listed(at, icon)
       local ids = {}
