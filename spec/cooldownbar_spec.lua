@@ -133,6 +133,16 @@ describe("cooldownbar", function()
     return out
   end
 
+  it("makes room for an icon's own label moved past it", function()
+    local g, tiles, art = owned({})
+    g.update(tiles)
+    local before = g.origin.x
+    art[tiles[1].key] = tileicon.read({ labels = { keybind = setting({ x = -20 }) } })
+    g.update(tiles)
+    assert.are.equal(before + 21, g.origin.x)
+    assert.is_true(label("Q").x >= 0)
+  end)
+
   it("draws an icon's own labels, name and border in place of its bar's, and the bar's on every other icon", function()
     local g, tiles, art = owned({ border = 0x445566, labels = { name = { on = false } } })
     art[tiles[1].key] = tileicon.read({

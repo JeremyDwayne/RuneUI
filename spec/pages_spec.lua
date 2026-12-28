@@ -425,13 +425,65 @@ describe("options pages", function()
     assert.are.same({ "Ability breakdown", "Match window skins" }, select(2, style()))
   end)
 
-  it("has no colour for the boss's health, which keeps the game's, but a border and a size as the target's", function()
-    local boss, target = part("boss").sections(), part("target").sections()
-    assert.are.same({ "Lifepoints colour", "Border", "Reverse fill" }, select(2, listed(target.style)))
-    assert.are.same({ "Border", "Reverse fill" }, select(2, listed(boss.style)))
-    assert.are.same({ "Width", "Height", "Icon size" }, select(2, listed(boss.layout)))
-    -- It shows out of combat too, as the game's bar does.
-    assert.are.same({ "Hide game boss bar" }, select(2, listed(boss.visibility)))
+  it(
+    "has no colour for the boss's health, which keeps the game's, but a border, a size and a look for its icons",
+    function()
+      local boss, target = part("boss").sections(), part("target").sections()
+      assert.are.same({ "Lifepoints colour", "Border", "Reverse fill" }, select(2, listed(target.style)))
+      assert.are.same({ "Border", "Reverse fill", "Icon background", "Icon border" }, select(2, listed(boss.style)))
+      assert.are.same({ "Width", "Height", "Icon size", "Icon position" }, select(2, listed(boss.layout)))
+      -- It shows out of combat too, as the game's bar does.
+      assert.are.same({ "Hide game boss bar" }, select(2, listed(boss.visibility)))
+    end
+  )
+
+  it("starts the boss's icons with no background or border, and takes one picked off again", function()
+    local style = listed(part("boss").sections().style)
+    for _, label in ipairs({ "Icon background", "Icon border" }) do
+      local row = style[label]
+      assert.are.equal("none", row.get())
+      row.set("white")
+      assert.are.equal("white", row.get())
+      row.set("none")
+      assert.are.equal("none", row.get())
+    end
+    local order = listed(listed(part("boss").sections().text)["Icon order number"].gear())
+    assert.are.equal(9, order["Text size"].get())
+  end)
+
+  it("sets the box of the boss's order numbers behind their gear", function()
+    local order = listed(listed(part("boss").sections().text)["Icon order number"].gear())
+    assert.are.same({ 0x000000, "white" }, { order.Background.get(), order.Border.get() })
+    order.Background.set("gold")
+    order.Border.set("none")
+    local look = ctx.hudLook().frames.boss
+    assert.are.same({ order.Background.rgbOf("gold"), 0 }, { look.orderBackground, look.orderBorder.width })
+    assert.are.same({ "Border size", "Corners" }, select(2, listed(order.Border.gear())))
+  end)
+
+  it("puts a boss text at the square picked, on the bar or off it", function()
+    local position = listed(listed(part("boss").sections().text)["Phase text"].gear()).Position
+    for _, place in ipairs({ "top3", "left2", "in5" }) do
+      position.set(place)
+      assert.are.equal(place, position.get())
+    end
+    local phase = saved.appearance().labels.bossPhase
+    assert.are.same({ false, 5 }, { phase.outside, phase.place })
+  end)
+
+  it("offers Text align only for a text that can sit outside an icon", function()
+    local function offers(text)
+      for _, row in ipairs(util.flat(text.gear())) do
+        if row.label == "Text align" then
+          return true
+        end
+      end
+      return false
+    end
+    local boss = listed(part("boss").sections().text)
+    assert.is_true(offers(boss["Icon stacks"]))
+    assert.is_false(offers(boss["Phase text"]))
+    assert.is_false(offers(listed(part("player").sections().text)["Name text"]))
   end)
 
   it("has Default give the line its shape starts with, the shape changed in the same popup too", function()

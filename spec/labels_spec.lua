@@ -2,6 +2,7 @@ require("spec/support/fake_ui")
 local draw = require("src/ui/draw")
 local labels = require("src/settings/labels")
 local samples = require("spec/support/samples")
+local tagplaces = require("src/lib/tagplaces")
 
 local DEFAULT = { on = true, place = 3, outside = false, align = "center", x = 0, y = 0, size = "hud", colour = "hud" }
 -- The keybind's box on a tile: 21 by 12, 3 px in from the right and 2 down from the top.
@@ -87,6 +88,13 @@ describe("labels", function()
     assert.are.same({ 100 + 36 - 400, 2, true }, across(2, "right"))
     assert.are.same({ 100 + 36 + 2, 0, false }, across(3, "right"))
     assert.is_false(labels.aligns(setting({ place = 8 })))
+  end)
+
+  it("takes any of the 21 places on and round a bar, and gives it back", function()
+    for _, place in ipairs(tagplaces.PLACES) do
+      assert.are.equal(place.id, labels.barPlace(setting(labels.atBarPlace(place.id))))
+    end
+    assert.are.equal("bottom2", labels.barPlace(setting({ outside = true, place = 5 })))
   end)
 
   it("keeps any outside label inside the layer that holds it", function()

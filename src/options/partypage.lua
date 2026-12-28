@@ -51,17 +51,7 @@ local function frames(ctx, tier)
 
   local function tagRows()
     return {
-      {
-        kind = "places",
-        label = "Position",
-        picker = "tags",
-        get = function()
-          return settings().tagPlace
-        end,
-        set = function(place)
-          set("tagPlace", place)
-        end,
-      },
+      own.places("Position", "tagPlace", "tags"),
       own.pick("Grow direction", "tagGrow", tagplaces.grows(settings().tagPlace)),
       own.number("Tags per line", "tagLine", LIMITS.tagLine),
       own.number("Most tags", "tagMost", LIMITS.tagMost),

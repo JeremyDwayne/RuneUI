@@ -68,9 +68,9 @@ local SPOTS = {
 }
 
 -- The resolved style of each label by settings, one by BUFF_LABELS id, in look on icons size pixels square: { time,
--- stacks, name, bars }, each of the first three with its spot as labels.place takes it and how far down barred, a bar
--- under the icon, moves it. bars holds the styles on a timer bar, whose name and time keep the HUD's text size, by
--- their role in the row's timeRole.
+-- stacks, name, reach, bars }, each of the first three with its spot as labels.place takes it and how far down barred,
+-- a bar under the icon, moves it. reach is their labels.reach, and bars holds the styles on a timer bar, whose name
+-- and time keep the HUD's text size, by their role in the row's timeRole.
 local function resolveText(settings, look, size, timeRole)
   local text = {
     time = hudparts.resolveTime(settings.Time, look, size),
@@ -82,6 +82,7 @@ local function resolveText(settings, look, size, timeRole)
     r.barred = r.outside and labels.shownPlace(r.setting) == 8 and BAR_SPACE or 0
   end
   local time = hudparts.resolve(settings.Time, look, timeRole or "small")
+  text.reach = labels.reach(settings)
   text.bars = { name = time, time = time, stacks = text.stacks }
   return text
 end
@@ -436,14 +437,15 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     local out = icontile.reach(layer, shown.border, shown.size, def.debuff)
     local reach = out
     for i = 1, count do
-      local border = borderOf(i, artOf(i))
-      reach = math.max(reach, icontile.reach(layer, border, shown.size, isDebuff(models[i])))
+      local own = artOf(i)
+      local border = icontile.reach(layer, borderOf(i, own), shown.size, isDebuff(models[i]))
+      reach = math.max(reach, border, textOf(own).reach)
     end
     local beside, under = buffrow.gaps(out, bars)
     local foot, grow = under - beside, timers ~= nil and timers.iconGrow or "default"
     local per = timers ~= nil and timers.iconsPer or most
     local line = layout.line(count, most, shown.size, foot, GAP, MARGIN, def.align, grow, beside - GAP, per)
-    layout.widen(line, math.max(0, reach - MARGIN))
+    layout.widen(line, hudparts.whole(layer, math.max(0, reach - MARGIN)))
     row.lineH = shown.size + foot
     local b = line.bounds
     local moved = hudparts.setBounds(row, b.x, b.y, b.w, b.h, line.first)

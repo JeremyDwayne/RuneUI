@@ -156,6 +156,15 @@ describe("ammoicon", function()
       return d.fill and d.rgb == 0xffffff and d.width == 51
     end)
     assert.are.same({ 0, 0 }, { edge.x, edge.y })
+    -- A name goes past the border.
+    for mode, at in pairs({ under = { x = 3, y = 45 + 6 + 2 }, beside = { x = 45 + 6 + 6, y = 3 } }) do
+      settings.name = mode
+      element.update(SPORE, settings, true, true)
+      local name = label("Spore")
+      assert.are.same({ at.x, at.y }, { name.x, name.y }, mode)
+    end
+    settings.name = "none"
+    element.update(SPORE, settings, true, true)
     fake.writes = 0
     element.update(SPORE, settings, true, true)
     assert.are.equal(0, fake.writes)

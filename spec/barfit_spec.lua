@@ -63,7 +63,8 @@ describe("barfit", function()
     assert.are.same({ 208, 208, 208, 208, 208 }, widths())
     h.icons(6)
     assert.are.same({ 250, 250, 250, 250, 250 }, widths())
-    assert.are.equal(h.elements.rotation.layer.x + h.elements.rotation.bounds.x, h.elements.resource.layer.x)
+    local rotation, bar = h.elements.rotation, h.elements.resource
+    assert.are.equal(rotation.layer.x + rotation.bounds.x, bar.layer.x + bar.origin.x)
     fake.writes = 0
     h.place()
     assert.are.equal(0, fake.writes)

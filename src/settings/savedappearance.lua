@@ -4,12 +4,14 @@
 local alerts = require("src/settings/alerts")
 local autohide = require("src/settings/autohide")
 local buffrows = require("src/data/buffrows")
+local colour = require("src/lib/colour")
 local edits = require("src/settings/edits")
 local fields = require("src/settings/fields")
 local frames = require("src/track/frames")
 local labeldefs = require("src/lib/labeldefs")
 local labels = require("src/settings/labels")
 local styling = require("src/settings/style")
+local tagplaces = require("src/lib/tagplaces")
 local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
 local util = require("src/lib/util")
@@ -108,8 +110,16 @@ savedappearance.FIELDS = {
     targetHeight = fields.strict(savedappearance.FRAME_HEIGHT, 38),
     bossWidth = fields.strict(savedappearance.FRAME_WIDTH, 300),
     bossHeight = fields.strict(savedappearance.FRAME_HEIGHT, 40),
-    -- The icons under the boss frame that say what the boss is doing.
+    -- The icons with the boss frame that say what the boss is doing: their size, where they go, how many to a line, and
+    -- their background and border, which start as none, as the game draws those icons.
     bossIcon = fields.strict(savedappearance.BUFF_ICON, 27),
+    bossIconPlace = fields.option(tagplaces.PLACES, "bottom1"),
+    bossIconPer = fields.strict(savedappearance.PLATE_PER, 10),
+    bossIconBackground = fields.colour({}, colour.with(0x000000, 0)),
+    bossIconBorder = tileborder.field(tileborder.NONE),
+    -- The box of the number that says in what order an icon came, white round black so it reads over any art.
+    bossOrderBackground = fields.colour({}, 0x000000),
+    bossOrderBorder = tileborder.field(tileborder.new(0xffffff, 1, false, false)),
     -- Whether each unit frame's bars empty from the left.
     playerReversed = fields.bool(false),
     targetReversed = fields.bool(false),
@@ -237,6 +247,10 @@ savedappearance.LABELS = {
     labeldefs.new("targetValue", 6),
     labeldefs.new("bossName", 4),
     labeldefs.new("bossValue", 6),
+    labeldefs.outside("bossPhase", 8, "right"),
+    labeldefs.outside("bossEnrage", 8, "right"),
+    labeldefs.new("bossStacks", 9),
+    labeldefs.sized("bossOrder", 1, 9),
   },
   meter = {
     labeldefs.new("meterName", 1),

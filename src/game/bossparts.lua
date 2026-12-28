@@ -133,13 +133,10 @@ local function extraBar(name, var)
   end)
 end
 
--- The lines of text the game shows in boxes of their own, as { id, text }.
-bossparts.LINES = ids.list(
-  box("INFO_BOX_1"),
-  box("INFO_BOX_2"),
-  TELOS and { id = TELOS.id, text = TELOS.phase },
-  TELOS and { id = TELOS.id, text = TELOS.enrage }
-)
+-- The two texts the game shows in boxes of their own, each where it may be, as { id, text }: the phase, or for some
+-- bosses the wave or the edicts active, and the enrage, or the mode or the size of the team.
+bossparts.PHASE = ids.list(box("INFO_BOX_1"), TELOS and { id = TELOS.id, text = TELOS.phase })
+bossparts.ENRAGE = ids.list(box("INFO_BOX_2"), TELOS and { id = TELOS.id, text = TELOS.enrage })
 
 -- The bars under the health. root shows while the bar does, and text, nil for none, is its label. value and max are the
 -- vars it fills by, or fill the component as wide as it is full, up to whole. tint has its colour, shaded when the game

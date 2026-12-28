@@ -128,8 +128,8 @@ local PLACES = {
 }
 
 local function bounds(element)
-  local b = element.bounds
-  return { element.layer.x + b.x, element.layer.y + b.y, b.w, b.h }
+  local b, o = element.bounds, element.origin or { x = 0, y = 0 }
+  return { element.layer.x + o.x + b.x, element.layer.y + o.y + b.y, b.w, b.h }
 end
 
 -- The ready tiles name's bar shows with combat in the settings s.
