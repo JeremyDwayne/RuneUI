@@ -342,11 +342,22 @@ local function showLight(parts, rgb, clock)
   placeLight(parts, clock)
 end
 
+-- Whether a tile of model is greyed out, as its bar, by shown, can do in Auto Revolution to one on no action bar.
+function cooldowntile.greyed(model, shown)
+  return model.offBar == true and shown.display.offBar == "grey"
+end
+
 -- Runs the wipe of the global cooldown shown holds over a tile of model, once for each global cooldown, or hides it.
--- A cooling tile shows its own time instead, and a passive one, such as Ammo in use, casts nothing.
+-- A cooling tile shows its own time instead, and a passive one, such as Ammo in use, or a greyed one casts nothing.
 local function showSwipe(parts, model, shown)
   local global = shown.global
-  if global == nil or parts.swipe == nil or model.ready ~= true or model.passive then
+  if
+    global == nil
+    or parts.swipe == nil
+    or model.ready ~= true
+    or model.passive
+    or cooldowntile.greyed(model, shown)
+  then
     if parts.swipeStart ~= nil then
       parts.swipeStart = nil
       set(parts.swipe, "hidden", true)
@@ -512,7 +523,8 @@ local function showMark(parts, model, shown, running, upkeep, alert)
   elseif running then
     rgb, edge = kinds.run.rgb, kinds.run.border
   end
-  if edge == "none" and shown.display.readyBorder and model.ready == true and not (model.empty or model.locked) then
+  local usable = model.ready == true and not (model.empty or model.locked or cooldowntile.greyed(model, shown))
+  if edge == "none" and shown.display.readyBorder and usable then
     rgb, edge = kinds.ready.rgb, kinds.ready.border
   end
   highlight.show(parts, "mark", rgb, edge, width)
@@ -588,7 +600,7 @@ function cooldowntile.show(parts, model, shown, styles, art)
   local debuff = buff == nil and display.targetTime and model.debuff or nil
   local barred = display.buffStyle == "bar" or model.recast == true
   -- The action bar marks an ability unusable while it cools, so a tile whose buff runs is drawn usable.
-  local usable = model.usable ~= false or buff ~= nil
+  local usable = model.usable ~= false and not cooldowntile.greyed(model, shown) or buff ~= nil
   parts.barEdge = display.indicators
   parts.keyed = model.keybind ~= nil and styles.keybind.on and styles.keybind or nil
   showIcon(parts, model, shown, styles, art, buff, usable)
@@ -638,7 +650,8 @@ function cooldowntile.show(parts, model, shown, styles, art)
   local drain = barred and buff ~= nil and buff.fill or nil
   tilebars.drain(parts, drain, run)
   local banded = model.charges ~= nil or model.stacks ~= nil or drain ~= nil
-  showLoop(parts, model.revolution and look.highlights.revolution.rgb or nil, styles.corner, banded)
+  local pressed = shown.display.revolution and model.revolution
+  showLoop(parts, pressed and look.highlights.revolution.rgb or nil, styles.corner, banded)
   showLock(parts, model.locked)
 end
 

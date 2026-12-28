@@ -263,10 +263,12 @@ describe("combathud", function()
         return 1
       end
       local saved = settings.load(fakeStore())
-      saved.addAbility(saved.addCooldownBar(), "magic", "MAGIC_A")
+      local bar = saved.addCooldownBar()
+      saved.addAbility(bar, "magic", "MAGIC_A")
+      saved.addAbility(bar, "magic", "MAGIC_B")
       local on = { cooldownBars = true, combatMode = true }
-      local combat, tracker = hud(saved, on, unlocks.create({}))
-      tracker.seed({ MAGIC_A = { name = "A", icon = 500 } })
+      local combat, tracker, state = hud(saved, on, unlocks.create({}))
+      tracker.seed({ MAGIC_A = { name = "A", icon = 500 }, MAGIC_B = { name = "B", icon = 501 } })
       tracker.onVar("COMBATV2_MAINHAND_STYLE", 0, 1)
       -- Whether the emblem, auto retaliate's symbol for on and a loop on an icon show.
       local function shown()
@@ -286,6 +288,19 @@ describe("combathud", function()
       vars.COMBATV2_COMBAT_MODE, vars.OPTION_NODEF = 1, 1
       combat.update()
       assert.are.same({ true, false, true }, shown())
+      -- Auto Revolution greys out what it leaves on no action bar, but not in the sample fight.
+      local function off()
+        return fake.find(function(_, d)
+          return d.sprite == 501
+        end).rgb
+      end
+      assert.are.equal(0xffffff, off())
+      vars.COMBATV2_AUTO_REVOLUTION_ENABLED = 1
+      combat.update()
+      assert.are.equal(0x333333, off())
+      state.sample = true
+      combat.update()
+      assert.are.equal(0xffffff, off())
     end
   )
 

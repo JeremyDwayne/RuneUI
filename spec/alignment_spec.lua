@@ -109,7 +109,8 @@ local function clickable(c)
   return fake.hasHook(c, "ONCLICK")
 end
 
--- Which of rows are not level with the first, as those of three columns side by side are.
+-- Which of rows are not level with the first, as those of three columns side by side are, or are cut off by the bottom
+-- of the page.
 local function uneven(where, rows)
   local found, first = {}, nil
   for _, row in ipairs(rows) do
@@ -121,6 +122,10 @@ local function uneven(where, rows)
     first = first or y
     if y and (y - first) % ROW_H ~= 0 then
       found[#found + 1] = ("%s: the row %q is %d down"):format(where, row.label, (y - first) % ROW_H)
+    end
+    local page = label and fake.parentOf(label)
+    if page and y + label.height > fake.place(page).y + page.height then
+      found[#found + 1] = ("%s: the row %q is past the bottom of the page"):format(where, row.label)
     end
   end
   return found

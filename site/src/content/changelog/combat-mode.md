@@ -23,6 +23,10 @@ Ever start a fight in the wrong combat mode, or with auto retaliate off? Both no
 - Change its colour in Global settings, under Glows
 - Turn it off for a cooldown bar under that bar's Glows
 
+**Abilities Auto Revolution takes off your bars**
+- Their cooldown icons go dark, and light up once an action bar has them again
+- Hide them or keep them lit with the gear beside **Abilities**, on each cooldown bar's page
+
 ### Fixed
 
 - The open tab of a window with a skin has a bright line under it, not a dull one

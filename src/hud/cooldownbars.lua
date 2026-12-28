@@ -84,12 +84,15 @@ function cooldownbars.create(deps)
     return keys[name]
   end
 
-  -- Fills onBars from a keysOf list, with the abilities the player has not unlocked where locked(key) says which those
-  -- are, and returns it.
-  local function withSlots(list, slots, locked)
+  -- Fills onBars from a keysOf list, with the abilities the player has not unlocked where reads.sample(key) says which
+  -- those are, and returns it. record is the bar's, which can hide what Auto Revolution left on no action bar.
+  local function withSlots(list, record, reads)
+    local slots, locked = reads.slots, reads.sample
+    local hides = reads.auto and record.offBar == "hide" and record.timers.show ~= "bars"
     local count = 0
     for _, key in ipairs(list) do
-      if tracker.onBar(key, slots) or locked ~= nil and locked(key) ~= nil then
+      local shows = tracker.onBar(key, slots) and not (hides and not tracker.held(key, slots))
+      if shows or locked ~= nil and locked(key) ~= nil then
         count = count + 1
         onBars[count] = key
       end
@@ -105,8 +108,9 @@ function cooldownbars.create(deps)
   -- Redraws every bar for state, a src/track/showrules state whose style picks each bar's list. reads holds since,
   -- the seconds since the server tick, slots, stacks, queued, buffs and debuffs as src/track/cooldowns tiles takes
   -- them, ammo, the src/track/ammo model the Ammo in use tile shows, slotOf(model), the slot revolution presses a
-  -- tile's ability from or nil, and global as src/elements/cooldownbar takes it. sample draws the src/track/samplefight
-  -- in their place, and says what the player still needs for an ability.
+  -- tile's ability from or nil, auto, whether the player is in Auto Revolution, and global as src/elements/cooldownbar
+  -- takes it. sample draws the src/track/samplefight in their place, and says what the player still needs for an
+  -- ability.
   --
   -- A bar its rule hides keeps its room, and one that is off, as all are with their module, has none. While
   -- configuring, one with no icon to show has the room of one, for edit mode to move it by. Returns whether bounds
@@ -134,7 +138,7 @@ function cooldownbars.create(deps)
         element.release()
       end
       element.roomy = state.configuring == true
-      local list = withSlots(keysOf(name, state.style, state.hands), reads.slots, reads.sample)
+      local list = withSlots(keysOf(name, state.style, state.hands), record, reads)
       local changed
       if not (on.cooldownBars and record.on) then
         changed = element.conceal(nil)
@@ -142,7 +146,8 @@ function cooldownbars.create(deps)
         local debuffs = state.hasTarget and reads.debuffs or nil
         local tiles = tracker.tiles(list, reads.slots, reads.stacks, reads.queued, models, reads.buffs, debuffs)
         for _, model in ipairs(tiles) do
-          model.revolution = record.revolution and reads.slotOf(model) or nil
+          model.revolution = reads.slotOf(model)
+          model.offBar = reads.auto and not tracker.held(model.key, reads.slots)
         end
         if reads.sample ~= nil then
           tiles = samplefight.tiles(tiles, reads.sample)

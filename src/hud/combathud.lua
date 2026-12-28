@@ -168,6 +168,7 @@ function combathud.create(hud, deps)
     barReads.global = running
     barReads.debuffs = settled and s.targetDebuff or nil
     barReads.sample = state.sample and s.needsFor or nil
+    barReads.auto = mode.model.mode == "auto" and not state.sample
     elements.globalbar.setGlobal(barReads.since, running and running.remaining, running and running.length)
     return bars.update(deps.rules(), barReads)
   end

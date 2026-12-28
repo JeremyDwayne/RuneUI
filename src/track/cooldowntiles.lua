@@ -115,8 +115,8 @@ local function structOf(a, icon, greater)
   return greater and a.forms ~= nil and a.forms[2].struct or a.struct
 end
 
--- Adds onBar, tiles, structOf, name, buff and buffSprites to tracker. abilities is what it knows of each ability by
--- key, special its src/track/specials tracker, ticksTo(tick) the ticks from now until tick, and fromEssence and
+-- Adds onBar, held, tiles, structOf, name, buff and buffSprites to tracker. abilities is what it knows of each ability
+-- by key, special its src/track/specials tracker, ticksTo(tick) the ticks from now until tick, and fromEssence and
 -- unlocked are as src/track/cooldowns tracker takes them.
 function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, unlocked)
   -- The running buff of the ability with key and icon, found by src/track/buffmatch through buffs(sprite), or nil.
@@ -186,6 +186,19 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
       up = buffmatch.find(buffs, keys.conjure) ~= nil
     end
     return up and keys.command or keys.conjure
+  end
+
+  -- Whether an action bar holds what the tile with key shows, by slots. True too for a tile with no ability to look
+  -- for, as Ammo in use.
+  function tracker.held(key, slots)
+    local slot = specialSlot(key, slots)
+    if slot == UNWORN then
+      slot = slots[SPECIAL_SLOT]
+    elseif slot == nil then
+      local a = abilities[standsFor(key, slots)]
+      slot = a == nil or a.icon == nil or barSlot(a, a.icon, slots)
+    end
+    return slot ~= nil and slot ~= false
   end
 
   -- The tile model of the ability with key. The rest are as tracker.tiles takes them.

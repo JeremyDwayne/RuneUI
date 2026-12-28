@@ -656,6 +656,42 @@ describe("cooldownbar", function()
     assert.are.equal(0, #wipes(g))
   end)
 
+  it("greys out a ready ability on no action bar, with no border, wipe or flash, until its buff runs", function()
+    local g = view.cooldownBar(fake.component(), view.tooltip(fake.component()))
+    g.setLook(samples.look({ readyColour = 0x123456, readyBorder = "solid" }))
+    local tiles = readyTiles(1)
+    local tile = tiles[1]
+    tile.icon = 101
+    -- The tile's tint, wipes, ready borders and flashes as its ability comes off cooldown on a bar with settings.
+    local function seen(settings)
+      settings.size, settings.readyBorder, settings.readyFlash = 36, true, true
+      g.configure(savedcooldownbars.bar(settings))
+      tile.ready, tile.remaining = false, 3
+      g.update(tiles)
+      tile.ready, tile.remaining = true, nil
+      g.update(tiles, 0, { start = 1000, remaining = 1.8, length = 1.8 })
+      local icon = fake.find(function(c, d)
+        return fake.under(c, g.layer) and d.sprite == 101
+      end)
+      local flash = fake.find(function(c, d)
+        return fake.under(c, g.layer) and d.fill and d.rgb == draw.COLOURS.highlight and d.width == 34
+      end)
+      return { icon.rgb, #wipes(g), #bandsOf(0x123456), flash and 1 or 0 }
+    end
+    tile.offBar = true
+    assert.are.same({ 0x333333, 0, 0, 0 }, seen({}))
+    fake.hook(
+      fake.find(function(c)
+        return fake.hasHook(c, "ONMOUSEOVER")
+      end),
+      "ONMOUSEOVER"
+    )
+    assert.is_not_nil(label("Not on an action bar"))
+    assert.are.same({ 0xffffff, 1, 1, 1 }, seen({ offBar = "show" }))
+    tile.buff = { sprite = 101, text = "24", left = 24, full = 30, fill = 0.8 }
+    assert.are.equal(0xffffff, seen({})[1])
+  end)
+
   it("draws no wipe while its bar turns it off, and one again at the bar's opacity as it turns on", function()
     local g = cooldownBar()
     local global = { start = 1000, remaining = 1.8, length = 1.8 }
