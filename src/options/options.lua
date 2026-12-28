@@ -6,7 +6,6 @@ local editmode = require("src/editmode/editmode")
 local grab = require("src/ui/grab")
 local optionsdialogs = require("src/options/optionsdialogs")
 local optionswindow = require("src/options/optionswindow")
-local ownskin = require("src/ui/ownskin")
 local ribbon = require("src/options/ribbon")
 local setup = require("src/options/setup")
 
@@ -195,7 +194,6 @@ function options.create(root, deps)
       useProfile(id)
     end
     window.frame()
-    ownskin.frame()
   end)
 
   Event.KeyDown.Subscribe("runeuiOptions", function(e)

@@ -67,10 +67,8 @@ function placepicker.create(parent, x, y, name, onPick)
       end
     end
   end)
-  return function(chosen)
-    if not draw.stale(canvas, chosen) then
-      return
-    end
+  local chosen = nil
+  local function redraw()
     canvas:Clear()
     local faceAt, faceW = picker.from * step, picker.span * step - GAP
     paint.rect(canvas, faceAt, faceAt, faceW, faceW, draw.opaque(STONE))
@@ -81,6 +79,13 @@ function placepicker.create(parent, x, y, name, onPick)
       if picked then
         paint.rect(canvas, left + 4, top + 4, box - 8, box - 8, draw.opaque(W.accent))
       end
+    end
+  end
+  draw.onRecolour(canvas, redraw)
+  return function(place)
+    chosen = place
+    if draw.stale(canvas, place) then
+      redraw()
     end
   end
 end

@@ -5,9 +5,9 @@ local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local grab = require("src/ui/grab")
 local id = require("src/data/gameids")
-local ownskin = require("src/ui/ownskin")
 local popup = require("src/ui/popup")
 local style = require("src/settings/style")
+local windowpalette = require("src/settings/windowpalette")
 
 local popupwindow = {}
 
@@ -56,16 +56,14 @@ local function box(root, rgb, x, y, w, h)
 end
 
 -- Draws the frame of a w by h window on root, with the player's skin over it as src/ui/windowtrim draws it over the
--- game's own windows, and over the title bar's face and the box round the X too.
+-- game's own windows, and over the title bar's face and the box round the X too. Without a skin that shows nothing.
 local function frame(root, w, h)
-  local W, tints = draw.WINDOW, style.WINDOW_TINTS
+  local W = draw.WINDOW
   local innerW, bodyH = w - 2 * BORDER, h - TITLE_H - BORDER
   local back = piece(root, "RS3_MODAL_WINDOW_CONTENT_TILE", BORDER, TITLE_H, innerW, bodyH, true)
+  draw.set(back, "rgb", W.backTint)
   local function edge(...)
-    local c = piece(root, ...)
-    if W.frameLine then
-      draw.set(c, "rgb", tints.frame)
-    end
+    draw.set(piece(root, ...), "rgb", W.frameTint)
   end
   local sideH = h - TITLE_H - CORNER
   edge("RS3_MODAL_WINDOW_1_SIDE_TILE", 0, TITLE_H, BORDER, sideH)
@@ -81,13 +79,10 @@ local function frame(root, w, h)
   edge("RS3_MODAL_WINDOW_1_TITLE_CORNER", 0, 0, TITLE_CORNER_W, TITLE_H)
   edge("RS3_MODAL_WINDOW_1_CLOSE_CORNER", w - TITLE_PIECE_W, 0, TITLE_PIECE_W, TITLE_H)
 
-  if W.wash then
-    draw.set(back, "rgb", tints.background)
-    draw.set(draw.rect(root, W.wash, BORDER, FACE_Y, innerW, FACE_H), "alpha", W.washAlpha)
-    draw.set(draw.rect(root, W.wash, BORDER, TITLE_H, innerW, bodyH), "alpha", W.washAlpha)
-  end
-  for i, l in ipairs(W.frameLine and style.WINDOW_LINES or {}) do
-    local rgb, x = style.mix(0x000000, W.frameLine, l.share), SIDE_IN + l.at
+  draw.rect(root, W.wash, BORDER, FACE_Y, innerW, FACE_H)
+  draw.rect(root, W.wash, BORDER, TITLE_H, innerW, bodyH)
+  for i, l in ipairs(style.WINDOW_LINES) do
+    local rgb, x = W[windowpalette.TRIM[i]], SIDE_IN + l.at
     box(root, rgb, x, l.at, w - 2 * x, h - BOTTOM_IN - 2 * l.at)
     draw.rect(root, rgb, x, TITLE_EDGE + l.at, w - 2 * x, 1)
     if i == #style.WINDOW_LINES then
@@ -102,8 +97,6 @@ end
 -- position     where its top left goes, { x, y } in pixels, in place of the middle
 -- scale        what it draws at, 1 being 100%, whatever parent draws at
 -- aside        the width of what its title bar holds left of the X, built on aside of what this returns
--- again()      builds the window again as it is, for src/ui/ownskin as the player's skin changes, which otherwise waits
---              until the window closes
 --
 -- Returns the functions below with root, the window's layer, content, the layer inside the frame, and aside.
 function popupwindow.create(parent, title, w, h, onClose, options)
@@ -169,8 +162,7 @@ function popupwindow.create(parent, title, w, h, onClose, options)
     moveTo({ x = math.max(0, pw - w) // 2, y = math.max(0, ph - h) // 2 })
   end
 
-  local win = { root = root, content = content, aside = aside, again = options.again }
-  ownskin.front(win)
+  local win = { root = root, content = content, aside = aside }
 
   -- Where the window's top left is in pixels, for opening it there again.
   function win.position()
@@ -179,12 +171,10 @@ function popupwindow.create(parent, title, w, h, onClose, options)
 
   function win.raise()
     over:MoveToFront()
-    ownskin.front(win)
   end
 
   -- Frees the window without running onClose.
   function win.destroy()
-    ownskin.remove(win)
     hold.cancel()
     draw.destroy(over)
   end

@@ -1,6 +1,6 @@
 local fake = require("spec/support/fake_ui")
-local draw = require("src/ui/draw")
 local placepicker = require("src/ui/placepicker")
+local samples = require("spec/support/samples")
 
 describe("placepicker", function()
   before_each(fake.reset)
@@ -55,7 +55,10 @@ describe("placepicker", function()
         drawn[#drawn + 1] = { r.w, r.rgba >> 8 }
       end
     end
-    assert.are.same({ { 18, draw.WINDOW.accent }, { 16, draw.WINDOW.pick }, { 10, draw.WINDOW.accent } }, drawn)
+    assert.are.same(
+      { { 18, samples.windowRgb("accent") }, { 16, samples.windowRgb("pick") }, { 10, samples.windowRgb("accent") } },
+      drawn
+    )
     fake.writes = 0
     show(3)
     assert.are.equal(0, fake.writes)

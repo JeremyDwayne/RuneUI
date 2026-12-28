@@ -1,15 +1,16 @@
 -- The colours RuneUI's own windows draw in: the game's brown and gold, or while the player skins the game's windows, a
 -- set worked out from that skin. Rows, buttons and lines take after its background, and headings, edges and what is
 -- picked after its frame. Text keeps its colour, so each colour under or beside it is darkened or lightened until it
--- reads well in any skin. Pure: src/ui/ownskin has the windows wear it.
+-- reads well in any skin. Pure: src/ui/draw has the windows drawn in them.
 local colour = require("src/lib/colour")
 local style = require("src/settings/style")
 
 local windowpalette = {}
 
 -- Black panels and parchment text. What is chosen is filled with pick inside a thin accent edge. What is being changed
--- or dragged is marked with ring, white, and accentText is dark text on a white mark. frameLine is what the lines round
--- the window are drawn in, and wash what goes over its background at washAlpha, false and 0 for the game's own frame.
+-- or dragged is marked with ring, white, and accentText is dark text on a white mark. The last five are the skin on the
+-- window itself, as src/ui/windowtrim puts it on the game's: the tints of its frame's and its background's sprites, the
+-- two lines round it, and the wash over its background. They show nothing here.
 windowpalette.PLAIN = {
   border = 0x000000,
   edge = 0x5a4b33,
@@ -28,10 +29,14 @@ windowpalette.PLAIN = {
   ring = 0xffffff,
   text = 0xf4ead2,
   mutedText = 0xe0d3b2,
-  frameLine = false,
-  wash = false,
-  washAlpha = 0,
+  frameTint = 0xffffff,
+  backTint = 0xffffff,
+  trimLight = colour.with(0x000000, 0),
+  trimDark = colour.with(0x000000, 0),
+  wash = colour.with(0x000000, 0),
 }
+-- Those of the two lines, in the order of style.WINDOW_LINES.
+windowpalette.TRIM = { "trimLight", "trimDark" }
 
 local PLAIN = windowpalette.PLAIN
 local BLACK, WHITE = 0x000000, 0xffffff
@@ -48,16 +53,16 @@ end
 -- Fills out with wash, the rgb over the window's background at alpha, and the colours that take after it. A light one
 -- is darkened, as text goes straight on the background too.
 local function paintBackground(out, wash, alpha)
-  local tint = mix(colour.plain(wash), WHITE, 0.25)
+  local tint, opacity = mix(colour.plain(wash), WHITE, 0.25), math.floor(alpha * colour.opacity(wash) + 0.5)
+  out.backTint = style.WINDOW_TINTS.background
   local background
   local function over(share)
     return mix(background, tint, share)
   end
   repeat
-    background = style.washed(style.GAME_WINDOW.background, wash, alpha)
-    out.wash, wash = wash, mix(wash, BLACK, 0.1)
+    out.wash, wash = colour.with(wash, opacity), mix(wash, BLACK, 0.1)
+    background = style.washed(style.GAME_WINDOW.background, out.wash, 1)
   until style.contrast(out.mutedText, over(0.24)) >= 4.5
-  out.washAlpha = alpha
   out.panel, out.sidebar = background, mix(BLACK, background, 0.55)
   out.row, out.rowAlt, out.popup = over(0.05), over(0.1), over(0.05)
   out.button, out.buttonHover = over(0.14), over(0.24)
@@ -95,7 +100,10 @@ function windowpalette.of(appearance, equippedStyle)
   end
   local accent = PLAIN.accent
   if line ~= nil then
-    out.frameLine = line
+    out.frameTint = style.WINDOW_TINTS.frame
+    for i, l in ipairs(style.WINDOW_LINES) do
+      out[windowpalette.TRIM[i]] = colour.with(mix(BLACK, line, l.share), colour.opacity(line))
+    end
     accent = bright(style.windowRgb("windowFrameColour", appearance.windowFrameColour, equippedStyle))
   end
   paintFrame(out, (style.windowPanel(appearance, equippedStyle)), accent)

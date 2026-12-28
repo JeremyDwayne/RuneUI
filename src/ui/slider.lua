@@ -26,7 +26,7 @@ function slider.create(parent, x, y, w, h, limits, showing, pick)
   draw.pos(canvas, x, y)
   draw.size(canvas, w, h)
   -- The percent last given to show, and the one drawn, which differ during a drag.
-  local shown, drawn = limits.min, nil
+  local shown, drawn = limits.min, limits.min
   -- Where the handle's left was as a drag began, nil without one.
   local from = nil
 
@@ -39,13 +39,9 @@ function slider.create(parent, x, y, w, h, limits, showing, pick)
     return limits.min + math.floor(steps + 0.5) * limits.step
   end
 
-  local function redraw(n)
-    drawn = n
-    showing(n)
-    if not draw.stale(canvas, n) then
-      return
-    end
-    local left, pixel = leftOf(n), draw.px(canvas, 1)
+  -- Draws the slider at the percent in drawn.
+  local function paintSlider()
+    local left, pixel = leftOf(drawn), draw.px(canvas, 1)
     canvas:Clear()
     local top = middle - TRACK_H // 2
     paint.box(canvas, 0, top, w, TRACK_H, draw.opaque(COLOURS.bronze), draw.opaque(COLOURS.border))
@@ -56,6 +52,15 @@ function slider.create(parent, x, y, w, h, limits, showing, pick)
     end
     local edge, face = draw.opaque(COLOURS.accent), draw.opaque(COLOURS.button)
     paint.box(canvas, left, middle - HANDLE_H // 2, HANDLE_W, HANDLE_H, edge, face, 2)
+  end
+  draw.onRecolour(canvas, paintSlider)
+
+  local function redraw(n)
+    drawn = n
+    showing(n)
+    if draw.stale(canvas, n) then
+      paintSlider()
+    end
   end
 
   local edge = draw.hitArea(draw.rect(parent, COLOURS.border, x, y, w, h))

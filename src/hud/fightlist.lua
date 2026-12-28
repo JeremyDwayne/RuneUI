@@ -24,7 +24,7 @@ fightlist.NONE = "No boss fights saved yet"
 -- saved, the src/settings/savedfights list, under at, the meter's { x, y, w, h } on parent, or over it when there is
 -- no room below, with each fight's rate per "dps" or "dpm".
 function fightlist.create(parent, deps)
-  local box = popup.create(parent, draw.COLOURS, "hudPanel", "gold", function()
+  local box = popup.create(parent, draw.COLOURS.hudPanel, draw.COLOURS.gold, function()
     deps.changed(false)
   end)
   local list = { isOpen = box.isOpen, close = box.close }

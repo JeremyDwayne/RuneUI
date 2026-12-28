@@ -47,7 +47,6 @@ local menus = require("src/game/menus")
 local minimapicon = require("src/elements/minimapicon")
 local modules = require("src/data/modules")
 local options = require("src/options/options")
-local ownskin = require("src/ui/ownskin")
 local party = require("src/track/party")
 local profiles = require("src/settings/profiles")
 local ribbon = require("src/options/ribbon")
@@ -356,7 +355,7 @@ local function restyle()
   tooltip.setLook(look)
   names.setLook(look.plates)
   plate.setLook(look)
-  ownskin.wear(windowpalette.of(saved.appearance(), style))
+  draw.recolour(windowpalette.of(saved.appearance(), style))
   return view.setLook(elements, look) or scaled
 end
 

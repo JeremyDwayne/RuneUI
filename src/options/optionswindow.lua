@@ -204,7 +204,7 @@ function optionswindow.create(root, deps)
 
   local function build()
     percent = optionswindow.percent(root, saved)
-    local options = { position = position, scale = percent / 100, aside = ASIDE_W, again = w.open }
+    local options = { position = position, scale = percent / 100, aside = ASIDE_W }
     window = popupwindow.create(root, "RuneUI", WIDTH, HEIGHT, closing, options)
     addSizer(window.aside)
     local content = window.content

@@ -51,7 +51,17 @@ local function call(method)
       data.texts = nil
       data.rects = nil
       data.gradients = nil
+      data.painted = nil
       data.entries = nil
+    end
+    -- All a canvas has, in order, each as its call with a text's config as its colour.
+    if method:match("^Add") then
+      data.painted = data.painted or {}
+      local made = { method }
+      for _, value in ipairs({ a, b, ... }) do
+        made[#made + 1] = tostring(type(value) == "table" and value.rgba or value)
+      end
+      data.painted[#data.painted + 1] = table.concat(made, " ")
     end
     if method == "AddRectangle" then
       data.rects = data.rects or {}

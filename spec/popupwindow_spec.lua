@@ -1,8 +1,11 @@
 local fake = require("spec/support/fake_ui")
+local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local grab = require("src/ui/grab")
 local popupwindow = require("src/ui/popupwindow")
-local style = require("src/settings/style")
+local windowpalette = require("src/settings/windowpalette")
+
+local PLAIN = windowpalette.PLAIN
 
 -- A 400 by 300 window on a 1000 by 800 root, centred at 300, 250. Returns the window, the root and the hit area over
 -- its title, the one component a release ends a press on.
@@ -23,6 +26,10 @@ end
 
 describe("popupwindow", function()
   before_each(fake.reset)
+
+  after_each(function()
+    draw.recolour(PLAIN)
+  end)
 
   it("follows the cursor while its title is held, inside its parent, and stays where it is released", function()
     local window, _, title = open()
@@ -118,29 +125,37 @@ describe("popupwindow", function()
     assert.are.same({ 400 * 300 + 2 * 8 * 8, { 400, 400 } }, { area, mirrored })
   end)
 
-  it("draws the player's skin over the game's frame: its lines round the edge, and its colour over the rest", function()
-    local line, wash = 0x204060, 0x802020
-    draw.WINDOW.frameLine, draw.WINDOW.wash, draw.WINDOW.washAlpha = line, wash, 0.25
+  it("draws the player's skin over the game's frame, which shows as the game has it without one", function()
     local window = open()
-    draw.WINDOW.frameLine, draw.WINDOW.wash, draw.WINDOW.washAlpha = false, false, 0
-    -- Where each part in rgb is on the window, as "x y w h".
-    local function parts(rgb)
+    -- Where each part in rgb at alpha is on the window, as "x y w h".
+    local function parts(rgb, alpha)
       local out = {}
       for _, c in ipairs(fake.created) do
-        if fake.parentOf(c) == window.root and c.rgb == rgb then
+        if fake.parentOf(c) == window.root and c.rgb == rgb and (c.alpha or 1) == alpha then
           out[#out + 1] = ("%d %d %d %d"):format(c.x, c.y, c.width, c.height)
         end
       end
       return out
     end
+    local WHITE = 0xffffff
+    assert.are.same({ 11, 16 }, { #parts(WHITE, 1), #parts(0, 0) })
+    local skin = {}
+    for name, rgb in pairs(PLAIN) do
+      skin[name] = rgb
+    end
+    skin.frameTint, skin.backTint = 0x111111, 0x222222
+    skin.trimLight, skin.trimDark, skin.wash = 0x204060, colour.with(0x102030, 50), colour.with(0x802020, 25)
+    draw.recolour(skin)
     -- The light line of the sprites' edge is a pixel in from where it starts, at the sides 2 pixels in from the window.
-    local round = { "3 1 394 1", "3 296 394 1", "3 2 1 294", "396 2 1 294" }
-    assert.are.same({ round[1], round[2], round[3], round[4], "3 29 394 1" }, parts(line))
+    local light = { "3 1 394 1", "3 296 394 1", "3 2 1 294", "396 2 1 294", "3 29 394 1" }
+    assert.are.same(light, parts(0x204060, 1))
     -- The darker line inside it goes round the X as well.
-    local inner = parts(style.mix(0x000000, line, 0.8))
-    assert.are.same({ 9, "372 7 19 1", "390 8 1 17" }, { #inner, inner[6], inner[9] })
-    assert.are.same({ "8 5 384 22", "8 32 384 260" }, parts(wash))
-    assert.are.same({ 1, 10 }, { #parts(0x808080), #parts(0x606060) })
+    local dark = parts(0x102030, 0.5)
+    assert.are.same({ 9, "372 7 19 1", "390 8 1 17" }, { #dark, dark[6], dark[9] })
+    assert.are.same({ "8 5 384 22", "8 32 384 260" }, parts(0x802020, 0.25))
+    assert.are.same({ 1, 10, 0 }, { #parts(0x222222, 1), #parts(0x111111, 1), #parts(WHITE, 1) })
+    draw.recolour(PLAIN)
+    assert.are.same({ 11, 16 }, { #parts(WHITE, 1), #parts(0, 0) })
   end)
 
   it("answers a confirm once, by either button, and leaves nothing behind", function()

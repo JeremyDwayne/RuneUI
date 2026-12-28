@@ -3,13 +3,6 @@ local draw = require("src/ui/draw")
 
 local popup = {}
 
--- How many are open.
-local open = 0
-
-function popup.anyOpen()
-  return open > 0
-end
-
 -- Where the top left of a w by h box goes, x then y, for it to open from anchor inside a screenW by screenH screen.
 -- anchor is a point, { x, y }, or a box, { x, y, h }, which it opens under, or over when there is only room there. One
 -- larger than the screen can go past its top or left, no further than shows the other end.
@@ -22,11 +15,10 @@ function popup.place(anchor, w, h, screenW, screenH)
   return clamp(anchor.x, math.min(0, right), math.max(0, right)), clamp(y, math.min(0, bottom), math.max(0, bottom))
 end
 
--- A popup on parent in palette's colour called face, with an edge of its colour called edge, both read as it opens. It
--- is built as it opens and destroyed as it closes, so it holds nothing while closed. closed, optional, runs as it
--- closes, before its layer goes. room is parent's size, { w, h }, or nil when it spans the game window, whose size is
--- then read as the popup opens.
-function popup.create(parent, palette, face, edge, closed, room)
+-- A popup on parent in face with an edge of edge. It is built as it opens and destroyed as it closes, so it holds
+-- nothing while closed. closed, optional, runs as it closes, before its layer goes. room is parent's size, { w, h }, or
+-- nil when it spans the game window, whose size is then read as the popup opens.
+function popup.create(parent, face, edge, closed, room)
   local p = {}
   local layer, sheet, rim, fill = nil, nil, nil, nil
   local screenW, screenH = 0, 0
@@ -40,7 +32,7 @@ function popup.create(parent, palette, face, edge, closed, room)
       return
     end
     local going, under = layer, sheet
-    layer, open = nil, open - 1
+    layer = nil
     if closed ~= nil then
       closed()
     end
@@ -62,10 +54,10 @@ function popup.create(parent, palette, face, edge, closed, room)
     sheet = draw.hitArea(draw.rect(parent, draw.WINDOW.border, 0, 0, screenW, screenH))
     draw.set(sheet, "alpha", shade or 0)
     draw.on(sheet, "ONCLICK", p.close)
-    layer, open = draw.new(ui.Layer, parent), open + 1
-    rim = draw.hitArea(draw.rect(layer, palette[edge], 0, 0, 0, 0))
+    layer = draw.new(ui.Layer, parent)
+    rim = draw.hitArea(draw.rect(layer, edge, 0, 0, 0, 0))
     local rimW = draw.px(layer, 1)
-    fill = draw.rect(layer, palette[face], rimW, rimW, 0, 0)
+    fill = draw.rect(layer, face, rimW, rimW, 0, 0)
     return layer, rim
   end
 

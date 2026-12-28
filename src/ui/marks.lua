@@ -35,7 +35,7 @@ local SHAPES = {
   right = { boxes = { { 4, 2, 2, 10 }, { 6, 4, 2, 6 }, { 8, 6, 2, 2 } } },
 }
 
--- Draws the mark called name in rgb on a canvas at x, y on parent, and returns it.
+-- Draws the mark called name in rgb, or a draw.WINDOW colour, on a canvas at x, y on parent, and returns it.
 function marks.draw(parent, name, x, y, rgb)
   local canvas, shape = draw.new(ui.Canvas, parent), SHAPES[name]
   draw.pos(canvas, x, y)
@@ -44,12 +44,17 @@ function marks.draw(parent, name, x, y, rgb)
   local function whole(units)
     return draw.px(canvas, math.max(1, draw.pixels(canvas, units)))
   end
-  for _, box in ipairs(shape.boxes or {}) do
-    paint.rect(canvas, box[1], box[2], whole(box[3]), whole(box[4]), draw.opaque(rgb))
+  local function redraw()
+    canvas:Clear()
+    for _, box in ipairs(shape.boxes or {}) do
+      paint.rect(canvas, box[1], box[2], whole(box[3]), whole(box[4]), draw.opaque(rgb))
+    end
+    for _, line in ipairs(shape.lines or {}) do
+      paint.line(canvas, line[1], line[2], line[3], line[4], line[5], draw.opaque(rgb))
+    end
   end
-  for _, line in ipairs(shape.lines or {}) do
-    paint.line(canvas, line[1], line[2], line[3], line[4], line[5], draw.opaque(rgb))
-  end
+  redraw()
+  draw.onRecolour(canvas, redraw)
   return canvas
 end
 

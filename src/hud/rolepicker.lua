@@ -76,7 +76,7 @@ end
 function rolepicker.create(root, deps)
   local layout = rolepicker.layout(deps.bosses)
   local W = draw.WINDOW
-  local box = popup.create(root, W, "popup", "bronze")
+  local box = popup.create(root, W.popup, W.bronze)
   local picker = { isOpen = box.isOpen, close = box.close }
 
   -- Shows the picker for the member called name with its corner at x, y on root, moved to stay on it. A second line of

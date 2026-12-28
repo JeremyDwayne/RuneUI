@@ -340,13 +340,13 @@ describe("cooldownbar", function()
     end
     local fill = shownRect(bardefs.BY_NAME.necrosis.rgb)
     assert.are.same({ 14, 3 }, { fill.width, fill.height })
-    assert.is_nil(shownRect(draw.WINDOW.accent))
+    assert.is_nil(shownRect(bardefs.GOLD))
     local notch = shownRect(draw.COLOURS.highlight)
     assert.are.same({ 2, 3 }, { notch.width, notch.height })
     tile.count = "6"
     tile.stacks = { key = "necrosis", count = 6, max = 12, gold = 6, notch = 6 }
     g.update({ tile })
-    local gold = shownRect(draw.WINDOW.accent)
+    local gold = shownRect(bardefs.GOLD)
     assert.are.same({ 17, 5, 5, 5 }, { gold.width, gold.height, fill.height, notch.height })
     fake.writes = 0
     g.update({ tile })
@@ -570,7 +570,7 @@ describe("cooldownbar", function()
       end
       return list
     end
-    local band = bandsOf(draw.WINDOW.accent)
+    local band = bandsOf(bardefs.GOLD)
     local x = band[1].x
     local firstEdge = fake.find(function(_, d)
       return d.width == 38 and d.rgb == draw.COLOURS.border
@@ -591,14 +591,14 @@ describe("cooldownbar", function()
     assert.are.equal(0, fake.writes)
     tiles[2].queued = false
     g.update(tiles, 0)
-    assert.are.same({ 0, 0 }, { #bandsOf(draw.WINDOW.accent), #shownOf(0xfff1c4) })
+    assert.are.same({ 0, 0 }, { #bandsOf(bardefs.GOLD), #shownOf(0xfff1c4) })
     fake.writes = 0
     g.step(0.3)
     assert.are.equal(0, fake.writes)
     tiles[2].queued = true
     built = #fake.created
     g.update(tiles, 0)
-    assert.are.same({ built, 1 }, { #fake.created, #bandsOf(draw.WINDOW.accent) })
+    assert.are.same({ built, 1 }, { #fake.created, #bandsOf(bardefs.GOLD) })
   end)
 
   it("borders every ability its queued slot stands for, and one that has two tiles once", function()
@@ -608,7 +608,7 @@ describe("cooldownbar", function()
       tiles[i].acting, tiles[i].queued = acting, true
     end
     g.update(tiles, 0)
-    assert.are.equal(2, #bandsOf(draw.WINDOW.accent))
+    assert.are.equal(2, #bandsOf(bardefs.GOLD))
   end)
 
   it("makes no writes stepping a bar with no cooling tile", function()

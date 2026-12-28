@@ -1,6 +1,5 @@
 -- The Profiles page of the options window: the list of profiles in their groups, and what is under and beside it.
 local fake = require("spec/support/fake_ui")
-local draw = require("src/ui/draw")
 local mouse = require("spec/support/mouse")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
@@ -84,7 +83,7 @@ describe("profiles page", function()
   -- What the page shows of the row reading name: how many rows down it is, whether its name is indented and whether it
   -- is marked as the group a dragged profile would go in, its name white between two thick white lines.
   local function look(name)
-    local label, white = samples.label(name), draw.WINDOW.ring
+    local label, white = samples.label(name), samples.windowRgb("ring")
     local row = fake.parentOf(label)
     local lines = rig.all(function(c)
       return fake.parentOf(c) == row and c.fill and c.rgb == white and c.height == 3

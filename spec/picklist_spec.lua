@@ -1,6 +1,5 @@
 -- The list that opens under a select box: src/ui/picklist, over src/ui/rowlist, whose entries src/ui/listdrag moves.
 local fake = require("spec/support/fake_ui")
-local draw = require("src/ui/draw")
 local grab = require("src/ui/grab")
 local mouse = require("spec/support/mouse")
 local picklist = require("src/ui/picklist")
@@ -58,7 +57,7 @@ end
 -- How many rows down the white outline of the entry being dragged is, or nil.
 local function outlined()
   local top = fake.find(function(c)
-    return fake.shown(c) and c.rgb == draw.WINDOW.ring and c.height == 2
+    return fake.shown(c) and c.rgb == samples.windowRgb("ring") and c.height == 2
   end)
   return top and top.y // 28 + 1
 end

@@ -23,8 +23,8 @@ local function changed(out, names)
   return list
 end
 
-local BACKGROUND = { "panel", "sidebar", "row", "rowAlt", "popup", "button", "buttonHover", "wash" }
-local FRAME = { "accent", "frameLine" }
+local BACKGROUND = { "panel", "sidebar", "row", "rowAlt", "popup", "button", "buttonHover", "wash", "backTint" }
+local FRAME = { "accent", "frameTint", "trimLight", "trimDark" }
 
 describe("windowpalette", function()
   it("keeps the game's brown and gold without a skin, and with Game for both of its colours", function()
@@ -68,7 +68,7 @@ describe("windowpalette", function()
             assert.is_true(ratio >= p[3], ("%s on %s: %s on %s is %.2f"):format(frame, background, p[1], p[2], ratio))
           end
           -- What the window's own background comes out as is what the rows are told apart from.
-          local drawn = style.washed(style.GAME_WINDOW.background, out.wash, out.washAlpha)
+          local drawn = style.washed(style.GAME_WINDOW.background, out.wash, 1)
           assert.are.equal(out.panel, drawn)
         end
       end

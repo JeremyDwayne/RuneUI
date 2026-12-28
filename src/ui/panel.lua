@@ -17,7 +17,7 @@ local SHADE = 0.6
 -- under its title, or with no title for nil, and returns the layer its contents go on and where that sits on parent.
 -- anchor is what it opens from, as popup.place takes it, or nil for the middle of the window.
 function panel.create(parent, room, closed)
-  local box = popup.create(parent, W, "panel", "accent", closed, room)
+  local box = popup.create(parent, W.panel, W.accent, closed, room)
   local p = { isOpen = box.isOpen, close = box.close }
 
   function p.open(title, w, h, anchor)

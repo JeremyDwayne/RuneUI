@@ -51,27 +51,19 @@ local function sizeEntries(list)
 end
 
 -- Button fills: normal and hover colours, dark text for the bright ones, and an edge colour for the edged ones.
--- These suit edit mode.
+-- plain, edged and accent suit edit mode; dark suits the options window.
 local FILLS = {
   plain = { draw.COLOURS.button, draw.COLOURS.buttonHover },
   edged = { draw.COLOURS.button, draw.COLOURS.buttonHover, edge = draw.COLOURS.spotEdge },
   accent = { draw.COLOURS.accent, draw.COLOURS.accentHover, dark = draw.COLOURS.accentText },
+  dark = { draw.WINDOW.button, draw.WINDOW.buttonHover, edge = draw.WINDOW.bronze, text = draw.WINDOW.text },
 }
 
--- The one called name, plain when nil. dark suits the options window.
-local function fillOf(name)
-  if name == "dark" then
-    local W = draw.WINDOW
-    return { W.button, W.buttonHover, edge = W.bronze, text = W.text }
-  end
-  return FILLS[name or "plain"]
-end
-
--- A flat button with a centred label that lightens on hover. fill is as fillOf takes it. An edged fill draws a 1px edge
--- inside the button's box. onClick() runs on a click. Returns { bg, label, group }: bg is the hit area, and group, a
--- draw.group of every part, moves and hides the button.
+-- A flat button with a centred label that lightens on hover. fill names a FILLS entry, plain when nil. An edged
+-- fill draws a 1px edge inside the button's box. onClick() runs on a click. Returns { bg, label, group }: bg is the
+-- hit area, and group, a draw.group of every part, moves and hides the button.
 function controls.button(parent, label, x, y, w, h, fill, onClick)
-  local colours = fillOf(fill)
+  local colours = FILLS[fill or "plain"]
   local normal = colours[1]
   local hover = colours[2]
   local group = draw.group()
@@ -125,8 +117,8 @@ function controls.inputField(parent, x, y, w, h, maxLength, search)
   return sizeText(styled(field, search and "INPUT_SEARCHBOX_24PX" or "INPUT_DEFAULT"), "text")
 end
 
--- Edits to the contents of every text field, and the field with one not yet entered, if any.
-local edits, typedIn = 0, nil
+-- Edits to the contents of every text field.
+local edits = 0
 
 -- Runs fn, when given, with a text field's ONCONTENTCHANGED arguments, and counts the edit, though not a report on
 -- Enter, Esc or focus loss. The client also reports what the plugin writes as an edit, which this leaves out, so write
@@ -138,9 +130,7 @@ function controls.onEdit(field, fn)
       if not typed then
         return
       end
-      edits, typedIn = edits + 1, field
-    elseif typedIn == field then
-      typedIn = nil
+      edits = edits + 1
     end
     if fn ~= nil then
       fn(c, reason, contents)
@@ -151,11 +141,6 @@ end
 -- How many edits the text fields have had, which only grows.
 function controls.edits()
   return edits
-end
-
--- Whether a text field holds an edit that Enter, Esc or a click elsewhere has not ended.
-function controls.typing()
-  return typedIn ~= nil and draw.exists(typedIn)
 end
 
 -- Draws a list's open entries on the game's legacy list background, which is solid and framed, where the
@@ -401,14 +386,6 @@ function controls.stepper(parent, x, y, low, high, step, save, fontOf)
   }
 end
 
--- A group of options window choice buttons, such as a row of choices, that draws every button's frame on one
--- canvas on parent. controls.option adds a button to it; a hover or a change of choice redraws the canvas.
-function controls.optionGroup(parent)
-  local canvas = draw.new(ui.Canvas, parent)
-  draw.pos(canvas, 0, 0)
-  return { canvas = canvas, options = {}, w = 0, h = 0 }
-end
-
 -- Adds o's frame to canvas: its edge, then its face 1px inside.
 local function addFrame(canvas, o)
   local W = draw.WINDOW
@@ -421,6 +398,18 @@ local function redrawFrames(group)
   for _, o in ipairs(group.options) do
     addFrame(group.canvas, o)
   end
+end
+
+-- A group of options window choice buttons, such as a row of choices, that draws every button's frame on one
+-- canvas on parent. controls.option adds a button to it; a hover or a change of choice redraws the canvas.
+function controls.optionGroup(parent)
+  local canvas = draw.new(ui.Canvas, parent)
+  draw.pos(canvas, 0, 0)
+  local group = { canvas = canvas, options = {}, w = 0, h = 0 }
+  draw.onRecolour(canvas, function()
+    redrawFrames(group)
+  end)
+  return group
 end
 
 -- An options window choice button at x, y sized w by h: dark with a bronze edge and lighter while hovered, or once

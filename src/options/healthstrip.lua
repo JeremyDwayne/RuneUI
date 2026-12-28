@@ -178,16 +178,10 @@ function healthstrip.create(parent, x, y, setting, open, hold, rechoose)
     end
   end
 
-  function strip.show()
+  -- Draws both strips where what they show changed.
+  local function redraw()
     local value = health.get()
     local look, key = swatch.blend(setting)
-    check.show(true)
-    local marks = value[chosenPart]
-    stepper.limit(healthcolour.range(value, chosenPart, chosen))
-    stepper.show(marks[chosen].at)
-    -- A mark alone colours its part at every health.
-    stepper.fade(#marks == 1)
-    remove.group.set("hidden", #marks == 1)
     for _, part in ipairs(PARTS) do
       local top = part.id == chosenPart and chosen or nil
       local shown = key .. " " .. tostring(top)
@@ -196,6 +190,22 @@ function healthstrip.create(parent, x, y, setting, open, hold, rechoose)
         paintStrip(part.id, value[part.id], look[part.id], top)
       end
     end
+  end
+  draw.onRecolour(layer, function()
+    drawn = {}
+    redraw()
+  end)
+
+  function strip.show()
+    local value = health.get()
+    check.show(true)
+    local marks = value[chosenPart]
+    stepper.limit(healthcolour.range(value, chosenPart, chosen))
+    stepper.show(marks[chosen].at)
+    -- A mark alone colours its part at every health.
+    stepper.fade(#marks == 1)
+    remove.group.set("hidden", #marks == 1)
+    redraw()
   end
 
   -- The mark within REACH of px and nearest it, or nil.
