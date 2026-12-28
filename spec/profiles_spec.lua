@@ -1,5 +1,6 @@
 local fakeStore = require("spec/support/fake_store")
 local profiles = require("src/settings/profiles")
+local profilestring = require("src/settings/profilestring")
 local settings = require("src/settings/settings")
 
 -- The names of p's profiles in order.
@@ -126,7 +127,7 @@ describe("profiles", function()
     p.store(profiles.DEFAULT).set("known", { secret = true })
     p.store(profiles.DEFAULT).set("trackedTarget", { ["1"] = "seen", ["2"] = true, ["3"] = false })
     local text = p.export(profiles.DEFAULT)
-    assert.is_nil(text:find("secret"))
+    assert.is_nil(select(2, profilestring.read(text)).known)
 
     local id = p.import(text)
     assert.are.equal("Default 2", p.name(id))
@@ -136,7 +137,7 @@ describe("profiles", function()
     assert.are.equal(2, #p.list())
     -- Letters in no repeating order, which packing cannot shorten.
     local letters, seed = {}, 1
-    for i = 1, 10000 do
+    for i = 1, 20000 do
       seed = (seed * 1103515245 + 12345) % 2147483648
       letters[i] = string.char(97 + seed // 65536 % 26)
     end
@@ -144,27 +145,20 @@ describe("profiles", function()
     assert.are.same({ nil, "long" }, { p.export(id) })
   end)
 
-  it(
-    "exports a touched look and bars as what differs, under the limit with 100 sorted buffs, and imports them back",
-    function()
-      local saved = settings.load(fakeStore())
-      saved.setAppearance("playerHeight", 50)
-      saved.setResourceBar("resource", "height", 20)
-      local order = {}
-      for sprite = 30000, 30099 do
-        saved.setBuffCategory(sprite, "upkeep")
-        order[#order + 1] = sprite
-      end
-      saved.setOrder("buffs", order)
-      local p = saved.profiles()
-      local text = p.export(p.active())
-      assert.is_true(#text < 1500, #text)
-      local back = settings.load(fakeStore())
-      back.importProfile(text)
-      assert.are.same(saved.appearance(), back.appearance())
-      assert.are.same(saved.resourceBars(), back.resourceBars())
-    end
-  )
+  it("exports the look and the resource bars as saved, settings at their defaults too", function()
+    local saved = settings.load(fakeStore())
+    saved.setAppearance("playerHeight", 50)
+    saved.setResourceBar("resource", "height", 20)
+    local p = saved.profiles()
+    local text = p.export(p.active())
+    local _, data = profilestring.read(text)
+    assert.are.same(p.store(p.active()).get("appearance"), data.appearance)
+    assert.are.same(p.store(p.active()).get("resourceBars"), data.resourceBars)
+    local back = settings.load(fakeStore())
+    back.importProfile(text)
+    assert.are.same(saved.appearance(), back.appearance())
+    assert.are.same(saved.resourceBars(), back.resourceBars())
+  end)
 
   it("exports a profile with two full added buff rows and everything as timer bars under the text limit", function()
     local saved = settings.load(fakeStore())

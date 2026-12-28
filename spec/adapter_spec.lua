@@ -1,6 +1,9 @@
 _G.log = function() end
 _G.var = { VarPlayer = {} }
 local adapter = require("src/game/adapter")
+local colour = require("src/lib/colour")
+local fakeDb = require("spec/support/fake_db")
+local util = require("src/lib/util")
 
 -- The worn inventory as the client returns it, holding offhand, an item's name, in the off-hand slot.
 local function wearing(offhand)
@@ -1469,5 +1472,48 @@ describe("adapter.amuletChange", function()
     -- A bomb thrown changes a count.
     hold({ [5] = PLAIN, [6] = BOMB }, { [3] = PLAIN, [4] = BOW }, 8)
     assert.is_false(change(BACKPACK, WORN).alike)
+  end)
+end)
+
+describe("adapter.store", function()
+  local db, store
+  before_each(function()
+    db = fakeDb()
+    _G.PersistentDB = db
+    store = adapter.store()
+  end)
+  after_each(function()
+    _G.PersistentDB = nil
+  end)
+
+  it("keeps every see-through colour exact, which the client's save would round, and all else as it is", function()
+    local colours = {}
+    for opacity = 0, 100 do
+      colours[opacity + 1] = { line = colour.with(0xFFFFFF, opacity), fill = colour.with(0x66AAFD, opacity) }
+    end
+    local look = { colours = colours, name = util.title("<268134812", 24), size = 40, on = false }
+    store.set("appearance", look)
+    assert.are.same(look, store.get("appearance"))
+  end)
+
+  it("reads a number an earlier version saved, and nothing for a key not saved or deleted", function()
+    db:SetStructuredData("bars", { rgb = colour.with(0x202020, 85) })
+    assert.are.same({ rgb = colour.with(0x202020, 85) }, store.get("bars"))
+    store.delete("bars")
+    assert.is_nil(store.get("bars"))
+  end)
+
+  it("says which table the client refused to save, and nothing about one it took", function()
+    local said = {}
+    _G.log = function(...)
+      said[#said + 1] = table.concat({ ... }, " ")
+    end
+    store.set("bars", {})
+    db.SetStructuredData = function()
+      return false
+    end
+    store.set("windows", {})
+    _G.log = function() end
+    assert.are.same({ "could not save windows" }, said)
   end)
 end)

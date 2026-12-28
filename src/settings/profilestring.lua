@@ -1,14 +1,13 @@
--- The text a profile is shared as: "RuneUI:2:" then a compact table literal of the profile's name and saved tables.
--- A full profile's literal passes 10,000 characters and the game's text field takes 9,999, so it is packed: each run
--- of text seen shortly before is a short reference back to it. Version 1 strings hold the literal unpacked.
--- src/settings/profiles writes it on Export and reads it on Import. Pure. The reader is RuneUI's own, so a pasted
--- string is only ever data: tables, strings, numbers and booleans, with its length, nesting and numbers capped.
+-- The text a profile is shared as: "RuneUI:3:" then its name and saved tables as src/lib/squeeze packs them, so that a
+-- profile with thousands of changes fits in the game's text field. src/settings/profiles writes it on Export and reads
+-- it on Import. Pure. The readers are RuneUI's own, so a pasted string is only ever data: tables, strings, numbers and
+-- booleans, with its length, nesting and numbers capped.
+local squeeze = require("src/lib/squeeze")
 local util = require("src/lib/util")
 
 local profilestring = {}
 
--- The format version written, and the longest string read, the game's text field's limit.
-local VERSION = 2
+-- The longest string written and read, the game's text field's limit.
 profilestring.MAX = 9999
 local TAG = "RuneUI:"
 local MAX_DEPTH = 12
@@ -16,68 +15,18 @@ local MAX_DEPTH = 12
 -- setting.
 local MAX_NUMBER = 2 ^ 31
 
--- A packed reference is MARK, then two DIGITS for how far back the run starts less 1, then one for its length less
--- MIN_RUN. A MARK in the text packs as two. Runs are MIN_RUN to MAX_RUN long and start at most WINDOW back, and
--- packing tries the last CHAIN places each run start was seen.
+-- A reference in version 2 is MARK, then two DIGITS for how far back the run starts less 1, then one for its length
+-- less MIN_RUN. A MARK in the text is two.
 local MARK = "~"
 local DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-local MIN_RUN, MAX_RUN, WINDOW, CHAIN = 4, 67, 4096, 32
+local MIN_RUN = 4
 local DIGIT = {}
 for i = 1, #DIGITS do
   DIGIT[DIGITS:sub(i, i)] = i - 1
 end
 
-local function digit(n)
-  return DIGITS:sub(n + 1, n + 1)
-end
-
--- text with each run of at least MIN_RUN characters that appeared within WINDOW before replaced by a reference.
-local function pack(text)
-  local out, seen = {}, {}
-  local byte = string.byte
-  local i, n = 1, #text
-  while i <= n do
-    local length, back = 0, 0
-    local places = seen[text:sub(i, i + MIN_RUN - 1)]
-    if places ~= nil and i + MIN_RUN - 1 <= n then
-      for c = #places, math.max(1, #places - CHAIN + 1), -1 do
-        local from = places[c]
-        if i - from > WINDOW then
-          break
-        end
-        local l = MIN_RUN
-        while l < MAX_RUN and i + l <= n and byte(text, from + l) == byte(text, i + l) do
-          l = l + 1
-        end
-        if l > length then
-          length, back = l, i - from
-        end
-      end
-    end
-    local step = 1
-    if length >= MIN_RUN then
-      step = length
-      out[#out + 1] = MARK .. digit((back - 1) // 64) .. digit((back - 1) % 64) .. digit(length - MIN_RUN)
-    else
-      local c = text:sub(i, i)
-      out[#out + 1] = c == MARK and MARK .. MARK or c
-    end
-    for j = i, i + step - 1 do
-      local run = text:sub(j, j + MIN_RUN - 1)
-      local list = seen[run]
-      if list == nil then
-        list = {}
-        seen[run] = list
-      end
-      list[#list + 1] = j
-    end
-    i = i + step
-  end
-  return table.concat(out)
-end
-
--- The text pack made packed, or nil when a reference is cut short or reaches before the start. Its length is at
--- most MAX_RUN for every 4 characters of packed, so a pasted string expands to a bounded size.
+-- The literal packed holds, or nil when a reference is cut short or reaches before the start. A reference is at most
+-- 67 characters long, so a pasted string expands to a bounded size.
 local function unpack(packed)
   local out, n = {}, 0
   local i = 1
@@ -111,75 +60,7 @@ local function unpack(packed)
   return table.concat(out)
 end
 
-local write
-
--- Orders keys by type, then numbers by value and strings by text, so a table always writes the same way.
-local function before(a, b)
-  local ta, tb = type(a), type(b)
-  if ta ~= tb then
-    return ta < tb
-  end
-  return a < b
-end
-
-local function writeString(s, out)
-  out[#out + 1] = '"' .. s:gsub('[\\"]', "\\%0") .. '"'
-end
-
-local function writeTable(t, out)
-  out[#out + 1] = "{"
-  local n = #t
-  local first = true
-  local function comma()
-    if not first then
-      out[#out + 1] = ","
-    end
-    first = false
-  end
-  for i = 1, n do
-    comma()
-    write(t[i], out)
-  end
-  local keys = {}
-  for k in pairs(t) do
-    local listed = math.type(k) == "integer" and k >= 1 and k <= n
-    if not listed and (type(k) == "string" or type(k) == "number") then
-      keys[#keys + 1] = k
-    end
-  end
-  table.sort(keys, before)
-  for _, k in ipairs(keys) do
-    comma()
-    write(k, out)
-    out[#out + 1] = ":"
-    write(t[k], out)
-  end
-  out[#out + 1] = "}"
-end
-
--- Appends value's text to out. Values of other types write as false, which every loader reads as missing.
-function write(value, out)
-  local kind = type(value)
-  if kind == "table" then
-    writeTable(value, out)
-  elseif kind == "string" then
-    writeString(value, out)
-  elseif kind == "number" then
-    value = util.whole(value)
-    out[#out + 1] = math.type(value) == "integer" and tostring(value) or string.format("%.14g", value)
-  else
-    out[#out + 1] = value == true and "t" or "f"
-  end
-end
-
--- The string for a profile called name holding data, { [key] = saved table }.
-function profilestring.write(name, data)
-  local out = {}
-  write({ name = name, data = data }, out)
-  return TAG .. VERSION .. ":" .. pack(table.concat(out))
-end
-
--- Reads one value of text from pos, returning it and the position after it, or nil when it is malformed.
+-- Reads one value of a literal from pos, returning it and the position after it, or nil when it is malformed.
 local function read(text, pos, depth)
   local c = text:sub(pos, pos)
   if c == "{" then
@@ -246,6 +127,30 @@ local function read(text, pos, depth)
   return util.whole(value), pos + #number
 end
 
+-- The value the whole of a literal holds, or nil.
+local function readLiteral(text)
+  local value, after = read(text, 1, 0)
+  return after == #text + 1 and value or nil
+end
+
+-- What reads the text of each version: 1 is a table literal, 2 the literal with each run of text seen shortly before as
+-- a short reference back to it, and 3 what is written. Players keep exports as backups, so a new version is added at
+-- the end and none is taken out.
+local READERS = {
+  readLiteral,
+  function(text)
+    return readLiteral(unpack(text) or "")
+  end,
+  squeeze.read,
+}
+
+-- The string for a profile called name holding data, { [key] = saved table }, or nil when that is longer than MAX.
+function profilestring.write(name, data)
+  local packed = squeeze.write({ name = name, data = data })
+  local text = packed and TAG .. #READERS .. ":" .. packed
+  return text and #text <= profilestring.MAX and text or nil
+end
+
 -- The name and data a profile string holds, or nil and a reason: "newer" for a string from a later format, and
 -- "unreadable" for anything else that is not a whole RuneUI profile. Spaces and line breaks around it are ignored.
 function profilestring.read(text)
@@ -260,21 +165,12 @@ function profilestring.read(text)
   if version == nil then
     return nil, "unreadable"
   end
-  if tonumber(version) > VERSION then
+  local reader = READERS[tonumber(version)]
+  if reader == nil then
     return nil, "newer"
   end
-  local body = text:sub(start)
-  if tonumber(version) >= 2 then
-    body = unpack(body)
-    if body == nil then
-      return nil, "unreadable"
-    end
-  end
-  local value, after = read(body, 1, 0)
-  if value == nil or after ~= #body + 1 or type(value) ~= "table" then
-    return nil, "unreadable"
-  end
-  if type(value.name) ~= "string" or type(value.data) ~= "table" then
+  local value = reader(text:sub(start))
+  if type(value) ~= "table" or type(value.name) ~= "string" or type(value.data) ~= "table" then
     return nil, "unreadable"
   end
   return value.name, value.data
