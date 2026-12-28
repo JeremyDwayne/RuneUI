@@ -1,7 +1,9 @@
 -- Restyles the game's window frames, listed by src/data/windowframes. A coloured frame's or background's own sprites
 -- take a dark tint, and src/ui/windowtrim draws the colour over them, since a tint of the game's brown can only darken
 -- it. A window below 100 opacity fades its background and tab strip. In any look but the game's, a bright bar marks the
--- tab that shows, since the game marks it by covering the line under it, which a faded tab does only in part.
+-- tab that shows, since the game marks it by covering the line under it, which a faded tab does only in part. The bar
+-- is built on the window, never on its tabs: the game counts what is there to tell its tabs apart, so one more part
+-- stops them switching.
 --
 -- Locking or unlocking the interface replaces every frame's sprites and destroys what is drawn on them, so each check
 -- looks a sprite up again. A tab switch shows the next window on the same frame, and a window that draws its own frame,
@@ -49,8 +51,9 @@ local ownLooks = {}
 local idle = true
 -- Frames restyled since every window was last in the game's look, by name, so closed ones are put back too.
 local painted = {}
--- What trim drew on each of those frames by name, as { border, tabs, tabRow, background }, each nil while there is
--- none, with marks, whether the tab that shows is to have its bar. That one's shapes also have what tabMoved looks up.
+-- What trim drew on each of those frames by name, as { border, tabs, mark, background }, each nil while there is none,
+-- with marks, whether the tab that shows is to have its bar, the mark. That one's shapes also have what tabMoved looks
+-- up.
 local drawn = {}
 -- Whether the group window is held transparent, which leaves its frame undrawn.
 local groupHeld = false
@@ -85,25 +88,59 @@ local function idsOf(child)
   return { category = read(child, "categoryID"), dynamic = read(child, "dynamicID") }
 end
 
--- The colour of the bar in shapes, frame's tabRow ones, looked up again, so another once the game has destroyed it.
-local function barReads(frame, shapes)
-  return read(component(frame.tabRow, shapes.bar.category, shapes.bar.dynamic), "rgb")
+-- The background of the tab that shows in frame's window, or nil while the window has no tabs.
+local function openTab(frame)
+  return windowsprites.find(frame.tabRow, interfaces.TAB_SELECTED, frame.held)
 end
 
--- Whether frame has to draw the bar under its tab again. Docking a window with it or closing one of its tabs moves the
--- tabs or builds them anew, which takes the bar away, and leaves the sprites its probe reads as they were.
+local function whole(n)
+  return math.floor(n + 0.5)
+end
+
+-- The left and top of c on the screen, each nil when it does not read.
+local function placeOf(c)
+  local at = read(c, "xyGlobal")
+  return read(at, "x"), read(at, "y")
+end
+
+-- Where tab, one of frame's, is on its window, in whole units: x, y, width and height, or nil while it is out of
+-- sight. A window too narrow for its tabs scrolls them, and only the part of tab between their ends counts.
+local function tabBox(frame, tab)
+  local row = component(frame.tabRow)
+  local left, top = placeOf(component(frame.window))
+  local x, y = placeOf(tab)
+  local start = placeOf(row)
+  local width, height, reach = read(tab, "width"), read(tab, "height"), read(row, "width")
+  if left and top and x and y and start and width and height and reach then
+    local from, to = math.max(x, start), math.min(x + width, start + reach)
+    if to - from > trim.TAB_SIDES then
+      return whole(from - left), whole(y - top), whole(to - from), height
+    end
+  end
+end
+
+-- The colour of the bar in shapes, frame's mark, looked up again, so nil or another once the game has destroyed it.
+local function barReads(frame, shapes)
+  return read(component(frame.window, shapes.bar.category, shapes.bar.dynamic), "rgb")
+end
+
+-- Whether frame has to draw the bar under its tab again. Docking a window with it, closing one of its tabs or scrolling
+-- them moves the tabs, and leaves the sprites its probe reads as they were.
 local function tabMoved(frame)
   local parts = drawn[frame.name]
   if parts == nil or not parts.marks then
     return false
   end
-  local shapes = parts.tabRow
+  local shapes = parts.mark
   if shapes == nil then
-    return windowsprites.find(frame.tabRow, interfaces.TAB_SELECTED, frame.held) ~= nil
+    return tabBox(frame, openTab(frame)) ~= nil
   end
   local tab = component(frame.tabRow, shapes.tab.category, shapes.tab.dynamic)
+  local x, y, width = tabBox(frame, tab)
   return not interfaces.TAB_SELECTED[read(tab, "spriteID")]
-    or read(tab, "x") ~= shapes.x
+    or x ~= shapes.x
+    or y ~= shapes.y
+    or width ~= shapes.width
     or barReads(frame, shapes) ~= shapes.reads
 end
 
@@ -120,12 +157,12 @@ local BUILD = {
     local line = read(windowsprites.find(frame.tabs, interfaces.FRAME_TAB_BARS, frame.held), "y")
     return line and trim.tabs(c, line)
   end,
-  tabRow = function(c, frame)
-    local tab = windowsprites.find(frame.tabRow, interfaces.TAB_SELECTED, frame.held)
-    local x, y, width, height = read(tab, "x"), read(tab, "y"), read(tab, "width"), read(tab, "height")
-    if x and y and width and height then
+  mark = function(c, frame)
+    local tab = openTab(frame)
+    local x, y, width, height = tabBox(frame, tab)
+    if x ~= nil then
       local shapes = trim.tab(c, { x = x, y = y, width = width, height = height })
-      shapes.tab, shapes.x, shapes.bar = idsOf(tab), x, idsOf(shapes[1].c)
+      shapes.tab, shapes.x, shapes.y, shapes.width, shapes.bar = idsOf(tab), x, y, width, idsOf(shapes[1].c)
       return shapes
     end
   end,
@@ -136,7 +173,7 @@ local BUILD = {
 }
 
 -- Draws rgb at alpha on part of frame, or nothing when rgb is nil. What is drawn there already takes the colour, unless
--- anew is true, which draws it again along the edges as they are now.
+-- anew is true, which draws it again along the edges as they are now. The mark goes on the window itself.
 local function drawPart(frame, part, rgb, alpha, anew)
   local parts = drawn[frame.name]
   local shapes = parts[part]
@@ -145,7 +182,7 @@ local function drawPart(frame, part, rgb, alpha, anew)
     shapes = nil
   end
   if rgb ~= nil and shapes == nil then
-    local c = component(frame[part])
+    local c = component(frame[part] or frame.window)
     shapes = c and BUILD[part](c, frame) or nil
   end
   if shapes ~= nil then
@@ -165,9 +202,9 @@ local function drawFrame(frame, anew)
   if frame.tabs ~= nil then
     drawPart(frame, "tabs", line, 1, anew)
     parts.marks = not bare and not isGames(look)
-    drawPart(frame, "tabRow", parts.marks and style.bright(line or style.GAME_WINDOW.frame) or nil, 1, anew)
-    if parts.tabRow ~= nil then
-      parts.tabRow.reads = barReads(frame, parts.tabRow)
+    drawPart(frame, "mark", parts.marks and style.bright(line or style.GAME_WINDOW.frame) or nil, 1, anew)
+    if parts.mark ~= nil then
+      parts.mark.reads = barReads(frame, parts.mark)
     end
   end
   drawPart(frame, "background", wash, wash and look.alpha * (opacityOf(frame) or 100) / 100, anew)

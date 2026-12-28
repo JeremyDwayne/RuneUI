@@ -1147,9 +1147,9 @@ describe("adapter.relationNames", function()
       }
     end
     local lists = {
-      ["550:7"] = list(true, "Oakhelm", "<img=3><col=ffffff>Iron Oak", ""),
-      ["1110:83"] = list(false, "Brunt"),
-      ["1110:38"] = list(true),
+      ["550:9"] = list(true, "Oakhelm", "<img=3><col=ffffff>Iron Oak", ""),
+      ["1110:85"] = list(false, "Brunt"),
+      ["1110:41"] = list(true),
     }
     local friends = { "Oakhelm", "Iron Oak" }
     _G.ui = {
@@ -1164,12 +1164,12 @@ describe("adapter.relationNames", function()
     assert.are.same({ guest = {} }, adapter.relationNames())
     assert.are.same({ friend = friends, guest = {} }, adapter.relationNames(true))
     assert.are.same({ friend = friends, clan = { "Brunt" }, guest = {} }, adapter.relationNames(false, true))
-    lists["550:7"].visibleGlobal = false
+    lists["550:9"].visibleGlobal = false
     assert.are.same({ guest = {} }, adapter.relationNames())
-    lists["550:7"].visibleGlobal = true
+    lists["550:9"].visibleGlobal = true
     assert.are.same({ friend = friends, guest = {} }, adapter.relationNames())
     -- A closed window with no names says nothing of who is on its list.
-    lists["1110:83"] = list(false)
+    lists["1110:85"] = list(false)
     assert.are.same({ friend = friends, guest = {} }, adapter.relationNames(false, true))
   end)
 end)
@@ -1201,7 +1201,7 @@ describe("adapter.ignoredNames", function()
         end
       end,
     }
-    local parts = { ["550:52"] = box, ["550:88"] = { content = "1/400" } }
+    local parts = { ["550:53"] = box, ["550:89"] = { content = "1/400" } }
     _G.ui = {
       Interfaces = {
         GetComponent = function(_, interfaceID, staticID)
@@ -1211,13 +1211,13 @@ describe("adapter.ignoredNames", function()
     }
     -- A name taken off the list stays in its row.
     assert.are.same({ "Grudge" }, adapter.ignoredNames())
-    parts["550:88"].content = "0/400"
+    parts["550:89"].content = "0/400"
     assert.are.same({}, adapter.ignoredNames())
-    parts["550:88"], parts["550:89"] = nil, { content = "Ignore List<br><col=ffffff>2/400</col>" }
+    parts["550:89"], parts["550:88"] = nil, { content = "Ignore List<br><col=ffffff>2/400</col>" }
     assert.are.same({ "Grudge", "Forgiven" }, adapter.ignoredNames())
     rows = {}
     assert.is_nil(adapter.ignoredNames())
-    parts["550:89"].content = ""
+    parts["550:88"].content = ""
     assert.is_nil(adapter.ignoredNames())
     parts = {}
     assert.is_nil(adapter.ignoredNames())

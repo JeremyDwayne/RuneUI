@@ -30,3 +30,4 @@ Ever start a fight in the wrong combat mode, or with auto retaliate off? Both no
 ### Fixed
 
 - The open tab of a window with a skin has a bright line under it, not a dull one
+- Window skins cover Combat Options, Account Summary and the resizable menus
