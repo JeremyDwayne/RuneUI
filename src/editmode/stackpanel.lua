@@ -243,7 +243,7 @@ function stackpanel.create(root, deps)
 
   function panel.destroy()
     list.destroy()
-    layer:Destroy()
+    draw.destroy(layer)
   end
 
   return panel

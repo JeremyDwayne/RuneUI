@@ -596,15 +596,15 @@ function PluginShutdown()
   gameui.restore()
   partyHud.destroy()
   names.destroy()
-  plate.layer:Destroy()
+  draw.destroy(plate.layer)
   damageMeter.destroy()
   minimapIcon.destroy()
   for _, element in pairs(elements) do
-    element.layer:Destroy()
+    draw.destroy(element.layer)
   end
-  outside:Destroy()
-  barLayer:Destroy()
-  over:Destroy()
+  draw.destroy(outside)
+  draw.destroy(barLayer)
+  draw.destroy(over)
   tooltip.destroy()
 end
 

@@ -141,7 +141,7 @@ function popupwindow.create(parent, title, w, h, onClose, options)
   -- Frees the window without running onClose.
   function win.destroy()
     hold.cancel()
-    over:Destroy()
+    draw.destroy(over)
   end
 
   function win.close()
@@ -172,14 +172,14 @@ function popupwindow.dialog(parent, options, w, h, bodyH, align)
   blocker:SetSize(0, 0, 1, 1)
   draw.set(blocker, "alpha", 0)
   local win = popupwindow.create(parent, options.title, w, h, function()
-    blocker:Destroy()
+    draw.destroy(blocker)
     options.onCancel()
   end, { scale = options.scale })
   local innerW = w - 2 * BORDER
   local body = draw.windowText(win.content, draw.FONTS.body, align, PAD, 0, innerW - 2 * PAD, bodyH)
   draw.set(body, "content", options.body)
   local function destroy()
-    blocker:Destroy()
+    draw.destroy(blocker)
     win.destroy()
   end
   return win, innerW, h - TITLE_H - BORDER, destroy

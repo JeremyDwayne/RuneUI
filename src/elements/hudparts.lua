@@ -47,7 +47,7 @@ function hudparts.logo(layer, image, box, size)
     if hudparts.showImage(sprite, image) then
       return sprite, inset
     end
-    sprite:Destroy()
+    draw.destroy(sprite)
   end
   local letter = draw.text(layer, draw.FONTS.seconds, ui.AlignMode.CENTRE, 0, 0, box, box)
   set(letter, "content", "R")

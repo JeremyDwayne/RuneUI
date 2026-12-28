@@ -35,7 +35,7 @@ local function reserve(parent, x, y, w, h)
   draw.size(box, w, h)
   return function()
     if layer ~= nil then
-      layer:Destroy()
+      draw.destroy(layer)
     end
     layer = draw.new(ui.Layer, box)
     draw.size(layer, w, h)

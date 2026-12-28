@@ -402,7 +402,7 @@ local function build(page, setting, opener)
     if strip ~= nil then
       strip.close()
     end
-    over:Destroy()
+    draw.destroy(over)
     layer = nil
   end
 

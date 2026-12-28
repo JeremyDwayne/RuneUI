@@ -397,6 +397,19 @@ local function under(c, layer)
   return false
 end
 
+-- What draw.on runs for each component, a list of { fn }. It holds the component too, since one that no other code
+-- holds, such as a button's hit area, has to be here when its layer is destroyed.
+local hooked = {}
+
+-- Has c's hooks run nothing more. The client keeps the callbacks of a destroyed component, so what they run is let go
+-- here, with all that holds. They stay subscribed, since an Unsubscribe inside c's own callback can close the game.
+local function unhook(c)
+  for _, run in ipairs(hooked[c] or {}) do
+    run.fn = nil
+  end
+  hooked[c] = nil
+end
+
 -- Destroys c, a component that holds no others, with a draw.edgedText label's copies.
 function draw.drop(c)
   local edge = edges[c]
@@ -407,11 +420,12 @@ function draw.drop(c)
     end
   end
   parents[c] = nil
+  unhook(c)
   c:Destroy()
 end
 
--- Destroys layer, an element's root layer, with everything on it, and drops them from draw.hideHud and draw.fade.
-function draw.destroy(layer)
+-- Forgets everything built on layer, one that the game destroys itself, and what it all runs.
+function draw.forget(layer)
   local gone = {}
   for c in pairs(parents) do
     if under(c, layer) then
@@ -420,7 +434,13 @@ function draw.destroy(layer)
   end
   for _, c in ipairs(gone) do
     parents[c] = nil
+    unhook(c)
   end
+end
+
+-- Destroys layer, or any component, with everything on it, and drops them from draw.hideHud and draw.fade.
+function draw.destroy(layer)
+  draw.forget(layer)
   hudLayers[layer], steady[layer] = nil, nil
   roots = setmetatable({}, { __mode = "k" })
   if floats[layer] ~= nil then
@@ -793,9 +813,16 @@ local function clicked(fn)
   end
 end
 
--- Runs fn on hook of c.
+-- Runs fn on hook of c, until draw.drop, draw.destroy or draw.forget.
 function draw.on(c, hook, fn)
-  c:Subscribe(ui.Hook[hook], hook == "ONCLICK" and clicked(fn) or fn)
+  local run = { fn = hook == "ONCLICK" and clicked(fn) or fn }
+  hooked[c] = hooked[c] or {}
+  table.insert(hooked[c], run)
+  c:Subscribe(ui.Hook[hook], function(...)
+    if run.fn ~= nil then
+      run.fn(...)
+    end
+  end)
 end
 
 -- Mouse reports the display's own pixels, a multiple of the client's on a high-DPI one. pressAt sets the multiple from

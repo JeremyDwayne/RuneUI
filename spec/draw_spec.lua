@@ -235,6 +235,40 @@ describe("draw", function()
     assert.are.equal(before - 3, fake.live(root))
   end)
 
+  it("lets go of what the callbacks of what it destroys hold, as the client keeps the callbacks", function()
+    local root = fake.component()
+    draw.setFront(root, draw.span(root))
+    local layer = draw.new(ui.Layer, root)
+    local kept, held = {}, setmetatable({}, { __mode = "k" })
+    local function hooked(parent)
+      local c = draw.rect(parent, 0, 0, 0, 10, 10)
+      held[c] = true
+      rawset(c, "Subscribe", function(_, _, callback)
+        kept[#kept + 1] = callback
+      end)
+      for _, hook in ipairs({ "ONCLICK", "ONMOUSEOVER" }) do
+        local rows = {}
+        held[rows] = true
+        draw.on(c, hook, function()
+          rows[1] = true
+        end)
+      end
+      return c
+    end
+    hooked(layer)
+    hooked(draw.float(layer))
+    draw.drop(hooked(root))
+    -- Only the client holds the components now, as it does a button's hit area.
+    fake.reset()
+    collectgarbage()
+    draw.destroy(layer)
+    collectgarbage()
+    for _, callback in ipairs(kept) do
+      callback()
+    end
+    assert.are.same({ 6, nil }, { #kept, next(held) })
+  end)
+
   it("puts a float beside its layer where nothing gave their root a front, as on a preview", function()
     local stage = fake.component()
     local layer = draw.new(ui.Layer, stage)

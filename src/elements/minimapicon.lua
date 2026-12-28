@@ -247,7 +247,7 @@ function minimapicon.create(root, deps)
   function icon.destroy()
     icon.mark(false)
     hold.destroy()
-    span:Destroy()
+    draw.destroy(span)
   end
 
   return icon
