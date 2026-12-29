@@ -181,24 +181,24 @@ local function fadeStatic(fade, interfaceID, staticID, part, check, watched)
   end)
 end
 
--- The background, border and settings button statics of the window in 1477 holding the bar whose root is root,
--- or nil.
-local function windowStatics(root)
-  local content = read(root, "parentStatic")
+-- The background, border and settings button statics of the window in 1477 holding bar, those fade last had while the
+-- bar's root is not found, or nil.
+local function windowStatics(bar, fade)
+  local content = read(component(bar.id, 0), "parentStatic")
   local contentID = content and read(content, "interfaceID") == WINDOWS and read(content, "staticID")
-  return contentID and { contentID - 2, contentID - 1, contentID + 1 }
+  return contentID and { contentID - 2, contentID - 1, contentID + 1 } or fade.window
 end
 
 -- Fades every component of bar at its fade's level, then the background, border and settings button of the window
 -- holding it. Watches the first child of the window's background and of each of the main bar's stat bars, as the client
--- builds a stat bar again on its own when it is clicked.
-local function fadeBar(bar, fade, root, check)
+-- builds a stat bar again on its own when it is clicked. A part of the bar that is not found is skipped.
+local function fadeBar(bar, fade, check)
   fade.watch = {}
   for staticID = 0, bar.last do
     local watched = bar.id == MAIN_BAR and IS_STAT_BAR[staticID]
     fadeStatic(fade, bar.id, staticID, barPart(bar, staticID), check, watched)
   end
-  fade.window = windowStatics(root) or fade.window
+  fade.window = windowStatics(bar, fade)
   for i, staticID in ipairs(fade.window or {}) do
     fadeStatic(fade, WINDOWS, staticID, "other", check, i == 1)
   end
@@ -209,10 +209,10 @@ local function fadeBar(bar, fade, root, check)
   end
 end
 
--- Whether the client rebuilt bar since RuneUI faded it, which shows its root again.
+-- Whether the client rebuilt bar since RuneUI faded it, which shows root, its root, again. false for no root.
 local function rebuilt(bar, fade, root)
-  local written = fade.written[bar.rootKey]
-  return written ~= nil and not interfaces.sameAlpha(read(root, "alpha") or 1, written)
+  local written = root and fade.written[bar.rootKey]
+  return written and not interfaces.sameAlpha(read(root, "alpha") or 1, written)
 end
 
 -- Whether the client set the alpha of a component the fade watches since RuneUI wrote it, as locking or
@@ -229,11 +229,10 @@ local function shellsChanged(fade)
 end
 
 -- Fades the window frame of bar number i again, and the main bar's stat bars, from the alpha the client gave each
--- component it changed. Does nothing for a bar that is closed or shows in full.
+-- component it changed. Does nothing for a bar that shows in full.
 local function refadeShells(i, fade)
   local bar = ACTION_BARS[i]
-  local root = fade.level < 100 and component(bar.id, 0)
-  if not root then
+  if fade.level == 100 then
     return
   end
   if bar.id == MAIN_BAR then
@@ -241,7 +240,7 @@ local function refadeShells(i, fade)
       fadeStatic(fade, MAIN_BAR, staticID, "other", true)
     end
   end
-  for _, staticID in ipairs(windowStatics(root) or {}) do
+  for _, staticID in ipairs(windowStatics(bar, fade) or {}) do
     fadeStatic(fade, WINDOWS, staticID, "other", true)
   end
 end
@@ -303,10 +302,7 @@ local function hover(i, staticID, over)
     local level = barfade.level(fadeLook, j, next(fade.hovered) ~= nil, any)
     if level ~= fade.level then
       fade.level = level
-      local root = component(ACTION_BARS[j].id, 0)
-      if root ~= nil then
-        fadeBar(ACTION_BARS[j], fade, root)
-      end
+      fadeBar(ACTION_BARS[j], fade)
     end
   end
   noteHovers()
@@ -345,7 +341,8 @@ end
 -- Runs each server tick, fading each open action bar to its barOpacity while its fadeBar is on and putting back every
 -- component of the rest, or of every bar while unlocked, so the player sees the bars they can move. A bar the player
 -- has not opened is skipped, and one that cannot be read this tick keeps its record until it can. One the client
--- rebuilt fades again from the alphas the client gave it.
+-- rebuilt fades again from the alphas the client gave it. A faded bar whose root alone is not found is still
+-- there while its first slot is, and is put back or faded by its other parts.
 function actionbars.fade(appearance, unlocked)
   fadeLook = appearance
   fadeFrames = 0
@@ -361,7 +358,7 @@ function actionbars.fade(appearance, unlocked)
     local wanted = not unlocked and barfade.level(appearance, i, false) < 100
     local fade = fades[i]
     local root = (wanted or fade ~= nil) and component(bar.id, 0) or nil
-    if root == nil then
+    if root == nil and (fade == nil or component(bar.id, bar.first) == nil) then
       if fade ~= nil then
         fade.away = true
       end
@@ -377,7 +374,7 @@ function actionbars.fade(appearance, unlocked)
       if fade.level ~= level or again then
         fade.level = level
         fade.away = nil
-        fadeBar(bar, fade, root, again)
+        fadeBar(bar, fade, again)
       end
       if not wanted then
         hoverHooks(i, false)
@@ -444,7 +441,7 @@ end
 function actionbars.restore()
   for i, fade in pairs(fades) do
     fade.level = 100
-    fadeBar(ACTION_BARS[i], fade, component(ACTION_BARS[i].id, 0))
+    fadeBar(ACTION_BARS[i], fade)
     hoverHooks(i, false)
   end
   fades = {}

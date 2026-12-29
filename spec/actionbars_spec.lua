@@ -315,6 +315,48 @@ describe("actionbars.fade", function()
     assert.are.same({ 0, true, 0, 0.25 }, shown())
   end)
 
+  -- The main bar faded to 0%, then with its root alone no longer found, and its window frame and stat bars set opaque,
+  -- as unlocking the interface does.
+  local function loseRoot()
+    local stub = loadActionBars(1430)
+    local main, frame = stub.bars[1430], stub.window[71]
+    local faded = look({ fadeBar1 = true, barOpacity1 = 0 })
+    actionbars.fade(faded)
+    main[0] = nil
+    frame.children[1].alpha, main[9].children[1].alpha = 1, 1
+    -- The alphas of a slot's icon, a stat bar and the window frame, and whether the slot's own frame is hidden.
+    local function shown()
+      return { main[66].alpha, main[9].children[1].alpha, frame.children[1].alpha, main[63].hidden }
+    end
+    return stub, faded, shown
+  end
+
+  it("shows a bar at full once unlocked while its root is not found", function()
+    local stub, faded, shown = loseRoot()
+    framesAfterTick()
+    actionbars.fade(faded, true)
+    assert.are.same({ 1, 1, 1, false }, shown())
+    stub.writes = 0
+    actionbars.fade(faded, true)
+    framesAfterTick()
+    assert.are.equal(0, stub.writes)
+  end)
+
+  it("fades a bar's window with its slots, and both on hover, while its root is not found", function()
+    local stub, faded, shown = loseRoot()
+    framesAfterTick()
+    assert.are.same({ 0, 0, 0, true }, shown())
+    stub.writes, stub.lookups = 0, 0
+    actionbars.fade(faded)
+    framesAfterTick()
+    assert.are.equal(0, stub.writes)
+    assert.is_true(stub.lookups < 60)
+    stub.hook(1430, "ONMOUSEOVER", 65)
+    assert.are.same({ 1, 1, 1, false }, shown())
+    stub.hook(1430, "ONMOUSELEAVE", 65)
+    assert.are.same({ 0, 0, 0, true }, shown())
+  end)
+
   it("shows a hovered bar at full while Show on hover is on, and fades it again on leave", function()
     local stub = loadActionBars(1430, 1670)
     actionbars.fade(look({ fadeBar1 = true, fadeBar2 = true, hoverBar2 = false }))
