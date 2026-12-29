@@ -84,6 +84,28 @@ function transparency.hold(part)
     end
   end
 
+  -- Whether the part has been let go, or found not held, in this run.
+  local checked = false
+
+  -- Shows a part that is not held but has every static at alpha 0, which the client leaves none at: an earlier run of
+  -- RuneUI held it. An interface the client has unloaded as RuneUI stops cannot be put back then, and comes back with
+  -- new children and its statics as they were.
+  local function showLeft()
+    local found = {}
+    for staticID = part.first or 0, part.last do
+      local c = staticID ~= left and component(part.id, staticID) or nil
+      if c ~= nil and not (part.hides and part.hides(staticID)) then
+        if read(c, "alpha") ~= 0 then
+          return
+        end
+        found[staticID] = c
+      end
+    end
+    for staticID, c in pairs(found) do
+      write(c, "alpha", part.rests and part.rests(staticID) or 1)
+    end
+  end
+
   -- Writes only a component that does not read alpha 0, since the client shows a few again at a time and the rest would
   -- take a write each for nothing.
   local function holdOne(key, c, category, dynamic, staticID)
@@ -151,10 +173,14 @@ function transparency.hold(part)
       t.keep()
       hovers.dropLeft(part.id, hovered)
       noteHover()
-    elseif alphas ~= nil then
-      eachStatic(putBack)
-      alphas, hid = nil, nil
-      follow(false)
+    elseif alphas ~= nil or not checked then
+      if alphas ~= nil then
+        eachStatic(putBack)
+        alphas, hid = nil, nil
+        follow(false)
+      end
+      checked = true
+      showLeft()
     end
   end
 

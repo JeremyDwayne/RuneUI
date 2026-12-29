@@ -595,8 +595,12 @@ refresh()
 
 function PluginShutdown()
   -- Closing the options puts back what is held in them, which can redraw the HUD and hide the game's interfaces again.
-  optionsWindow.shutdown()
+  -- The interfaces go back even if that raises, as it does on a component the client has destroyed.
+  local closed, err = pcall(optionsWindow.shutdown)
   gameui.restore()
+  if not closed then
+    log("options: " .. tostring(err))
+  end
   partyHud.destroy()
   names.destroy()
   draw.destroy(plate.layer)

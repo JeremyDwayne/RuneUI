@@ -147,9 +147,9 @@ describe("the code", function()
     end)
   end)
 
-  it("closes the options before it gives the game's interfaces back, since closing them can redraw the HUD", function()
+  it("gives the game's interfaces back after closing the options, which can redraw the HUD or raise", function()
     local stop = FILES[1].text:match("\nfunction PluginShutdown%(%)(.-)\nend")
-    assert.is_true(stop:find("optionsWindow.shutdown", 1, true) < stop:find("gameui.restore", 1, true))
+    assert.is_true(stop:find("pcall(optionsWindow.shutdown)", 1, true) < stop:find("gameui.restore", 1, true))
   end)
 
   it("tells the options all they read of the fight", function()
