@@ -22,8 +22,6 @@ local SPIRITS = {}
 for _, spirit in ipairs(spirits.LIST) do
   SPIRITS[spirit.conjure], SPIRITS[spirit.command] = spirit, spirit
 end
--- The start of the key of an item's tile, which shows the action bar slot the item sits in.
-local ITEM = "ITEM_"
 -- The names on item tiles too long for one.
 local SHORT = { [SPECIAL] = "Spec", ITEM_VULNERABILITY_BOMB = "Vuln" }
 
@@ -116,9 +114,9 @@ local function structOf(a, icon, greater)
 end
 
 -- Adds onBar, held, tiles, structOf, name, buff and buffSprites to tracker. abilities is what it knows of each ability
--- by key, special its src/track/specials tracker, ticksTo(tick) the ticks from now until tick, and fromEssence and
--- unlocked are as src/track/cooldowns tracker takes them.
-function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, unlocked)
+-- by key, special its src/track/specials tracker, ticksTo(tick) the ticks from now until tick, and fromEssence,
+-- unlocked and praying are as src/track/cooldowns tracker takes them.
+function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, unlocked, praying)
   -- The running buff of the ability with key and icon, found by src/track/buffmatch through buffs(sprite), or nil.
   -- The special attack's is that of a worn weapon's special.
   local function runningBuff(key, icon, buffs)
@@ -156,13 +154,18 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
     end
   end
 
+  -- The icon of the ability or item with key: an item's is that of the action bar slot in slots that holds it, as each
+  -- dose of a potion has its own, or else the one last seen.
+  local function iconOf(key, slots)
+    return slots[key] or (abilities[key] or NONE).icon
+  end
+
   -- Whether the tile with key shows for slots, as tracker.tiles takes them: an ability's once the player has unlocked
   -- it or while an action bar holds it, and the special attack's, the Essence of Finality's and an item's only while
   -- one does, as no level or unlock says the player has them.
   function tracker.onBar(key, slots)
-    if key:sub(1, #ITEM) == ITEM then
-      local a = abilities[key]
-      return a ~= nil and slots[a.icon] ~= nil
+    if ids.isItem(key) then
+      return slots[iconOf(key, slots)] ~= nil
     end
     if key == SPECIAL or key == ESSENCE then
       return specialSlot(key, slots) ~= nil
@@ -195,8 +198,9 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
     if slot == UNWORN then
       slot = slots[SPECIAL_SLOT]
     elseif slot == nil then
-      local a = abilities[standsFor(key, slots)]
-      slot = a == nil or a.icon == nil or barSlot(a, a.icon, slots)
+      local acting = standsFor(key, slots)
+      local icon = iconOf(acting, slots)
+      slot = icon == nil or barSlot(abilities[acting] or NONE, icon, slots)
     end
     return slot ~= nil and slot ~= false
   end
@@ -206,7 +210,7 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
     local acting = standsFor(key, slots, buffs)
     local a = abilities[acting] or {}
     local name = a.name or nameFromKey(key)
-    local icon = a.icon
+    local icon = iconOf(acting, slots)
     -- A weapon special with only the shared icon takes its weapon's item, once that weapon has been worn.
     if icon == SPECIAL_SLOT and a.weapon ~= nil then
       a.item = special.wearing(a.weapon) or a.item
@@ -258,9 +262,14 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
     elseif kept and (debuff or left <= 0) then
       upkeep = bufftimes.upkeep(debuff)
     end
-    -- Only a buff with a time, a count or another value shows on the tile.
+    local on = praying and praying.on(key)
+    -- Only a buff with a time, a count or another value shows on the tile. An item's with none, such as a scripture's,
+    -- says that the item is on.
     if buff ~= nil and buff.text == nil then
       buff = nil
+      if ids.isItem(key) then
+        on = true
+      end
     end
     return {
       key = key,
@@ -268,14 +277,18 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
       acting = acting,
       name = name,
       initials = initials(name),
-      item = key == SPECIAL or ids.isWeapon(key) or key:sub(1, #ITEM) == ITEM,
+      item = key == SPECIAL or ids.isWeapon(key) or ids.isItem(key),
       short = SHORT[key],
       buff = buff,
       debuff = debuff,
       upkeep = upkeep,
+      -- Whether a prayer or a curse is on, and true for an item that is, else nil.
+      on = on,
       -- Whether the ability is cast in stages.
       recast = ids.STAGES[key] ~= nil,
       icon = icon,
+      -- The larger picture of icon, to draw in its place, or nil.
+      large = icon == a.icon and a.large or nil,
       keybind = slot and slot.keybind or nil,
       usable = not slot or slot.usable,
       ready = left <= 0,

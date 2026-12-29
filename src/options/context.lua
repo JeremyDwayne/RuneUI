@@ -27,6 +27,7 @@ local context = {}
 -- tracker, book, view      a src/track/cooldowns, a src/track/abilitybook and src/elements/view
 -- elements                 that view's elements by name, but for one not made yet
 -- history()                opens the fight history
+-- actionBars()             what each of the game's action bars holds, as src/game/adapter gives it
 --
 -- From src/options/options:
 --

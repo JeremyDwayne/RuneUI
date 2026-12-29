@@ -58,6 +58,9 @@ function rig.deps(root, saved, changes)
     cooldown = function()
       return 60
     end,
+    actionBars = function()
+      return {}
+    end,
     bookEntries = function() end,
     unlocks = unlocks.create({}),
     state = function()

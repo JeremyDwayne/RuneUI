@@ -1,7 +1,7 @@
 -- Finds abilities, buffs, debuffs, items, pictures, windows and settings by name, for src/options/finder. A row is {
 -- name, source, key or sprite }: source is the group that lists it, and key or sprite what picking it picks. Its cause,
--- subtitle and info, when it has them, are searched too. A query also finds what a nickname, or a g before an ability's
--- name, stands for. Pure.
+-- subtitle and info, when it has them, are searched too, and its order is its place in its group, if not by name. A
+-- query also finds what a nickname, or a g before an ability's name, stands for. Pure.
 local util = require("src/lib/util")
 
 local search = {}
@@ -74,7 +74,7 @@ local function identity(row)
 end
 
 -- The rows that say each word of query, or the name it stands for, ignoring case. Each is there once for every source
--- it has: those whose name starts with the query first, then by name.
+-- it has: those whose name starts with the query first, then by name, and of one name those with an order first.
 function search.find(rows, query)
   query = query:lower()
   local words, meaning, found, ids, starts = {}, { search.meaning(query) }, {}, {}, {}
@@ -82,7 +82,8 @@ function search.find(rows, query)
     words[#words + 1] = word
   end
   for _, row in ipairs(rows) do
-    local id = row.name .. "\n" .. identity(row) .. "\n" .. row.source
+    local place = row.order and ("%04d"):format(row.order) or row.source
+    local id = row.name .. "\n" .. identity(row) .. "\n" .. place
     local long = not row.findOnly or #query >= search.FIND_ONLY
     if long and starts[id] == nil and (says(row, words) or says(row, meaning)) then
       found[#found + 1] = row
@@ -99,6 +100,10 @@ function search.find(rows, query)
   return found
 end
 
+local function byOrder(a, b)
+  return a.order < b.order
+end
+
 -- The rows of found, as search.find gives them, that group lists, each once.
 function search.inGroup(found, group)
   local rows, listed = {}, {}
@@ -108,6 +113,9 @@ function search.inGroup(found, group)
       listed[id] = true
       rows[#rows + 1] = row
     end
+  end
+  if group ~= search.ALL and rows[1] ~= nil and rows[1].order ~= nil then
+    table.sort(rows, byOrder)
   end
   return rows
 end

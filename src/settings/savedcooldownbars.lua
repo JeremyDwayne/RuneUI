@@ -469,11 +469,12 @@ function savedcooldownbars.load(store)
     end
   end
 
-  -- Takes every key out of name's list for style.
-  function s.clearAbilities(name, style)
+  -- Makes keys, in order and each once, name's list for style.
+  function s.setAbilities(name, style, keys)
     local list = listFor(name, style)
-    for i = #list, 1, -1 do
-      list[i] = nil
+    keys = stringsOnly(keys)
+    for i = 1, math.max(#list, #keys) do
+      list[i] = keys[i]
     end
     edit.changed(name)
   end

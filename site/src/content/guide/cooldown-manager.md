@@ -1,12 +1,12 @@
 ---
 title: Cooldown manager
-description: Bars of icons for your abilities, spells and weapon specials.
+description: Bars of icons for your abilities, spells, prayers, items and weapon specials.
 group: HUD
 order: 3
 picture: rotation
 ---
 
-Cooldown bars show the time left on your abilities, spells and weapon specials. Make as many bars as you want, and set which combat styles and weapons each one shows with.
+Cooldown bars show the time left on your abilities, spells and weapon specials, and the keybinds of those, your prayers, curses and items. Make as many bars as you want, and set which combat styles and weapons each one shows with.
 
 ## Read an icon
 
@@ -17,7 +17,8 @@ Cooldown bars show the time left on your abilities, spells and weapon specials. 
 | Small bars along an edge | Its charges, stacks or running buff. |
 | Clock sweeping over it | The global cooldown. |
 | Gold border | It is queued, or its key is pressed. |
-| Two lights running round the edge | Its buff is active. |
+| Gold ring round a prayer or curse | It is on, as on your action bar. Its icon is a little smaller while it is. |
+| Two lights running round the edge | Its buff is active, or the item is on. |
 | Two arrows in a small loop, in a corner | Revolution or Auto Revolution uses it for you, from your main action bar. Its tooltip says which slot. |
 | Dark, with no time on it | You can't use it now, or you are in Auto Revolution and it is on none of your action bars. |
 
@@ -27,7 +28,8 @@ The preview shows each icon on the bar with no times, keybinds or stacks over it
 
 | To | Do this |
 | --- | --- |
-| Add an ability | Press **+** in the preview and search by any of its names. |
+| Copy an action bar | Press **Copy action bar** over the preview, pick the bar and press **Replace list**. |
+| Add an ability, prayer or item | Press **+** in the preview. What is on your action bars comes first. For anything else, pick a group or search by name. |
 | Move an icon | Drag it along the preview. |
 | Move an icon to another bar | Click it and pick the bar from **Bar**, which lists yours too. |
 | Remove an icon | Click it and press **Remove**. |
@@ -36,6 +38,17 @@ The preview shows each icon on the bar with no times, keybinds or stacks over it
 | Start a new bar | Press **New bar** in the list of bars. |
 | Choose when it shows | Under Visibility, pick Always, In combat or With a target, the combat styles, and two-handed or dual wield. |
 | Show timer bars in place of icons | Set **Display mode** to Bars. |
+
+## Copy an action bar
+
+**Copy action bar** makes the list that shows, such as Rotation with Necromancy, the same as one of your action bars, slot by slot. It takes everything that was on the list off, so it asks first.
+
+- Abilities, spells, prayers, curses, familiar buttons and items come over, each with its keybind.
+- Empty slots leave no gap, and something on the action bar twice comes over once.
+- Emotes and switches such as run stay off. The line over the list then says so, such as Copy 12 of 14.
+- It copies the bar as it is now. Change the action bar later and copy it again.
+
+Only the action bars on your screen are listed.
 
 ## What revolution uses
 
@@ -47,7 +60,7 @@ Auto Revolution fills your main action bar itself, so some of your abilities can
 
 An ability you have not unlocked is faded with a padlock in the options and stays off your HUD. The line under it says what it needs, such as a level, a codex or a quest.
 
-Weapon Special Attack, Essence of Finality and the vulnerability bomb show only while one of your action bars holds them.
+Weapon Special Attack, Essence of Finality and items show only while one of your action bars holds them. An item you want to add has to be on an action bar first.
 
 ## Ammo and spells
 

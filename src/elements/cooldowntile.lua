@@ -1,7 +1,7 @@
 -- One ability's tile on a cooldown bar: its icon or initials, dim while it cools, with labels for its keybind,
 -- seconds left, count and name. Bars along one edge show its charges or stacks. A border marks it queued, its effect
--- running, whose time then shows large in the icon, or it ready, a loop in a corner that revolution presses it, and the
--- global cooldown runs over it as a clock wipe.
+-- running, whose time then shows large in the icon, or it ready, a ring a prayer that is on, a loop in a corner that
+-- revolution presses it, and the global cooldown runs over it as a clock wipe.
 -- Each label stays where its setting puts it, whatever else shows there.
 local cooldowntile = {}
 
@@ -14,6 +14,7 @@ local gameids = require("src/data/gameids")
 local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
+local ids = require("src/data/ids")
 local labels = require("src/settings/labels")
 local paint = require("src/ui/paint")
 local style = require("src/settings/style")
@@ -91,6 +92,9 @@ local LOOP_MIN = 10
 -- The loop of that mark, the game's two arrows in a circle, which leave an eighth of the sprite clear on each side,
 -- and about the colour the game has them in.
 local LOOP, LOOP_RGB = gameids.Sprite.RS3_ICON_LOBBY_REFRESH_1, 0xfad394
+-- The gold ring the game's action bar has behind the round icon of a prayer that is on, a line at the edge of a dark
+-- disc. The icon shrinks by a RING_SHARE of its tile on each side, which clears the line.
+local RING, RING_SHARE = gameids.Sprite.COMBATV2_PRAYERGLOW, 12
 local MATCH_HUD = { size = "hud" }
 local function role(id, size)
   return id == "seconds" and size >= LARGE_TILE and "seconds" or ROLES[id]
@@ -193,7 +197,8 @@ end
 
 -- Builds one cooldown tile, a src/elements/icontile, on layers, the cooldowntile.layers of its bar, or returns nil when
 -- the client refuses a component. What few tiles show, such as initials, a count and a bar, is built when first needed.
--- edged builds labels that can take an outline, clipped an icon that can zoom, and swiped the global cooldown's wipe.
+-- edged builds labels that can take an outline, clipped an icon that can zoom, swiped the global cooldown's wipe, and
+-- ringed the ring of a prayer.
 --
 -- Beside its components and what icontile.place sets, a tile holds, as last shown:
 --   x, y, visible            where its bar puts it, and whether it shows
@@ -204,11 +209,16 @@ end
 --                            border shows
 --   swipeStart, swipeLength  the global cooldown its wipe last ran for
 --   edges, lit               the LAYERS its bars and its pressed key go on
-function cooldowntile.create(layers, edged, clipped, swiped)
+function cooldowntile.create(layers, edged, clipped, swiped, ringed)
   local icons, times, names, texts = layers.icons, layers.times, layers.names, layers.texts
   local parts
   local whole = draw.whole(function()
-    parts = icontile.create(icons, false, clipped, layers.bar)
+    parts = icontile.create(icons, false, clipped, layers.bar, ringed)
+    if parts.ring ~= nil then
+      draw.icon(parts.ringEdge, RING)
+      set(parts.ringEdge, "rgb", COLOURS.border)
+      draw.icon(parts.ring, RING)
+    end
     parts.edged, parts.edges, parts.lit = edged, layers.edges, layers.lit
     parts.labelLayers =
       { seconds = times, buffTime = times, name = names, initials = names, keybind = texts, count = texts }
@@ -532,13 +542,50 @@ local function showMark(parts, model, shown, running, upkeep, alert)
   showChase(parts, shown.since)
 end
 
+-- Whether the icon of model can have the ring of a prayer: that of a prayer or a curse, unless art, its
+-- src/settings/tileicon record or nil, swaps or moves it, as it would then cover the ring.
+function cooldowntile.ringed(model, art)
+  local own = art == nil or art.icon == nil and not tileicon.clips(art)
+  return RING ~= nil and model.on ~= nil and not ids.isItem(model.key) and own
+end
+
+-- How far the ring's dark edge reaches past the icon of model on layer, with art as cooldowntile.ringed takes it.
+function cooldowntile.ringReach(layer, model, art)
+  return cooldowntile.ringed(model, art) and draw.px(layer, 1) or 0
+end
+
+-- Shrinks the icon of a tile, size square, for its ring while on.
+local function makeRoom(parts, size, on)
+  parts.gap = on and draw.px(parts.layer, math.ceil(draw.pixels(parts.layer, size) / RING_SHARE)) or 0
+end
+
+-- Shows sprite on a placed tile while on, by in from each side of the box inside its border.
+local function placeRing(parts, sprite, by, on)
+  set(sprite, "hidden", not on)
+  pos(sprite, parts.left + by, parts.top + by)
+  draw.size(sprite, parts.side - 2 * by, parts.side - 2 * by)
+end
+
+-- Shows the ring behind a placed tile's icon while on, in a dark edge a pixel wide, which stays inside the tile's
+-- border where it has one.
+local function showRing(parts, on)
+  if parts.ring == nil then
+    return
+  end
+  local pixel = draw.px(parts.layer, 1)
+  local by = parts.inset + parts.out > 0 and pixel or 0
+  placeRing(parts, parts.ringEdge, by - pixel, on)
+  placeRing(parts, parts.ring, by, on)
+end
+
 -- Shows a tile's icon, or its initials while it has none, on its background in its border. A running buff, or nil,
--- shows its own icon, such as Balance by Force's, whole and lit in place of its ability's, but not of one the player
--- chose in art. usable is false for an ability that can't be cast. styles and art are as cooldowntile.show takes them.
+-- shows its own icon, such as Balance by Force's, whole and lit in place of its ability's, but not of an item or of one
+-- the player chose in art. usable is false for an ability that can't be cast. styles and art are as cooldowntile.show
+-- takes them.
 local function showIcon(parts, model, shown, styles, art, buff, usable)
   local chosen = art and art.icon
-  local buffIcon = chosen == nil and buff and buff.sprite or nil
-  local icon = chosen or buffIcon or model.icon
+  local buffIcon = chosen == nil and buff and not ids.isItem(model.key) and buff.sprite or nil
+  local icon = chosen or buffIcon or model.large or model.icon
   local tint, background = usable and UNTINTED or BLOCKED_ICON, styles.background
   -- An empty tile, such as Ammo in use with none, dims as a cooling one does.
   local shade = nil
@@ -558,7 +605,7 @@ local function showIcon(parts, model, shown, styles, art, buff, usable)
   set(parts.icon, "hidden", icon == nil)
   if parts.clip ~= nil then
     set(parts.clip, "hidden", icon == nil)
-    zoomicon.place(parts.icon, parts.side, buffIcon == nil and art or nil)
+    zoomicon.place(parts.icon, parts.side - 2 * parts.gap, buffIcon == nil and art or nil)
   end
   if icon ~= nil then
     draw.icon(parts.icon, icon)
@@ -599,11 +646,15 @@ function cooldowntile.show(parts, model, shown, styles, art)
   local buff = display.buffStyle ~= "off" and model.buff or nil
   local debuff = buff == nil and display.targetTime and model.debuff or nil
   local barred = display.buffStyle == "bar" or model.recast == true
+  local on = model.on == true and display.buffStyle ~= "off"
+  local ringed = on and cooldowntile.ringed(model, art)
   -- The action bar marks an ability unusable while it cools, so a tile whose buff runs is drawn usable.
-  local usable = model.usable ~= false and not cooldowntile.greyed(model, shown) or buff ~= nil
+  local usable = model.usable ~= false and not cooldowntile.greyed(model, shown) or buff ~= nil or on
   parts.barEdge = display.indicators
   parts.keyed = model.keybind ~= nil and styles.keybind.on and styles.keybind or nil
+  makeRoom(parts, display.size, ringed)
   showIcon(parts, model, shown, styles, art, buff, usable)
+  showRing(parts, ringed)
   showSwipe(parts, model, shown)
   parts.remaining = model.remaining
   if model.remaining ~= nil then
@@ -637,8 +688,8 @@ function cooldowntile.show(parts, model, shown, styles, art)
   end
   local upkeep = cooldowntile.upkeep(model, display)
   local alert = alerts.of("alertBorder", true, nil, display.timers, look.alerts)
-  -- A buff a bar shows has no border as well.
-  showMark(parts, model, shown, buff ~= nil and not barred, upkeep, alert)
+  -- A buff a bar shows has no border as well, and what is on has one where it has no ring.
+  showMark(parts, model, shown, buff ~= nil and not barred or on and not ringed, upkeep, alert)
   -- A running buff's time takes the highlight's colour, and one kept up its alert's near its end.
   local run, timeColour = look.highlights.run.rgb, look.text
   if upkeep == nil and buff ~= nil then

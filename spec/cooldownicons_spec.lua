@@ -9,11 +9,11 @@ local samples = require("spec/support/samples")
 local util = require("src/lib/util")
 
 describe("cooldown icons", function()
-  local r, saved, needs, room
+  local r, saved, needs, room, actionBars
 
   before_each(function()
     fake.reset()
-    needs, room = {}, true
+    needs, room, actionBars = {}, true, {}
     r = rig.create({
       unlocks = {
         needsFor = function(key)
@@ -25,6 +25,9 @@ describe("cooldown icons", function()
       },
       room = function()
         return room
+      end,
+      actionBars = function()
+        return actionBars
       end,
     })
     saved = r.saved
@@ -114,6 +117,67 @@ describe("cooldown icons", function()
     rig.press("Add")
     assert.is_true(rig.shows("The game has no room for more icons"))
     assert.is_nil(table.concat(saved.barAbilities("major", "magic"), " "):find("WILD_MAGIC"))
+  end)
+
+  describe("with action bars", function()
+    local POTION = { key = "ITEM_PRAYER_POTION", name = "Prayer potion" }
+
+    before_each(function()
+      actionBars = {
+        {
+          { icon = presets.INFO.MAGIC_WILD_MAGIC.icon, keybind = "1" },
+          { icon = -2434, keybind = "2", item = POTION },
+          { icon = 99999 },
+          { icon = presets.INFO.MAGIC_SUNSHINE.icon, keybind = "3" },
+        },
+        { { icon = presets.INFO.DEFENCE_DEVOTION.icon } },
+      }
+    end)
+
+    it("lists what is on them first as it adds, in slot order with the key of each", function()
+      rig.press("+")
+      local tops = {}
+      for i, name in ipairs({ "Wild Magic", "Prayer potion", "Sunshine", "Devotion" }) do
+        tops[i] = fake.place(samples.label(name)).y
+      end
+      for i = 2, #tops do
+        assert.is_true(tops[i - 1] < tops[i])
+      end
+      assert.is_true(
+        rig.shows("Main bar, Key 1, 60s, in Rotation", "Main bar, Key 2", "Action bar 2, 60s, in Defensives")
+      )
+      fake.press("Prayer potion")
+      assert.is_not_nil(util.indexOf(saved.barAbilities("major", "magic"), POTION.key))
+      assert.are.same({ name = "Prayer potion", icon = -2434 }, saved.known()[POTION.key])
+    end)
+
+    it("puts one in place of the list that shows once that is confirmed, in slot order", function()
+      local before = util.copy(saved.barAbilities("major", "magic"))
+      rig.press("Copy action bar")
+      assert.is_true(rig.shows("Copy 3 of 4", "Key 1, 60s, in Rotation"))
+      rig.press("Replace list")
+      assert.are.same({ true, before }, { rig.shows("Replace Major?"), saved.barAbilities("major", "magic") })
+      rig.press("Replace")
+      assert.are.same({ "MAGIC_WILD_MAGIC", POTION.key, "MAGIC_SUNSHINE" }, saved.barAbilities("major", "magic"))
+      assert.are.equal(3, #rig.icons())
+      -- An empty list has nothing to lose, so it is not asked about.
+      samples.pick("Dual wield")
+      rig.frame()
+      rig.press("Copy action bar")
+      rig.press("Action bar 2")
+      rig.press("Replace list")
+      assert.are.same({ "DEFENCE_DEVOTION" }, saved.barAbilities("major", "magic.dual"))
+    end)
+
+    it("leaves the list, and says why, when the game has no room for all of one", function()
+      room = false
+      samples.pick("Dual wield")
+      rig.frame()
+      rig.press("Copy action bar")
+      rig.press("Replace list")
+      assert.are.same({}, saved.barAbilities("major", "magic.dual"))
+      assert.is_true(rig.shows("The game has no room for more icons"))
+    end)
   end)
 
   it("moves an ability to any other bar from its Bar list, one of the player's own too", function()

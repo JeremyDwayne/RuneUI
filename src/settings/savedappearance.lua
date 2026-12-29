@@ -52,6 +52,11 @@ savedappearance.RETALIATE = {
 }
 -- The game's action bars, numbered 1 for the main bar to 5.
 savedappearance.ACTION_BARS = 5
+
+-- What the options call action bar n, 1 being the main bar.
+function savedappearance.barName(n)
+  return n == 1 and "Main bar" or "Action bar " .. n
+end
 -- The percent an opacity moves by, the range of an action bar's, a game window's or a window colour's brightness,
 -- and of the HUD's out of combat, which stays above 0 since a transparent component still takes clicks.
 savedappearance.OPACITY_STEP = 5

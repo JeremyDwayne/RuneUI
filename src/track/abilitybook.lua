@@ -1,6 +1,6 @@
--- Every ability a cooldown bar can hold, by its src/track/cooldowns key. They are read from the game's own ability
--- books, one a call, so an ability the game adds or removes needs no update here. Until all have been read a list kept
--- here stands in. Pure: client reads the books.
+-- Every ability, spell, prayer and curse a cooldown bar can hold, by its src/track/cooldowns key. They are read from
+-- the game's own ability books and its lists of what an action bar holds, one a call, so one the game adds or removes
+-- needs no update here. Until all have been read a list kept here stands in. Pure: client reads the books.
 local ammo = require("src/track/ammo")
 local id = require("src/data/gameids")
 local ids = require("src/data/ids")
@@ -19,13 +19,31 @@ local BOOKS = {
   { enum = "COMBATV2_ABILITIES_DEFENCE_ABILITY_DISPLAY_LIST", source = "Defence" },
   { enum = "COMBATV2_ABILITIES_CONSTITUTION_ABILITY_DISPLAY_LIST", source = "Constitution" },
 }
--- The sources in the order the picker lists them, ending with the spellbooks, which are read like books.
-abilitybook.SOURCES = { "Necromancy", "Magic", "Ranged", "Melee", "Defence", "Constitution", "Weapons", "Items" }
+-- The client's enums of what else an action bar slot can hold, with the source of what starts names, the start of its
+-- structs' names. They are read after the books and the spellbooks, and give only what those do not.
+local SLOTS = {
+  { enum = "COMBATV2_ABILITIES_PRAYER", source = "Prayers", starts = "COMBATV2_PRAYER_" },
+  { enum = "COMBATV2_ABILITIES_PRAYER", source = "Curses", starts = "COMBATV2_CURSE_" },
+  { enum = "COMBATV2_ABILITIES_MAGIC", source = "Other spells", starts = "" },
+  { enum = "COMBATV2_SUMMONING_BUTTON_ID_TO_STRUCT", source = "Familiar", starts = "COMBATV2_SUMMONING_" },
+}
+-- The sources in the order the picker lists them.
+abilitybook.SOURCES =
+  { "Necromancy", "Magic", "Ranged", "Melee", "Defence", "Constitution", "Prayers", "Curses", "Weapons", "Items" }
 for _, spellbook in ipairs(spells) do
   BOOKS[#BOOKS + 1] = spellbook
   abilitybook.SOURCES[#abilitybook.SOURCES + 1] = spellbook.source
 end
+for _, slots in ipairs(SLOTS) do
+  BOOKS[#BOOKS + 1] = slots
+  if util.indexOf(abilitybook.SOURCES, slots.source) == nil then
+    abilitybook.SOURCES[#abilitybook.SOURCES + 1] = slots.source
+  end
+end
 local SPELL = "MAGIC_"
+-- The first words of the keys of what draws its larger picture: prayers and curses, as the game cuts every larger
+-- picture to a circle, and only their icons are round already.
+local ROUND = { PRAYER = true, CURSE = true }
 
 local COOLDOWN_KEYS = ids.COOLDOWN_KEYS
 local STRUCT = "COMBATV2_ABILITY_"
@@ -211,8 +229,9 @@ local function byName(a, b)
 end
 
 -- client is the src/game/adapter reads the book needs, each giving nil for what the client lacks. book(enum) gives a
--- book's { struct, name, icon, level } entries, struct(name) one such entry, and weapon(struct) a weapon special's,
--- with its weapon's name. hasCooldown(key) says whether a key has a cooldown var.
+-- book's { struct, name, icon, level } entries, struct(name) one such entry, largeIcon(name) the larger picture of its
+-- icon, and weapon(struct) a weapon special's, with its weapon's name. hasCooldown(key) says whether a key has a
+-- cooldown var.
 function abilitybook.create(client)
   -- The rows read so far with each key's row, the next book to read or nil with nothing to do, and whether every
   -- book has been read.
@@ -225,6 +244,11 @@ function abilitybook.create(client)
   local aliased, aliasedOf = nil, nil
   local version = 0
   local book = {}
+
+  -- The larger picture of the icon of the prayer or curse with key, or nil for any other key.
+  local function largeIcon(key)
+    return ROUND[key:match("^%u+")] and client.largeIcon("COMBATV2_" .. key) or nil
+  end
 
   local function addNamed(list, keys)
     for _, named in ipairs(NAMED) do
@@ -258,7 +282,7 @@ function abilitybook.create(client)
     end
     for _, special in ipairs(SPECIALS) do
       local weapon, name = special[1], special[2]
-      local key = WEAPON .. name:upper():gsub("'", ""):gsub("[^%w]+", "_"):gsub("_$", "")
+      local key = ids.named(ids.WEAPON_KEY, name)
       local found = client.weapon and client.weapon(STRUCT .. key)
       local entry = { name = weapon, subtitle = name, icon = ids.item(special[3]) or SPECIAL_ICON, weapon = weapon }
       if found ~= nil and found.icon ~= nil then
@@ -316,14 +340,34 @@ function abilitybook.create(client)
     end
   end
 
-  -- Reads the next book, if any is left. One that does not read, or holds no ability with a cooldown, as before the
-  -- character's vars arrive, stops the reading until retry. Returns whether this call read the last one.
+  -- Adds what the action bar's list, one of SLOTS, holds that no book read before it does, each once, as two structs
+  -- can share a name and an icon.
+  local function readSlots(list)
+    local listed = {}
+    for _, entry in ipairs(client.book(list.enum) or {}) do
+      local struct, look = entry.struct, entry.name .. entry.icon
+      local key = struct:gsub("^COMBATV2_", "")
+      local own = struct:sub(1, #list.starts) == list.starts and struct:sub(1, #STRUCT) ~= STRUCT
+      if own and byKey[key] == nil and not listed[look] then
+        listed[look] = true
+        entry.untimed = not client.hasCooldown(key) or nil
+        add(read, byKey, key, list.source, entry)
+        gate(byKey[key], struct, entry.level)
+        byKey[key].large = largeIcon(key)
+      end
+    end
+  end
+
+  -- Reads the next book, if any is left. An ability book that does not read, or holds no ability with a cooldown, as
+  -- before the character's vars arrive, stops the reading until retry. Returns whether this call read the last one.
   function book.step()
     if nextBook == nil then
       return false
     end
     if BOOKS[nextBook].names ~= nil then
       readSpells(BOOKS[nextBook])
+    elseif BOOKS[nextBook].starts ~= nil then
+      readSlots(BOOKS[nextBook])
     elseif not readAbilities(BOOKS[nextBook]) then
       return stop()
     end
@@ -353,8 +397,8 @@ function abilitybook.create(client)
 
   -- Every ability as a src/options/search row { key, struct, name, sprite, source, kind, forms, untimed }, by name:
   -- the books', or the stand-in's, which holds no spells, while they have not been read. untimed marks one with no
-  -- cooldown var, and structs lists { struct, level, name } for each form of an ability that is no spell or weapon
-  -- special. A stand-in that neither the client nor src/data/presets names is left out. Read only.
+  -- cooldown var, and structs lists { struct, level, name } for each form of an ability that is no combat spell or
+  -- weapon special. A stand-in that neither the client nor src/data/presets names is left out. Read only.
   function book.rows()
     if complete then
       return read
@@ -409,20 +453,38 @@ function abilitybook.create(client)
     return aliased
   end
 
-  -- { [key] = { name, icon, forms, weapon, struct } } of every ability read, for src/track/cooldowns' seed.
+  -- { [key] = { name, icon, large, forms, weapon, struct } } of every ability read, for src/track/cooldowns' seed.
   function book.info()
     local out = {}
     for key, row in pairs(byKey) do
       local struct = row.structs and row.structs[1].struct
-      out[key] = { name = row.name, icon = row.sprite, forms = row.forms, weapon = row.weapon, struct = struct }
+      out[key] = {
+        name = row.name,
+        icon = row.sprite,
+        large = row.large,
+        forms = row.forms,
+        weapon = row.weapon,
+        struct = struct,
+      }
+    end
+    return out
+  end
+
+  -- { [key] = { large } } of the prayers and curses in known, a table by key, for src/track/cooldowns' seed. It reads
+  -- the client for those alone, so it needs no book.
+  function book.pictures(known)
+    local out = {}
+    for key in pairs(known) do
+      out[key] = { large = largeIcon(key) }
     end
     return out
   end
 
   -- Whether the game still has the ability with key. Only a complete read says it has not, and never of a weapon
-  -- special or the cooldown every combat spell shares, which no book lists.
+  -- special, an item or the cooldown every combat spell shares, which no book lists.
   function book.available(key)
-    return not complete or byKey[key] ~= nil or key == ids.SHARED_SPELL_KEY or ids.isWeapon(key)
+    local unlisted = key == ids.SHARED_SPELL_KEY or ids.isWeapon(key) or ids.isItem(key)
+    return not complete or byKey[key] ~= nil or unlisted
   end
 
   return book

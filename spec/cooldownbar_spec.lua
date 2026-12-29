@@ -1643,6 +1643,105 @@ describe("cooldownbar", function()
     assert.are.same({ false, true }, { label("9") ~= nil, label("Vuln") ~= nil })
   end)
 
+  it("puts the game's ring round a prayer's icon, smaller while it is on, and draws its larger picture", function()
+    local root = fake.component()
+    local g = cooldownBar(36, 7, nil, root)
+    local plain = { width = 0, colour = 0x000000 }
+    g.configure(savedcooldownbars.bar({ size = 36, perRow = 7, border = plain }))
+    local split =
+      { key = "CURSE_SOULSPLIT", name = "Soul Split", initials = "SS", icon = 26033, large = 3719, ready = true }
+    local RING, x = id.Sprite.COMBATV2_PRAYERGLOW, nil
+    local function shown(sprite, dark)
+      return fake.find(function(c)
+        return c.sprite == sprite and fake.shown(c) and (dark == nil or (c.rgb == 0x000000) == dark)
+      end)
+    end
+    -- How far a sprite starts from the icon's place while the prayer is off, and its size.
+    local function box(c)
+      return c and { c.x - x, c.y - g.origin.y, c.width, c.height } or nil
+    end
+    split.on = false
+    g.update({ split })
+    x = shown(3719).x
+    assert.are.same({ 0, 0, 36, 36 }, box(shown(3719)))
+    assert.is_nil(shown(RING))
+    split.on = true
+    g.update({ split })
+    local icon, ring, edge = shown(3719), shown(RING, false), shown(RING, true)
+    assert.are.same({ { 3, 3, 30, 30 }, { 0, 0, 36, 36 }, { -1, -1, 38, 38 } }, { box(icon), box(ring), box(edge) })
+    assert.are.same({ true, true }, { fake.above(icon, ring), fake.above(ring, edge) })
+    -- The bar's layer, which cuts off what reaches past it, has room for the edge.
+    assert.is_true(edge.x >= 0 and edge.y >= 0)
+    fake.writes = 0
+    g.update({ split })
+    assert.are.equal(0, fake.writes)
+    -- A border keeps all of it inside.
+    g.configure(savedcooldownbars.bar({ size = 36, perRow = 7, border = { width = 1, colour = 0xf2c66d } }))
+    g.update({ split })
+    assert.are.same({ { 1, 34 }, { 2, 32 } }, { { edge.x - x, edge.width }, { ring.x - x, ring.width } })
+    g.configure(savedcooldownbars.bar({ size = 36, perRow = 7, border = plain, buffStyle = "off" }))
+    g.update({ split })
+    assert.is_nil(shown(RING))
+    assert.are.same({ 0, 0, 36, 36 }, box(shown(3719)))
+    g.destroy()
+    assert.are.equal(0, fake.live(root))
+  end)
+
+  it("keeps a prayer that is on lit where a bar greys out what is on no action bar in Auto Revolution", function()
+    local g = cooldownBar(36)
+    g.configure(savedcooldownbars.bar({ size = 36, offBar = "grey" }))
+    local split = { key = "CURSE_SOULSPLIT", name = "Soul Split", initials = "SS", icon = 26033, ready = true }
+    split.offBar = true
+    local function tint(on)
+      split.on = on
+      g.update({ split })
+      return fake.find(function(c)
+        return c.sprite == 26033
+      end).rgb
+    end
+    local lit = tint(true)
+    assert.are_not.equal(lit, tint(false))
+    split.offBar = false
+    assert.are.equal(lit, tint(false))
+  end)
+
+  it("marks what is on as a running buff where its icon would cover the ring, and an item that is on", function()
+    local art = {}
+    local g = view.cooldownBar(fake.component(), view.tooltip(fake.component()), nil, function(key)
+      return art[key]
+    end)
+    g.configure(savedcooldownbars.bar({ size = 36, perRow = 7 }))
+    g.setLook(samples.look({ runBorder = "solid", runColour = 0x3366ff }))
+    local split = { key = "CURSE_SOULSPLIT", name = "Soul Split", initials = "SS", icon = 26033, ready = true }
+    split.on = true
+    local function marked(model)
+      g.update({ model })
+      return #bandsOf(0x3366ff) == 1
+    end
+    assert.is_false(marked(split))
+    art.CURSE_SOULSPLIT = { icon = 555, zoom = 100, x = 0, y = 0 }
+    assert.is_true(marked(split))
+    art.CURSE_SOULSPLIT = { zoom = 120, x = 0, y = 0 }
+    assert.is_true(marked(split))
+    local book = { key = "ITEM_SCRIPTURE_OF_JAS", name = "Scripture of Jas", initials = "S", icon = -7, item = true }
+    book.ready = true
+    assert.is_false(marked(book))
+    book.on = true
+    assert.is_true(marked(book))
+  end)
+
+  it("keeps a potion's own icon while its buff's time shows on it, and leaves the buff to the buff rows too", function()
+    local g = cooldownBar(36)
+    local potion = { key = "ITEM_OVERLOAD", name = "Overload", initials = "O", icon = -7, item = true, ready = true }
+    potion.buff = { sprite = 26093, text = "3m" }
+    g.update({ potion })
+    assert.is_not_nil(label("3m"))
+    assert.is_nil(fake.find(function(c)
+      return c.sprite == 26093
+    end))
+    assert.are.same({}, g.shownBuffs)
+  end)
+
   it("shows a debuff's time on the target in place of the cooldown, until its bar says not to", function()
     local g = cooldownBar(36)
     local bloat = {
