@@ -114,9 +114,9 @@ local function structOf(a, icon, greater)
 end
 
 -- Adds onBar, held, tiles, structOf, name, buff and buffSprites to tracker. abilities is what it knows of each ability
--- by key, special its src/track/specials tracker, ticksTo(tick) the ticks from now until tick, and fromEssence and
--- unlocked are as src/track/cooldowns tracker takes them.
-function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, unlocked)
+-- by key, special its src/track/specials tracker, ticksTo(tick) the ticks from now until tick, and fromEssence,
+-- unlocked and praying are as src/track/cooldowns tracker takes them.
+function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, unlocked, praying)
   -- The running buff of the ability with key and icon, found by src/track/buffmatch through buffs(sprite), or nil.
   -- The special attack's is that of a worn weapon's special.
   local function runningBuff(key, icon, buffs)
@@ -262,9 +262,14 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
     elseif kept and (debuff or left <= 0) then
       upkeep = bufftimes.upkeep(debuff)
     end
-    -- Only a buff with a time, a count or another value shows on the tile.
+    local on = praying and praying.on(key)
+    -- Only a buff with a time, a count or another value shows on the tile. An item's with none, such as a scripture's,
+    -- says that the item is on.
     if buff ~= nil and buff.text == nil then
       buff = nil
+      if ids.isItem(key) then
+        on = true
+      end
     end
     return {
       key = key,
@@ -277,6 +282,8 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
       buff = buff,
       debuff = debuff,
       upkeep = upkeep,
+      -- Whether a prayer or a curse is on, and true for an item that is, else nil.
+      on = on,
       -- Whether the ability is cast in stages.
       recast = ids.STAGES[key] ~= nil,
       icon = icon,

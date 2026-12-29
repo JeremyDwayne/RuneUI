@@ -86,11 +86,12 @@ function cooldowns.baseKey(key)
 end
 
 -- Returns a tracker, with the functions of src/track/cooldowntiles. onVar takes every numeric var change and onTick
--- runs once per server tick. changed() reports once whether a cooldown, the global cooldown, the queued ability or the
--- weapon style changed since the last call. fromEssence(key), which may be left out, says whether the player uses a
--- weapon special from an Essence of Finality rather than from its weapon, and unlocked is what they have unlocked, a
--- src/track/unlocks, or everything for nil.
-function cooldowns.tracker(fromEssence, unlocked)
+-- runs once per server tick. changed() reports once whether a cooldown, the global cooldown, the queued ability, the
+-- weapon style or a prayer changed since the last call. fromEssence(key), which may be left out, says whether the
+-- player uses a weapon special from an Essence of Finality rather than from its weapon, unlocked is what they have
+-- unlocked, a src/track/unlocks, or everything for nil, and praying is the src/track/prayers that says which prayers
+-- are on, or nil.
+function cooldowns.tracker(fromEssence, unlocked, praying)
   unlocked = unlocked or unlocks.create({})
   local abilities = {}
   local special = specials.tracker(abilities)
@@ -141,6 +142,7 @@ function cooldowns.tracker(fromEssence, unlocked)
     if old == new then
       return
     end
+    changed = praying ~= nil and praying.onVar(name) or changed
     if name == "COMBATV2_GLOBAL_COOLDOWN_START" then
       -- 0, as a cooldown reset sends, leaves the clock where it was. Any other tick sets it, back as well as on,
       -- since another world's ticks can be behind.
@@ -344,7 +346,7 @@ function cooldowns.tracker(fromEssence, unlocked)
     return left * 6 / 10, (finish - globalStart) * 6 / 10, globalStart
   end
 
-  cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, unlocked)
+  cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, unlocked, praying)
   return tracker
 end
 

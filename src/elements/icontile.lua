@@ -17,18 +17,19 @@ local pos = draw.pos
 local rect = draw.rect
 local COLOURS = draw.COLOURS
 
--- Builds a tile's components on layer, unplaced: { layer, edge, band, background, icon, clip, frame }, band nil
--- unless debuffs says the tile can show one, and clip, a src/elements/zoomicon layer the icon can zoom in, nil without
--- clipped. edge and band fill the tile under the background, which leaves only their edges in sight, and frame is the
--- canvas the border is painted on where they cannot show it. element is the element's own layer, where layer is one on
--- it.
-function icontile.create(layer, debuffs, clipped, element)
+-- Builds a tile's components on layer, unplaced: { layer, edge, band, background, ring, icon, clip, frame }, band nil
+-- unless debuffs says the tile can show one, ring, a sprite between the background and the icon, nil without ringed,
+-- and clip, a src/elements/zoomicon layer the icon can zoom in, nil without clipped. edge and band fill the tile under
+-- the background, which leaves only their edges in sight, and frame is the canvas the border is painted on where they
+-- cannot show it. element is the element's own layer, where layer is one on it.
+function icontile.create(layer, debuffs, clipped, element, ringed)
   local tile = {
     layer = layer,
     element = element or layer,
     edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
     band = debuffs and rect(layer, COLOURS.border, 0, 0, 0, 0) or nil,
     background = rect(layer, tileicon.BACKGROUND, 0, 0, 0, 0),
+    ring = ringed and draw.new(ui.Sprite, layer) or nil,
   }
   if clipped then
     tile.clip, tile.icon = zoomicon.create(layer)
@@ -42,6 +43,7 @@ function icontile.create(layer, debuffs, clipped, element)
   -- it, as a tile destroyed goes in this order.
   tile.all = { tile.frame, tile.edge, tile.background, tile.icon }
   tile.all[#tile.all + 1] = tile.band
+  tile.all[#tile.all + 1] = tile.ring
   tile.all[#tile.all + 1] = tile.clip
   -- Each icontile.part built so far, by key: those on the icon, and those outside it. Then the layer of each on the
   -- icon that goes on another than the tile's.
@@ -93,7 +95,7 @@ end
 -- border, a src/settings/tileborder, and a debuff's when debuff is true.
 -- left, top and side are then the box inside its border, where what draws over the icon goes, inset how far the icon
 -- sits in from the tile's sides and out how far the border reaches past them, never on a tile with snug set, such as a
--- timer bar's, where the bar meets the icon.
+-- timer bar's, where the bar meets the icon. The icon leaves as much of the background as the tile's gap says, or none.
 function icontile.place(tile, x, y, size, background, border, debuff)
   background = background or tileicon.BACKGROUND
   local layer, pixel = tile.layer, draw.px(tile.layer, 1)
@@ -136,8 +138,9 @@ function icontile.place(tile, x, y, size, background, border, debuff)
   set(tile.background, "rgb", background)
   pos(tile.background, x + inset, y + inset)
   draw.size(tile.background, side, side)
-  pos(tile.picture, x + inset, y + inset)
-  draw.size(tile.picture, side, side)
+  local gap = tile.gap or 0
+  pos(tile.picture, x + inset + gap, y + inset + gap)
+  draw.size(tile.picture, side - 2 * gap, side - 2 * gap)
 end
 
 -- How an icon in tint on background dims by shade, 0 to 1: the tint and the background it draws in, and how dark the

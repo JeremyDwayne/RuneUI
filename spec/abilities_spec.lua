@@ -10,7 +10,20 @@ local ABILITY = "COMBATV2_ABILITY_"
 local MELEE = "COMBATV2_ABILITIES_MELEE_ABILITY_DISPLAY_LIST"
 
 describe("abilities", function()
+  local kept = {}
+  -- Has fn stand in for the adapter's read called name until the spec ends.
+  local function stub(name, fn)
+    kept[name] = kept[name] or adapter[name]
+    adapter[name] = fn
+  end
+
   before_each(fake.reset)
+  after_each(function()
+    for name, fn in pairs(kept) do
+      adapter[name] = fn
+    end
+    kept = {}
+  end)
 
   it("reads what the player has once the books are read, and again after an unlock, a level or a login", function()
     local game = {
@@ -18,15 +31,6 @@ describe("abilities", function()
       vars = { [ABILITY .. "STRENGTH_CHAOS_ROAR_UNLOCKED"] = 0 },
       finished = false,
     }
-    local kept = {}
-    local function stub(name, fn)
-      kept[name], adapter[name] = adapter[name], fn
-    end
-    finally(function()
-      for name, fn in pairs(kept) do
-        adapter[name] = fn
-      end
-    end)
     stub("abilityBook", function(enum)
       return enum ~= MELEE and { { struct = ABILITY .. "FILLER", name = "Filler", icon = 9 } }
         or {
@@ -81,5 +85,27 @@ describe("abilities", function()
     s.onLogin()
     s.tick(true)
     assert.are.same({ true, true }, has())
+  end)
+
+  it("follows a prayer going on and off, and reads it again after a login", function()
+    local on = 0
+    stub("varbit", function(name)
+      return name == "CURSE_SOULSPLIT" and { base = "PRAYERS_ON", mask = 1 } or nil
+    end)
+    stub("playerVar", function(name)
+      return name == "CURSE_SOULSPLIT" and on or nil
+    end)
+    local s = abilities.create(settings.load(fakeStore()))
+    local function lit()
+      return s.tracker.tiles({ "CURSE_SOULSPLIT" }, {})[1].on
+    end
+    assert.is_false(lit())
+    on = 1
+    assert.is_false(lit())
+    s.onVar("PRAYERS_ON", 0, 1)
+    assert.is_true(lit())
+    on = 0
+    s.onLogin()
+    assert.is_false(lit())
   end)
 end)

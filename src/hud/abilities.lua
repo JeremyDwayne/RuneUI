@@ -1,9 +1,11 @@
 -- The player's abilities: which the game's ability books hold, through src/track/abilitybook, which the player has
--- unlocked, through src/track/unlocks, and which are cooling down or queued, through src/track/cooldowns.
+-- unlocked, through src/track/unlocks, which are cooling down or queued, through src/track/cooldowns, and which prayers
+-- are on, through src/track/prayers.
 local abilitybook = require("src/track/abilitybook")
 local adapter = require("src/game/adapter")
 local amulets = require("src/track/amulets")
 local cooldowns = require("src/track/cooldowns")
+local prayers = require("src/track/prayers")
 local presets = require("src/data/presets")
 local unlocks = require("src/track/unlocks")
 
@@ -27,9 +29,10 @@ function abilities.create(saved)
     quest = adapter.quest,
     struct = adapter.abilityStruct,
   })
+  local praying = prayers.create({ varbit = adapter.varbit, var = adapter.playerVar })
   local tracker = cooldowns.tracker(function(key)
     return saved.fromEssence(key)
-  end, unlocked)
+  end, unlocked, praying)
   -- Whether the abilities the player has unlocked are read again on the next server tick: after a login, a level that
   -- changed or an unlock var that changed.
   local unlocksStale = false
@@ -49,6 +52,7 @@ function abilities.create(saved)
 
   function s.onLogin()
     unlocksStale = true
+    praying.forget()
     book.retry()
   end
 

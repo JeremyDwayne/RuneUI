@@ -42,14 +42,15 @@ function tilelooks.create(layer, artOf)
     return changed[art]
   end
 
-  -- Whether the icons of models need edge copies, and whether one among them can zoom.
+  -- Whether the icons of models need edge copies, whether one among them can zoom, and whether one can have a ring.
   function looks.needs(models)
-    local edged, clipped = looks.bar.edged, false
+    local edged, clipped, ringed = looks.bar.edged, false, false
     for _, model in ipairs(models) do
       local by = looks.of(model)
       edged, clipped = edged or by.edged, clipped or tileicon.clips(by.art)
+      ringed = ringed or cooldowntile.ringed(model, by.art)
     end
-    return edged, clipped
+    return edged, clipped, ringed
   end
 
   -- How far the borders and the nudged labels of the first count of models reach past their icons.
