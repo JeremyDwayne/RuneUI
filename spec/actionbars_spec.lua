@@ -277,6 +277,21 @@ describe("actionbars.fade", function()
     assert.are.equal(2, bomb.associatedObjectQuantityMode)
   end)
 
+  it("gives an item's stack count back after a hover showed every bar while the item's bar was unreadable", function()
+    local stub = loadActionBars(1430, 1670)
+    local second = stub.bars[1670]
+    second[21].associatedObjectID, second[21].associatedObjectQuantityMode = 48951, 2
+    local on = look({ fadeBar1 = true, fadeBar2 = true, hoverAllBars = true })
+    actionbars.fade(on)
+    assert.are.equal(0, second[21].associatedObjectQuantityMode)
+    stub.bars[1670] = nil
+    stub.hook(1430, "ONMOUSEOVER")
+    stub.bars[1670] = second
+    stub.hook(1430, "ONMOUSELEAVE")
+    actionbars.fade(look())
+    assert.are.equal(2, second[21].associatedObjectQuantityMode)
+  end)
+
   it("keeps the glow the client lights under an active prayer hidden at 0%, and at the bar's opacity above", function()
     local stub = loadActionBars(1430)
     local glow = stub.bars[1430][64]
@@ -320,7 +335,7 @@ describe("actionbars.fade", function()
   local function loseRoot()
     local stub = loadActionBars(1430)
     local main, frame = stub.bars[1430], stub.window[71]
-    local faded = look({ fadeBar1 = true, barOpacity1 = 0 })
+    local faded, root = look({ fadeBar1 = true, barOpacity1 = 0 }), main[0]
     actionbars.fade(faded)
     main[0] = nil
     frame.children[1].alpha, main[9].children[1].alpha = 1, 1
@@ -328,7 +343,7 @@ describe("actionbars.fade", function()
     local function shown()
       return { main[66].alpha, main[9].children[1].alpha, frame.children[1].alpha, main[63].hidden }
     end
-    return stub, faded, shown
+    return stub, faded, shown, root
   end
 
   it("shows a bar at full once unlocked while its root is not found", function()
@@ -356,6 +371,26 @@ describe("actionbars.fade", function()
     stub.hook(1430, "ONMOUSELEAVE", 65)
     assert.are.same({ 0, 0, 0, true }, shown())
   end)
+
+  it(
+    "fades a bar again once locked with its root still not found, and gives the root its alpha back once it is",
+    function()
+      local stub, faded, shown, root = loseRoot()
+      actionbars.fade(faded, true)
+      actionbars.fade(faded)
+      assert.are.same({ 0, 0, 0, true }, shown())
+      actionbars.fade(faded, true)
+      stub.hook(1430, "ONMOUSEOVER", 65)
+      stub.hook(1430, "ONMOUSELEAVE", 65)
+      assert.are.same({ 1, 1, 1, false }, shown())
+      stub.bars[1430][0] = root
+      actionbars.fade(faded, true)
+      assert.are.equal(1, root.alpha)
+      stub.lookups = 0
+      actionbars.fade(faded, true)
+      assert.are.equal(0, stub.lookups)
+    end
+  )
 
   it("shows a hovered bar at full while Show on hover is on, and fades it again on leave", function()
     local stub = loadActionBars(1430, 1670)

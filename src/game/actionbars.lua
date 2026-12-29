@@ -53,15 +53,18 @@ end
 
 -- Each action bar RuneUI fades, by number, its components keyed "interface:static" or
 -- "interface:static:category:dynamic":
--- - level is its opacity, away whether its interface could not be read last tick, and window its window's statics.
+-- - level is its opacity, away whether it was not found last tick, rootless whether it last faded without its root,
+--   and window its window's statics.
 -- - base holds each component's alpha as the client last set it, written the alpha RuneUI wrote, and hidden whether
 --   each one RuneUI hid was hidden before.
 -- - watch lists the components read each frame, as { interface, static, category, dynamic, key }.
 -- - items lists the icons that hold an item, counts each one's count mode, and noCount the hidden mode as it reads.
 -- - hovered holds the hover statics the mouse is over, spot where it rests, and hold the ticks left of a press.
 local fades = {}
--- The appearance actionbars.fade last ran with, rendered frames since the last server tick, whether the window resized
--- since the last frame, and the plugin layer while its resize hook is on.
+-- Appearance settings that fade no bar, for while the player can move them.
+local UNFADED = { fadeBars = false }
+-- The appearance the bars draw by, rendered frames since the last server tick, whether the window resized since the
+-- last frame, and the plugin layer while its resize hook is on.
 local fadeLook = nil
 local fadeFrames = KEEP_FRAMES
 local resized = false
@@ -106,11 +109,14 @@ local function hideCounts(bar, fade)
   end
 end
 
--- Gives each stack count hidden on bar back as the client drew it.
+-- Gives each stack count hidden on bar back as the client drew it, keeping the record of an icon that is not found.
 local function showCounts(bar, fade)
   for staticID, mode in pairs(fade.counts) do
-    write(component(bar.id, staticID), COUNT_MODE, mode)
-    fade.counts[staticID] = nil
+    local icon = component(bar.id, staticID)
+    if icon ~= nil then
+      write(icon, COUNT_MODE, mode)
+      fade.counts[staticID] = nil
+    end
   end
 end
 
@@ -194,6 +200,7 @@ end
 -- builds a stat bar again on its own when it is clicked. A part of the bar that is not found is skipped.
 local function fadeBar(bar, fade, check)
   fade.watch = {}
+  fade.rootless = component(bar.id, 0) == nil
   for staticID = 0, bar.last do
     local watched = bar.id == MAIN_BAR and IS_STAT_BAR[staticID]
     fadeStatic(fade, bar.id, staticID, barPart(bar, staticID), check, watched)
@@ -209,10 +216,14 @@ local function fadeBar(bar, fade, check)
   end
 end
 
--- Whether the client rebuilt bar since RuneUI faded it, which shows root, its root, again. false for no root.
+-- Whether bar has to fade again as root, its root, is back after it faded without, or shows again, as the client
+-- rebuilt the bar. false for no root.
 local function rebuilt(bar, fade, root)
-  local written = root and fade.written[bar.rootKey]
-  return written and not interfaces.sameAlpha(read(root, "alpha") or 1, written)
+  if root == nil then
+    return false
+  end
+  local written = fade.written[bar.rootKey]
+  return fade.rootless or (written ~= nil and not interfaces.sameAlpha(read(root, "alpha") or 1, written))
 end
 
 -- Whether the client set the alpha of a component the fade watches since RuneUI wrote it, as locking or
@@ -342,9 +353,10 @@ end
 -- component of the rest, or of every bar while unlocked, so the player sees the bars they can move. A bar the player
 -- has not opened is skipped, and one that cannot be read this tick keeps its record until it can. One the client
 -- rebuilt fades again from the alphas the client gave it. A faded bar whose root alone is not found is still
--- there while its first slot is, and is put back or faded by its other parts.
+-- there while its first slot is. It is put back or faded by its other parts, and keeps its record until its root is
+-- found and put back too.
 function actionbars.fade(appearance, unlocked)
-  fadeLook = appearance
+  fadeLook = unlocked and UNFADED or appearance
   fadeFrames = 0
   for i, fade in pairs(fades) do
     if fade.hold > 0 then
@@ -355,7 +367,7 @@ function actionbars.fade(appearance, unlocked)
   end
   local any = anyHovered()
   for i, bar in ipairs(ACTION_BARS) do
-    local wanted = not unlocked and barfade.level(appearance, i, false) < 100
+    local wanted = barfade.level(fadeLook, i, false) < 100
     local fade = fades[i]
     local root = (wanted or fade ~= nil) and component(bar.id, 0) or nil
     if root == nil and (fade == nil or component(bar.id, bar.first) == nil) then
@@ -370,13 +382,13 @@ function actionbars.fade(appearance, unlocked)
         hoverHooks(i, true)
       end
       findItems(bar, fade)
-      local level = wanted and barfade.level(appearance, i, next(fade.hovered) ~= nil, any) or 100
+      local level = barfade.level(fadeLook, i, next(fade.hovered) ~= nil, any)
       if fade.level ~= level or again then
         fade.level = level
         fade.away = nil
         fadeBar(bar, fade, again)
       end
-      if not wanted then
+      if not wanted and root ~= nil then
         hoverHooks(i, false)
         fades[i] = nil
       end
