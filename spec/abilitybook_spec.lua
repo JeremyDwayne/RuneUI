@@ -29,6 +29,10 @@ local function client(books)
   function c.hasCooldown(key)
     return not c.uncooled[key]
   end
+  -- The game has a larger picture for each but quick prayers.
+  function c.largeIcon(name)
+    return not name:find("QUICKPRAYERS") and "large " .. name or nil
+  end
   return c
 end
 
@@ -141,8 +145,16 @@ describe("abilitybook", function()
       }, listed)
       local piety = rowFor(book, "PRAYER_PIETY")
       assert.are.same({ true, 20, 70 }, { piety.untimed, piety.sprite, piety.structs[1].level })
+      local info = book.info()
       -- The name that says what it does.
-      assert.are.equal("COMBATV2_PRAYER_PIETY", book.info().PRAYER_PIETY.struct)
+      assert.are.equal("COMBATV2_PRAYER_PIETY", info.PRAYER_PIETY.struct)
+      -- Only the larger pictures of prayers and curses have the shape of their icons.
+      assert.are.same({ "large COMBATV2_PRAYER_PIETY", "large COMBATV2_CURSE_SOULSPLIT", nil, nil }, {
+        info.PRAYER_PIETY.large,
+        info.CURSE_SOULSPLIT.large,
+        info.PRAYER_QUICKPRAYERS_DUMMY_STRUCT.large,
+        info.MAGIC_VARROCK_TELEPORT.large,
+      })
       assert.are.equal("Ancient spells", rowFor(book, "MAGIC_ICE_BARRAGE").source)
     end
   )

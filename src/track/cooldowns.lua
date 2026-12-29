@@ -311,16 +311,17 @@ function cooldowns.tracker(fromEssence, unlocked, praying)
     return weaponStyle or abilityStyle
   end
 
-  -- Restores names and icons, { [key] = { name, icon, forms, weapon, struct } }. A missing field keeps the one seeded
-  -- before, so learned names can follow src/data/presets. forms lists { name, icon, struct } for every form the
-  -- ability's bar slot can show, such as Greater Sunshine, weapon names a weapon special's weapon, and struct what
-  -- describes the ability where key does not.
+  -- Restores names and icons, { [key] = { name, icon, large, forms, weapon, struct } }. A missing field keeps the one
+  -- seeded before, so learned names can follow src/data/presets. large is a larger picture of icon, forms lists { name,
+  -- icon, struct } for every form the ability's bar slot can show, such as Greater Sunshine, weapon names a weapon
+  -- special's weapon, and struct what describes the ability where key does not.
   function tracker.seed(saved)
     special.renamed()
     for key, info in pairs(saved) do
       local a = ability(key)
       a.name = info.name or a.name
       a.icon = info.icon or a.icon
+      a.large = info.large or a.large
       a.forms = info.forms or a.forms
       a.struct = info.struct or a.struct
       a.weapon = info.weapon and info.weapon:lower() or a.weapon

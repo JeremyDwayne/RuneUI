@@ -92,9 +92,9 @@ local LOOP_MIN = 10
 -- The loop of that mark, the game's two arrows in a circle, which leave an eighth of the sprite clear on each side,
 -- and about the colour the game has them in.
 local LOOP, LOOP_RGB = gameids.Sprite.RS3_ICON_LOBBY_REFRESH_1, 0xfad394
--- The gold ring the game's action bar has behind the round icon of a prayer that is on. The game draws it 32 wide with
--- the icon over it 30 wide, so the icon sits in by a RING_SHARE of the ring.
-local RING, RING_SHARE = gameids.Sprite.COMBATV2_PRAYERGLOW, 32
+-- The gold ring the game's action bar has behind the round icon of a prayer that is on, a line at the edge of a dark
+-- disc. The icon shrinks by a RING_SHARE of its tile on each side, which clears the line.
+local RING, RING_SHARE = gameids.Sprite.COMBATV2_PRAYERGLOW, 12
 local MATCH_HUD = { size = "hud" }
 local function role(id, size)
   return id == "seconds" and size >= LARGE_TILE and "seconds" or ROLES[id]
@@ -215,6 +215,8 @@ function cooldowntile.create(layers, edged, clipped, swiped, ringed)
   local whole = draw.whole(function()
     parts = icontile.create(icons, false, clipped, layers.bar, ringed)
     if parts.ring ~= nil then
+      draw.icon(parts.ringEdge, RING)
+      set(parts.ringEdge, "rgb", COLOURS.border)
       draw.icon(parts.ring, RING)
     end
     parts.edged, parts.edges, parts.lit = edged, layers.edges, layers.lit
@@ -540,26 +542,40 @@ local function showMark(parts, model, shown, running, upkeep, alert)
   showChase(parts, shown.since)
 end
 
--- Whether the icon of model has room for the ring of a prayer: that of a prayer or a curse, unless art, its
+-- Whether the icon of model can have the ring of a prayer: that of a prayer or a curse, unless art, its
 -- src/settings/tileicon record or nil, swaps or moves it, as it would then cover the ring.
 function cooldowntile.ringed(model, art)
   local own = art == nil or art.icon == nil and not tileicon.clips(art)
   return RING ~= nil and model.on ~= nil and not ids.isItem(model.key) and own
 end
 
--- Leaves room round a tile's icon for its ring while ringed, on or off, so that the icon never moves.
-local function makeRoom(parts, size, ringed)
-  parts.gap = ringed and draw.px(parts.layer, math.max(1, draw.pixels(parts.layer, size) // RING_SHARE)) or 0
+-- How far the ring's dark edge reaches past the icon of model on layer, with art as cooldowntile.ringed takes it.
+function cooldowntile.ringReach(layer, model, art)
+  return cooldowntile.ringed(model, art) and draw.px(layer, 1) or 0
 end
 
--- Shows the ring behind a placed tile's icon while on.
+-- Shrinks the icon of a tile, size square, for its ring while on.
+local function makeRoom(parts, size, on)
+  parts.gap = on and draw.px(parts.layer, math.ceil(draw.pixels(parts.layer, size) / RING_SHARE)) or 0
+end
+
+-- Shows sprite on a placed tile while on, by in from each side of the box inside its border.
+local function placeRing(parts, sprite, by, on)
+  set(sprite, "hidden", not on)
+  pos(sprite, parts.left + by, parts.top + by)
+  draw.size(sprite, parts.side - 2 * by, parts.side - 2 * by)
+end
+
+-- Shows the ring behind a placed tile's icon while on, in a dark edge a pixel wide, which stays inside the tile's
+-- border where it has one.
 local function showRing(parts, on)
   if parts.ring == nil then
     return
   end
-  set(parts.ring, "hidden", not on)
-  pos(parts.ring, parts.left, parts.top)
-  draw.size(parts.ring, parts.side, parts.side)
+  local pixel = draw.px(parts.layer, 1)
+  local by = parts.inset + parts.out > 0 and pixel or 0
+  placeRing(parts, parts.ringEdge, by - pixel, on)
+  placeRing(parts, parts.ring, by, on)
 end
 
 -- Shows a tile's icon, or its initials while it has none, on its background in its border. A running buff, or nil,
@@ -569,7 +585,7 @@ end
 local function showIcon(parts, model, shown, styles, art, buff, usable)
   local chosen = art and art.icon
   local buffIcon = chosen == nil and buff and not ids.isItem(model.key) and buff.sprite or nil
-  local icon = chosen or buffIcon or model.icon
+  local icon = chosen or buffIcon or model.large or model.icon
   local tint, background = usable and UNTINTED or BLOCKED_ICON, styles.background
   -- An empty tile, such as Ammo in use with none, dims as a cooling one does.
   local shade = nil
@@ -630,14 +646,15 @@ function cooldowntile.show(parts, model, shown, styles, art)
   local buff = display.buffStyle ~= "off" and model.buff or nil
   local debuff = buff == nil and display.targetTime and model.debuff or nil
   local barred = display.buffStyle == "bar" or model.recast == true
-  local ringed, on = cooldowntile.ringed(model, art), model.on == true and display.buffStyle ~= "off"
+  local on = model.on == true and display.buffStyle ~= "off"
+  local ringed = on and cooldowntile.ringed(model, art)
   -- The action bar marks an ability unusable while it cools, so a tile whose buff runs is drawn usable.
   local usable = model.usable ~= false and not cooldowntile.greyed(model, shown) or buff ~= nil or on
   parts.barEdge = display.indicators
   parts.keyed = model.keybind ~= nil and styles.keybind.on and styles.keybind or nil
   makeRoom(parts, display.size, ringed)
   showIcon(parts, model, shown, styles, art, buff, usable)
-  showRing(parts, ringed and on)
+  showRing(parts, ringed)
   showSwipe(parts, model, shown)
   parts.remaining = model.remaining
   if model.remaining ~= nil then

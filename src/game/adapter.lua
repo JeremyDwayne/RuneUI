@@ -1267,6 +1267,14 @@ adapter.abilityStruct = guarded(function(name)
   return readEntry(config.Struct[name])
 end)
 
+-- The larger picture of the icon of the ability struct with config name name, which the game's mobile client shows, or
+-- nil when it has none.
+adapter.largeIcon = guarded(function(name)
+  local struct, param = config.Struct[name], config.Param.COMBATV2_ABILITY_ICON_MOBILE
+  local icon = struct:HasParam(param) and struct:GetParamValue(param)
+  return type(icon) == "number" and icon > 0 and math.tointeger(icon) or nil
+end)
+
 -- The player's level in skill, a SkillType name such as MAGIC, from their experience and not boosted or drained, or
 -- nil when it does not read.
 adapter.skillLevel = guarded(function(skill)

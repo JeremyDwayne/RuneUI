@@ -287,6 +287,8 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
       -- Whether the ability is cast in stages.
       recast = ids.STAGES[key] ~= nil,
       icon = icon,
+      -- The larger picture of icon, to draw in its place, or nil.
+      large = icon == a.icon and a.large or nil,
       keybind = slot and slot.keybind or nil,
       usable = not slot or slot.usable,
       ready = left <= 0,

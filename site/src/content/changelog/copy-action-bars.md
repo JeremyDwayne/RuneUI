@@ -19,6 +19,7 @@ Setting up a cooldown bar no longer means finding each ability in a list. Copy y
 - Each shows its keybind while it is on one of your action bars
 - So do teleports and other spells, and your familiar's buttons
 - A prayer or curse that is on has the same gold ring as on your action bar, and so do quick prayers
+- Prayer and curse icons use the game's larger pictures, so they stay sharp
 - A potion keeps its icon and keybind from one dose to the next, and shows the time its buff has left
 
 **What is on your action bars, first**

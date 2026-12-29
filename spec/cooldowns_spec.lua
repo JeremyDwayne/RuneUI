@@ -242,6 +242,18 @@ describe("cooldowns.tracker", function()
     assert.are.same({ true, nil }, { book.on, book.buff })
   end)
 
+  it("gives a tile the larger picture of its icon, and none while its slot shows another", function()
+    local tracker = cooldowns.tracker()
+    tracker.seed({ CURSE_SOULSPLIT = { name = "Soul Split", icon = 26033, large = 3719 } })
+    -- A name saved from an earlier session has no picture, and keeps this one.
+    tracker.seed({ CURSE_SOULSPLIT = { name = "Soul Split", icon = 26033 } })
+    local function large(slots)
+      return tracker.tiles({ "CURSE_SOULSPLIT" }, slots)[1].large
+    end
+    assert.are.equal(3719, large({}))
+    assert.is_nil(large({ CURSE_SOULSPLIT = 26021 }))
+  end)
+
   it("says which prayers are on, and that the tiles changed as one goes on or off", function()
     local vars = { CURSE_SOULSPLIT = 0 }
     local tracker = cooldowns.tracker(

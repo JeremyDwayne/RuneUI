@@ -17,11 +17,11 @@ local pos = draw.pos
 local rect = draw.rect
 local COLOURS = draw.COLOURS
 
--- Builds a tile's components on layer, unplaced: { layer, edge, band, background, ring, icon, clip, frame }, band nil
--- unless debuffs says the tile can show one, ring, a sprite between the background and the icon, nil without ringed,
--- and clip, a src/elements/zoomicon layer the icon can zoom in, nil without clipped. edge and band fill the tile under
--- the background, which leaves only their edges in sight, and frame is the canvas the border is painted on where they
--- cannot show it. element is the element's own layer, where layer is one on it.
+-- Builds a tile's components on layer, unplaced: { layer, edge, band, background, ringEdge, ring, icon, clip, frame },
+-- band nil unless debuffs says the tile can show one, ringEdge and ring, sprites between the background and the icon,
+-- nil without ringed, and clip, a src/elements/zoomicon layer the icon can zoom in, nil without clipped. edge and band
+-- fill the tile under the background, which leaves only their edges in sight, and frame is the canvas the border is
+-- painted on where they cannot show it. element is the element's own layer, where layer is one on it.
 function icontile.create(layer, debuffs, clipped, element, ringed)
   local tile = {
     layer = layer,
@@ -29,6 +29,7 @@ function icontile.create(layer, debuffs, clipped, element, ringed)
     edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
     band = debuffs and rect(layer, COLOURS.border, 0, 0, 0, 0) or nil,
     background = rect(layer, tileicon.BACKGROUND, 0, 0, 0, 0),
+    ringEdge = ringed and draw.new(ui.Sprite, layer) or nil,
     ring = ringed and draw.new(ui.Sprite, layer) or nil,
   }
   if clipped then
@@ -43,6 +44,7 @@ function icontile.create(layer, debuffs, clipped, element, ringed)
   -- it, as a tile destroyed goes in this order.
   tile.all = { tile.frame, tile.edge, tile.background, tile.icon }
   tile.all[#tile.all + 1] = tile.band
+  tile.all[#tile.all + 1] = tile.ringEdge
   tile.all[#tile.all + 1] = tile.ring
   tile.all[#tile.all + 1] = tile.clip
   -- Each icontile.part built so far, by key: those on the icon, and those outside it. Then the layer of each on the

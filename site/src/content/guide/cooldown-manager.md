@@ -17,7 +17,7 @@ Cooldown bars show the time left on your abilities, spells and weapon specials, 
 | Small bars along an edge | Its charges, stacks or running buff. |
 | Clock sweeping over it | The global cooldown. |
 | Gold border | It is queued, or its key is pressed. |
-| Gold ring round a prayer or curse | It is on, as on your action bar. |
+| Gold ring round a prayer or curse | It is on, as on your action bar. Its icon is a little smaller while it is. |
 | Two lights running round the edge | Its buff is active, or the item is on. |
 | Two arrows in a small loop, in a corner | Revolution or Auto Revolution uses it for you, from your main action bar. Its tooltip says which slot. |
 | Dark, with no time on it | You can't use it now, or you are in Auto Revolution and it is on none of your action bars. |

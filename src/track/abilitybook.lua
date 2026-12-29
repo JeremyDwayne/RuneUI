@@ -20,10 +20,11 @@ local BOOKS = {
   { enum = "COMBATV2_ABILITIES_CONSTITUTION_ABILITY_DISPLAY_LIST", source = "Constitution" },
 }
 -- The client's enums of what else an action bar slot can hold, with the source of what starts names, the start of its
--- structs' names. They are read after the books and the spellbooks, and give only what those do not.
+-- structs' names. They are read after the books and the spellbooks, and give only what those do not. Those marked round
+-- draw their larger pictures, which the game cuts to a circle as their icons are and other abilities' are not.
 local SLOTS = {
-  { enum = "COMBATV2_ABILITIES_PRAYER", source = "Prayers", starts = "COMBATV2_PRAYER_" },
-  { enum = "COMBATV2_ABILITIES_PRAYER", source = "Curses", starts = "COMBATV2_CURSE_" },
+  { enum = "COMBATV2_ABILITIES_PRAYER", source = "Prayers", starts = "COMBATV2_PRAYER_", round = true },
+  { enum = "COMBATV2_ABILITIES_PRAYER", source = "Curses", starts = "COMBATV2_CURSE_", round = true },
   { enum = "COMBATV2_ABILITIES_MAGIC", source = "Other spells", starts = "" },
   { enum = "COMBATV2_SUMMONING_BUTTON_ID_TO_STRUCT", source = "Familiar", starts = "COMBATV2_SUMMONING_" },
 }
@@ -226,8 +227,9 @@ local function byName(a, b)
 end
 
 -- client is the src/game/adapter reads the book needs, each giving nil for what the client lacks. book(enum) gives a
--- book's { struct, name, icon, level } entries, struct(name) one such entry, and weapon(struct) a weapon special's,
--- with its weapon's name. hasCooldown(key) says whether a key has a cooldown var.
+-- book's { struct, name, icon, level } entries, struct(name) one such entry, largeIcon(name) the larger picture of its
+-- icon, and weapon(struct) a weapon special's, with its weapon's name. hasCooldown(key) says whether a key has a
+-- cooldown var.
 function abilitybook.create(client)
   -- The rows read so far with each key's row, the next book to read or nil with nothing to do, and whether every
   -- book has been read.
@@ -344,6 +346,7 @@ function abilitybook.create(client)
         entry.untimed = not client.hasCooldown(key) or nil
         add(read, byKey, key, list.source, entry)
         gate(byKey[key], struct, entry.level)
+        byKey[key].large = list.round and client.largeIcon(struct) or nil
       end
     end
   end
@@ -443,12 +446,19 @@ function abilitybook.create(client)
     return aliased
   end
 
-  -- { [key] = { name, icon, forms, weapon, struct } } of every ability read, for src/track/cooldowns' seed.
+  -- { [key] = { name, icon, large, forms, weapon, struct } } of every ability read, for src/track/cooldowns' seed.
   function book.info()
     local out = {}
     for key, row in pairs(byKey) do
       local struct = row.structs and row.structs[1].struct
-      out[key] = { name = row.name, icon = row.sprite, forms = row.forms, weapon = row.weapon, struct = struct }
+      out[key] = {
+        name = row.name,
+        icon = row.sprite,
+        large = row.large,
+        forms = row.forms,
+        weapon = row.weapon,
+        struct = struct,
+      }
     end
     return out
   end

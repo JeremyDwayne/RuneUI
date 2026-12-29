@@ -19,6 +19,7 @@ function abilities.create(saved)
   local book = abilitybook.create({
     book = adapter.abilityBook,
     struct = adapter.abilityStruct,
+    largeIcon = adapter.largeIcon,
     hasCooldown = adapter.hasCooldown,
     weapon = adapter.weaponSpecial,
   })

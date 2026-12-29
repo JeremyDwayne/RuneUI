@@ -1643,36 +1643,46 @@ describe("cooldownbar", function()
     assert.are.same({ false, true }, { label("9") ~= nil, label("Vuln") ~= nil })
   end)
 
-  it("puts the game's ring behind a prayer's icon while it is on, which stays where it is, steady unwritten", function()
+  it("puts the game's ring round a prayer's icon, smaller while it is on, and draws its larger picture", function()
     local root = fake.component()
     local g = cooldownBar(36, 7, nil, root)
-    local split = { key = "CURSE_SOULSPLIT", name = "Soul Split", initials = "SS", icon = 26033, ready = true }
-    local surge = readyTiles(1)[1]
-    surge.icon = 13309
-    local function shown(sprite)
+    local plain = { width = 0, colour = 0x000000 }
+    g.configure(savedcooldownbars.bar({ size = 36, perRow = 7, border = plain }))
+    local split =
+      { key = "CURSE_SOULSPLIT", name = "Soul Split", initials = "SS", icon = 26033, large = 3719, ready = true }
+    local RING, x = id.Sprite.COMBATV2_PRAYERGLOW, nil
+    local function shown(sprite, dark)
       return fake.find(function(c)
-        return c.sprite == sprite and fake.shown(c)
+        return c.sprite == sprite and fake.shown(c) and (dark == nil or (c.rgb == 0x000000) == dark)
       end)
     end
-    local function box(sprite)
-      local c = shown(sprite)
-      return c and { c.x, c.y, c.width, c.height } or nil
+    -- How far a sprite starts from the icon's place while the prayer is off, and its size.
+    local function box(c)
+      return c and { c.x - x, c.y - g.origin.y, c.width, c.height } or nil
     end
     split.on = false
-    g.update({ split, surge })
-    local ring, icon = id.Sprite.COMBATV2_PRAYERGLOW, box(26033)
-    assert.are.same({ nil, 34, 32 }, { box(ring), shown(13309).width, icon[3] })
+    g.update({ split })
+    x = shown(3719).x
+    assert.are.same({ 0, 0, 36, 36 }, box(shown(3719)))
+    assert.is_nil(shown(RING))
     split.on = true
-    g.update({ split, surge })
-    assert.are.same({ icon[1] - 1, icon[2] - 1, 34, 34 }, box(ring))
-    assert.are.same(icon, box(26033))
-    assert.is_true(fake.above(shown(26033), shown(ring)))
+    g.update({ split })
+    local icon, ring, edge = shown(3719), shown(RING, false), shown(RING, true)
+    assert.are.same({ { 3, 3, 30, 30 }, { 0, 0, 36, 36 }, { -1, -1, 38, 38 } }, { box(icon), box(ring), box(edge) })
+    assert.are.same({ true, true }, { fake.above(icon, ring), fake.above(ring, edge) })
+    -- The bar's layer, which cuts off what reaches past it, has room for the edge.
+    assert.is_true(edge.x >= 0 and edge.y >= 0)
     fake.writes = 0
-    g.update({ split, surge })
+    g.update({ split })
     assert.are.equal(0, fake.writes)
-    g.configure(savedcooldownbars.bar({ size = 36, perRow = 7, buffStyle = "off" }))
-    g.update({ split, surge })
-    assert.is_nil(shown(ring))
+    -- A border keeps all of it inside.
+    g.configure(savedcooldownbars.bar({ size = 36, perRow = 7, border = { width = 1, colour = 0xf2c66d } }))
+    g.update({ split })
+    assert.are.same({ { 1, 34 }, { 2, 32 } }, { { edge.x - x, edge.width }, { ring.x - x, ring.width } })
+    g.configure(savedcooldownbars.bar({ size = 36, perRow = 7, border = plain, buffStyle = "off" }))
+    g.update({ split })
+    assert.is_nil(shown(RING))
+    assert.are.same({ 0, 0, 36, 36 }, box(shown(3719)))
     g.destroy()
     assert.are.equal(0, fake.live(root))
   end)
