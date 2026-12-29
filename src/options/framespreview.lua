@@ -49,7 +49,7 @@ function framespreview.boss(layer, stage)
   return {
     show = function()
       frame.setLook(stage.ctx.hudLook())
-      frame.update(model.update(samplefight.BOSS, saved.appearance().bossLifepoints))
+      frame.update(model.update(samplefight.BOSS, saved.appearance().bossLifepoints, samplefight.BOSS_TIMER))
       previewstage.line({ frame }, stage, 0, false)
     end,
   }

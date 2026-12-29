@@ -29,7 +29,7 @@ RuneUI needs the RuneScape beta client while plugins are in testing.
 
 Click the minimap's RuneUI button for the options. Right click it for edit mode, where you drag parts and anchor them to each other. Hold Shift over a frame, bar or icon to see what it is.
 
-Each new character gets a short setup, starting from Endgame, Leveling, Essentials or Skilling. Guided setup in the options reopens it. Export packs a profile into one line of text that another player can import.
+Each new character gets a short setup, starting from Endgame, Leveling, Essentials or Skilling. Guided setup in the options reopens it. Export packs a profile into one line of text another player can import.
 
 ## What it reads
 
@@ -37,8 +37,8 @@ RuneUI shows what the game already tells you, and from that works out the time l
 
 It reads:
 
-- Your lifepoints, prayer, active prayers, adrenaline, combat mode, auto retaliate, cooldowns, buffs, selected spell, skill levels, unlocked abilities and quests, familiar, worn gear, backpack, and your action bars' icons and keybinds
-- Your target, its debuffs, the boss bar, the game clock, and your Metrics window damage total
+- Your lifepoints, prayer, active prayers, adrenaline, combat mode, auto retaliate, cooldowns, buffs, selected spell, skill levels, unlocked abilities and quests, familiar, worn gear, backpack, and action bar icons and keybinds
+- Your target, its debuffs, the boss bar and kill timer, the game clock, and your Metrics damage total
 - The names and positions of players and NPCs in view, the camera, your group window, and your friends, ignore and chat lists and chat colours, to place, colour or hide names
 - The key you press, to light its cooldown icon, and, to skip typing, your chat line's length and whether a window takes the keys
 

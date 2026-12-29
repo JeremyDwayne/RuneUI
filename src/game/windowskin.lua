@@ -56,8 +56,8 @@ local painted = {}
 -- with marks, whether the tab that shows is to have its bar, the mark. That one's shapes also have what tabMoved looks
 -- up.
 local drawn = {}
--- Whether the group window is held transparent, which leaves its frame undrawn.
-local groupHeld = false
+-- Whether each window is held transparent, by its frame's name, which leaves that frame undrawn and its alpha alone.
+local heldNow = {}
 -- Each open frame's probe by name, a src/game/windowsprites one whose look says whether the frame is still restyled, or
 -- false for one whose sprites are in the game's look. nil until the frame is painted, and while the client has built no
 -- sprite under it, so the next check tries again.
@@ -81,7 +81,7 @@ end
 -- The opacity in percent frame draws its background at, or nil for the game's own.
 local function opacityOf(frame)
   local percent = lookOf(frame).opacity
-  return not frame.held and percent < 100 and percent or nil
+  return not frame.held and not heldNow[frame.name] and percent < 100 and percent or nil
 end
 
 -- The ids child, one of a static's dynamic children, is looked up by.
@@ -200,7 +200,7 @@ end
 
 -- Draws the colours on every part of frame, its background's at its opacity. anew is as drawPart takes it.
 local function drawFrame(frame, anew)
-  local bare = groupHeld and frame.window & 0xFFFF == interfaces.GROUP_FRAME.window
+  local bare = heldNow[frame.name] == true
   local look = lookOf(frame)
   local line, wash = not bare and look.line or nil, not bare and not frame.covered and look.wash or nil
   local parts = drawn[frame.name] or {}
@@ -328,18 +328,28 @@ local function allGames()
   return isGames(sharedLook)
 end
 
+-- Notes held, as apply takes it, and paints each restyled window for which that changed, also one out of sight, so a
+-- window is at its own alphas before its hold starts.
+local function noteHeld(held)
+  for name, on in pairs(held) do
+    if on ~= (heldNow[name] == true) then
+      heldNow[name] = on
+      probes[name] = painted[name] and actionbars.redraw(paint, painted[name])
+    end
+  end
+end
+
 -- Runs each server tick with the appearance settings, the windows with a style of their own, { [name] = own } as
--- src/settings/savedwindows gives them, the worn weapon's combat style, and whether the group window is held
--- transparent. With restyleWindows false every window takes the game's look. A new colour is drawn on every frame
--- restyled so far, open or closed, and any other change repaints the open frames, and a closed one as it opens; with
--- nothing to restyle nothing more is read until a setting changes.
+-- src/settings/savedwindows gives them, the worn weapon's combat style, and held, { [name] = on }, whether each window
+-- RuneUI can hold transparent is now, or nil for no change. With restyleWindows false every window takes the game's
+-- look. A new colour is drawn on every frame restyled so far, open or closed, and any other change repaints the open
+-- frames, and a closed one as it opens; with nothing to restyle nothing more is read until a setting changes.
 function windowskin.apply(appearance, styles, equippedStyle, held)
-  held = held == true
   if appearance.restyleWindows == false then
     appearance, styles = GAME_LOOK, NO_STYLES
   end
   local recolour, repaint = restyleAll(appearance, equippedStyle, styles or NO_STYLES)
-  recolour, groupHeld = recolour or held ~= groupHeld, held
+  noteHeld(held or NO_STYLES)
   if repaint then
     probes, watch, tabbedCount = {}, nil, 0
     idle = allGames()

@@ -4,6 +4,7 @@ local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local adapter = require("src/game/adapter")
 local bossbar = require("src/game/bossbar")
+local bosstimer = require("src/game/bosstimer")
 local bufftimes = require("src/track/bufftimes")
 local combathud = require("src/hud/combathud")
 local cooldowns = require("src/track/cooldowns")
@@ -23,7 +24,11 @@ local function zero()
 end
 
 describe("combathud", function()
-  before_each(fake.reset)
+  before_each(function()
+    fake.reset()
+    -- The game has no kill timer up.
+    bosstimer.read = function() end
+  end)
 
   -- A combat HUD for saved with the modules in on, its cooldown tracker, main.lua's state and its buff tracker, for a
   -- player with what unlocked, a src/track/unlocks, says, with the action bars read, or everything. state.followed is

@@ -51,6 +51,7 @@ describe("savedappearance", function()
       targetFrame = true,
       bossFrame = true,
       hideBossBar = true,
+      hideBossTimer = true,
       cooldownBars = true,
       resourceBars = true,
       buffRows = true,

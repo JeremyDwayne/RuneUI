@@ -1,6 +1,6 @@
 -- The boss frame, which shows all that the game's boss bar does: the boss's health on a src/elements/unitframe bar with
--- phase marks, a second boss's bar and any extra ones under it, then its name, health, phase and enrage as text and the
--- icons of what it is doing, on the bar or round it where src/lib/bosslayout puts them.
+-- phase marks, a second boss's bar and any extra ones under it, then its name, health, phase and enrage and the kill
+-- timer as text and the icons of what it is doing, on the bar or round it where src/lib/bosslayout puts them.
 local bosslayout = require("src/lib/bosslayout")
 local buffrow = require("src/elements/buffrow")
 local draw = require("src/ui/draw")
@@ -31,6 +31,7 @@ local TEXTS = {
   { id = "bossValue", role = "body", onBar = true },
   { id = "bossPhase", role = "small" },
   { id = "bossEnrage", role = "small" },
+  { id = "bossTimer", role = "body" },
 }
 local HIDDEN = { hidden = true, bars = {}, icons = {} }
 
@@ -121,10 +122,12 @@ function bossframe.create(root, tooltip, info)
     return y + bar.bounds.h + GAP
   end
 
-  -- The texts to draw round the bar or over it, as bosslayout takes them.
+  -- The texts to draw round the bar or over it, as bosslayout takes them. The timer keeps the game's colours, which say
+  -- how the kill compares with the player's best, until its setting has one.
   local function textsNow()
-    local out, bar = {}, model.main or HIDDEN
+    local out, bar, timer = {}, model.main or HIDDEN, model.timer or {}
     local reads = { bossName = bar.name, bossValue = bar.valueText, bossPhase = model.phase, bossEnrage = model.enrage }
+    reads.bossTimer = timer.text
     if bar.id ~= widestID then
       widest, widestID = {}, bar.id
     end
@@ -136,6 +139,7 @@ function bossframe.create(root, tooltip, info)
         out[#out + 1] = {
           id = text.id,
           content = content,
+          rgb = r.rgb or text.id == "bossTimer" and timer.rgb or nil,
           place = labels.barPlace(r.setting),
           w = widest[text.id],
           h = r.points + 3,
@@ -159,7 +163,7 @@ function bossframe.create(root, tooltip, info)
         lines[text.id] = line
       end
       line.used = true
-      hudparts.styleFont(line.label, texts[text.id].font, shown, false, texts[text.id].rgb)
+      hudparts.styleFont(line.label, texts[text.id].font, shown, false, text.rgb)
       set(line.label, "content", text.content)
       draw.pos(line.label, frame.origin.x + text.x, frame.origin.y + text.y)
       draw.size(line.label, text.w, text.h)

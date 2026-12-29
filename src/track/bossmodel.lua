@@ -61,13 +61,16 @@ local function orderRunes(order, charged, seen)
   end
 end
 
--- Builds the models of one boss frame. create() returns { update(reads, format) }: what the frame shows for reads, a
--- src/game/bossbar read's result or nil, with lifepoints as a frames.LIFEPOINTS format, as { hidden, main, second,
--- bars, phase, enrage, icons }: main, second, nil for none, and each of bars as src/elements/unitframe takes a model,
--- phase and enrage texts or nil, and icons as { sprite, label, order, name, info }, name and info only where the icon
--- alone does not say what it is.
--- Reads without icons keep the last ones. A boss that appears is hidden for its first server tick, since the game sets
--- its values over two while its own bar fades in.
+-- The model while no boss bar shows: timer alone, or nothing when that is nil too.
+local function barless(timer)
+  return timer and { hidden = false, bars = {}, icons = {}, timer = timer } or { hidden = true }
+end
+
+-- Builds the models of one boss frame. create() returns { update(reads, format, timer) }, which gives what the frame
+-- shows for reads, a src/game/bossbar read or nil, with lifepoints as a frames.LIFEPOINTS format, and timer, a
+-- src/game/bosstimer read or nil. A model is { hidden, main, second, bars, phase, enrage, icons, timer }: main, nil
+-- while the timer shows alone, second, nil for none, and each of bars as src/elements/unitframe takes one, and icons
+-- as { sprite, label, order, name, info }, the last two only where the icon alone does not say what it is.
 function bossmodel.create()
   -- The boss last seen, and the order Zamorak's runes were charged in.
   local struct = nil
@@ -108,10 +111,12 @@ function bossmodel.create()
 
   local b = {}
 
-  function b.update(reads, format)
+  -- Reads without icons keep the last ones. A boss that appears is hidden for its first server tick, since the game
+  -- sets its values over two while its own bar fades in.
+  function b.update(reads, format, timer)
     if reads == nil then
       struct = nil
-      return { hidden = true }
+      return barless(timer)
     end
     -- Only a server tick's first read has no icons.
     local first = reads.icons == nil
@@ -125,7 +130,7 @@ function bossmodel.create()
       icons = iconModels(reads.icons)
     end
     if appearing then
-      return { hidden = true }
+      return barless(timer)
     end
     local at = #FILLS
     for i, name in ipairs(FILLS) do
@@ -155,6 +160,7 @@ function bossmodel.create()
       phase = reads.phase,
       enrage = reads.enrage,
       icons = icons,
+      timer = timer,
     }
   end
 

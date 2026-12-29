@@ -47,6 +47,9 @@ if id.Sprite.EASTER2015_DISTRACTION_ZAROS_SYMBOL ~= nil then
   table.insert(samplefight.BOSS.icons, { sprite = id.Sprite.EASTER2015_DISTRACTION_ZAROS_SYMBOL, label = "12" })
 end
 
+-- What src/track/bossmodel takes as the read of the game's kill timer in that fight.
+samplefight.BOSS_TIMER = { text = "01:24", rgb = 0xffffff }
+
 -- What the stack bar of each ammo shows in turn, as src/track/ammo rows gives it: some stacks, all of them, the buff
 -- they earn and, for the one with a cooldown, that.
 samplefight.AMMO = {

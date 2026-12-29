@@ -121,15 +121,16 @@ function modules.reads(on, into, rowTarget, barTarget)
 end
 
 -- Fills into with which game interfaces src/game/gameui holds transparent, from on, a modules.state result, and the
--- appearance's settings for hiding them, look, and returns it: { targetPanel, targetLock, bossBar, castBar, buffs,
--- debuffs }.
+-- appearance's settings for hiding them, look, and returns it: { targetPanel, targetLock, bossBar, bossTimer,
+-- castBar, buffs, debuffs }.
 -- Each is held only while what stands in for it is on, for the target's panel its frame or its nameplate. targetLock is
 -- the panel's padlock, which stays in sight beside RuneUI's nameplate while the panel is not docked to the target, so
--- the player can dock it.
-function modules.hides(on, look, into, docked)
+-- the player can dock it. waits says whether the boss timer shows a button in the time's place, which stays in sight.
+function modules.hides(on, look, into, docked, waits)
   into.targetPanel = look.hideTargetPanel and (on.targetFrame or on.targetPlate)
   into.targetLock = docked ~= false or not on.targetPlate
   into.bossBar = look.hideBossBar and on.bossFrame
+  into.bossTimer = look.hideBossTimer and on.bossFrame and look.labels.bossTimer.on and not waits
   into.castBar = look.hideCastBar and on.castBar
   into.buffs = look.hideBuffBars and on.runningBuffs
   into.debuffs = look.hideDebuffBars and on.playerDebuffs
