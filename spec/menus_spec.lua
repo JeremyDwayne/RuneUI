@@ -145,3 +145,38 @@ describe("menus.hide", function()
     end
   )
 end)
+
+describe("menus.bookFilter", function()
+  it("offers the filter and the list once each over the prayer window's filter button, and nowhere else", function()
+    local prayer = { noun = "prayers" }
+    local on, listed, added = false, nil, {}
+    local menu = menus.bookFilter({
+      book = function(e)
+        return e.isFilter and prayer or nil
+      end,
+      isOn = function()
+        return on
+      end,
+      flip = function()
+        on = not on
+      end,
+      list = function(book)
+        listed = book
+      end,
+      add = function(_, text, action, arg)
+        added[#added + 1] = text
+        action(arg)
+      end,
+    })
+    menu.entry({ isFilter = true })
+    menu.entry({ isFilter = true })
+    menu.ready({})
+    menu.entry({})
+    menu.ready({})
+    assert.are.same({ "Turn on RuneUI filter", "Choose prayers" }, added)
+    assert.are.same({ true, prayer }, { on, listed })
+    menu.entry({ isFilter = true })
+    menu.ready({})
+    assert.are.equal("Turn off RuneUI filter", added[3])
+  end)
+end)

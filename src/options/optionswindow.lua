@@ -252,10 +252,11 @@ function optionswindow.create(root, deps)
     redraw()
   end
 
-  -- Opens the window on the page called pageID, or on the one it last showed. An open one is built again, so it comes
-  -- to the front with its popups over it.
-  function w.open(pageID)
+  -- Opens the window on the page called pageID, or on the one it last showed, and on that page's tab called tabID, or
+  -- on the one it last showed. An open one is built again, so it comes to the front with its popups over it.
+  function w.open(pageID, tabID)
     showing.page = pageID or showing.page
+    showing.tabs[showing.page] = tabID or showing.tabs[showing.page]
     w.close()
     local ok, whole = pcall(draw.whole, build)
     if not ok or not whole then

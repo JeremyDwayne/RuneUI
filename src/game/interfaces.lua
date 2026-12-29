@@ -58,6 +58,8 @@ interfaces.FRAME_CONTENTS = pieces(
 
 -- The layer the game shows its hover tooltips in, above every window, or nil when the client lacks it.
 interfaces.TOOLTIPS = gameids.Component.TOPLEVEL_V2__TOOLTIPS_LAYER
+-- The one drop-down menu every window's buttons share, or nil when the client lacks it.
+interfaces.DROPDOWN = gameids.Component.TOPLEVEL_V2__DROPDOWN_PANEL
 
 -- The client's ids, for the rest of this file, which note in interfaces.missing each name the client lacks.
 local id = {

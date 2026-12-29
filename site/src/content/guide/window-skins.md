@@ -2,7 +2,7 @@
 title: Window skins
 description: Give the game's windows your own frame colour, background colour and opacity.
 group: Game interface
-order: 2
+order: 3
 ---
 
 Window skins recolour the game's own windows, such as your backpack, chat, minimap and action bars.

@@ -523,6 +523,18 @@ function adapter.box(c)
   end
 end
 
+-- The game's drop-down menu while one is open: the interface of the button that opened it, then its box as adapter.box
+-- gives it. Nil while none is.
+function adapter.openMenu()
+  local x, y, w, h = adapter.box(interfaces.DROPDOWN and interfaces.combined(interfaces.DROPDOWN))
+  if x == nil then
+    return nil
+  end
+  -- The layer it was opened from, a component or its combined id.
+  local layer = varValue("VarPlayer", "DYNAMIC_DROPDOWN_SELECTED_LAYER")
+  return type(layer) == "number" and layer >> 16 or read(layer, "interfaceID"), x, y, w, h
+end
+
 -- Each member row's cell box on the screen, reused between calls, for groupRowBoxes.
 local rowBoxes, rowBoxPool = {}, {}
 
@@ -615,6 +627,13 @@ function adapter.groupRowEntry(e)
   end
   local dynamic = read(c, "dynamicID")
   return dynamic and dynamic + 1
+end
+
+-- The combined id of the component an Event.MiniMenuEntryAdded payload's entry is for, or nil for anything else.
+function adapter.componentEntry(e)
+  local c = read(read(read(e, "entry"), "componentData"), "component")
+  local interfaceID, staticID = read(c, "interfaceID"), read(c, "staticID")
+  return interfaceID and staticID and interfaceID << 16 | staticID
 end
 
 -- What an Event.MiniMenuEntryAdded payload's entry is for: "npc" or "player" and the entity's uid, or nil for

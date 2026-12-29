@@ -32,6 +32,8 @@ local abilities = require("src/hud/abilities")
 local adapter = require("src/game/adapter")
 local autohide = require("src/settings/autohide")
 local bookfilter = require("src/game/bookfilter")
+local bookmenu = require("src/hud/bookmenu")
+local books = require("src/data/abilitybooks")
 local bossicons = require("src/data/bossicons")
 local buffhud = require("src/hud/buffhud")
 local bufftimes = require("src/track/bufftimes")
@@ -434,6 +436,29 @@ optionsWindow = options.create(top, {
   end,
 })
 
+-- What the game's ability books offer of RuneUI's filter of them, in the menu under the funnel and on the right click
+-- menu, while the options have it on.
+local bookChoices = {
+  menu = function()
+    if on.filterBooks then
+      return adapter.openMenu()
+    end
+  end,
+  isOn = function(book)
+    return on[book.field]
+  end,
+  set = function(book, filtered)
+    modules.show(saved, book.field, filtered)
+    optionsWindow.switched()
+  end,
+  list = function(book)
+    optionsWindow.open("books", book.id)
+  end,
+}
+-- On a layer of its own at 100%, as the game's menu it sits against does not follow the HUD's scale.
+local menuLayer = draw.span(top)
+local bookMenu = bookmenu.create(menuLayer, bookChoices)
+
 local add = adapter.addMenuEntry
 menus.subscribe({
   menus.minimap({ icon = minimapIcon, options = optionsWindow, ribbon = ribbon, saved = saved, add = add }),
@@ -462,6 +487,17 @@ menus.subscribe({
     changed = refresh,
     add = add,
   }),
+  menus.bookFilter({
+    book = function(e)
+      return on.filterBooks and books.FILTER_BUTTONS[adapter.componentEntry(e)] or nil
+    end,
+    isOn = bookChoices.isOn,
+    flip = function(book)
+      bookChoices.set(book, not bookChoices.isOn(book))
+    end,
+    list = bookChoices.list,
+    add = add,
+  }),
 })
 
 -- Events ----------------------------------------------------------------------------------------------------
@@ -481,6 +517,7 @@ end)
 
 Event.KeyDown.Subscribe("gameui", gameui.pressed)
 Event.MiniMenuEntrySelected.Subscribe("gameui", gameui.pressed)
+Event.MiniMenuEntrySelected.Subscribe("bookmenu", bookMenu.clicked)
 
 Event.InventoryAdded.Subscribe("gear", adapter.inventoryChanged)
 Event.InventoryUpdated.Subscribe("gear", adapter.inventoryChanged)
@@ -542,6 +579,7 @@ Event.Logic.Subscribe("press", function()
 end)
 
 Event.Draw.Subscribe("gameui", gameui.onFrame)
+Event.Draw.Subscribe("bookmenu", bookMenu.frame)
 
 Event.ServerLogic.Subscribe("tick", function()
   gameui.watch()
@@ -611,6 +649,7 @@ function PluginShutdown()
   draw.destroy(outside)
   draw.destroy(barLayer)
   draw.destroy(over)
+  draw.destroy(menuLayer)
   tooltip.destroy()
 end
 

@@ -337,6 +337,8 @@ describe("options", function()
     r.window.open("party")
     assert.is_true(samples.chosen(samples.label("Party frames")))
     assert.is_false(rig.shows("Enable bar"))
+    r.window.open("books", "prayer")
+    assert.is_true(samples.chosen(samples.label("Prayer")))
   end)
 
   it("draws at the size its slider is let go at with its top right corner in place, no larger than the game", function()

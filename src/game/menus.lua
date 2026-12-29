@@ -4,6 +4,7 @@
 --   Hide nameplate and Show nameplate, over an NPC or player
 --   Hide, over a buff or debuff on the HUD while Shift shows its tooltip
 --   Edit mode and the ribbon's switches, over the minimap button
+--   RuneUI's own filter and Choose prayers, over the prayer window's filter button
 --
 -- The client builds the menu again on every frame the mouse rests on something, so an entry seen before allocates
 -- nothing. Each part below returns entry, which takes each of the game's entries as it is added, ready, which adds to
@@ -157,6 +158,25 @@ function menus.minimap(deps)
       local appearance = deps.saved.appearance()
       for _, switch in ipairs(deps.ribbon.SWITCHES) do
         deps.add(e, deps.ribbon.menuText(switch, appearance), deps.options.flip, switch)
+      end
+    end,
+  }
+end
+
+-- RuneUI's own filter of a book, and Choose with what the book holds, which opens its list in the options. Both go over
+-- the prayer window's filter button, as that opens no menu for src/hud/bookmenu to sit against. deps: { book(e) = the
+-- src/data/abilitybooks book whose filter button e's entry is for, or nil, isOn(book), flip(book), list(book), add }.
+function menus.bookFilter(deps)
+  local over = nil
+  return {
+    entry = function(e)
+      over = over or deps.book(e)
+    end,
+    ready = function(e)
+      if over ~= nil then
+        deps.add(e, deps.isOn(over) and "Turn off RuneUI filter" or "Turn on RuneUI filter", deps.flip, over)
+        deps.add(e, entryText("Choose", over.noun), deps.list, over)
+        over = nil
       end
     end,
   }

@@ -162,10 +162,10 @@ function options.create(root, deps)
     end
   end
 
-  -- Opens the window on page pageID, or the one it last showed.
-  local function open(pageID)
+  -- Opens the window on page pageID, or the one it last showed, and on its tab tabID when given.
+  local function open(pageID, tabID)
     guided.close()
-    window.open(pageID)
+    window.open(pageID, tabID)
   end
 
   guided = setup.create(root, {
@@ -212,7 +212,7 @@ function options.create(root, deps)
     end
   end)
 
-  -- Redraws the HUD and the open page after a ribbon switch saves.
+  -- Redraws the HUD and the open page after a setting is saved from outside the window.
   local function switched()
     deps.refresh()
     window.redraw()
@@ -241,6 +241,7 @@ function options.create(root, deps)
     open = open,
     editing = editing,
     edit = edit,
+    switched = switched,
     -- Whether the HUD draws the guided setup's sample fight.
     sampling = guided.sampling,
     -- Runs each server tick once the character playing is known, for the guided setup.

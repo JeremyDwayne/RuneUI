@@ -180,6 +180,26 @@ describe("adapter.targetDocked", function()
   end)
 end)
 
+describe("adapter.openMenu", function()
+  it("gives the window whose button opened the game's menu, and the menu's box, only while it is open", function()
+    local menu = { visibleGlobal = true, xyGlobal = { x = 40, y = 60 }, width = 200, height = 120 }
+    _G.ui = {
+      Interfaces = {
+        GetComponent = function(_, interfaceID, staticID)
+          return interfaceID == 1477 and staticID == 938 and menu or nil
+        end,
+      },
+    }
+    local layer = { value = 1461 << 16 | 7 }
+    _G.var = { VarPlayer = { DYNAMIC_DROPDOWN_SELECTED_LAYER = layer } }
+    assert.are.same({ 1461, 40, 60, 200, 120 }, { adapter.openMenu() })
+    layer.value = { interfaceID = 1452, staticID = 7 }
+    assert.are.equal(1452, (adapter.openMenu()))
+    menu.visibleGlobal = false
+    assert.is_nil(adapter.openMenu())
+  end)
+end)
+
 describe("adapter.windowsUnlocked", function()
   it("tells windows the player can move from locked ones, as the game does, and says no before login", function()
     local player, client = {}, {}
@@ -1237,6 +1257,12 @@ describe("adapter.groupRowEntry", function()
     assert.is_nil(adapter.groupRowEntry(entry(1519, 18, 0, 7)))
     assert.is_nil(adapter.groupRowEntry({ entry = {} }))
     assert.is_nil(adapter.groupRowEntry({}))
+  end)
+
+  it("tells the component an entry is for by its combined id, and nil for any other entry", function()
+    assert.are.equal(1458 << 16 | 34, adapter.componentEntry(entry(1458, 34, nil, 1)))
+    assert.is_nil(adapter.componentEntry({ entry = { npcData = {} } }))
+    assert.is_nil(adapter.componentEntry({}))
   end)
 
   it("tells the NPC or player an entry is for by uid, and nil for any other entry", function()

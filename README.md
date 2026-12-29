@@ -7,11 +7,12 @@ A combat HUD plugin for RuneScape 3. It puts your lifepoints, adrenaline, cooldo
 - Player, target and boss frames, with timed debuffs under the first two
 - Adrenaline bar with the global cooldown on it, a cast bar, familiar bars, and stack bars such as necrosis and Bloodlust
 - Cooldown bars that change with your combat style and show each ability once you unlock it, with its keybind
-- Buff rows, with a border and a flash when a buff you choose to keep up, such as an overload, is missing or about to run out
+- Buff rows, with a border and a flash when a buff you keep up, such as an overload, is missing or running out
 - Party frames for a duo up to a raid, with role tags, and a sidebar in place of the game's group window
 - Names over players and enemies, and a nameplate over your target with its health and debuffs
-- Damage meter with a history of your boss fights
+- Damage meter with your boss fight history
 - Colours and opacity for the game's own windows and action bars
+- Filters for its spell, prayer and ability books
 
 You can move, resize, restyle or turn off every part.
 
@@ -37,9 +38,9 @@ RuneUI shows what the game already tells you, and from that works out the time l
 
 It reads:
 
-- Your lifepoints, prayer, adrenaline, combat mode, auto retaliate, cooldowns, buffs, selected spell, skill levels, unlocked abilities and quests, familiar, worn gear, backpack, and your action bars' icons and keybinds
+- Your lifepoints, prayer, adrenaline, combat mode, auto retaliate, cooldowns, buffs, selected spell, skill levels, unlocked abilities and quests, familiar, worn gear, backpack, ability books, and your action bars' icons and keybinds
 - Your target, its debuffs, the boss bar, the game clock, and your damage total in the Metrics window
-- The names and positions of players and NPCs in view, the camera, your group window, and your friends, ignore and chat lists and chat colours, to place, colour or hide names
+- The names and positions of players and NPCs in view, the camera, your group window, and your friends, ignore and chat lists and chat colours, for names
 - The key you press, to light its cooldown icon, and, to skip typing, your chat line's length and whether a window takes the keys
 
 It saves your settings, the abilities, buffs, debuffs and stack bars you have seen, the NPC names you hid and each character's last 50 boss fights. Characters are kept apart by a hash of their name. It saves nothing about other players.
@@ -48,7 +49,7 @@ Turning an option off, or disabling RuneUI, restores any game interface it hid, 
 
 ## Development
 
-RuneUI is Lua 5.4. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the checks and how the code fits together.
+RuneUI is Lua 5.4. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, checks and how the code fits together.
 
 ## License
 
