@@ -220,6 +220,8 @@ interfaces.GROUP_ROW_LIFEPOINTS = 23
 interfaces.GROUP_LAST_STATIC = static(id.Component.GROUP_CHILD__LOOTSHARE_BUTTON)
 interfaces.GROUP_BASE = static(id.Component.GROUP_CHILD__BASE)
 interfaces.GROUP_LIST_AREA = static(id.Component.GROUP_CHILD__SCROLLING_AREA)
+-- The layer whose dynamic children draw the line over the group window's buttons, or nil when the client lacks it.
+interfaces.GROUP_LINE = static(gameids.Component.GROUP_CHILD__BOTTOM_LINE)
 -- The layer whose dynamic children are the member rows' click areas, the first row's being child 0.
 interfaces.GROUP_CLICK_AREA = static(id.Component.GROUP_CHILD__CLICK_AREA)
 -- The op of a member row's Set team entry, seen on the leader's own row.

@@ -78,6 +78,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - A group member who logged in or teleported in beside you could stay marked Far.
 - The glow of an active prayer stayed on a faded action bar.
 - An action bar at 0% opacity still showed as a faint outline over a light background. Now nothing of it draws. It still takes your clicks and keybinds, as before.
+- A line from the game's group window, the one over its buttons, could stay on screen while party frames hid the rest of the window. It now goes with the window. Anything else the game draws on a window, bar or panel after RuneUI has hidden it goes within 3 seconds. It could stay until the game showed the whole of it again.
 - Clicking the lifepoints, prayer, familiar or adrenaline bar on a faded main action bar left that bar showing at full.
 - An action bar set to Mouseover faded a moment after you clicked it, and stayed faded until you moved the mouse. It now shows for as long as the mouse is on it.
 - Surge and Escape time each charge by how long it takes you, 20.4 seconds or 10.2 with the Mobile perk or Shadow's Grace.

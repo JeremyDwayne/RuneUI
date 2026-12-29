@@ -2,14 +2,14 @@ _G.log = function() end
 _G.var = { VarPlayer = {} }
 local groupwindow = require("src/game/groupwindow")
 
--- The group window 1519 with its base :11 and its member list :3 holding the title and two rows' lifepoints
--- labels, in the window frame 1477 from :523 to :532 with a background :524 holding a sprite.
+-- The group window 1519 with its base :11, its member list :3 holding the title and two rows' lifepoints labels, and
+-- the line over its buttons :8, in the window frame 1477 from :523 to :532 with a background :524 holding a sprite.
 local function loadGroupWindow()
   local function child(dynamicID)
     return { alpha = 1, categoryID = 0, dynamicID = dynamicID }
   end
   local labels = { [0] = child(0), [23] = child(23), [46] = child(46) }
-  local fill = child(0)
+  local fill, line = child(0), child(0)
   -- Each member row's click area, as the client has it.
   local areas = { [0] = { clickthrough = true }, [1] = { clickthrough = true } }
   local function holding(children)
@@ -25,6 +25,7 @@ local function loadGroupWindow()
   local window = {
     [11] = { alpha = 1 },
     [3] = holding(labels),
+    [8] = holding({ line }),
     [20] = { alpha = 0.5 },
     [18] = { alpha = 1, hidden = false },
     [30] = { alpha = 1, hidden = false },
@@ -39,14 +40,12 @@ local function loadGroupWindow()
         if categoryID == nil then
           return statics[staticID]
         end
-        if interfaceID == 1519 and staticID == 1 then
-          return areas[dynamicID]
-        end
-        return interfaceID == 1519 and staticID == 3 and labels[dynamicID] or nil
+        local children = { [1] = areas, [3] = labels, [8] = { [0] = line } }
+        return interfaceID == 1519 and children[staticID] and children[staticID][dynamicID] or nil
       end,
     },
   }
-  return window, frame, labels, fill, areas
+  return window, frame, labels, fill, areas, line
 end
 
 describe("groupwindow.hold", function()
@@ -127,15 +126,29 @@ describe("groupwindow.hold", function()
     assert.is_true(window[0].hidden)
   end)
 
-  it("fades what the client builds in the list of a window that lists no one, on the next tick", function()
-    local _, _, labels = loadGroupWindow()
+  it("fades the title and the line the client draws in a window that lists no one, each on the next frame", function()
+    local _, _, labels, _, _, line = loadGroupWindow()
     groupwindow.hold(true, {}, true, true)
-    -- The client builds its text for a player in no group.
-    labels[0].alpha = 1
-    groupwindow.hold(true, {}, true, true)
-    assert.are.equal(0, labels[0].alpha)
+    for _, drawn in ipairs({ labels[0], line }) do
+      drawn.alpha = 1
+      groupwindow.keep()
+      assert.are.equal(0, drawn.alpha)
+    end
     groupwindow.hold(false)
-    assert.are.equal(1, labels[0].alpha)
+    assert.are.same({ 1, 1 }, { labels[0].alpha, line.alpha })
+  end)
+
+  it("fades the sprites the client puts on the frame as the window opens, on the same frame", function()
+    local _, frame, _, fill = loadGroupWindow()
+    frame[523].visibleGlobal = false
+    groupwindow.hold(true, {}, false)
+    groupwindow.keep()
+    fill.alpha = 1
+    frame[523].visibleGlobal = true
+    groupwindow.keep()
+    assert.are.equal(0, fill.alpha)
+    groupwindow.hold(false)
+    assert.are.equal(1, fill.alpha)
   end)
 
   it("lets clicks pass the window's frame but not its rows or buttons, and puts each back", function()

@@ -21,7 +21,7 @@ local gameui = {}
 local targetPanel = transparency.hold({
   id = interfaces.TARGET_PANEL,
   last = interfaces.TARGET_LAST_STATIC,
-  watched = { { interfaces.TARGET_NAME }, { interfaces.TARGET_BACKGROUND, 0, 0 } },
+  watched = { { interfaces.TARGET_WHOLE }, { interfaces.TARGET_NAME }, { interfaces.TARGET_BACKGROUND, 0, 0 } },
   -- Every part of it, since one with a tooltip can take the mouse without the panel's root seeing it.
   tips = { 0, interfaces.TARGET_LAST_STATIC },
 })
