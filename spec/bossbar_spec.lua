@@ -32,12 +32,17 @@ _G.ui = {
   },
 }
 
--- A component as the game shows it with fields, over what reads for any.
+-- What holds the game's open interfaces.
+local FRAME = { interfaceID = id.Interface.TOPLEVEL_V2 }
+
+-- A component as the game shows it with fields, over what reads for any. With closed among them the game has closed its
+-- interface, which leaves all but what holds it.
 local function shown(fields)
   local c = { alpha = 1, hidden = false, visibleGlobal = true, children = {} }
   for field, value in pairs(fields or {}) do
     c[field] = value
   end
+  c.parent = not c.closed and FRAME or nil
   function c.IterateDynamicComponents(_, fn)
     for _, child in pairs(c.children) do
       fn(child)
@@ -196,6 +201,15 @@ describe("bossbar", function()
       { reads.icons[1].sprite, reads.icons[1].label },
       { reads.icons[2].sprite, reads.icons[2].label },
     })
+  end)
+
+  it("reads nothing of an overlay the game has closed, whose parts still read as shown", function()
+    show("GWD2_SOLO_ANIMABAR__CONTAINER", { closed = true })
+    show("GWD2_SOLO_ANIMABAR__PHASE_TEXT", { content = "Phase: 1", closed = true })
+    show("GWD2_SOLO_ANIMABAR__ENRAGE_TEXT", { content = "Enrage: 100%", closed = true })
+    show("GWD2_SOLO_ANIMABAR__FILL_BAR", { width = 160, closed = true })
+    local reads = bossbar.read()
+    assert.are.same({ bars = {} }, { phase = reads.phase, enrage = reads.enrage, bars = reads.bars })
   end)
 
   it("reads the icons in the order the game shows them, which is not that of their slots", function()

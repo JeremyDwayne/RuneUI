@@ -130,6 +130,8 @@ local function loadWindows()
   for _, frame in ipairs(FRAMES) do
     local open = frame.window == 103 or frame.window == 69
     stub.windows[frame.window] = { visibleGlobal = open, children = {}, xyGlobal = stub.at }
+    stub.windows[frame.window].interfaceID = 1477 + (frame.window >> 16)
+    stub.windows[frame.window].parent = { interfaceID = 1477 }
     for part in pairs(SPRITES) do
       if frame[part] ~= nil then
         local data = { part = part, frame = frame, children = children(part, frame), width = 160 }
@@ -670,6 +672,22 @@ describe("windowskin", function()
     windowskin.onFrame()
     assert.are.same({ 1, 8 }, { #stub.drawn(OWN + 7), #stub.drawn(OWN + 9) })
     assert.are.same({ FRAME, FRAME, FRAME }, { table.unpack(stub.rgbs(OWN + 9), 1, 3) })
+  end)
+
+  it("leaves alone a window with its own frame that the game has closed, which still reads as shown", function()
+    local stub, windowskin = loadWindows()
+    stub.show(OWN + 5)
+    windowskin.apply(SKIN)
+    stub.windows[OWN + 5].parent = nil
+    stub.rebuild(OWN + 5)
+    windowskin.apply(SKIN)
+    stub.writes, stub.lookups = 0, 0
+    windowskin.onFrame()
+    -- As many as with that window out of sight.
+    assert.are.same({ 0, 8 }, { stub.writes, stub.lookups })
+    for _, frame in ipairs(windowskin.windows().open) do
+      assert.are_not.equal("SLAYER_COUNTER_WINDOW", frame.name)
+    end
   end)
 
   it("makes no writes on a steady tick or frame", function()

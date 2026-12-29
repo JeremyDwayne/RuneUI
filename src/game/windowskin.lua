@@ -254,11 +254,15 @@ end
 -- Whether frame's window is open, painting it if it was not since it opened, or if its probe or its tabs read
 -- otherwise.
 local function refresh(frame)
-  if read(component(frame.window), "visibleGlobal") ~= true then
+  local window = component(frame.window)
+  if read(window, "visibleGlobal") ~= true then
     return false
   end
   local probe = probes[frame.name]
   if probe == nil or (probe and windowsprites.stale(probe)) or tabMoved(frame) then
+    if not interfaces.isOpen(window) then
+      return false
+    end
     probes[frame.name] = actionbars.redraw(paint, frame)
   end
   return true
@@ -369,10 +373,10 @@ function windowskin.apply(appearance, styles, equippedStyle, held)
   end
 end
 
--- Runs on every rendered frame: one lookup and two reads for the probe while a frame is restyled, one of each per open
--- window with tabs and per window that draws its own frame while anything is, with that one's probe while it is open,
--- and nothing otherwise. Locking the interface replaces every frame's sprites at once, so one probe reading otherwise
--- repaints every open frame.
+-- Runs on every rendered frame: one lookup and two reads for the probe while a frame is restyled, one of each per
+-- open window with tabs and per window that draws its own frame while anything is, with that one's probe while it is
+-- open and a few reads more once the game has closed it, and nothing otherwise. Locking the interface replaces every
+-- frame's sprites at once, so one probe reading otherwise repaints every open frame.
 function windowskin.onFrame()
   if idle then
     return
@@ -393,7 +397,9 @@ function windowskin.windows()
   local split = { open = {}, closed = {} }
   for _, frame in ipairs(windowframes) do
     if not frame.held then
-      local list = read(component(frame.window), "visibleGlobal") == true and split.open or split.closed
+      local window = component(frame.window)
+      local open = read(window, "visibleGlobal") == true and interfaces.isOpen(window)
+      local list = open and split.open or split.closed
       list[#list + 1] = frame
     end
   end

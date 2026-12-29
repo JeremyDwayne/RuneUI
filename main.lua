@@ -112,7 +112,7 @@ local on, wants, hides = {}, {}, {}
 local function readModules()
   modules.state(saved, on)
   modules.reads(on, wants, saved.addedBuffRowsReadTarget(), saved.cooldownBarsReadTarget())
-  modules.hides(on, saved.appearance(), hides, adapter.targetDocked(), bosstimer.waits())
+  modules.hides(on, saved.appearance(), hides, adapter.targetDocked(), bosstimer.stays())
 end
 readModules()
 
