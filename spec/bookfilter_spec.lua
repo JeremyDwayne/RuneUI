@@ -29,7 +29,19 @@ local function ability(name, level)
   })
 end
 
+-- A spell that the game sorts as kind.
+local function spell(name, kind)
+  return struct(name, { COMBATV2_ABILITY_NAME = name, COMBATV2_ABILITY_ICON = 1, COMBATV2_TYPE_OF_SPELL = kind })
+end
+
 local lists = {
+  COMBATV2_ABILITIES_MAGIC = {
+    { 2, spell("SURGE", 5) },
+    { 5, spell("ICE_RUSH", 0) },
+    { 7, spell("HOME_TELEPORT", 4) },
+    { 8, spell("VARROCK_TELEPORT", 1) },
+    { 9, spell("LOW_ALCHEMY", 2) },
+  },
   COMBATV2_ABILITIES_MELEE = {
     { 1, ability("DISMEMBER", 1) },
     { 2, ability("FURY", 1) },
@@ -46,14 +58,22 @@ for name, values in pairs(lists) do
   enums[name] = { values = values }
 end
 _G.config = { Param = params, Enum = enums, Struct = {} }
-local vars = { PRAYER_MODE = { value = 0 }, ABILITY_BOOK_WINDOW_DEFCON_CATEGORY = { value = 0 } }
-_G.var = { VarPlayer = vars }
+-- What each of the vars that say which page a window is turned to reads, 0 for one not here.
+local vars
+-- The loaded components by combined id, each layer's children under children, and how many times the client was asked
+-- for one or for a var.
+local parts, lookups
+_G.var = {
+  VarPlayer = setmetatable({}, {
+    __index = function(_, name)
+      lookups = lookups + 1
+      return { value = vars[name] or 0 }
+    end,
+  }),
+}
 local bookfilter = require("src/game/bookfilter")
 local Component = id.Component
 
--- The loaded components by combined id, each layer's children under children, and how many times the client was asked
--- for one.
-local parts, lookups
 _G.ui = {
   Interfaces = {
     GetComponent = function(_, interfaceID, staticID, _, dynamicID)
@@ -137,8 +157,7 @@ local MELEE = { filterMelee = true }
 
 describe("bookfilter", function()
   before_each(function()
-    parts, lookups = {}, 0
-    vars.PRAYER_MODE.value, vars.ABILITY_BOOK_WINDOW_DEFCON_CATEGORY.value = 0, 0
+    parts, lookups, vars = {}, 0, {}
   end)
   after_each(bookfilter.restore)
 
@@ -266,18 +285,53 @@ describe("bookfilter", function()
 
   it("follows the window that shows either defensive book", function()
     local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_DEFCON", { 2 })
-    local on, hidden = { filterDefensive = true }, { SIPHON = true }
+    local on, hidden = { filterConstitution = true }, { SIPHON = true }
     window.draw({ 2 })
     bookfilter.apply(on, hidden)
     assert.are.same({ 2 }, window.seen())
-    vars.ABILITY_BOOK_WINDOW_DEFCON_CATEGORY.value = 1
+    vars.ABILITY_BOOK_WINDOW_DEFCON_CATEGORY = 1
     window.draw({ 2 })
     bookfilter.apply(on, hidden)
     assert.are.same({}, window.seen())
-    vars.ABILITY_BOOK_WINDOW_DEFCON_CATEGORY.value = 0
+    vars.ABILITY_BOOK_WINDOW_DEFCON_CATEGORY = 0
     window.draw({ 2 })
     bookfilter.keep()
     assert.are.same({ { 2 }, 0.8 }, { window.seen(), window.borders[2].alpha })
+  end)
+
+  it("filters each page of a book by a switch of its own, also in legacy combat, which has no abilities", function()
+    local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MAGIC", { 2, 5, 7, 8, 9 })
+    local hidden = { SURGE = true, ICE_RUSH = true, HOME_TELEPORT = true, LOW_ALCHEMY = true }
+    -- What shows once the game has turned the window to the page numbered category, which holds shown.
+    local function turn(category, shown)
+      vars.ABILITY_BOOK_WINDOW_MAGIC_CATEGORY = category
+      window.draw(shown)
+      bookfilter.watch()
+      bookfilter.keep()
+      return window.seen()
+    end
+    bookfilter.apply({ filterMagicTeleports = true }, hidden)
+    assert.are.same(
+      { { 2 }, { 5 }, { 8 }, { 9 } },
+      { turn(0, { 2 }), turn(1, { 5 }), turn(2, { 7, 8 }), turn(3, { 9 }) }
+    )
+    assert.are.equal(0, window.across(9))
+    vars.TOPLEVEL_V2_LEGACY_COMBAT = 1
+    assert.are.same({ { 5 }, { 8 }, { 9 } }, { turn(0, { 5 }), turn(1, { 7, 8 }), turn(2, { 9 }) })
+    bookfilter.apply({ filterMagicCombat = true, filterMagicSkilling = true }, hidden)
+    assert.are.same({ {}, { 7, 8 }, {} }, { turn(0, { 5 }), turn(1, { 7, 8 }), turn(2, { 9 }) })
+  end)
+
+  it("tells which page a window is turned to, and reads nothing while no page has its filter on", function()
+    local window = Component.TOPLEVEL_V2_WINDOW_ABILITY_BOOK_NECROMANCY__ABILITIES_LAYER >> 16
+    vars.ABILITY_BOOK_WINDOW_NECROMANCY_CATEGORY = 1
+    assert.are.equal("incantations", bookfilter.page(window).id)
+    assert.is_nil(bookfilter.page(1))
+    bookfilter.apply({}, { FURY = true })
+    lookups = 0
+    bookfilter.apply({}, { FURY = true })
+    bookfilter.keep()
+    assert.are.equal(0, lookups)
   end)
 
   it("hides prayers and curses, which the game makes anew each time it draws them", function()
@@ -293,14 +347,14 @@ describe("bookfilter", function()
     local function seen()
       return { icons.children[0].visibleGlobal, icons.children[1].visibleGlobal }
     end
-    local on, hidden = { filterPrayer = true }, { PIETY = true, SAP = true, TURMOIL = true }
+    local on, hidden = { filterPrayers = true, filterCurses = true }, { PIETY = true, SAP = true, TURMOIL = true }
     draw()
     bookfilter.apply(on, hidden)
     assert.are.same({ { true, false }, 0 }, { seen(), glows.children[1].alpha })
     draw(0)
     bookfilter.keep()
     assert.are.same({ false, false }, seen())
-    vars.PRAYER_MODE.value = 1
+    vars.PRAYER_MODE = 1
     draw(0)
     bookfilter.keep()
     assert.are.same({ false, false }, seen())

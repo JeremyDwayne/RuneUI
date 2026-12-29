@@ -61,8 +61,8 @@ modules.LIST = {
   appearance("minimapButton"),
   appearance("filterBooks"),
 }
-for _, book in ipairs(abilitybooks) do
-  table.insert(modules.LIST, appearance(book.field, "filterBooks"))
+for _, page in ipairs(abilitybooks.PAGES) do
+  table.insert(modules.LIST, appearance(page.field, "filterBooks"))
 end
 modules.BY_ID = {}
 for _, module in ipairs(modules.LIST) do

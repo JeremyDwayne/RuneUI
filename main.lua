@@ -442,18 +442,19 @@ optionsWindow = options.create(top, {
 local bookChoices = {
   menu = function()
     if on.filterBooks then
-      return adapter.openMenu()
+      local owner, x, y, w, h = adapter.openMenu()
+      return bookfilter.page(owner), x, y, w, h
     end
   end,
-  isOn = function(book)
-    return on[book.field]
+  isOn = function(page)
+    return on[page.field]
   end,
-  set = function(book, filtered)
-    modules.show(saved, book.field, filtered)
+  set = function(page, filtered)
+    modules.show(saved, page.field, filtered)
     optionsWindow.switched()
   end,
-  list = function(book)
-    optionsWindow.open("books", book.id)
+  list = function(page)
+    optionsWindow.open("books", page.book, page.id)
   end,
 }
 -- On a layer of its own at 100%, as the game's menu it sits against does not follow the HUD's scale.
@@ -489,12 +490,13 @@ menus.subscribe({
     add = add,
   }),
   menus.bookFilter({
-    book = function(e)
-      return on.filterBooks and books.FILTER_BUTTONS[adapter.componentEntry(e)] or nil
+    page = function(e)
+      local button = on.filterBooks and adapter.componentEntry(e)
+      return button and books.FILTER_BUTTONS[button] and bookfilter.page(button >> 16)
     end,
     isOn = bookChoices.isOn,
-    flip = function(book)
-      bookChoices.set(book, not bookChoices.isOn(book))
+    flip = function(page)
+      bookChoices.set(page, not bookChoices.isOn(page))
     end,
     list = bookChoices.list,
     add = add,

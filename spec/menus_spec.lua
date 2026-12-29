@@ -151,7 +151,7 @@ describe("menus.bookFilter", function()
     local prayer = { noun = "prayers" }
     local on, listed, added = false, nil, {}
     local menu = menus.bookFilter({
-      book = function(e)
+      page = function(e)
         return e.isFilter and prayer or nil
       end,
       isOn = function()
@@ -160,8 +160,8 @@ describe("menus.bookFilter", function()
       flip = function()
         on = not on
       end,
-      list = function(book)
-        listed = book
+      list = function(page)
+        listed = page
       end,
       add = function(_, text, action, arg)
         added[#added + 1] = text

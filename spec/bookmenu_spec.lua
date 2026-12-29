@@ -4,10 +4,10 @@ local bookmenu = require("src/hud/bookmenu")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
 
-local MAGIC = books[1]
+local COMBAT, TELEPORTS = books[1].pages[2], books[1].pages[3]
 
 -- The panel on an 800 by 600 screen, with a table of what it asks and tells: menu is what the game's open menu reads
--- as, filtered whether each book is, listed the book whose list was opened and reads how often the menu was read.
+-- as, filtered whether each page is, listed the page whose list was opened and reads how often the menu was read.
 local function create()
   local root = fake.component()
   root.width, root.height = 800, 600
@@ -17,26 +17,17 @@ local function create()
       seen.reads = seen.reads + 1
       return table.unpack(seen.menu)
     end,
-    isOn = function(book)
-      return seen.filtered[book.id] == true
+    isOn = function(page)
+      return seen.filtered[page.id] == true
     end,
-    set = function(book, on)
-      seen.filtered[book.id] = on
+    set = function(page, on)
+      seen.filtered[page.id] = on
     end,
-    list = function(book)
-      seen.listed = book.id
+    list = function(page)
+      seen.listed = page.id
     end,
   })
   return panel, seen, root
-end
-
--- The interface of a window that shows book.
-local function windowOf(book)
-  for interfaceID, shown in pairs(books.BY_INTERFACE) do
-    if shown == book then
-      return interfaceID
-    end
-  end
 end
 
 -- The top left of the layer the panel's label is on.
@@ -50,13 +41,13 @@ describe("bookmenu", function()
 
   it("sits under the menu a click opens, follows it, and goes with it", function()
     local panel, seen, root = create()
-    seen.menu = { windowOf(MAGIC), 100, 50, 200, 120 }
+    seen.menu = { COMBAT, 100, 50, 200, 120 }
     panel.frame()
     assert.are.same({ 0, 0 }, { seen.reads, fake.live(root) })
     panel.clicked()
     panel.frame()
     assert.are.same({ 100, 170 }, corner())
-    assert.is_true(rig.shows("RuneUI filter", "Choose spells"))
+    assert.is_true(rig.shows("RuneUI filter", "Choose combat spells"))
     for _ = 1, 60 do
       panel.frame()
     end
@@ -77,23 +68,25 @@ describe("bookmenu", function()
 
   it("stays away from any other window's menu", function()
     local panel, seen, root = create()
-    seen.menu = { 1, 100, 50, 200, 120 }
+    seen.menu = { nil, 100, 50, 200, 120 }
     panel.clicked()
     panel.frame()
     assert.are.equal(0, fake.live(root))
   end)
 
-  it("turns the book's filter on and off by its tick or its label, and opens its list", function()
+  it("turns the page's filter on and off by its tick or its label, and opens its list", function()
     local panel, seen = create()
-    seen.menu = { windowOf(MAGIC), 100, 50, 200, 120 }
+    seen.menu = { COMBAT, 100, 50, 200, 120 }
     panel.clicked()
     panel.frame()
     fake.press("RuneUI filter")
     panel.frame()
-    assert.are.same({ true, true }, { seen.filtered.magic, fake.tickBeside("RuneUI filter").value })
+    assert.are.same({ true, true }, { seen.filtered.combat, fake.tickBeside("RuneUI filter").value })
     fake.tick(fake.tickBeside("RuneUI filter"))
-    assert.is_false(seen.filtered.magic)
-    fake.press("Choose spells")
-    assert.are.equal("magic", seen.listed)
+    assert.is_false(seen.filtered.combat)
+    seen.menu[1] = TELEPORTS
+    panel.frame()
+    fake.press("Choose teleports")
+    assert.are.equal("teleports", seen.listed)
   end)
 end)

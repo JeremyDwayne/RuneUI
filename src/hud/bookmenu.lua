@@ -1,11 +1,10 @@
 -- What RuneUI adds to the filter menu of the game's ability books, which their funnel button opens: a panel against
--- that menu with a tick for RuneUI's own filter of the book, and a button that opens the list of what it shows in the
--- options. The game's menu is only read, and the panel goes when it does. The prayer window's funnel opens no menu, so
--- src/game/menus has the same two for it.
+-- that menu with a tick for RuneUI's own filter of the page the book is turned to, and a button that opens the list of
+-- what that page shows in the options. The game's menu is only read, and the panel goes when it does. The prayer
+-- window's funnel opens no menu, so src/game/menus has the same two for it.
 --
 -- Nothing tells of the menu opening, so frame looks for it for a moment after each click, follows it while it is open,
 -- and reads nothing at any other time.
-local books = require("src/data/abilitybooks")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local popup = require("src/ui/popup")
@@ -23,19 +22,19 @@ local H = 3 * PAD + ROW_H + BUTTON_H
 
 -- root is a layer over the game's windows that spans the screen at the game's own size. deps:
 --
--- menu()          the interface the game's open drop-down menu belongs to and its box, x, y, w, h, as openMenu in
---                 src/game/adapter gives them, or nil
--- isOn(book)      whether RuneUI filters a book of src/data/abilitybooks
--- set(book, on)   turns that on or off
--- list(book)      opens the options on that book's list
+-- menu()          the src/data/abilitybooks page that the game's open drop-down menu is for, and that menu's box, x, y,
+--                 w, h, or nil when it is for none
+-- isOn(page)      whether RuneUI filters that page
+-- set(page, on)   turns that on or off
+-- list(page)      opens the options on that page's list
 --
 -- Returns { clicked = function run on each click, frame = function run on each rendered frame }.
 function bookmenu.create(root, deps)
   local looks = 0
-  -- The panel while it is open: { book, menuW, w, layer, tick }, menuW being the width of the menu it is against.
+  -- The panel while it is open: { page, menuW, w, layer, tick }, menuW being the width of the menu it is against.
   local panel = nil
 
-  local function build(book, menuW)
+  local function build(page, menuW)
     local W = draw.WINDOW
     local w = math.max(menuW, MIN_W)
     local layer = draw.new(ui.Layer, root)
@@ -45,18 +44,18 @@ function bookmenu.create(root, deps)
     -- Its label ticks it too, as in the game's menu.
     local row = draw.hitArea(draw.rect(layer, W.popup, PAD, PAD, w - 2 * PAD, ROW_H))
     draw.on(row, "ONCLICK", function()
-      deps.set(book, not deps.isOn(book))
+      deps.set(page, not deps.isOn(page))
     end)
     local tick = controls.check(layer, PAD, PAD + (ROW_H - controls.CHECK) // 2, function(on)
-      deps.set(book, on)
+      deps.set(page, on)
     end)
     local x = PAD + controls.CHECK + controls.GAP
     local label = draw.windowText(layer, draw.FONTS.tipText, ui.AlignMode.TOPLEFT, x, PAD, w - PAD - x, ROW_H)
     draw.set(label, "content", "RuneUI filter")
-    controls.button(layer, "Choose " .. book.noun, PAD, 2 * PAD + ROW_H, w - 2 * PAD, BUTTON_H, "dark", function()
-      deps.list(book)
+    controls.button(layer, "Choose " .. page.noun, PAD, 2 * PAD + ROW_H, w - 2 * PAD, BUTTON_H, "dark", function()
+      deps.list(page)
     end)
-    return { book = book, menuW = menuW, w = w, layer = layer, tick = tick }
+    return { page = page, menuW = menuW, w = w, layer = layer, tick = tick }
   end
 
   local m = {}
@@ -70,18 +69,17 @@ function bookmenu.create(root, deps)
       return
     end
     looks = math.max(looks - 1, 0)
-    local owner, x, y, w, h = deps.menu()
-    local book = owner and books.BY_INTERFACE[owner]
-    if panel ~= nil and (panel.book ~= book or panel.menuW ~= w) then
+    local page, x, y, w, h = deps.menu()
+    if panel ~= nil and (panel.page ~= page or panel.menuW ~= w) then
       draw.destroy(panel.layer)
       panel = nil
     end
-    if book == nil then
+    if page == nil then
       return
     end
-    panel = panel or build(book, w)
+    panel = panel or build(page, w)
     draw.pos(panel.layer, popup.place({ x = x, y = y, h = h }, panel.w, H, draw.window(root)))
-    panel.tick.show(deps.isOn(book))
+    panel.tick.show(deps.isOn(page))
   end
 
   return m

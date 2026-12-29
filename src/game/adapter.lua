@@ -1270,8 +1270,6 @@ local function readTiers(struct)
   return entry
 end
 
--- The game's spells that are abilities have this for their COMBATV2_TYPE_OF_SPELL.
-local ABILITY = 5
 local function byLevel(a, b)
   local first, second = a.level or 1, b.level or 1
   if first ~= second then
@@ -1288,7 +1286,8 @@ local readBook = guarded(function(enum)
     if entry ~= nil then
       entry.id = math.tointeger(pair[1])
       entry.spellbook = wholeParam(struct, "COMBATV2_WHICH_SPELLBOOK")
-      entry.isAbility = wholeParam(struct, "COMBATV2_TYPE_OF_SPELL") == ABILITY
+      entry.kind = wholeParam(struct, "COMBATV2_TYPE_OF_SPELL")
+      entry.classification = wholeParam(struct, "COMBATV2_SPELL_CLASSIFICATION")
       entries[#entries + 1] = entry
     end
   end
@@ -1300,9 +1299,9 @@ end)
 local bookLists = {}
 
 -- All that enum, a list of the game's named by src/data/abilitybooks, holds by level and then name, or nil when it
--- does not read. Each is an abilityBook entry, whose level is nil when it is 1, with id, its number there, spellbook,
--- the number of the one it is in for a spell, isAbility, and tiers, the lower tiers' names for a prayer that has them.
--- Read from the client once. Read only.
+-- does not read. Each is an abilityBook entry, whose level is nil when it is 1, with id, its number there, tiers, the
+-- lower tiers' names for a prayer that has them, spellbook, the number of the one a spell is in, and kind and
+-- classification, the numbers the game sorts magic and necromancy by. Read from the client once. Read only.
 function adapter.bookEntries(enum)
   local entries = bookLists[enum] or readBook(enum)
   if entries ~= nil and #entries > 0 then

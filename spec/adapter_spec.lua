@@ -1474,13 +1474,14 @@ describe("adapter.bookEntries", function()
     return struct(configName, params)
   end
 
-  it("reads a list by level, with a spell's spellbook and whether it is an ability, once", function()
+  it("reads a list by level, with a spell's spellbook and what the game sorts it as, once", function()
     local reads = 0
     local surge = named("SURGE", "Surge", 5, { COMBATV2_WHICH_SPELLBOOK = 3.0, COMBATV2_TYPE_OF_SPELL = 5.0 })
     local rush = named("RUSH", "Ice Rush", 58, { COMBATV2_WHICH_SPELLBOOK = 1.0, COMBATV2_TYPE_OF_SPELL = 0.0 })
+    local bloat = named("BLOAT", "Bloat", 99, { COMBATV2_SPELL_CLASSIFICATION = 11.0 })
     local function list()
       reads = reads + 1
-      return { { 85.0, rush }, { 2.0, surge }, { 3.0, struct("NAMELESS", {}) } }
+      return { { 85.0, rush }, { 2.0, surge }, { 3.0, struct("NAMELESS", {}) }, { 4.0, bloat } }
     end
     _G.config = {
       Param = setmetatable({}, {
@@ -1498,8 +1499,9 @@ describe("adapter.bookEntries", function()
     }
     local entries = adapter.bookEntries("SPELLS")
     assert.are.same({
-      { id = 2, struct = "SURGE", name = "Surge", icon = 7, level = 5, spellbook = 3, isAbility = true },
-      { id = 85, struct = "RUSH", name = "Ice Rush", icon = 7, level = 58, spellbook = 1, isAbility = false },
+      { id = 2, struct = "SURGE", name = "Surge", icon = 7, level = 5, spellbook = 3, kind = 5 },
+      { id = 85, struct = "RUSH", name = "Ice Rush", icon = 7, level = 58, spellbook = 1, kind = 0 },
+      { id = 4, struct = "BLOAT", name = "Bloat", icon = 7, level = 99, classification = 11 },
     }, entries)
     assert.are.equal(entries, adapter.bookEntries("SPELLS"))
     assert.are.equal(1, reads)
@@ -1530,7 +1532,6 @@ describe("adapter.bookEntries", function()
       icon = 7,
       level = 4,
       tiers = "Thick Skin, Rock Skin",
-      isAbility = false,
     }, entry)
   end)
 end)

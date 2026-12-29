@@ -163,9 +163,9 @@ function options.create(root, deps)
   end
 
   -- Opens the window on page pageID, or the one it last showed, and on its tab tabID when given.
-  local function open(pageID, tabID)
+  local function open(...)
     guided.close()
-    window.open(pageID, tabID)
+    window.open(...)
   end
 
   guided = setup.create(root, {

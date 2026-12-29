@@ -1,4 +1,4 @@
--- Hides the spells, prayers and abilities the player filters out of the game's own books, in every window
+-- Hides the spells, prayers and abilities the player filters out of the game's own books, page by page, in every window
 -- src/data/abilitybooks lists. A hidden icon takes no clicks, and src/game/bookpack closes the gaps between the rest.
 --
 -- The game leaves icons out of a book too, by its own filters and for the other pages of the same window, and draws it
@@ -31,30 +31,52 @@ for i, window in ipairs(books.WINDOWS) do
   held[i] = { window = window, alphas = {}, again = false }
 end
 local fresh = 0
--- The src/settings/savedbooks list, and what numbers gives for each of the game's lists, false for nil.
-local hiddenAbilities, listIn = nil, {}
+-- What apply was last told, and what numbers gives for each page by its field, false for nil.
+local isOn, hiddenAbilities, listOn = {}, nil, {}
 
 local function child(layer, index)
   return interfaces.combined(layer, 0, index)
 end
 
--- The icons of the list w shows now, { all = every number in it, hides = those to hide as { [index] = true } }, or nil
--- when none is to be hidden.
+-- The page window is turned to.
+local function pageOf(window)
+  if window.mode == nil then
+    return window.pages[1]
+  end
+  local skipped = window.legacy and adapter.playerVar("TOPLEVEL_V2_LEGACY_COMBAT") == 1 and 1 or 0
+  return window.pages[(adapter.playerVar(window.mode) or 0) + skipped + 1]
+end
+
+-- Whether the filter of any page of window is on.
+local function anyOn(window)
+  for _, page in ipairs(window.pages) do
+    if isOn[page.field] then
+      return true
+    end
+  end
+  return false
+end
+
+-- The icons of the page w shows now, { all = every number in the game's list it is part of, hides = those to hide as
+-- { [index] = true } }, or nil when none is to be hidden.
 local function numbers(w)
-  local window = w.window
-  local enum = window.enums[window.mode and (adapter.playerVar(window.mode) or 0) + 1 or 1]
-  local entries = listIn[enum] == nil and adapter.bookEntries(enum)
+  -- Asked first, so a player with none on has nothing read each tick.
+  local page = anyOn(w.window) and pageOf(w.window) or nil
+  if page == nil or not isOn[page.field] then
+    return nil
+  end
+  local entries = listOn[page.field] == nil and adapter.bookEntries(page.enum)
   if entries then
     local all, hides = {}, {}
     for i, entry in ipairs(entries) do
       all[i] = entry.id
-      if hiddenAbilities[entry.struct] then
+      if hiddenAbilities[entry.struct] and (page.holds == nil or page.holds(entry)) then
         hides[entry.id] = true
       end
     end
-    listIn[enum] = next(hides) ~= nil and { all = all, hides = hides }
+    listOn[page.field] = next(hides) ~= nil and { all = all, hides = hides }
   end
-  return listIn[enum] or nil
+  return listOn[page.field] or nil
 end
 
 -- Whether the game shows the icon at index, also while RuneUI hides it.
@@ -128,14 +150,21 @@ local function sweep(w)
   w.moves = hides and bookpack.close(w.window, list.all, shown, list.hides) or nil
 end
 
--- Runs each server tick with on, whether each book is filtered by its field, and hidden, the src/settings/savedbooks
+-- The src/data/abilitybooks page that the window with interface interfaceID is turned to, or nil for any other window.
+function bookfilter.page(interfaceID)
+  local window = books.BY_INTERFACE[interfaceID]
+  return window and pageOf(window)
+end
+
+-- Runs each server tick with on, whether each page is filtered by its field, and hidden, the src/settings/savedbooks
 -- list of what the player hides. Looks through only a window that changed or has nothing hidden in it.
 function bookfilter.apply(on, hidden)
+  isOn = on
   if hidden ~= hiddenAbilities then
-    hiddenAbilities, listIn = hidden, {}
+    hiddenAbilities, listOn = hidden, {}
   end
   for _, w in ipairs(held) do
-    local wanted = on[w.window.book.field] and numbers(w) or nil
+    local wanted = numbers(w)
     local changed = wanted ~= w.list
     if changed or w.again or wanted ~= nil and w.moves == nil then
       w.list, w.again = wanted, changed
@@ -153,7 +182,7 @@ end
 function bookfilter.keep()
   for _, w in ipairs(held) do
     local drawn = w.moves ~= nil and not bookpack.stands(w.window, w.moves)
-    if drawn or fresh > 0 and w.moves == nil and w.list ~= nil then
+    if drawn or fresh > 0 and w.moves == nil then
       w.list, w.again = numbers(w), drawn
       sweep(w)
     end

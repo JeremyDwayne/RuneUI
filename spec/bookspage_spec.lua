@@ -13,10 +13,11 @@ end
 
 local LISTS = {
   COMBATV2_ABILITIES_MAGIC = {
-    entry("Surge", 5, { spellbook = 3, isAbility = true }),
-    entry("Fire Bolt", 35, { spellbook = 0, isAbility = false }),
-    entry("Ice Rush", 58, { spellbook = 1, isAbility = false }),
-    entry("Ice Blitz", 82, { spellbook = 1, isAbility = false }),
+    entry("Surge", 5, { spellbook = 3, kind = 5 }),
+    entry("Fire Bolt", 35, { spellbook = 0, kind = 0 }),
+    entry("Paddewwa Teleport", 54, { spellbook = 1, kind = 1 }),
+    entry("Ice Rush", 58, { spellbook = 1, kind = 0 }),
+    entry("Ice Blitz", 82, { spellbook = 1, kind = 0 }),
   },
   COMBATV2_PRAYER_ORDER_BY_LEVEL = { entry("Steel Skin", nil, { tiers = "Thick Skin, Rock Skin" }) },
   COMBATV2_CURSE_ORDER_BY_LEVEL = { entry("Soul Split", 92) },
@@ -36,7 +37,7 @@ describe("ability books page", function()
     rig.frame()
   end)
 
-  -- Lists the part of the book called name.
+  -- Picks the page or the spellbook called name.
   local function list(name)
     samples.pick(name)
     rig.frame()
@@ -71,11 +72,14 @@ describe("ability books page", function()
     return names
   end
 
-  it("lists what a book holds, all of it or one part, and says when the game gives nothing", function()
+  it("lists what a page of a book holds, of one spellbook or all, and says when the game gives nothing", function()
+    assert.is_true(rig.shows("Surge", "Level 5", "1 shown, 0 hidden"))
+    list("Combat spells")
     assert.is_true(rig.shows("Ice Rush", "Ice Blitz", "Level 82", "2 shown, 0 hidden"))
-    assert.are.same({ false, false }, { rig.shows("Surge"), rig.shows("Fire Bolt") })
-    list("All")
-    assert.is_true(rig.shows("Surge", "Fire Bolt", "Ice Rush", "Ice Blitz", "4 shown, 0 hidden"))
+    list("All spellbooks")
+    assert.is_true(rig.shows("Fire Bolt", "Ice Rush", "Ice Blitz", "3 shown, 0 hidden"))
+    list("Teleports")
+    assert.is_true(rig.shows("Paddewwa Teleport", "1 shown, 0 hidden"))
     rig.press("Prayer")
     assert.is_true(rig.shows("Steel Skin", "Thick Skin, Rock Skin", "Level 1"))
     list("Curses")
@@ -85,20 +89,21 @@ describe("ability books page", function()
   end)
 
   it("hides all but a few of what is listed, by a tick or a click beside it", function()
-    list("All")
+    list("Combat spells")
+    list("All spellbooks")
     rig.press("Hide all")
-    assert.are.same({ "FIRE_BOLT", "ICE_BLITZ", "ICE_RUSH", "SURGE" }, hidden())
-    rig.type("Search spells", "magic")
+    assert.are.same({ "FIRE_BOLT", "ICE_BLITZ", "ICE_RUSH" }, hidden())
+    rig.type("Search combat spells", "magic")
     assert.is_true(rig.shows("Nothing by that name"))
     rig.type("magic", "ice")
     assert.are.same({ true, false }, { rig.shows("0 shown, 2 hidden"), rig.shows("Nothing by that name") })
     tick("Ice Rush")
-    assert.are.same({ "FIRE_BOLT", "ICE_BLITZ", "SURGE" }, hidden())
+    assert.are.same({ "FIRE_BOLT", "ICE_BLITZ" }, hidden())
     assert.are.same({ true, false }, { box("Ice Rush").value, box("Ice Blitz").value })
     local blitz = samples.label("Ice Blitz")
     fake.hook(rowUnder(blitz), "ONCLICK", blitz.x)
     rig.frame()
-    assert.are.same({ "FIRE_BOLT", "SURGE" }, hidden())
+    assert.are.same({ "FIRE_BOLT" }, hidden())
     assert.is_true(rig.shows("2 shown, 0 hidden"))
     rig.type("ice", "")
     rig.press("Show all")
@@ -107,23 +112,25 @@ describe("ability books page", function()
 
   it("finds a prayer by the name of a lower tier", function()
     rig.press("Prayer")
-    list("All")
-    rig.type("Search prayers", "rock skin")
-    assert.are.same({ true, false }, { rig.shows("Steel Skin"), rig.shows("Soul Split") })
+    rig.type("Search prayers", "soul")
+    assert.is_false(rig.shows("Steel Skin"))
+    rig.type("soul", "rock skin")
+    assert.is_true(rig.shows("Steel Skin"))
   end)
 
-  it("turns on the filter of its book alone, with the page's own switch", function()
+  it("turns on the filter of its page of the book alone, with that of the whole options page", function()
     r.saved.setAppearance("filterBooks", false)
-    r.window.open("books")
-    assert.is_true(rig.shows("The filter is off, so all spells show"))
-    fake.tick(fake.tickBeside("Filter this book"))
+    r.window.open("books", "magic", "teleports")
     rig.frame()
-    assert.is_true(rig.shows("Ticked spells show in the book"))
+    assert.is_true(rig.shows("The filter is off, so all teleports show"))
+    fake.tick(fake.tickBeside("Filter this page"))
+    rig.frame()
+    assert.is_true(rig.shows("Ticked teleports show in the book"))
     local look = r.saved.appearance()
-    assert.are.same({ true, true, false }, { look.filterBooks, look.filterMagic, look.filterPrayer })
-    rig.press("Prayer")
-    assert.is_true(rig.shows("The filter is off, so all prayers show"))
-    rig.press("Magic")
-    assert.is_true(fake.tickBeside("Filter this book").value)
+    assert.are.same({ true, true, false }, { look.filterBooks, look.filterMagicTeleports, look.filterMagicCombat })
+    list("Combat spells")
+    assert.is_true(rig.shows("The filter is off, so all combat spells show"))
+    list("Teleports")
+    assert.is_true(fake.tickBeside("Filter this page").value)
   end)
 end)

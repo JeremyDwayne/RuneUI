@@ -104,6 +104,14 @@ local function buttons(at, shell, say)
   return list
 end
 
+-- Has showing, as create takes it, name the page with that id, on the tab and part with those ids when given.
+function pageview.turn(showing, pageID, tabID, partID)
+  showing.page, showing.tabs[pageID] = pageID, tabID or showing.tabs[pageID]
+  if partID ~= nil then
+    showing.parts[pageID .. "/" .. tabID] = partID
+  end
+end
+
 -- Draws the page on content from x, w wide and h tall. shell:
 --
 -- showing          what is shown, { page, tabs, parts, lit }: the page's id, the id of the tab shown by page, that of
@@ -144,10 +152,7 @@ function pageview.create(content, x, w, h, shell)
   -- toMark, and with the settings of the part's icon called key in place of its own when that is given. The next frame
   -- builds it, as what was clicked goes with the page shown now.
   function v.show(pageID, tabID, partID, toMark, key)
-    showing.page, showing.tabs[pageID] = pageID, tabID or showing.tabs[pageID]
-    if partID ~= nil then
-      showing.parts[pageID .. "/" .. tabID] = partID
-    end
+    pageview.turn(showing, pageID, tabID, partID)
     icon, marked, rebuild = key, toMark, "page"
   end
 

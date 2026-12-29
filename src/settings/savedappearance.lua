@@ -215,7 +215,7 @@ savedappearance.FIELDS = {
   -- An action bar with fadeBar<n> set draws at barOpacity<n> percent while fadeBars is on, and hoverBar<n> shows it at
   -- full while the mouse is over it, or over any faded bar while hoverAllBars is on.
   actionbars = { hoverAllBars = fields.bool(true), fadeBars = fields.bool(true) },
-  -- While filterBooks is on, a book of src/data/abilitybooks whose field is on shows without what
+  -- While filterBooks is on, a page of src/data/abilitybooks whose field is on shows without what
   -- src/settings/savedbooks hides.
   books = { filterBooks = fields.bool(true) },
   positions = {
@@ -232,8 +232,8 @@ for bar = 1, savedappearance.ACTION_BARS do
   savedappearance.FIELDS.actionbars["fadeBar" .. bar] = fields.bool(false)
   savedappearance.FIELDS.actionbars["hoverBar" .. bar] = fields.bool(true)
 end
-for _, book in ipairs(abilitybooks) do
-  savedappearance.FIELDS.books[book.field] = fields.bool(false)
+for _, page in ipairs(abilitybooks.PAGES) do
+  savedappearance.FIELDS.books[page.field] = fields.bool(false)
 end
 -- Whether each buff row shows, such as combatBuffs, and its icon size, such as combatBuffsIcon.
 for _, row in ipairs(buffrows) do
