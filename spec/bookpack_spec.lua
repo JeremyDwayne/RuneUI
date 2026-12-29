@@ -1,5 +1,6 @@
 require("spec/support/globals")
 _G.log = function() end
+local gamepart = require("spec/support/gamepart")
 local bookpack = require("src/game/bookpack")
 
 -- The layers of a window by combined id, each with its children by number.
@@ -15,23 +16,13 @@ _G.ui = {
   },
 }
 
--- A part of the book at x, y and a share of the width across.
-local function part(x, y, share)
-  return {
-    hidden = false,
-    position = { x = x, y = y, xParentPc = share or 0, yParentPc = 0, xSelfPc = 0, ySelfPc = 0 },
-    SetPos = function(self, toX, toY, ...)
-      local xParentPc, yParentPc, xSelfPc, ySelfPc = ...
-      self.position =
-        { x = toX, y = toY, xParentPc = xParentPc, yParentPc = yParentPc, xSelfPc = xSelfPc, ySelfPc = ySelfPc }
-    end,
-  }
-end
-
 -- A book four icons across as the game draws it, each row 34 under the last: rows is a list of an icon's numbers in
 -- order, or the number of a title, which takes 18. Its borders sit 1 left of the icons. Returns every icon's number.
 local function draw(rows)
   local icons, borders = {}, {}
+  local function part(x, y, share)
+    return gamepart.create({ alpha = 1 }, nil, x, y, share)
+  end
   local all, y = {}, 0
   for _, row in ipairs(rows) do
     if type(row) == "number" then
@@ -74,26 +65,27 @@ end
 
 -- Closes the gaps with only the icons numbered in kept left, and those in out left out by the game itself.
 local function close(all, kept, out)
-  local hides, isOut = {}, {}
+  local hides, shown = {}, {}
   for _, index in ipairs(all) do
-    hides[index] = true
+    hides[index], shown[index] = true, true
   end
   for _, index in ipairs(kept) do
     hides[index] = nil
   end
   for _, index in ipairs(out or {}) do
-    isOut[index] = true
+    shown[index] = nil
   end
-  return bookpack.close(WINDOW, all, function(index)
-    return not isOut[index]
-  end, hides)
+  for index in pairs(hides) do
+    layers[ICONS].children[index].hidden = true
+  end
+  return bookpack.close(WINDOW, all, shown, hides)
 end
 
 describe("bookpack", function()
   it("moves the icons left to the first free places, with their locks and what is drawn over them", function()
     local all = draw({ { 7, 3, 12, 5 }, { 4, 9 } })
     -- A lock is placed in pixels over its icon, here at the start of the second row.
-    layers[ICONS].children[1004] = part(0, 34)
+    layers[ICONS].children[1004] = gamepart.create({}, nil, 0, 34)
     close(all, { 12, 4 })
     assert.are.same({ { 0, 0, 0 }, { 0.25, 0, 0 } }, { at(ICONS, 12), at(ICONS, 4) })
     assert.are.same({ { 0, -1, 0 }, { 0.25, -1, 0 } }, { at(BORDERS, 12), at(BORDERS, 4) })
@@ -103,7 +95,7 @@ describe("bookpack", function()
   it("goes by where the game has each icon, not by its number, also where that is in pixels", function()
     local all = draw({ { 1, 2, 3, 4 } })
     for index, x in ipairs({ 102, 0, 68, 34 }) do
-      layers[ICONS].children[index] = part(x, 0)
+      layers[ICONS].children[index] = gamepart.create({}, nil, x, 0)
     end
     close(all, { 1, 3 })
     assert.are.same({ { 0, 0, 0 }, { 0, 34, 0 } }, { at(ICONS, 3), at(ICONS, 1) })
@@ -111,16 +103,17 @@ describe("bookpack", function()
 
   it("gives no icon the place of one the game leaves out itself", function()
     local all = draw({ { 1, 2, 3 } })
-    layers[ICONS].children[1].position.x = 999
-    close(all, { 3 }, { 1 })
-    assert.are.same({ 0.25, 0, 0 }, at(ICONS, 3))
+    -- It lies where the game last had it, here over the first.
+    layers[ICONS].children[2]:SetPos(0, 0)
+    close(all, { 2, 3 }, { 2 })
+    assert.are.same({ 0, 0, 0 }, at(ICONS, 3))
   end)
 
-  it("closes each category's gaps, hides the title of an empty one, and moves those under it up", function()
+  it("closes each category's gaps, fades the title of an empty one, and moves those under it up", function()
     local all = draw({ 1501, { 1, 2, 3, 4 }, { 5 }, 1506, { 6, 7 }, 1508, { 8, 9 } })
     close(all, { 5, 9 })
     local icons = layers[ICONS].children
-    assert.are.same({ false, true, false }, { icons[1501].hidden, icons[1506].hidden, icons[1508].hidden })
+    assert.are.same({ 1, 0, 1 }, { icons[1501].alpha, icons[1506].alpha, icons[1508].alpha })
     -- The second row of the first category and the whole of the next are gone.
     assert.are.same({ { 0, 4, 0 }, { 0, 4, 52 } }, { at(ICONS, 1501), at(ICONS, 1508) })
     assert.are.same({ { 0, 0, 18 }, { 0, 0, 70 } }, { at(ICONS, 5), at(ICONS, 9) })
@@ -149,10 +142,22 @@ describe("bookpack", function()
     local all = draw(rows)
     bookpack.undo(WINDOW, close(all, { 7 }))
     for index, place in pairs(places) do
-      assert.are.same(place, at(ICONS, index))
-      assert.is_false(layers[ICONS].children[index].hidden)
+      assert.are.same({ place, 1 }, { at(ICONS, index), layers[ICONS].children[index].alpha })
     end
     assert.are.equal(138, layers[SCROLLER].scrollHeight)
+  end)
+
+  it("stands until the game places its icons again, which keep those places but get their titles back", function()
+    local all = draw({ 1501, { 1 }, 1502, { 2, 3 } })
+    local moves = close(all, { 3 })
+    local icons = layers[ICONS].children
+    assert.are.same({ true, 0 }, { bookpack.stands(WINDOW, moves), icons[1501].alpha })
+    for index, x in pairs({ [1] = 5, [3] = 39 }) do
+      icons[index]:SetPos(x, 0)
+    end
+    assert.is_false(bookpack.stands(WINDOW, moves))
+    bookpack.undo(WINDOW, moves)
+    assert.are.same({ { 0, 39, 0 }, 1 }, { at(ICONS, 3), icons[1501].alpha })
   end)
 
   it("leaves a book as it is while a place in it does not read", function()

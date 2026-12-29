@@ -1,10 +1,9 @@
 -- Hides the spells, prayers and abilities the player filters out of the game's own books, in every window
 -- src/data/abilitybooks lists. A hidden icon takes no clicks, and src/game/bookpack closes the gaps between the rest.
 --
--- The game draws a book again whenever something about it changes. It hides every icon and its border, then shows those
--- its own filters let through, so an icon RuneUI hides comes back with its border. That border tells the two apart: one
--- that is not hidden belongs to an icon the game wants in sight. RuneUI turns it transparent and never hides or shows
--- it, and puts an icon back only while the border reads both, so it shows none that the game has hidden itself. The
+-- The game leaves icons out of a book too, by its own filters and for the other pages of the same window, and draws it
+-- again whenever something about it changes. It hides an icon's border along with the icon, so for an icon RuneUI hides
+-- the border tells whether the game still shows it. RuneUI turns that border transparent and never hides it. The
 -- prayers have no border, and the glow behind each does the same work.
 --
 -- main.lua calls apply each server tick, and gameui the rest. The frames between read one hidden icon of each open
@@ -13,25 +12,23 @@ local adapter = require("src/game/adapter")
 local bookpack = require("src/game/bookpack")
 local books = require("src/data/abilitybooks")
 local interfaces = require("src/game/interfaces")
-local transparency = require("src/game/transparency")
 
 local bookfilter = {}
 
 local read = interfaces.read
 local write = interfaces.write
 
-local LOCK = bookpack.LOCK
 -- Frames after a key press or a click in which a book with nothing hidden yet is looked at too, as either can open one
 -- or turn it to another tab.
 local FRESH = 3
 
 -- Each window with what RuneUI did to it: list, the icons of what it shows as numbers gives them, nil while it is not
--- filtered, alphas, what each hidden icon's overlays read before, by its number, locks, whose lock it hid, watched, the
--- number of an icon RuneUI hides and the game would show, nil for none, and moves, what bookpack moved, nil while
--- nothing is watched.
+-- filtered, alphas, what the overlays of each icon it hid read before, by the icon's number, moves, what bookpack
+-- changed, nil while the game shows nothing that is to be hidden, and again, whether the next server tick looks
+-- through it once more, for an icon the client was still to show.
 local held = {}
 for i, window in ipairs(books.WINDOWS) do
-  held[i] = { window = window, alphas = {}, locks = {} }
+  held[i] = { window = window, alphas = {}, again = false }
 end
 local fresh = 0
 -- The src/settings/savedbooks list, and what numbers gives for each of the game's lists, false for nil.
@@ -60,83 +57,75 @@ local function numbers(w)
   return listIn[enum] or nil
 end
 
--- Whether the icon at index is one the game would show and RuneUI hides.
-local function holds(w, index)
-  local overlay = child(w.window.overlays[1], index)
-  if overlay == nil or read(overlay, "hidden") == true or read(overlay, "alpha") ~= 0 then
-    return false
+-- Whether the game shows the icon at index, also while RuneUI hides it.
+local function gameShows(w, index)
+  local icon = child(w.window.icons, index)
+  if icon ~= nil and read(icon, "hidden") == true then
+    return bookpack.inSight(child(w.window.overlays[1], index))
   end
-  return read(child(w.window.icons, index), "hidden") == true
+  return bookpack.inSight(icon)
 end
 
--- Hides the icon at index with its lock and its overlays, unless it is out of sight already.
-local function hide(w, index)
-  local icon = child(w.window.icons, index)
-  if icon == nil or read(icon, "hidden") == true then
-    return
+local function setHidden(c, hidden)
+  if c ~= nil and read(c, "hidden") ~= hidden then
+    write(c, "hidden", hidden)
   end
-  write(icon, "hidden", true)
-  w.locks[index] = nil
-  transparency.conceal(child(w.window.icons, index + LOCK), w.locks, index)
+end
+
+-- Hides the icon at index with its lock and its overlays.
+local function hide(w, index)
+  setHidden(child(w.window.icons, index), true)
+  setHidden(child(w.window.icons, index + bookpack.LOCK), true)
   local alphas = w.alphas[index] or {}
   w.alphas[index] = alphas
   for i, layer in ipairs(w.window.overlays) do
     local overlay = child(layer, index)
     local alpha = overlay and read(overlay, "alpha")
-    alphas[i] = alphas[i] or alpha
     if alpha ~= nil and alpha ~= 0 then
+      alphas[i] = alpha
       write(overlay, "alpha", 0)
     end
   end
 end
 
--- Puts the icon at index back as the game has it.
+-- Takes back what hide did to the icon at index, which leaves one the game does not show out of sight.
 local function putBack(w, index)
-  if holds(w, index) then
-    write(child(w.window.icons, index), "hidden", false)
-    if w.locks[index] then
-      write(child(w.window.icons, index + LOCK), "hidden", false)
-    end
-  end
-  for i, layer in ipairs(w.window.overlays) do
-    local overlay = child(layer, index)
+  setHidden(child(w.window.icons, index), false)
+  setHidden(child(w.window.icons, index + bookpack.LOCK), false)
+  for i, alpha in pairs(w.alphas[index]) do
+    local overlay = child(w.window.overlays[i], index)
     if overlay ~= nil and read(overlay, "alpha") == 0 then
-      write(overlay, "alpha", w.alphas[index][i])
+      write(overlay, "alpha", alpha)
     end
   end
-  w.alphas[index], w.locks[index] = nil, nil
+  w.alphas[index] = nil
 end
 
 -- Brings a whole window in line with what is to be hidden.
 local function sweep(w)
-  -- A game that has drawn the book again has put every icon back in its own place.
-  if w.moves ~= nil and holds(w, w.watched) then
+  if w.moves ~= nil then
     bookpack.undo(w.window, w.moves)
+    w.moves = nil
   end
-  w.watched, w.moves = nil, nil
-  local list = w.list
+  local list, shown = w.list, {}
+  if list ~= nil and bookpack.inSight(interfaces.combined(w.window.icons)) then
+    for _, index in ipairs(list.all) do
+      shown[index] = gameShows(w, index)
+    end
+  end
   for index in pairs(w.alphas) do
     if list == nil or not list.hides[index] then
       putBack(w, index)
     end
   end
-  if list == nil or interfaces.combined(w.window.icons) == nil then
-    return
-  end
-  for index in pairs(list.hides) do
-    hide(w, index)
-    if w.watched == nil and holds(w, index) then
-      w.watched = index
+  local hides = false
+  for index in pairs(list and list.hides or {}) do
+    if shown[index] then
+      hide(w, index)
+      hides = true
     end
   end
-  if w.watched ~= nil then
-    w.moves = bookpack.close(w.window, list.all, function(index)
-      if list.hides[index] then
-        return holds(w, index)
-      end
-      return read(child(w.window.icons, index), "hidden") == false
-    end, list.hides)
-  end
+  w.moves = hides and bookpack.close(w.window, list.all, shown, list.hides) or nil
 end
 
 -- Runs each server tick with on, whether each book is filtered by its field, and hidden, the src/settings/savedbooks
@@ -147,8 +136,9 @@ function bookfilter.apply(on, hidden)
   end
   for _, w in ipairs(held) do
     local wanted = on[w.window.book.field] and numbers(w) or nil
-    if wanted ~= w.list or wanted ~= nil and w.watched == nil then
-      w.list = wanted
+    local changed = wanted ~= w.list
+    if changed or w.again or wanted ~= nil and w.moves == nil then
+      w.list, w.again = wanted, changed
       sweep(w)
     end
   end
@@ -162,9 +152,9 @@ end
 -- Runs on every rendered frame, hiding again what the game has shown since.
 function bookfilter.keep()
   for _, w in ipairs(held) do
-    local gone = w.watched ~= nil and not holds(w, w.watched)
-    if gone or fresh > 0 and w.watched == nil and w.list ~= nil then
-      w.list = numbers(w)
+    local drawn = w.moves ~= nil and not bookpack.stands(w.window, w.moves)
+    if drawn or fresh > 0 and w.moves == nil and w.list ~= nil then
+      w.list, w.again = numbers(w), drawn
       sweep(w)
     end
   end

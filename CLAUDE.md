@@ -71,7 +71,7 @@ Never:
 - Send input or an action to the game, or add a right click entry that does. RuneUI's entries change only its own settings.
 - Show what the player could not already see or know: a coming attack, a timer for a mechanic the game does not time, a safe spot, hidden state, which player an NPC is targeting, or more about a player in PvP. For combat information, name in the pull request where the game shows it.
 - Recommend an ability, a prayer or a place to stand. Showing that a buff the player chose to keep up is running out is fine, and telling them what to press is not.
-- Unhide a game component, or move, resize or detach the click zones of action bars, inventory, worn equipment, familiar, powers or anything 3D.
+- Unhide a game component, or move, resize or detach the click zones of action bars, inventory, worn equipment, familiar, powers or anything 3D. Exception: the ability book filters move the icons that stay closer together.
 - Save, send or export anything about another player, including a key made from their name.
 - Name anything to do with purchases, Treasure Hunter, subscriptions, banking or account security, even to read a harmless value from it.
 - Add a permission, a web request, a bundled image or a client global to `.luacheckrc` without asking first. Each gets a closer review.

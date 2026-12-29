@@ -4,7 +4,8 @@
 -- icon left loses its title too, the parts under it move up, and the book scrolls no further than its last icon.
 --
 -- The icons keep to the game's columns, so the game still decides how many fit across the window. It gives each its own
--- place again as it draws the book, after which the filter closes the gaps again.
+-- place again as it draws the book, as on a change of the window's size, and tells no one. So one icon the filter hides
+-- is moved too, as a mark: once it is no longer where bookpack put it, the gaps are to be closed again.
 local interfaces = require("src/game/interfaces")
 
 local bookpack = {}
@@ -12,6 +13,8 @@ local bookpack = {}
 local read = interfaces.read
 local write = interfaces.write
 
+-- How far up the mark moves.
+local MARK = 1
 -- What an icon's lock, for one the player has not unlocked, and the title over it, for the first icon of a category,
 -- are numbered over the icon.
 bookpack.LOCK = 1000
@@ -22,6 +25,12 @@ local PLACE = { "x", "y", "xParentPc", "yParentPc", "xSelfPc", "ySelfPc" }
 
 local function child(layer, index)
   return interfaces.combined(layer, 0, index)
+end
+
+-- Whether the game shows c, nil while it is not loaded, for one RuneUI has not hidden itself. Its `hidden` tells only
+-- what a plugin hid.
+function bookpack.inSight(c)
+  return c ~= nil and read(c, "visibleGlobal") == true
 end
 
 -- Reading order: down the book, then across, by the share of its width that the ability books place an icon at or the
@@ -36,9 +45,9 @@ local function before(a, b)
   return a.x < b.x
 end
 
--- The titles and icons of layer in sight or hidden by RuneUI, in reading order, each { index, place, isTitle }, or nil
--- when a place does not read. shows(index) says whether the game shows the icon numbered index of all.
-local function partsOf(layer, all, shows)
+-- The titles and icons of layer that the game shows, in reading order, each { index, place, isTitle }, or nil when a
+-- place does not read. shown is the set of the icons it shows, out of the numbers in all.
+local function partsOf(layer, all, shown)
   local parts = {}
   local function add(index, isTitle)
     local place = interfaces.placeOf(child(layer, index))
@@ -46,11 +55,10 @@ local function partsOf(layer, all, shows)
     return place ~= nil
   end
   for _, index in ipairs(all) do
-    local title = child(layer, index + TITLE)
-    if title ~= nil and read(title, "hidden") ~= true and not add(index + TITLE, true) then
+    if bookpack.inSight(child(layer, index + TITLE)) and not add(index + TITLE, true) then
       return nil
     end
-    if shows(index) and not add(index, false) then
+    if shown[index] and not add(index, false) then
       return nil
     end
   end
@@ -107,14 +115,22 @@ local function shorten(moves, window, freed)
   end
 end
 
--- Closes the gaps in window, one of src/data/abilitybooks'. all lists the numbers of its icons, shows(index) says
--- whether the game shows one, and hides is the set of those the filter hides. Returns what bookpack.undo takes.
-function bookpack.close(window, all, shows, hides)
-  local moves = {}
-  local parts = partsOf(window.icons, all, shows)
-  if parts == nil or #parts == 0 then
-    return moves
+-- Takes a title out of sight by its alpha, as hiding it would leave no way to tell whether the game shows it.
+local function fade(moves, window, index)
+  local title = child(window.icons, index)
+  moves.titles[index] = read(title, "alpha") or 1
+  write(title, "alpha", 0)
+end
+
+-- Closes the gaps in window, one of src/data/abilitybooks'. all lists the numbers of its icons, shown is the set of
+-- those the game shows and hides the set of those the filter hides, at least one of them shown. Returns what
+-- bookpack.stands and bookpack.undo take, or nil with nothing moved when a place does not read.
+function bookpack.close(window, all, shown, hides)
+  local parts = partsOf(window.icons, all, shown)
+  if parts == nil then
+    return nil
   end
+  local moves = { titles = {} }
   -- How far up the next part moves, and how far down the last icon left is.
   local up, lowest = 0, parts[1].place.y
   local at = 1
@@ -123,7 +139,13 @@ function bookpack.close(window, all, shows, hides)
     local free = title and at + 1 or at
     local first, i = free, free
     while parts[i] ~= nil and not parts[i].isTitle do
-      if not hides[parts[i].index] then
+      local index, place = parts[i].index, parts[i].place
+      if hides[index] then
+        if moves.mark == nil then
+          moves.mark, moves.markY = index, place.y - MARK
+          move(moves, window.icons, index, place, place, MARK)
+        end
+      else
         if i ~= free or up > 0 then
           moveIcon(moves, window, parts[i], parts[free].place, up)
         end
@@ -133,8 +155,7 @@ function bookpack.close(window, all, shows, hides)
       i = i + 1
     end
     if free == first and title ~= nil then
-      moves[#moves + 1] = { layer = window.icons, index = title.index, isHidden = true }
-      write(child(window.icons, title.index), "hidden", true)
+      fade(moves, window, title.index)
       up = up + (parts[i] or title).place.y - title.place.y
     elseif free > first then
       if title ~= nil and up > 0 then
@@ -148,13 +169,35 @@ function bookpack.close(window, all, shows, hides)
   return moves
 end
 
--- Puts back what bookpack.close moved in window, for one the game has not drawn again since.
+-- Whether window is still as bookpack.close left it, which the game undoes as it draws the book again.
+function bookpack.stands(window, moves)
+  local icon = child(window.icons, moves.mark)
+  if icon == nil or read(icon, "hidden") ~= true then
+    return false
+  end
+  local place = read(icon, "position")
+  if place == nil or read(place, "y") ~= moves.markY then
+    return false
+  end
+  -- The game does not place what it leaves out, so a mark that went out of sight in an open book was drawn without.
+  return bookpack.inSight(child(window.overlays[1], moves.mark))
+    or not bookpack.inSight(interfaces.combined(window.icons))
+end
+
+-- Puts back what bookpack.close changed in window, but for the places the game has given anew since.
 function bookpack.undo(window, moves)
+  for index, alpha in pairs(moves.titles) do
+    local title = child(window.icons, index)
+    if title ~= nil then
+      write(title, "alpha", alpha)
+    end
+  end
+  if not bookpack.stands(window, moves) then
+    return
+  end
   for _, moved in ipairs(moves) do
     local c = child(moved.layer, moved.index)
-    if moved.isHidden then
-      write(c, "hidden", false)
-    elseif c ~= nil then
+    if c ~= nil then
       pcall(interfaces.setPlace, c, moved.home)
     end
   end

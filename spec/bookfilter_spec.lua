@@ -1,5 +1,7 @@
 require("spec/support/globals")
 _G.log = function() end
+local gamepart = require("spec/support/gamepart")
+local component = gamepart.create
 
 -- The struct params src/game/adapter reads a list with, each standing for itself.
 local params = setmetatable({}, {
@@ -28,7 +30,12 @@ local function ability(name, level)
 end
 
 local lists = {
-  COMBATV2_ABILITIES_MELEE = { { 2, ability("FURY", 1) }, { 5, ability("ASSAULT", 3) }, { 9, ability("SEVER", 9) } },
+  COMBATV2_ABILITIES_MELEE = {
+    { 1, ability("DISMEMBER", 1) },
+    { 2, ability("FURY", 1) },
+    { 5, ability("ASSAULT", 3) },
+    { 9, ability("SEVER", 9) },
+  },
   COMBATV2_ABILITIES_DEFENCE = { { 2, ability("BASH", 1) } },
   COMBATV2_ABILITIES_CONSTITUTION = { { 2, ability("SIPHON", 1) } },
   COMBATV2_PRAYER_ORDER_BY_LEVEL = { { 0, ability("SMITE", 1) }, { 1, ability("PIETY", 70) } },
@@ -60,62 +67,53 @@ _G.ui = {
   },
 }
 
--- A component whose writes are counted. Its place takes only x and y.
-local writes
-local function component(fields)
-  function fields.SetPos(self, x, y)
-    self.position = { x = x, y = y, xParentPc = 0, yParentPc = 0, xSelfPc = 0, ySelfPc = 0 }
-  end
-  return setmetatable({}, {
-    __index = fields,
-    __newindex = function(_, key, value)
-      writes = writes + 1
-      fields[key] = value
-    end,
-  })
-end
-
 local OVERLAYS = { "SLOT_BORDER_LAYER", "COOLDOWN_LAYER" }
 
--- An ability book as the game has it: every icon and overlay of enum made as the window loads. draw(shown, locked)
--- draws it again, hiding all of them, then showing the icons and overlays numbered in shown in one row, 34 apart, with
--- a lock on locked.
+-- An ability book as the game has it: every icon and overlay numbered in ids made as the window loads, at the top left
+-- corner. draw(shown, locked) draws it again, hiding all of them, then showing the icons and overlays numbered in shown
+-- in one row, 34 apart, with a lock on locked. open(isOpen) opens or closes the window, which stays loaded.
 local function book(name, ids)
-  local icons = component({ children = {} })
-  parts[Component[name .. "__ABILITIES_LAYER"]] = icons
-  local layers = {}
-  for i, overlay in ipairs(OVERLAYS) do
-    layers[i] = component({ children = {} })
-    parts[Component[name .. "__" .. overlay]] = layers[i]
+  local base = component({})
+  local function layer(called)
+    local c = component({ children = {} }, base)
+    parts[Component[name .. "__" .. called]] = c
+    return c
   end
-  parts[Component[name .. "__SCROLLING_LAYER"]] = component({})
+  local icons, layers = layer("ABILITIES_LAYER"), {}
+  for i, overlay in ipairs(OVERLAYS) do
+    layers[i] = layer(overlay)
+  end
+  layer("SCROLLING_LAYER")
   for _, index in ipairs(ids) do
-    icons.children[index] = component({ hidden = true })
-    for _, layer in ipairs(layers) do
-      layer.children[index] = component({ hidden = true, alpha = 0.8 })
+    icons.children[index] = component({}, icons)
+    for _, over in ipairs(layers) do
+      over.children[index] = component({ alpha = 0.8 }, over)
     end
   end
   local b = { icons = icons.children, borders = layers[1].children, cooldowns = layers[2].children }
   function b.draw(shown, locked)
     for _, index in ipairs(ids) do
-      icons.children[index].hidden = true
+      icons.children[index].byGame(true)
       icons.children[index + 1000] = nil
-      for _, layer in ipairs(layers) do
-        layer.children[index].hidden = true
+      for _, over in ipairs(layers) do
+        over.children[index].byGame(true)
       end
     end
     for i, index in ipairs(shown) do
-      icons.children[index].hidden = false
+      icons.children[index].byGame(false)
       icons.children[index]:SetPos(34 * (i - 1), 0)
-      for _, layer in ipairs(layers) do
-        layer.children[index]:SetPos(34 * (i - 1), 0)
-        layer.children[index].hidden = false
+      for _, over in ipairs(layers) do
+        over.children[index]:SetPos(34 * (i - 1), 0)
+        over.children[index].byGame(false)
       end
     end
     if locked ~= nil then
-      icons.children[locked + 1000] = component({ hidden = false })
+      icons.children[locked + 1000] = component({}, icons)
     end
-    writes = 0
+    gamepart.writes = 0
+  end
+  function b.open(isOpen)
+    base.byGame(not isOpen)
   end
   -- How far across the icon numbered index is.
   function b.across(index)
@@ -125,12 +123,13 @@ local function book(name, ids)
   function b.seen()
     local seen = {}
     for _, index in ipairs(ids) do
-      if not icons.children[index].hidden then
+      if icons.children[index].visibleGlobal then
         seen[#seen + 1] = index
       end
     end
     return seen
   end
+  b.draw(ids)
   return b
 end
 
@@ -138,7 +137,7 @@ local MELEE = { filterMelee = true }
 
 describe("bookfilter", function()
   before_each(function()
-    parts, lookups, writes = {}, 0, 0
+    parts, lookups = {}, 0
     vars.PRAYER_MODE.value, vars.ABILITY_BOOK_WINDOW_DEFCON_CATEGORY.value = 0, 0
   end)
   after_each(bookfilter.restore)
@@ -183,6 +182,36 @@ describe("bookfilter", function()
     assert.are.same({ 0, 34, 68 }, { window.across(5), window.across(2), window.across(9) })
   end)
 
+  it("gives no place to an icon the game leaves out, which stays where it was last drawn", function()
+    local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 1, 2, 5, 9 })
+    window.draw({ 2, 5, 9 })
+    bookfilter.apply(MELEE, { FURY = true })
+    assert.are.same({ 0, 34 }, { window.across(5), window.across(9) })
+    window.draw({ 2, 9 })
+    bookfilter.keep()
+    assert.are.same({ { 9 }, 0 }, { window.seen(), window.across(9) })
+  end)
+
+  it("keeps a closed book as it is, and closes the gaps of one drawn again meanwhile as it opens", function()
+    local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 2, 5, 9 })
+    local hidden = { FURY = true }
+    bookfilter.apply(MELEE, hidden)
+    bookfilter.apply(MELEE, hidden)
+    window.open(false)
+    gamepart.writes = 0
+    bookfilter.keep()
+    bookfilter.apply(MELEE, hidden)
+    assert.are.equal(0, gamepart.writes)
+    window.open(true)
+    bookfilter.keep()
+    assert.are.same({ 0, 34 }, { window.across(5), window.across(9) })
+    window.open(false)
+    window.draw({ 2, 5, 9 })
+    window.open(true)
+    bookfilter.keep()
+    assert.are.same({ { 5, 9 }, 0, 34 }, { window.seen(), window.across(5), window.across(9) })
+  end)
+
   it("never shows an icon the game has hidden since", function()
     local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 2, 5, 9 })
     window.draw({ 2, 5, 9 })
@@ -204,10 +233,12 @@ describe("bookfilter", function()
       window.draw(shown)
       bookfilter.keep()
       assert.are.same({ 9 }, window.seen())
-      writes, lookups = 0, 0
+      -- The tick after looks through it once more.
+      bookfilter.apply(MELEE, hidden)
+      gamepart.writes, lookups = 0, 0
       bookfilter.keep()
       bookfilter.apply(MELEE, hidden)
-      assert.are.equal(0, writes)
+      assert.are.equal(0, gamepart.writes)
     end
     -- One icon and its border, and the ribbon's window, which is not open.
     assert.are.equal(3, lookups)
@@ -254,12 +285,13 @@ describe("bookfilter", function()
     parts[Component.TOPLEVEL_V2_PRAYER__PRAYER_BUTTONS], parts[Component.TOPLEVEL_V2_PRAYER__GLOW] = icons, glows
     local function draw(hiddenByGame)
       for index = 0, 1 do
-        icons.children[index] = component({ hidden = index == hiddenByGame })
-        glows.children[index] = component({ alpha = 1 })
+        icons.children[index] = component({}, icons, 34 * index)
+        icons.children[index].byGame(index == hiddenByGame)
+        glows.children[index] = component({ alpha = 1 }, glows)
       end
     end
     local function seen()
-      return { not icons.children[0].hidden, not icons.children[1].hidden }
+      return { icons.children[0].visibleGlobal, icons.children[1].visibleGlobal }
     end
     local on, hidden = { filterPrayer = true }, { PIETY = true, SAP = true, TURMOIL = true }
     draw()
