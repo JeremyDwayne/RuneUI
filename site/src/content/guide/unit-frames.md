@@ -43,6 +43,8 @@ In a rented boss instance, the game's boss kill timer shows at the right of the 
 | Orange, redder each second | The last 5 seconds before your personal best. |
 | Red | You are past your personal best. |
 
+In a fight with a time limit the game counts down instead, orange for the last 30 seconds and red for the last 10.
+
 When you set a new record, the game's text for it shows there too, both in white. The time stays after the boss dies, for as long as the game keeps its own up.
 
 No timer? Turn on **Boss kill timer** in the game's settings, then join a new instance. The game also leaves it out when too many players are in the instance.
