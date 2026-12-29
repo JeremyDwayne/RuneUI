@@ -39,7 +39,7 @@ RuneUI shows what the game already tells you, and from that works out the time l
 It reads:
 
 - Your lifepoints, prayer, adrenaline, combat mode, auto retaliate, cooldowns, buffs, selected spell, skill levels, unlocked abilities and quests, familiar, worn gear, backpack, ability books, and your action bars' icons and keybinds
-- Your target, its debuffs, the boss bar, the game clock, and your damage total in the Metrics window
+- Your target, its debuffs, the boss bar and kill timer, the game clock, and your Metrics damage total
 - The names and positions of players and NPCs in view, the camera, your group window, and your friends, ignore and chat lists and chat colours, for names
 - The key you press, to light its cooldown icon, and, to skip typing, your chat line's length and whether a window takes the keys
 

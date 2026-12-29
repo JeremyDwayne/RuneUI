@@ -1,5 +1,5 @@
--- Hides and restores the game's own interfaces: the target panel, boss bar, buff bars and cast bar while RuneUI
--- replaces them, the action bars faded through src/game/actionbars, every window frame coloured through
+-- Hides and restores the game's own interfaces: the target panel, boss bar and timer, buff bars and cast bar while
+-- RuneUI replaces them, the action bars faded through src/game/actionbars, every window frame coloured through
 -- src/game/windowskin, the group window through src/game/groupwindow, and what the player filters out of the ability
 -- books through src/game/bookfilter. The client rebuilds parts of each between server ticks, so onFrame reads a few
 -- watched components each rendered frame and writes them back, and reads nothing while no interface is held.
@@ -7,6 +7,7 @@
 local actionbars = require("src/game/actionbars")
 local bookfilter = require("src/game/bookfilter")
 local bossbar = require("src/game/bossbar")
+local bosstimer = require("src/game/bosstimer")
 local buffbars = require("src/game/buffbars")
 local groupwindow = require("src/game/groupwindow")
 local hovertips = require("src/game/hovertips")
@@ -22,7 +23,7 @@ local gameui = {}
 local targetPanel = transparency.hold({
   id = interfaces.TARGET_PANEL,
   last = interfaces.TARGET_LAST_STATIC,
-  watched = { { interfaces.TARGET_NAME }, { interfaces.TARGET_BACKGROUND, 0, 0 } },
+  watched = { { interfaces.TARGET_WHOLE }, { interfaces.TARGET_NAME }, { interfaces.TARGET_BACKGROUND, 0, 0 } },
   -- Every part of it, since one with a tooltip can take the mouse without the panel's root seeing it.
   tips = { 0, interfaces.TARGET_LAST_STATIC },
 })
@@ -43,10 +44,23 @@ local castBar = transparency.hold({
 local HELD = {
   targetPanel = targetPanel,
   bossBar = bossbar.hold(),
+  bossTimer = bosstimer.hold(),
   buffs = buffbars.hold(interfaces.BUFF_BARS.buffs),
   debuffs = buffbars.hold(interfaces.BUFF_BARS.debuffs),
   castBar = castBar,
 }
+
+-- Whether each window RuneUI holds with its frame is held now, by the frame's name in src/data/windowframes.
+local heldFrames = {}
+
+-- Hides each interface that hides holds, for hidden true, or shows each that it does not, for false.
+local function holdWhere(hides, hidden)
+  for name, held in pairs(HELD) do
+    if (hides[name] or false) == hidden then
+      held.hide(hidden)
+    end
+  end
+end
 
 -- Runs each server tick with the appearance settings and hides, a src/data/modules hides result saying which game
 -- interfaces RuneUI stands in for, hiding or showing each, the windows with a style of their own as
@@ -55,11 +69,13 @@ local HELD = {
 function gameui.apply(appearance, windowStyles, hides, equippedStyle, unlocked)
   hovertips.set(appearance.hideTooltips)
   targetPanel.leave(not hides.targetLock and interfaces.TARGET_LOCK or nil)
-  for name, held in pairs(HELD) do
-    held.hide(hides[name])
-  end
+  -- The timer's frame is part of what is held, so its skin comes off before the hold and goes on after it, for the hold
+  -- to put back the alphas the game gave it.
+  holdWhere(hides, false)
   actionbars.fade(appearance, unlocked)
-  windowskin.apply(appearance, windowStyles, equippedStyle, groupwindow.isHeld())
+  heldFrames.GROUP_LIST_WINDOW, heldFrames.BOSS_TIMER_WINDOW = groupwindow.isHeld(), hides.bossTimer == true
+  windowskin.apply(appearance, windowStyles, equippedStyle, heldFrames)
+  holdWhere(hides, true)
 end
 
 -- Watches the held buff bars, the boss bar's icons among them, for a slot filling. Runs on whatever the client can fill

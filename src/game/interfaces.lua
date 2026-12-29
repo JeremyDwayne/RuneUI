@@ -3,6 +3,7 @@
 -- holds restyle through it.
 local gameids = require("src/data/gameids")
 local ids = require("src/data/ids")
+local util = require("src/lib/util")
 
 local interfaces = {}
 
@@ -222,6 +223,8 @@ interfaces.GROUP_ROW_LIFEPOINTS = 23
 interfaces.GROUP_LAST_STATIC = static(id.Component.GROUP_CHILD__LOOTSHARE_BUTTON)
 interfaces.GROUP_BASE = static(id.Component.GROUP_CHILD__BASE)
 interfaces.GROUP_LIST_AREA = static(id.Component.GROUP_CHILD__SCROLLING_AREA)
+-- The layer whose dynamic children draw the line over the group window's buttons, or nil when the client lacks it.
+interfaces.GROUP_LINE = static(gameids.Component.GROUP_CHILD__BOTTOM_LINE)
 -- The layer whose dynamic children are the member rows' click areas, the first row's being child 0.
 interfaces.GROUP_CLICK_AREA = static(id.Component.GROUP_CHILD__CLICK_AREA)
 -- The op of a member row's Set team entry, seen on the leader's own row.
@@ -478,6 +481,22 @@ function interfaces.label(interfaceID, staticID, categoryID, dynamicID)
   local text = c and interfaces.read(c, "content")
   if type(text) == "string" and text ~= "" then
     return text
+  end
+end
+
+-- The static of interface interfaceID while the game shows it, or nil.
+function interfaces.shown(interfaceID, staticID)
+  local c = interfaces.component(interfaceID, staticID)
+  return c ~= nil and interfaces.read(c, "visibleGlobal") == true and c or nil
+end
+
+-- The text of a label the game shows, on one line and without tags, and the label, or nil. staticID can be nil.
+function interfaces.shownText(interfaceID, staticID)
+  local c = staticID and interfaces.shown(interfaceID, staticID)
+  local text = c and interfaces.read(c, "content")
+  text = type(text) == "string" and util.plain(text:gsub("<br>", " ")):gsub("%s+", " "):match("^ ?(.-) ?$") or ""
+  if text ~= "" then
+    return text, c
   end
 end
 

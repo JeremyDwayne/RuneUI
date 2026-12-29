@@ -1,6 +1,7 @@
 -- Where the game's boss bar keeps what src/game/bossbar reads and hides: its health bar, the extra bars, text and
--- second health bar under it, the icons that say what the boss is doing, and the overlays a few bosses have. Unlike
--- src/game/interfaces, a name the client lacks stops nothing: what needs it is left out.
+-- second health bar under it, the icons that say what the boss is doing, and the overlays a few bosses have. Then the
+-- same of its kill timer, for src/game/bosstimer. Unlike src/game/interfaces, a name the client lacks stops nothing:
+-- what needs it is left out.
 local id = require("src/data/gameids")
 local ids = require("src/data/ids")
 
@@ -171,5 +172,22 @@ for _, overlay in ipairs(ids.list(DURZAG, YAKAMARU)) do
     bossparts.ICONS[#bossparts.ICONS + 1] = icon
   end
 end
+
+-- The kill timer's window, all of it on root and up to static last, with background, what its frame is drawn on:
+-- - time, the text that counts, and record, the text the game shows for a new best time
+-- - showTime, the button that can stand in the time's place until the player presses it
+-- - hides, what does not go out of sight by its alpha alone: the icon, which could still be pressed, and the 3D model
+--   behind record
+bossparts.TIMER = within("TIMED_KILL", function(at)
+  return {
+    root = at("CONTAINER_LAYER"),
+    time = at("TIME_TEXT"),
+    record = at("NEW_RECORD"),
+    showTime = at("POSITIVE_BUTTON_LAYER"),
+    background = at("BESPOKE_WINDOW_BACKGROUND"),
+    hides = { at("ICON_BUTTON_LAYER"), at("NEW_RECORD_MODEL") },
+    last = at("BESPOKE_WINDOW_BORDER"),
+  }
+end)
 
 return bossparts

@@ -35,6 +35,7 @@ local bookfilter = require("src/game/bookfilter")
 local bookmenu = require("src/hud/bookmenu")
 local books = require("src/data/abilitybooks")
 local bossicons = require("src/data/bossicons")
+local bosstimer = require("src/game/bosstimer")
 local buffhud = require("src/hud/buffhud")
 local bufftimes = require("src/track/bufftimes")
 local catalog = require("src/data/catalog")
@@ -110,7 +111,7 @@ local on, wants, hides = {}, {}, {}
 local function readModules()
   modules.state(saved, on)
   modules.reads(on, wants, saved.addedBuffRowsReadTarget(), saved.cooldownBarsReadTarget())
-  modules.hides(on, saved.appearance(), hides, adapter.targetDocked())
+  modules.hides(on, saved.appearance(), hides, adapter.targetDocked(), bosstimer.waits())
 end
 readModules()
 
