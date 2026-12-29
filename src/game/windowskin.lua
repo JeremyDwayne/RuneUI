@@ -373,10 +373,10 @@ function windowskin.apply(appearance, styles, equippedStyle, held)
   end
 end
 
--- Runs on every rendered frame: one lookup and two reads for the probe while a frame is restyled, one of each per open
--- window with tabs and per window that draws its own frame while anything is, with that one's probe while it is open and
--- a few reads more once the game has closed it, and nothing otherwise. Locking the interface replaces every frame's
--- sprites at once, so one probe reading otherwise repaints every open frame.
+-- Runs on every rendered frame: one lookup and two reads for the probe while a frame is restyled, one of each per
+-- open window with tabs and per window that draws its own frame while anything is, with that one's probe while it is
+-- open and a few reads more once the game has closed it, and nothing otherwise. Locking the interface replaces every
+-- frame's sprites at once, so one probe reading otherwise repaints every open frame.
 function windowskin.onFrame()
   if idle then
     return
