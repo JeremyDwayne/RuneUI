@@ -121,16 +121,16 @@ describe("modules", function()
 
   it("holds a game interface only while the module standing in for it and the setting that hides it are on", function()
     local look = { hideTargetPanel = true, hideCastBar = true, hideBuffBars = true, hideDebuffBars = true }
-    look.hideBossBar = true
+    look.hideBossBar, look.hideBossTimer, look.labels = true, true, { bossTimer = { on = true } }
     local all = modules.state(settings.load(fakeStore()), {})
     local held = { targetPanel = true, targetLock = true, castBar = true, buffs = true, debuffs = true }
-    held.bossBar = true
+    held.bossBar, held.bossTimer = true, true
     assert.are.same(held, modules.hides(all, look, {}))
     local none = { targetPanel = false, targetLock = true, castBar = false, buffs = false, debuffs = false }
-    none.bossBar = false
+    none.bossBar, none.bossTimer = false, false
     assert.are.same(none, modules.hides(only(), look, {}))
     local mixed = { targetPanel = false, targetLock = true, castBar = false, buffs = false, debuffs = true }
-    mixed.bossBar = false
+    mixed.bossBar, mixed.bossTimer = false, false
     assert.are.same(mixed, modules.hides(only("playerDebuffs"), look, {}))
     look.hideDebuffBars = false
     assert.are.same(none, modules.hides(only("playerDebuffs"), look, {}))
@@ -139,10 +139,14 @@ describe("modules", function()
     for _, id in ipairs({ "targetFrame", "targetPlate" }) do
       assert.is_true(modules.hides(only(id), look, {}).targetPanel)
     end
+    -- The boss frame stands in for the game's timer only while it shows one, and not for its button.
+    assert.is_false(modules.hides(all, look, {}, nil, true).bossTimer)
+    look.labels.bossTimer.on = false
+    assert.is_false(modules.hides(all, look, {}).bossTimer)
   end)
 
   it("leaves an undocked target panel's padlock in sight while RuneUI's nameplate stands beside it", function()
-    local look = { hideTargetPanel = true }
+    local look = { hideTargetPanel = true, labels = { bossTimer = { on = true } } }
     local function hidesLock(on, docked)
       return modules.hides(on, look, {}, docked).targetLock
     end

@@ -434,7 +434,7 @@ describe("options pages", function()
       assert.are.same({ "Border", "Reverse fill", "Icon background", "Icon border" }, select(2, listed(boss.style)))
       assert.are.same({ "Width", "Height", "Icon size", "Icon position" }, select(2, listed(boss.layout)))
       -- It shows out of combat too, as the game's bar does.
-      assert.are.same({ "Hide game boss bar" }, select(2, listed(boss.visibility)))
+      assert.are.same({ "Hide game boss bar", "Hide game boss timer" }, select(2, listed(boss.visibility)))
     end
   )
 
@@ -507,6 +507,7 @@ describe("options pages", function()
     assert.are.same({ "Default", ctx.hudLook().highlights.run.rgb }, follows("major", "Duration text"))
     assert.are.same({ "Default", 0xffffff }, follows("meter", "Name text"))
     assert.are.same({ "Default", 0xffd24a }, follows("meter", "Rate text"))
+    assert.are.same({ "Default", 0xffffff }, follows("boss", "Timer text"))
     assert.are.same({ "Inherit (Global)", 0xffea00 }, follows("duo", "Name text"))
     saved.setPartyTier("duo", "textColour", "white")
     assert.are.same({ "Default", 0xffffff }, follows("duo", "Name text"))

@@ -1,7 +1,9 @@
 _G.log = function() end
 _G.var = { VarPlayer = {} }
 local adapter = require("src/game/adapter")
+local bossparts = require("src/game/bossparts")
 local gameui = require("src/game/gameui")
+local interfaces = require("src/game/interfaces")
 local windowskin = require("src/game/windowskin")
 
 -- Appearance settings that leave the game's windows and action bars alone.
@@ -119,16 +121,17 @@ describe("gameui.apply holding the target panel", function()
 end)
 
 describe("gameui.apply over the game's windows", function()
-  it("hands them the look, their own styles and the worn weapon's style", function()
+  it("hands them the look, their own styles, the worn weapon's style and which it holds transparent", function()
     loadTargetPanel()
     local apply, given = windowskin.apply, nil
     windowskin.apply = function(...)
       given = { ... }
     end
     local styles = {}
-    gameui.apply(LOOK, styles, {}, "magic")
+    gameui.apply(LOOK, styles, { bossTimer = true }, "magic")
     windowskin.apply = apply
-    assert.are.same({ LOOK, styles, "magic", false }, given)
+    assert.are.same({ LOOK, styles, "magic", { GROUP_LIST_WINDOW = false, BOSS_TIMER_WINDOW = true } }, given)
+    gameui.apply(LOOK, styles, {})
   end)
 end)
 
@@ -295,4 +298,113 @@ describe("gameui.apply holding the buff bars", function()
     assert.are.equal(0, bar.interfaces.lookups)
     gameui.apply(LOOK, nil, { buffs = false, debuffs = false })
   end)
+end)
+
+describe("gameui.apply holding every interface RuneUI stands in for", function()
+  local ALL = { targetPanel = true, bossBar = true, buffs = true, debuffs = true, castBar = true }
+  -- The interfaces those hold, each with its highest static.
+  local HELD = {
+    [1490] = 80,
+    [764] = interfaces.CAST_BAR_LAST_STATIC,
+    [284] = 80,
+    [291] = 60,
+    [bossparts.MAIN.id] = bossparts.MAIN.last,
+    [bossparts.SECOND.id] = bossparts.SECOND.last,
+    [bossparts.ICON_BAR.id] = bossparts.ICON_BAR.lastStatic,
+  }
+  for _, overlay in ipairs(bossparts.OVERLAYS) do
+    HELD[overlay.id] = overlay.last
+  end
+
+  -- Loads them all in full, each static with a dynamic child no hold watches. Returns the statics and children by
+  -- interface and static, with writes counting what is written to them and lookups the statics asked for.
+  local function loadAll()
+    local all = { statics = {}, children = {}, writes = 0, lookups = 0 }
+    local function part(fields)
+      return setmetatable({}, {
+        __index = fields,
+        __newindex = function(_, field, value)
+          all.writes = all.writes + 1
+          fields[field] = value
+        end,
+      })
+    end
+    for interfaceID, last in pairs(HELD) do
+      all.statics[interfaceID], all.children[interfaceID] = {}, {}
+      for staticID = 0, last do
+        local child = part({ alpha = 1, categoryID = 0, dynamicID = 7 })
+        all.children[interfaceID][staticID] = child
+        all.statics[interfaceID][staticID] = part({
+          alpha = 1,
+          hidden = false,
+          visibleGlobal = true,
+          IterateDynamicComponents = function(_, fn)
+            fn(child)
+          end,
+        })
+      end
+    end
+    _G.ui = {
+      Interfaces = {
+        GetComponent = function(_, interfaceID, staticID, categoryID)
+          all.lookups = all.lookups + 1
+          return categoryID == nil and all.statics[interfaceID] and all.statics[interfaceID][staticID] or nil
+        end,
+      },
+    }
+    return all
+  end
+
+  after_each(function()
+    gameui.apply(LOOK, nil, {})
+  end)
+
+  -- Shows the last static of each interface and a child of the one before, which no hold watches, and runs ticks server
+  -- ticks. Returns the interfaces that still show either.
+  local function shownAfter(all, ticks)
+    for interfaceID, last in pairs(HELD) do
+      all.statics[interfaceID][last].alpha = 1
+      all.children[interfaceID][last - 1].alpha = 1
+    end
+    for _ = 1, ticks do
+      gameui.apply(LOOK, nil, ALL)
+    end
+    local shown = {}
+    for interfaceID, last in pairs(HELD) do
+      if all.statics[interfaceID][last].alpha ~= 0 or all.children[interfaceID][last - 1].alpha ~= 0 then
+        shown[#shown + 1] = interfaceID
+      end
+    end
+    return shown
+  end
+
+  it("fades what the game draws on one once it has loaded, or loaded again, on the next tick", function()
+    local all = loadAll()
+    gameui.apply(LOOK, nil, ALL)
+    gameui.onFrame({ timeDeltaSecs = 0.03 })
+    assert.are.same({}, shownAfter(all, 1))
+    for interfaceID, last in pairs(HELD) do
+      for staticID = 0, last do
+        all.statics[interfaceID][staticID].alpha = 1
+      end
+    end
+    gameui.onFrame({ timeDeltaSecs = 0.03 })
+    assert.are.same({}, shownAfter(all, 1))
+  end)
+
+  it(
+    "fades what the game shows on one later within 10 ticks, reading a few parts and writing nothing on each",
+    function()
+      local all = loadAll()
+      for _ = 1, 3 do
+        gameui.apply(LOOK, nil, ALL)
+      end
+      assert.are.same({}, shownAfter(all, 10))
+      all.writes, all.lookups = 0, 0
+      gameui.apply(LOOK, nil, ALL)
+      assert.are.equal(0, all.writes)
+      -- Ten statics of each of the 11 interfaces, and those each has watched.
+      assert.is_true(all.lookups < 150, all.lookups .. " lookups")
+    end
+  )
 end)

@@ -12,7 +12,7 @@ function labeldefs.new(id, place, on)
 end
 
 -- One that starts outside the box it goes with: at place, 2 above it or 8 below it, lined up by align, "left",
--- "center" or "right".
+-- "center" or "right", or 6 right of it, at its middle for "center".
 function labeldefs.outside(id, place, align)
   local def = labeldefs.new(id, place)
   def.default.outside, def.default.align = true, align
