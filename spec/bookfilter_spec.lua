@@ -60,9 +60,12 @@ _G.ui = {
   },
 }
 
--- A component whose writes are counted.
+-- A component whose writes are counted. Its place takes only x and y.
 local writes
 local function component(fields)
+  function fields.SetPos(self, x, y)
+    self.position = { x = x, y = y, xParentPc = 0, yParentPc = 0, xSelfPc = 0, ySelfPc = 0 }
+  end
   return setmetatable({}, {
     __index = fields,
     __newindex = function(_, key, value)
@@ -75,7 +78,8 @@ end
 local OVERLAYS = { "SLOT_BORDER_LAYER", "COOLDOWN_LAYER", "COOLDOWN_TEXT_LAYER", "ABILITY_FLASH_LAYER" }
 
 -- An ability book as the game has it: every icon and overlay of enum made as the window loads. draw(shown, locked)
--- draws it again, hiding all of them, then showing the icons and overlays numbered in shown, with a lock on locked.
+-- draws it again, hiding all of them, then showing the icons and overlays numbered in shown in one row, 34 apart, with
+-- a lock on locked.
 local function book(name, ids)
   local icons = component({ children = {} })
   parts[Component[name .. "__ABILITIES_LAYER"]] = icons
@@ -84,6 +88,7 @@ local function book(name, ids)
     layers[i] = component({ children = {} })
     parts[Component[name .. "__" .. overlay]] = layers[i]
   end
+  parts[Component[name .. "__SCROLLING_LAYER"]] = component({})
   for _, index in ipairs(ids) do
     icons.children[index] = component({ hidden = true })
     for _, layer in ipairs(layers) do
@@ -99,8 +104,9 @@ local function book(name, ids)
         layer.children[index].hidden = true
       end
     end
-    for _, index in ipairs(shown) do
+    for i, index in ipairs(shown) do
       icons.children[index].hidden = false
+      icons.children[index]:SetPos(34 * (i - 1), 0)
       for _, layer in ipairs(layers) do
         layer.children[index].hidden = false
       end
@@ -109,6 +115,10 @@ local function book(name, ids)
       icons.children[locked + 1000] = component({ hidden = false })
     end
     writes = 0
+  end
+  -- How far across the icon numbered index is.
+  function b.across(index)
+    return icons.children[index].position.x
   end
   -- The numbers of the icons in sight.
   function b.seen()
@@ -154,6 +164,22 @@ describe("bookfilter", function()
     assert.are.same({ 2, 5, 9 }, window.seen())
     assert.is_false(window.icons[1005].hidden)
     assert.are.same({ 0.8, 0.8 }, { window.borders[2].alpha, window.flashes[5].alpha })
+  end)
+
+  it("closes the gaps, again after the game draws the book anew, and opens them once the filter is off", function()
+    local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 2, 5, 9 })
+    local hidden = { FURY = true, ASSAULT = true }
+    window.draw({ 2, 5, 9 })
+    bookfilter.apply(MELEE, hidden)
+    assert.are.equal(0, window.across(9))
+    window.draw({ 2, 5, 9 })
+    bookfilter.keep()
+    assert.are.equal(0, window.across(9))
+    bookfilter.apply(MELEE, { FURY = true })
+    assert.are.same({ 0, 34 }, { window.across(5), window.across(9) })
+    window.draw({ 5, 2, 9 })
+    bookfilter.apply({}, hidden)
+    assert.are.same({ 0, 34, 68 }, { window.across(5), window.across(2), window.across(9) })
   end)
 
   it("never shows an icon the game has hidden since", function()

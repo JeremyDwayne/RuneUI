@@ -8,10 +8,13 @@
 --
 -- books.lists(list, entry) says whether an entry of src/game/adapter's bookEntries is in one of those lists.
 --
--- books.WINDOWS lists every window that shows one, { book, icons, overlays, enums, mode, filterButton }: icons is the
--- layer of its icons and overlays the layers of what the game draws over each, all with an icon and its overlays at the
--- number its enum gives it. A window of two lists has two enums, and mode is the varbit that says which it shows, from
--- 0. filterButton is the prayer window's own filter, a button that opens no menu.
+-- books.WINDOWS lists every window that shows one, { book, icons, overlays, scroller, enums, mode }: icons is the layer
+-- of its icons and overlays the layers of what the game draws over each, all with an icon and its overlays at the
+-- number its enum gives it, and scroller the layer that scrolls them. A window of two lists has two enums, and mode is
+-- the varbit that says which it shows, from 0.
+--
+-- books.BY_INTERFACE gives the book of a window by its interface's id, and books.FILTER_BUTTONS that of a prayer
+-- window's own filter button, which opens no menu, by its combined id.
 local id = require("src/data/gameids")
 
 local MAGIC = "COMBATV2_ABILITIES_MAGIC"
@@ -75,7 +78,8 @@ local defensive = {
   },
 }
 
-local books = { magic, prayer, melee, ranged, necromancy, defensive, WINDOWS = {} }
+local books =
+  { magic, prayer, melee, ranged, necromancy, defensive, WINDOWS = {}, BY_INTERFACE = {}, FILTER_BUTTONS = {} }
 
 function books.lists(list, entry)
   return (list.spellbook == nil or entry.spellbook == list.spellbook)
@@ -87,25 +91,27 @@ local WINDOW, POWERS = "TOPLEVEL_V2_WINDOW_ABILITY_BOOK_", "TOPLEVEL_V2_PARENT_S
 
 -- Adds a window whose interface is called name, unless the game lacks its icons. The first of overlays is the one the
 -- game hides along with an icon it leaves out.
-local function add(book, name, icons, overlays, enums, mode, filterButton)
+local function add(book, name, icons, overlays, scroller, enums, mode)
   local parts = id.Component
   local window = {
     book = book,
     icons = parts[name .. "__" .. icons],
     overlays = {},
+    scroller = parts[name .. "__" .. scroller],
     enums = enums,
     mode = mode,
-    filterButton = filterButton and parts[name .. "__" .. filterButton],
   }
   for _, layer in ipairs(overlays) do
     window.overlays[#window.overlays + 1] = parts[name .. "__" .. layer]
   end
-  if window.icons ~= nil and #window.overlays == #overlays then
+  if window.icons ~= nil and window.scroller ~= nil and #window.overlays == #overlays then
     table.insert(books.WINDOWS, window)
+    books.BY_INTERFACE[window.icons >> 16] = book
   end
 end
 
 local OVERLAYS = { "SLOT_BORDER_LAYER", "COOLDOWN_LAYER", "COOLDOWN_TEXT_LAYER", "ABILITY_FLASH_LAYER" }
+local SCROLLER = "SCROLLING_LAYER"
 for _, shown in ipairs({
   { magic, "MAGIC", { MAGIC } },
   { magic, "MAGIC_ABILITY", { MAGIC } },
@@ -121,18 +127,22 @@ for _, shown in ipairs({
   { defensive, "CONSTITUTION", { CONSTITUTION } },
 }) do
   local book, name, enums = table.unpack(shown)
-  add(book, WINDOW .. name, "ABILITIES_LAYER", OVERLAYS, enums)
-  add(book, POWERS .. name, "ABILITIES_LAYER", OVERLAYS, enums)
+  add(book, WINDOW .. name, "ABILITIES_LAYER", OVERLAYS, SCROLLER, enums)
+  add(book, POWERS .. name, "ABILITIES_LAYER", OVERLAYS, SCROLLER, enums)
 end
 
 -- The window that shows Defence or Constitution.
 local BOTH = { DEFENCE, CONSTITUTION }
-add(defensive, WINDOW .. "DEFCON", "ABILITIES_LAYER", OVERLAYS, BOTH, "ABILITY_BOOK_WINDOW_DEFCON_CATEGORY")
-add(defensive, POWERS .. "DEFCON", "ABILITIES_LAYER", OVERLAYS, BOTH, "ABILITY_BOOK_SUBOVERLAY_DEFCON_CATEGORY")
+add(defensive, WINDOW .. "DEFCON", "ABILITIES_LAYER", OVERLAYS, SCROLLER, BOTH, "ABILITY_BOOK_WINDOW_DEFCON_CATEGORY")
+local MODE = "ABILITY_BOOK_SUBOVERLAY_DEFCON_CATEGORY"
+add(defensive, POWERS .. "DEFCON", "ABILITIES_LAYER", OVERLAYS, SCROLLER, BOTH, MODE)
 
 for _, name in ipairs({ "TOPLEVEL_V2_PRAYER", "TOPLEVEL_V2_PARENT_SUBOVERLAY_PRAYER" }) do
-  local filter = "PRAYER_FILTER_BUTTON_CLICK_ICON"
-  add(prayer, name, "PRAYER_BUTTONS", { "GLOW" }, { PRAYERS, CURSES }, "PRAYER_MODE", filter)
+  add(prayer, name, "PRAYER_BUTTONS", { "GLOW" }, "PRAYER_AND_GLOW_LAYER", { PRAYERS, CURSES }, "PRAYER_MODE")
+  local filter = id.Component[name .. "__PRAYER_FILTER_BUTTON_CLICK_ICON"]
+  if filter ~= nil then
+    books.FILTER_BUTTONS[filter] = prayer
+  end
 end
 
 return books
