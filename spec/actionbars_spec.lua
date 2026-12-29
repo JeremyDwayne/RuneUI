@@ -271,10 +271,11 @@ describe("actionbars.fade", function()
     assert.are.equal(0, bomb.associatedObjectQuantityMode)
     stub.hook(1430, "ONMOUSEOVER")
     assert.are.equal(2, bomb.associatedObjectQuantityMode)
+    bomb.associatedObjectQuantityMode = 1
     stub.hook(1430, "ONMOUSELEAVE")
     assert.are.equal(0, bomb.associatedObjectQuantityMode)
     actionbars.restore()
-    assert.are.equal(2, bomb.associatedObjectQuantityMode)
+    assert.are.equal(1, bomb.associatedObjectQuantityMode)
   end)
 
   it("gives an item's stack count back after a hover showed every bar while the item's bar was unreadable", function()
@@ -330,8 +331,8 @@ describe("actionbars.fade", function()
     assert.are.same({ 0, true, 0, 0.25 }, shown())
   end)
 
-  -- The main bar faded to 0%, then with its root alone no longer found, and its window frame and stat bars set opaque,
-  -- as unlocking the interface does.
+  -- The main bar faded to 0%, then with its root alone no longer found, and its window frame and a stat bar set opaque,
+  -- as the client does on its own.
   local function loseRoot()
     local stub = loadActionBars(1430)
     local main, frame = stub.bars[1430], stub.window[71]
@@ -391,6 +392,41 @@ describe("actionbars.fade", function()
       assert.are.equal(0, stub.lookups)
     end
   )
+
+  it("still follows the mouse on a bar rebuilt while its root was not found", function()
+    local stub = loadActionBars(1430)
+    local on = look({ fadeBar1 = true })
+    actionbars.fade(on)
+    stub.hook(1430, "ONMOUSEOVER", 65)
+    stub.bars[1430][0] = nil
+    actionbars.fade(on)
+    local main = stub.load(1430)
+    actionbars.fade(on)
+    assert.are.equal(0.25, main[1].alpha)
+    stub.lookups = 0
+    actionbars.fade(on)
+    assert.is_true(stub.lookups < 60)
+    stub.hook(1430, "ONMOUSEOVER", 65)
+    assert.are.equal(1, main[1].alpha)
+  end)
+
+  it("gives a bar's root its alpha back after a hover while it was not found", function()
+    local stub, faded, _, root = loseRoot()
+    stub.hook(1430, "ONMOUSEOVER", 65)
+    stub.bars[1430][0] = root
+    actionbars.fade(faded)
+    assert.are.equal(1, root.alpha)
+  end)
+
+  it("fades the window with a bar that was hovered since it began to fade and then lost its root", function()
+    local stub = loadActionBars(1430)
+    local main = stub.bars[1430]
+    main[65].isMouseOver = true
+    actionbars.fade(look({ fadeBar1 = true, barOpacity1 = 0 }))
+    main[0] = nil
+    stub.hook(1430, "ONMOUSELEAVE", 65)
+    assert.are.same({ 0, 0 }, { main[66].alpha, stub.window[71].children[1].alpha })
+  end)
 
   it("shows a hovered bar at full while Show on hover is on, and fades it again on leave", function()
     local stub = loadActionBars(1430, 1670)
