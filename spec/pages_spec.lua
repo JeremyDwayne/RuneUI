@@ -202,6 +202,13 @@ describe("options pages", function()
     end
     local expected = {
       setAppearance = {
+        "filterBooks",
+        "filterDefensive",
+        "filterMagic",
+        "filterMelee",
+        "filterNecromancy",
+        "filterPrayer",
+        "filterRanged",
         "labels",
         "meterLocked",
         "minimapLock",

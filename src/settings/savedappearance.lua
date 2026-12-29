@@ -1,6 +1,7 @@
 -- Saved appearance: the HUD's look and what of it shows, each field in FIELDS, with the unit frames', buff rows' and
 -- damage meter's labels, the adrenaline bar's marker percents and the recent custom colours. Pure: reads and writes
 -- go through a store with get(key) and set(key, table), so specs use a fake.
+local abilitybooks = require("src/data/abilitybooks")
 local alerts = require("src/settings/alerts")
 local autohide = require("src/settings/autohide")
 local buffrows = require("src/data/buffrows")
@@ -212,6 +213,9 @@ savedappearance.FIELDS = {
   -- An action bar with fadeBar<n> set draws at barOpacity<n> percent while fadeBars is on, and hoverBar<n> shows it at
   -- full while the mouse is over it, or over any faded bar while hoverAllBars is on.
   actionbars = { hoverAllBars = fields.bool(true), fadeBars = fields.bool(true) },
+  -- While filterBooks is on, a book of src/data/abilitybooks whose field is on shows without what
+  -- src/settings/savedbooks hides.
+  books = { filterBooks = fields.bool(true) },
   positions = {
     -- Whether the minimap button rides the minimap's border and how far round it in thousandths, clockwise from the
     -- top left corner, and where on the screen it sits when it does not.
@@ -225,6 +229,9 @@ for bar = 1, savedappearance.ACTION_BARS do
   savedappearance.FIELDS.actionbars["barOpacity" .. bar] = fields.strict(savedappearance.OPACITY, 25)
   savedappearance.FIELDS.actionbars["fadeBar" .. bar] = fields.bool(false)
   savedappearance.FIELDS.actionbars["hoverBar" .. bar] = fields.bool(true)
+end
+for _, book in ipairs(abilitybooks) do
+  savedappearance.FIELDS.books[book.field] = fields.bool(false)
 end
 -- Whether each buff row shows, such as combatBuffs, and its icon size, such as combatBuffsIcon.
 for _, row in ipairs(buffrows) do

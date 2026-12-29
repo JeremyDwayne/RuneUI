@@ -31,6 +31,7 @@ end
 local abilities = require("src/hud/abilities")
 local adapter = require("src/game/adapter")
 local autohide = require("src/settings/autohide")
+local bookfilter = require("src/game/bookfilter")
 local bossicons = require("src/data/bossicons")
 local buffhud = require("src/hud/buffhud")
 local bufftimes = require("src/track/bufftimes")
@@ -365,6 +366,7 @@ function refresh()
   readModules()
   local appearance = saved.appearance()
   gameui.apply(appearance, saved.windowStyles(), hides, skills.tracker.style(), adapter.windowsUnlocked())
+  bookfilter.apply(on, saved.hiddenAbilities())
   local resized, restyled = saved.setWindow(windowSize()), restyle()
   local player, target, moved = combat.update()
   names.setSelf(player.name)
@@ -403,6 +405,7 @@ optionsWindow = options.create(top, {
   describe = adapter.structInfo,
   book = skills.book,
   cooldown = adapter.abilityCooldown,
+  bookEntries = adapter.bookEntries,
   unlocks = { needsFor = combat.needsFor, version = skills.unlocks.version },
   state = function()
     local now = rules()
@@ -476,8 +479,8 @@ Event.VarTransmit.Subscribe("vars", function(e)
   damageMeter.onVar(name)
 end)
 
-Event.KeyDown.Subscribe("gameui", gameui.watch)
-Event.MiniMenuEntrySelected.Subscribe("gameui", gameui.watch)
+Event.KeyDown.Subscribe("gameui", gameui.pressed)
+Event.MiniMenuEntrySelected.Subscribe("gameui", gameui.pressed)
 
 Event.InventoryAdded.Subscribe("gear", adapter.inventoryChanged)
 Event.InventoryUpdated.Subscribe("gear", adapter.inventoryChanged)

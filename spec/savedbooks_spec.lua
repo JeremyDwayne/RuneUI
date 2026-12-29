@@ -1,0 +1,27 @@
+local savedbooks = require("src/settings/savedbooks")
+local fakeStore = require("spec/support/fake_store")
+
+local FURY, ASSAULT = { struct = "FURY" }, { struct = "ASSAULT" }
+
+describe("savedbooks", function()
+  it("saves what is hidden, and only a change, in a new table each time", function()
+    local store = fakeStore()
+    local saved = savedbooks.load(store)
+    local before = saved.hiddenAbilities()
+    saved.setAbilitiesHidden({ FURY, ASSAULT }, true)
+    assert.are.same({ ASSAULT = true, FURY = true }, saved.hiddenAbilities())
+    assert.are_not.equal(before, saved.hiddenAbilities())
+    local after = saved.hiddenAbilities()
+    saved.setAbilitiesHidden({ FURY }, true)
+    assert.are.equal(after, saved.hiddenAbilities())
+    saved.setAbilitiesHidden({ FURY }, false)
+    assert.are.same({ "ASSAULT" }, store.get("hiddenAbilities"))
+    assert.are.same({ ASSAULT = true }, savedbooks.load(store).hiddenAbilities())
+  end)
+
+  it("drops malformed names", function()
+    local store = fakeStore()
+    store.set("hiddenAbilities", { "FURY", 7, "lower", ("X"):rep(200), "<col=ff0000>" })
+    assert.are.same({ FURY = true }, savedbooks.load(store).hiddenAbilities())
+  end)
+end)

@@ -178,6 +178,13 @@ describe("savedappearance", function()
       showWithTarget = true,
       outOfCombatPick = "fade",
       fadeBars = true,
+      filterBooks = true,
+      filterMagic = false,
+      filterPrayer = false,
+      filterMelee = false,
+      filterRanged = false,
+      filterNecromancy = false,
+      filterDefensive = false,
     }, s.appearance())
     local chosen = {
       font = "cinzel",

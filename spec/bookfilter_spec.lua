@@ -1,0 +1,251 @@
+require("spec/support/globals")
+_G.log = function() end
+
+-- The struct params src/game/adapter reads a list with, each standing for itself.
+local params = setmetatable({}, {
+  __index = function(_, name)
+    return name
+  end,
+})
+
+local function struct(name, values)
+  return {
+    configName = name,
+    HasParam = function(_, param)
+      return values[param] ~= nil
+    end,
+    GetParamValue = function(_, param)
+      return values[param]
+    end,
+  }
+end
+local function ability(name, level)
+  return struct(name, {
+    COMBATV2_ABILITY_NAME = name,
+    COMBATV2_ABILITY_ICON = 1,
+    COMBATV2_ABILITY_LEVEL_REQ = level,
+  })
+end
+
+local lists = {
+  COMBATV2_ABILITIES_MELEE = { { 2, ability("FURY", 1) }, { 5, ability("ASSAULT", 3) }, { 9, ability("SEVER", 9) } },
+  COMBATV2_ABILITIES_DEFENCE = { { 2, ability("BASH", 1) } },
+  COMBATV2_ABILITIES_CONSTITUTION = { { 2, ability("SIPHON", 1) } },
+  COMBATV2_PRAYER_ORDER_BY_LEVEL = { { 0, ability("SMITE", 1) }, { 1, ability("PIETY", 70) } },
+  COMBATV2_CURSE_ORDER_BY_LEVEL = { { 0, ability("SAP", 1) }, { 1, ability("TURMOIL", 95) } },
+}
+local enums = {}
+for name, values in pairs(lists) do
+  enums[name] = { values = values }
+end
+_G.config = { Param = params, Enum = enums, Struct = {} }
+local vars = { PRAYER_MODE = { value = 0 }, ABILITY_BOOK_WINDOW_DEFCON_CATEGORY = { value = 0 } }
+_G.var = { VarPlayer = vars }
+local bookfilter = require("src/game/bookfilter")
+local Component = id.Component
+
+-- The loaded components by combined id, each layer's children under children, and how many times the client was asked
+-- for one.
+local parts, lookups
+_G.ui = {
+  Interfaces = {
+    GetComponent = function(_, interfaceID, staticID, _, dynamicID)
+      lookups = lookups + 1
+      local layer = parts[interfaceID << 16 | staticID]
+      if dynamicID == nil or layer == nil then
+        return layer
+      end
+      return layer.children[dynamicID]
+    end,
+  },
+}
+
+-- A component whose writes are counted.
+local writes
+local function component(fields)
+  return setmetatable({}, {
+    __index = fields,
+    __newindex = function(_, key, value)
+      writes = writes + 1
+      fields[key] = value
+    end,
+  })
+end
+
+local OVERLAYS = { "SLOT_BORDER_LAYER", "COOLDOWN_LAYER", "COOLDOWN_TEXT_LAYER", "ABILITY_FLASH_LAYER" }
+
+-- An ability book as the game has it: every icon and overlay of enum made as the window loads. draw(shown, locked)
+-- draws it again, hiding all of them, then showing the icons and overlays numbered in shown, with a lock on locked.
+local function book(name, ids)
+  local icons = component({ children = {} })
+  parts[Component[name .. "__ABILITIES_LAYER"]] = icons
+  local layers = {}
+  for i, overlay in ipairs(OVERLAYS) do
+    layers[i] = component({ children = {} })
+    parts[Component[name .. "__" .. overlay]] = layers[i]
+  end
+  for _, index in ipairs(ids) do
+    icons.children[index] = component({ hidden = true })
+    for _, layer in ipairs(layers) do
+      layer.children[index] = component({ hidden = true, alpha = 0.8 })
+    end
+  end
+  local b = { icons = icons.children, borders = layers[1].children, flashes = layers[4].children }
+  function b.draw(shown, locked)
+    for _, index in ipairs(ids) do
+      icons.children[index].hidden = true
+      icons.children[index + 1000] = nil
+      for _, layer in ipairs(layers) do
+        layer.children[index].hidden = true
+      end
+    end
+    for _, index in ipairs(shown) do
+      icons.children[index].hidden = false
+      for _, layer in ipairs(layers) do
+        layer.children[index].hidden = false
+      end
+    end
+    if locked ~= nil then
+      icons.children[locked + 1000] = component({ hidden = false })
+    end
+    writes = 0
+  end
+  -- The numbers of the icons in sight.
+  function b.seen()
+    local seen = {}
+    for _, index in ipairs(ids) do
+      if not icons.children[index].hidden then
+        seen[#seen + 1] = index
+      end
+    end
+    return seen
+  end
+  return b
+end
+
+local MELEE = { filterMelee = true }
+
+describe("bookfilter", function()
+  before_each(function()
+    parts, lookups, writes = {}, 0, 0
+    vars.PRAYER_MODE.value, vars.ABILITY_BOOK_WINDOW_DEFCON_CATEGORY.value = 0, 0
+  end)
+  after_each(bookfilter.restore)
+
+  it("hides what the player filters out in a book and its twin, and leaves the rest and other books alone", function()
+    local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 2, 5, 9 })
+    local twin = book("TOPLEVEL_V2_PARENT_SUBOVERLAY_ABILITY_BOOK_MELEE", { 2, 5, 9 })
+    local defence = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_DEFENCE", { 2 })
+    window.draw({ 2, 5, 9 }, 5)
+    twin.draw({ 2, 5, 9 })
+    defence.draw({ 2 })
+    bookfilter.apply(MELEE, { FURY = true, ASSAULT = true })
+    assert.are.same({ { 9 }, { 9 }, { 2 } }, { window.seen(), twin.seen(), defence.seen() })
+    assert.is_true(window.icons[1005].hidden)
+    assert.are.same({ 0, 0, 0.8 }, { window.borders[2].alpha, window.flashes[5].alpha, window.borders[9].alpha })
+  end)
+
+  it("puts every icon, lock and overlay back once the filter is off", function()
+    local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 2, 5, 9 })
+    local hidden = { FURY = true, ASSAULT = true }
+    window.draw({ 2, 5, 9 }, 5)
+    bookfilter.apply(MELEE, hidden)
+    bookfilter.apply({}, hidden)
+    assert.are.same({ 2, 5, 9 }, window.seen())
+    assert.is_false(window.icons[1005].hidden)
+    assert.are.same({ 0.8, 0.8 }, { window.borders[2].alpha, window.flashes[5].alpha })
+  end)
+
+  it("never shows an icon the game has hidden since", function()
+    local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 2, 5, 9 })
+    window.draw({ 2, 5, 9 })
+    bookfilter.apply(MELEE, { FURY = true, ASSAULT = true })
+    window.draw({ 5, 9 })
+    bookfilter.keep()
+    assert.are.same({ 9 }, window.seen())
+    bookfilter.restore()
+    assert.are.same({ 5, 9 }, window.seen())
+    assert.are.equal(0.8, window.borders[2].alpha)
+  end)
+
+  it("hides them again on the next frame after the game draws the book anew, and writes nothing between", function()
+    local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 2, 5, 9 })
+    window.draw({ 5, 9 })
+    local hidden = { FURY = true, ASSAULT = true }
+    bookfilter.apply(MELEE, hidden)
+    for _, shown in ipairs({ { 2, 5, 9 }, { 2, 9 }, { 5, 9 } }) do
+      window.draw(shown)
+      bookfilter.keep()
+      assert.are.same({ 9 }, window.seen())
+      writes, lookups = 0, 0
+      bookfilter.keep()
+      bookfilter.apply(MELEE, hidden)
+      assert.are.equal(0, writes)
+    end
+    -- One icon and its border, and the ribbon's window, which is not open.
+    assert.are.equal(3, lookups)
+  end)
+
+  it(
+    "looks at a book with nothing hidden in it on the frames after a click, which can turn it to another tab",
+    function()
+      local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 2, 5, 9 })
+      window.draw({ 9 })
+      bookfilter.apply(MELEE, { FURY = true })
+      window.draw({ 2, 9 })
+      bookfilter.watch()
+      bookfilter.keep()
+      assert.are.same({ 9 }, window.seen())
+      bookfilter.keep()
+      bookfilter.keep()
+      window.draw({ 9 })
+      bookfilter.keep()
+      lookups = 0
+      bookfilter.keep()
+      assert.are.equal(0, lookups)
+    end
+  )
+
+  it("follows the window that shows either defensive book", function()
+    local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_DEFCON", { 2 })
+    local on, hidden = { filterDefensive = true }, { SIPHON = true }
+    window.draw({ 2 })
+    bookfilter.apply(on, hidden)
+    assert.are.same({ 2 }, window.seen())
+    vars.ABILITY_BOOK_WINDOW_DEFCON_CATEGORY.value = 1
+    window.draw({ 2 })
+    bookfilter.apply(on, hidden)
+    assert.are.same({}, window.seen())
+    vars.ABILITY_BOOK_WINDOW_DEFCON_CATEGORY.value = 0
+    window.draw({ 2 })
+    bookfilter.keep()
+    assert.are.same({ { 2 }, 0.8 }, { window.seen(), window.borders[2].alpha })
+  end)
+
+  it("hides prayers and curses, which the game makes anew each time it draws them", function()
+    local icons, glows = component({ children = {} }), component({ children = {} })
+    parts[Component.TOPLEVEL_V2_PRAYER__PRAYER_BUTTONS], parts[Component.TOPLEVEL_V2_PRAYER__GLOW] = icons, glows
+    local function draw(hiddenByGame)
+      for index = 0, 1 do
+        icons.children[index] = component({ hidden = index == hiddenByGame })
+        glows.children[index] = component({ alpha = 1 })
+      end
+    end
+    local function seen()
+      return { not icons.children[0].hidden, not icons.children[1].hidden }
+    end
+    local on, hidden = { filterPrayer = true }, { PIETY = true, SAP = true, TURMOIL = true }
+    draw()
+    bookfilter.apply(on, hidden)
+    assert.are.same({ { true, false }, 0 }, { seen(), glows.children[1].alpha })
+    draw(0)
+    bookfilter.keep()
+    assert.are.same({ false, false }, seen())
+    vars.PRAYER_MODE.value = 1
+    draw(0)
+    bookfilter.keep()
+    assert.are.same({ false, false }, seen())
+    bookfilter.restore()
+    assert.are.same({ { false, true }, 1 }, { seen(), glows.children[1].alpha })
+  end)
+end)

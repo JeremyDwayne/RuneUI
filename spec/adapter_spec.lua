@@ -1427,6 +1427,87 @@ describe("adapter.abilityBook", function()
   end)
 end)
 
+describe("adapter.bookEntries", function()
+  -- A struct whose params are named as in config.Param below.
+  local function struct(configName, params)
+    return {
+      configName = configName,
+      HasParam = function(_, param)
+        return params[param] ~= nil
+      end,
+      GetParamValue = function(_, param)
+        return params[param]
+      end,
+    }
+  end
+  local function named(configName, name, level, more)
+    local params = { COMBATV2_ABILITY_NAME = name, COMBATV2_ABILITY_ICON = 7.0, COMBATV2_ABILITY_LEVEL_REQ = level }
+    for param, value in pairs(more or {}) do
+      params[param] = value
+    end
+    return struct(configName, params)
+  end
+
+  it("reads a list by level, with a spell's spellbook and whether it is an ability, once", function()
+    local reads = 0
+    local surge = named("SURGE", "Surge", 5, { COMBATV2_WHICH_SPELLBOOK = 3.0, COMBATV2_TYPE_OF_SPELL = 5.0 })
+    local rush = named("RUSH", "Ice Rush", 58, { COMBATV2_WHICH_SPELLBOOK = 1.0, COMBATV2_TYPE_OF_SPELL = 0.0 })
+    local function list()
+      reads = reads + 1
+      return { { 85.0, rush }, { 2.0, surge }, { 3.0, struct("NAMELESS", {}) } }
+    end
+    _G.config = {
+      Param = setmetatable({}, {
+        __index = function(_, name)
+          return name
+        end,
+      }),
+      Enum = {
+        SPELLS = setmetatable({}, {
+          __index = function()
+            return list()
+          end,
+        }),
+      },
+    }
+    local entries = adapter.bookEntries("SPELLS")
+    assert.are.same({
+      { id = 2, struct = "SURGE", name = "Surge", icon = 7, level = 5, spellbook = 3, isAbility = true },
+      { id = 85, struct = "RUSH", name = "Ice Rush", icon = 7, level = 58, spellbook = 1, isAbility = false },
+    }, entries)
+    assert.are.equal(entries, adapter.bookEntries("SPELLS"))
+    assert.are.equal(1, reads)
+    assert.is_nil(adapter.bookEntries("MISSING"))
+  end)
+
+  it("reads a prayer with tiers as its top tier, from the level of its first, whichever way a tier reads", function()
+    local steel = named("STEELSKIN", "Steel Skin", 28)
+    local tiered = struct("DEFENCE_TIERS", {
+      COMBATV2_TIER1_STRUCT = named("THICKSKIN", "Thick Skin", 1),
+      COMBATV2_TIER2_STRUCT = named("ROCKSKIN", "Rock Skin", 10),
+      COMBATV2_TIER3_STRUCT = 40.0,
+    })
+    _G.config = {
+      Param = config.Param,
+      Enum = { PRAYERS = { values = { { 0, tiered } } } },
+      Struct = {
+        FromID = function(structID)
+          return structID == 40 and steel or nil
+        end,
+      },
+    }
+    local entry = adapter.bookEntries("PRAYERS")[1]
+    assert.are.same({
+      id = 0,
+      struct = "DEFENCE_TIERS",
+      name = "Steel Skin",
+      icon = 7,
+      tiers = "Thick Skin, Rock Skin",
+      isAbility = false,
+    }, entry)
+  end)
+end)
+
 describe("adapter.hands", function()
   -- Wears an off-hand item with id offhand, -1 for none, with the main and off-hand attack types given.
   local function wield(main, off, offhand)

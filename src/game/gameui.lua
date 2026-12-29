@@ -1,10 +1,11 @@
 -- Hides and restores the game's own interfaces: the target panel, boss bar, buff bars and cast bar while RuneUI
 -- replaces them, the action bars faded through src/game/actionbars, every window frame coloured through
--- src/game/windowskin, and the group window through src/game/groupwindow. The client rebuilds parts of each between
--- server ticks, so onFrame reads a few watched components each rendered frame and writes them back, and reads nothing
--- while no interface is held.
+-- src/game/windowskin, the group window through src/game/groupwindow, and what the player filters out of the ability
+-- books through src/game/bookfilter. The client rebuilds parts of each between server ticks, so onFrame reads a few
+-- watched components each rendered frame and writes them back, and reads nothing while no interface is held.
 -- Every change has a restore path: apply with the option off, or restore on shutdown.
 local actionbars = require("src/game/actionbars")
+local bookfilter = require("src/game/bookfilter")
 local bossbar = require("src/game/bossbar")
 local buffbars = require("src/game/buffbars")
 local groupwindow = require("src/game/groupwindow")
@@ -62,11 +63,17 @@ function gameui.apply(appearance, windowStyles, hides, equippedStyle, unlocked)
 end
 
 -- Watches the held buff bars, the boss bar's icons among them, for a slot filling. Runs on whatever the client can fill
--- one after: each server tick and var change, and each key press and click, which can use an ability.
+-- one after: each server tick and var change, and through pressed.
 function gameui.watch()
   HELD.buffs.watch()
   HELD.debuffs.watch()
   HELD.bossBar.watch()
+end
+
+-- Runs on each key press and click, which can use an ability or open one of the books.
+function gameui.pressed()
+  gameui.watch()
+  bookfilter.watch()
 end
 
 -- Whether a held buff bar has filled a slot since the last call.
@@ -84,6 +91,7 @@ function gameui.onFrame(e)
   groupwindow.keep()
   actionbars.keepFaded()
   windowskin.onFrame()
+  bookfilter.keep()
 end
 
 -- Puts every game interface back as the client drew it, on shutdown.
@@ -94,6 +102,7 @@ function gameui.restore()
   groupwindow.restore()
   actionbars.restore()
   windowskin.restore()
+  bookfilter.restore()
 end
 
 return gameui

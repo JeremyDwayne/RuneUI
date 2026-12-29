@@ -59,6 +59,7 @@ resetmodules.LIST = {
   { id = "meter", label = "Damage meter", covers = "Size, rate and text" },
   { id = "windows", label = "Window skins", covers = "Colours and opacity", keys = { "windows" } },
   { id = "actionbars", label = "Action bars", covers = "Fading and mouseover" },
+  { id = "books", label = "Ability books", covers = "Filters and what they hide", keys = { "hiddenAbilities" } },
   {
     id = "positions",
     label = "Positions",
