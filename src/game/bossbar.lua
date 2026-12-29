@@ -14,6 +14,8 @@ local bossbar = {}
 
 local read = interfaces.read
 local component = interfaces.component
+local shown = interfaces.shown
+local textOf = interfaces.shownText
 
 -- The colour of a health bar the game gives none.
 local GREEN = 0x11ff00
@@ -60,20 +62,6 @@ local function hasSecond()
   local value = adapter.playerVar("ACTIVITY_PROGRESS_BAR_EXTENSION_SECOND_HEALTH_BAR_PROGRESS")
   local max = adapter.playerVar("ACTIVITY_PROGRESS_BAR_EXTENSION_SECOND_HEALTH_BAR_MAX_PROGRESS")
   return isPair() and value ~= nil and value ~= -1 and max ~= nil and max ~= -1, value, max
-end
-
--- The static of interface interfaceID while the game shows it, or nil.
-local function shown(interfaceID, staticID)
-  local c = component(interfaceID, staticID)
-  return c ~= nil and read(c, "visibleGlobal") == true and c or nil
-end
-
--- The text of a label the game shows, on one line and without tags, or nil.
-local function textOf(interfaceID, staticID)
-  local c = staticID and shown(interfaceID, staticID)
-  local text = c and read(c, "content")
-  text = type(text) == "string" and util.plain(text:gsub("<br>", " ")):gsub("%s+", " "):match("^ ?(.-) ?$") or ""
-  return text ~= "" and text or nil
 end
 
 -- rgb as dark as the game draws a health bar tinted with it.
