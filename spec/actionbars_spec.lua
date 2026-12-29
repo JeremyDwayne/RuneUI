@@ -61,31 +61,6 @@ local function loadActionBars(...)
     stub.bars[interfaceID] = bar
     return bar
   end
-  -- Loads bar and window again as they were when unloaded, but with new children.
-  function stub.open(interfaceID, bar, window)
-    local fresh = { [bar] = stub.load(interfaceID), [window] = stub.window }
-    for old, new in pairs(fresh) do
-      for staticID, c in pairs(old) do
-        getmetatable(c).__index.children = new[staticID].children
-      end
-    end
-    stub.bars[interfaceID], stub.window = bar, window
-  end
-  -- What each static of a bar and its window draws, as text: its alpha, hidden state and count mode, and its children's
-  -- alphas.
-  function stub.looks(interfaceID)
-    local looks = {}
-    for at, statics in pairs({ bar = stub.bars[interfaceID], window = stub.window }) do
-      for staticID, c in pairs(statics) do
-        local seen = { ("%g %s %s"):format(c.alpha, c.hidden, c.associatedObjectQuantityMode) }
-        for _, child in ipairs(c.children) do
-          seen[#seen + 1] = ("%g"):format(child.alpha)
-        end
-        looks[at .. staticID] = table.concat(seen, " ")
-      end
-    end
-    return looks
-  end
   -- Fires hook on a bar's static, its root unless given, and sets its isMouseOver, as the client does on mouse over.
   function stub.hook(interfaceID, hook, staticID)
     local data = getmetatable(stub.bars[interfaceID][staticID or 0]).__index
@@ -152,14 +127,6 @@ end
 -- Has draw change the main bar's window, as src/game/windowskin does, and returns what it returns.
 local function redraw(draw)
   return actionbars.redraw(draw, { background = 1477 << 16 | 70 })
-end
-
--- The module as RuneUI loads it the next time it starts.
-local function freshRun()
-  package.loaded["src/game/actionbars"] = nil
-  local run = require("src/game/actionbars")
-  package.loaded["src/game/actionbars"] = actionbars
-  return run
 end
 
 -- Runs the Draw handler for the frames after a server tick in which the client lights prayer glows.
@@ -346,48 +313,6 @@ describe("actionbars.fade", function()
     assert.are.equal(0, stub.writes)
     actionbars.fade(faded, false)
     assert.are.same({ 0, true, 0, 0.25 }, shown())
-  end)
-
-  for _, opacity in ipairs({ 0, 25 }) do
-    it("shows a bar in full once unlocked that an earlier run left faded at " .. opacity .. "%", function()
-      local stub = loadActionBars(1430)
-      local bar, window = stub.bars[1430], stub.window
-      local bomb = bar[79]
-      -- The client draws every part at full, but for the glow of a prayer that is off and the highlights.
-      bar[62].alpha, bar[64].alpha = 1, 0
-      for slot = 0, 13 do
-        bar[72 + slot * 13].hidden = true
-      end
-      bomb.associatedObjectID, bomb.associatedObjectQuantityMode = 48951, 2
-      local before = stub.looks(1430)
-      local on = look({ fadeBar1 = true, barOpacity1 = opacity })
-      actionbars.fade(on)
-      -- The game unloads the bar, so none of it can be put back as RuneUI stops, and loads it again for the next run.
-      stub.bars[1430], stub.window = nil, {}
-      actionbars.restore()
-      stub.open(1430, bar, window)
-      local nextRun = freshRun()
-      nextRun.fade(on)
-      assert.is_true(bar[1].alpha < 1)
-      nextRun.fade(on, true)
-      assert.are.same(before, stub.looks(1430))
-    end)
-  end
-
-  it("leaves a bar as it is when only the client hid or faded parts of it", function()
-    local stub = loadActionBars(1430)
-    local bar = stub.bars[1430]
-    bar[63].hidden, bar[66].alpha = true, 0
-    stub.writes = 0
-    freshRun().fade(look())
-    assert.are.equal(0, stub.writes)
-    bar[66].alpha = 1
-    for slot = 0, 13 do
-      bar[63 + slot * 13].hidden = true
-    end
-    stub.writes = 0
-    freshRun().fade(look())
-    assert.are.equal(0, stub.writes)
   end)
 
   it("shows a hovered bar at full while Show on hover is on, and fades it again on leave", function()

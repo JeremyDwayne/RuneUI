@@ -2,7 +2,6 @@ _G.log = function() end
 _G.var = { VarPlayer = {} }
 local adapter = require("src/game/adapter")
 local gameui = require("src/game/gameui")
-local transparency = require("src/game/transparency")
 local windowskin = require("src/game/windowskin")
 
 -- Appearance settings that leave the game's windows and action bars alone.
@@ -74,26 +73,6 @@ describe("gameui.apply holding the target panel", function()
 
     gameui.apply(LOOK, nil, { targetPanel = false })
     assert.are.same({ 1, 1, 0.5 }, { panel[0].alpha, panel[21].alpha, panel[26].alpha })
-  end)
-
-  it("shows a panel an earlier run left transparent, once let go or when it was never held", function()
-    local panel, border = loadTargetPanel()
-    local hold = { id = 1490, last = 80, watched = { { 29 } } }
-    transparency.hold(hold).hide(true)
-    border.alpha = 1
-    local nextRun = transparency.hold(hold)
-    nextRun.hide(true)
-    assert.are.same({ 0, 0, 0 }, { panel[0].alpha, panel[29].alpha, border.alpha })
-    nextRun.hide(false)
-    assert.are.same({ 1, 1, 1 }, { panel[0].alpha, panel[29].alpha, border.alpha })
-    transparency.hold(hold).hide(true)
-    local thirdRun = transparency.hold(hold)
-    thirdRun.hide(false)
-    assert.are.equal(1, panel[29].alpha)
-    -- It looks once, not on every tick.
-    local lookups = ui.Interfaces.lookups
-    thirdRun.hide(false)
-    assert.are.equal(lookups, ui.Interfaces.lookups)
   end)
 
   it("makes rebuilt border and background sprites transparent on the next frame", function()

@@ -18,7 +18,6 @@ local SLOTS_PER_BAR = interfaces.SLOTS_PER_BAR
 local SLOT_STRIDE = interfaces.SLOT_STRIDE
 local SLOT_BUTTON = interfaces.SLOT_BUTTON
 local SLOT_ICON = interfaces.SLOT_ICON
-local SLOT_FRAME = interfaces.SLOT_FRAME
 local WINDOWS = interfaces.WINDOWS
 local STAT_BARS = interfaces.STAT_BARS
 local MAIN_LOCK = interfaces.MAIN_LOCK
@@ -61,8 +60,6 @@ end
 -- - items lists the icons that hold an item, counts each one's count mode, and noCount the hidden mode as it reads.
 -- - hovered holds the hover statics the mouse is over, spot where it rests, and hold the ticks left of a press.
 local fades = {}
--- The bars checked for the fade of an earlier run, by number.
-local checked = {}
 -- The appearance actionbars.fade last ran with, rendered frames since the last server tick, whether the window resized
 -- since the last frame, and the plugin layer while its resize hook is on.
 local fadeLook = nil
@@ -212,52 +209,6 @@ local function fadeBar(bar, fade, root, check)
   end
 end
 
--- The alpha an earlier run of RuneUI left the parts of bar at, or nil when none did. It had every slot's frame hidden,
--- which the client does to no bar.
-local function leftAlpha(bar)
-  local lowest = 1
-  for slot = 0, SLOTS_PER_BAR - 1 do
-    local base = bar.first + slot * SLOT_STRIDE
-    if read(component(bar.id, base + SLOT_FRAME), "hidden") ~= true then
-      return nil
-    end
-    lowest = math.min(lowest, read(component(bar.id, base + SLOT_ICON), "alpha") or 1)
-  end
-  return lowest < 1 and lowest or nil
-end
-
--- Shows bar, whose root is root, as the client draws it if an earlier run of RuneUI left it faded, before anything
--- reads that as the client's look. A bar the client has unloaded as RuneUI stops cannot be put back then, and comes
--- back faded, with new children. The highlight stays hidden, as the client may have hidden it.
-local function showLeft(bar, root)
-  local left = leftAlpha(bar)
-  if left == nil then
-    return
-  end
-  local function show(c)
-    if interfaces.sameAlpha(read(c, "alpha") or 1, left) then
-      write(c, "alpha", 1)
-    end
-  end
-  for staticID = 0, bar.last do
-    local c, part = component(bar.id, staticID), barPart(bar, staticID)
-    if not barfade.state(part, left * 100) then
-      show(c)
-    elseif part ~= "highlight" then
-      write(c, "hidden", false)
-    end
-  end
-  for _, staticID in ipairs(windowStatics(root) or {}) do
-    show(component(WINDOWS, staticID))
-  end
-  for slot = 0, SLOTS_PER_BAR - 1 do
-    local icon = component(bar.id, bar.first + slot * SLOT_STRIDE + SLOT_ICON)
-    local mode = read(icon, COUNT_MODE)
-    write(icon, COUNT_MODE, ui.ObjectQuantityDisplayMode.NEVER)
-    write(icon, COUNT_MODE, mode == read(icon, COUNT_MODE) and ui.ObjectQuantityDisplayMode.MULTIPLE or mode)
-  end
-end
-
 -- Whether the client rebuilt bar since RuneUI faded it, which shows its root again.
 local function rebuilt(bar, fade, root)
   local written = fade.written[bar.rootKey]
@@ -394,8 +345,7 @@ end
 -- Runs each server tick, fading each open action bar to its barOpacity while its fadeBar is on and putting back every
 -- component of the rest, or of every bar while unlocked, so the player sees the bars they can move. A bar the player
 -- has not opened is skipped, and one that cannot be read this tick keeps its record until it can. One the client
--- rebuilt fades again from the alphas the client gave it. The fade an earlier run left comes off every open bar, faded
--- or not, on the first tick with a main bar, and off a bar opened later before it fades.
+-- rebuilt fades again from the alphas the client gave it.
 function actionbars.fade(appearance, unlocked)
   fadeLook = appearance
   fadeFrames = 0
@@ -407,20 +357,15 @@ function actionbars.fade(appearance, unlocked)
     end
   end
   local any = anyHovered()
-  local first = not checked[1]
   for i, bar in ipairs(ACTION_BARS) do
     local wanted = not unlocked and barfade.level(appearance, i, false) < 100
     local fade = fades[i]
-    local root = (wanted or fade ~= nil or first) and component(bar.id, 0) or nil
-    if root ~= nil and not checked[i] then
-      checked[i] = true
-      showLeft(bar, root)
-    end
+    local root = (wanted or fade ~= nil) and component(bar.id, 0) or nil
     if root == nil then
       if fade ~= nil then
         fade.away = true
       end
-    elseif wanted or fade ~= nil then
+    else
       local again = fade ~= nil and (fade.away or rebuilt(bar, fade, root))
       if fade == nil or again then
         fade = fade or { level = 100, base = {}, written = {}, hidden = {}, watch = {}, items = {}, counts = {} }

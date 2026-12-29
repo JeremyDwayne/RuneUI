@@ -95,9 +95,9 @@ interfaces.MAIN_LOCK = {
 }
 
 -- Native action bars 1 to 5, the main bar first, each with its first slot background ID and highest static ID.
--- The background is the glow behind an active prayer's icon. Slots are SLOT_STRIDE IDs apart, with the slot's frame at
--- -1, the button at +1, the icon sprite at +2 and the keybind label at +9. The client tints the icon SLOT_DIM while
--- its ability can't be cast.
+-- The background is the glow behind an active prayer's icon. Slots are SLOT_STRIDE IDs apart, with the button at
+-- +1, the icon sprite at +2 and the keybind label at +9. The client tints the icon SLOT_DIM while its
+-- ability can't be cast.
 interfaces.ACTION_BARS = {
   {
     id = id.Interface.TOPLEVEL_V2_COMBAT_BAR,
@@ -129,7 +129,6 @@ interfaces.SLOTS_PER_BAR = 14
 interfaces.SLOT_STRIDE = 13
 interfaces.SLOT_BUTTON = 1
 interfaces.SLOT_ICON = 2
-interfaces.SLOT_FRAME = -1
 interfaces.SLOT_KEYBIND = 9
 interfaces.SLOT_DIM = 0x333333
 -- The sprite a slot holding an item shows, the item being its icon's associatedObjectID.
