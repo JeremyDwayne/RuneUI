@@ -33,9 +33,27 @@ The game also uses this bar outside of fights, such as for a ritual. The frame s
 
 To see the game's bar as well, untick **Hide game boss bar** under Visibility. Turning the frame off brings it back by itself.
 
+### The kill timer
+
+In a rented boss instance, the game's boss kill timer shows at the right of the boss frame. It takes the game's colours as they change:
+
+| Colour | What it means |
+| --- | --- |
+| White | You have more than 5 seconds left to beat your personal best, or have none yet. |
+| Orange, redder each second | The last 5 seconds before your personal best. |
+| Red | You are past your personal best. |
+
+In a fight with a time limit the game counts down instead, orange for the last 30 seconds and red for the last 10.
+
+When you set a new record, the game's text for it shows there too, both in white. The time stays after the boss dies, for as long as the game keeps its own up.
+
+No timer? Turn on **Boss kill timer** in the game's settings, then join a new instance. The game also leaves it out when too many players are in the instance.
+
+The game's timer window is hidden meanwhile, with its hourglass button. Untick **Hide game boss timer** under Visibility to see it as well. If the game puts a **Show Time** button there, the window stays until you press it.
+
 ### Move its texts and icons
 
-The name, lifepoints, phase and enrage texts each have a gear on the **Boss** tab. **Position** there has 21 squares, nine on the bar and twelve round it. Texts put on the same square round the bar stack. On the bar, give the phase and enrage a square that the name and lifepoints leave free, as they would cover each other.
+The name, lifepoints, phase, enrage and timer texts each have a gear on the **Boss** tab. **Position** there has 21 squares, nine on the bar and twelve round it. Texts put on the same square round the bar stack. On the bar, give the phase and enrage a square that the name and lifepoints leave free, as they would cover each other.
 
 | Setting | What it does |
 | --- | --- |
@@ -43,6 +61,7 @@ The name, lifepoints, phase and enrage texts each have a gear on the **Boss** ta
 | Icon position | Which square the icons start from, and how many go in a row. |
 | Icon background, Icon border | The look of every boss icon. Both start at None, which leaves the icons as the game draws them. |
 | Phase text, Enrage text | Turns each on or off, and sets its place, text size and colour. Some bosses show a wave, a mode or a team size there. |
+| Timer text | The same for the kill timer. Its **Text colour** starts at Default, the game's colours. Any other keeps the time in that one colour. |
 | Icon stacks, Icon order number | The same for the numbers on the icons, inside or outside each icon. The order number also has a background and a border, which make up its box. |
 
 For the phase at the left, the enrage at the right and the icons over the middle, pick the middle square of the left side for **Phase text**, of the right side for **Enrage text** and of the top for **Icon position**.

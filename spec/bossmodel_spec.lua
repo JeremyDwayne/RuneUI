@@ -33,6 +33,17 @@ describe("bossmodel", function()
     assert.are.same({ hidden = true }, boss.update(nil))
   end)
 
+  it("shows the kill timer beside a boss, and alone while no boss bar is up or a new one settles", function()
+    local timer = { text = "01:24", rgb = 0x00ff00 }
+    local alone = { hidden = false, bars = {}, icons = {}, timer = timer }
+    assert.are.same(alone, boss.update(nil, "short", timer))
+    local r = reads()
+    r.icons = nil
+    assert.are.same(alone, boss.update(r, "short", timer))
+    local model = boss.update(r, "short", timer)
+    assert.are.same({ "Zamorak", timer }, { model.main.name, model.timer })
+  end)
+
   it("fills the bar with a shield before a second value and either before the boss's health", function()
     local health = boss.update(reads()).main
     assert.are.same({ 0.5, "500 | 50%", 0x0a9900 }, { health.fill, health.valueText, health.colour })

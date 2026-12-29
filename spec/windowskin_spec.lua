@@ -1,6 +1,5 @@
 -- src/game reads the client's ids at load, before the fake client puts names in their place.
 local actionbars = require("src/game/actionbars")
-local interfaces = require("src/game/interfaces")
 require("src/data/windowframes")
 require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
@@ -579,15 +578,12 @@ describe("windowskin", function()
     end
   )
 
-  it("draws nothing on the group window's frame while it is held transparent, and draws again after", function()
+  it("draws nothing on the frame of a window held transparent, and draws again after", function()
     local stub, windowskin = loadWindows()
-    local window = interfaces.GROUP_FRAME.window
-    interfaces.GROUP_FRAME.window = 103
     windowskin.apply(SKIN)
-    windowskin.apply(SKIN, nil, nil, true)
+    windowskin.apply(SKIN, nil, nil, { INVENTORY_WINDOW = true })
     local held = { stub.drawn(104), stub.drawn(108), stub.drawn(110), stub.drawn(103) }
-    windowskin.apply(SKIN, nil, nil, false)
-    interfaces.GROUP_FRAME.window = window
+    windowskin.apply(SKIN, nil, nil, { INVENTORY_WINDOW = false })
     assert.are.same({ {}, {}, {}, {} }, held)
     assert.are.same({ { GREY, 0.15 } }, stub.drawn(104, "rgb", "alpha"))
   end)

@@ -32,7 +32,7 @@ local function reads(health, fields)
 end
 
 -- The frame in the default look with changes, at scale, 1 for nil, and show(health, fields, format) to draw those reads
--- with the lifepoints in format, "short" for nil, which returns what update does.
+-- with the lifepoints in format, "short" for nil, and timer, nil for none, which returns what update does.
 local function boss(changes, scale)
   local root = fake.component()
   draw.scale(root, scale or 1)
@@ -43,8 +43,8 @@ local function boss(changes, scale)
   frame.setLook(look(changes))
   local model = bossmodel.create()
   return frame,
-    function(health, fields, format)
-      return frame.update(model.update(health and reads(health, fields) or nil, format or "short"))
+    function(health, fields, format, timer)
+      return frame.update(model.update(health and reads(health, fields) or nil, format or "short", timer))
     end
 end
 
@@ -226,6 +226,23 @@ describe("bossframe", function()
     local icon = icons()[1]
     assert.is_true(math.abs(origin.x + 150 - (icon.x + icon.width / 2)) <= 1 and icon.y < phase.y)
     assert.is_true(fake.shown(label("500 | 50%")))
+  end)
+
+  it("shows the kill timer right of the bar in the game's colour, also once the boss is dead", function()
+    local frame, show = boss()
+    show(500, nil, nil, { text = "01:24", rgb = 0xffffff })
+    local timer = label("01:24")
+    assert.is_true(timer.x >= frame.origin.x + 300)
+    assert.are.equal(0xffffff, timer.rgb)
+    local x, middle = timer.x, timer.y + timer.height / 2
+    assert.is_true(math.abs(frame.origin.y + 20 - middle) <= 1)
+    show(nil, nil, nil, { text = "01:25", rgb = 0x00ff00 })
+    timer = label("01:25")
+    assert.are.same({ x, 0x00ff00, nil }, { timer.x, timer.rgb, label("Zamorak") })
+    frame.setLook(look({ labels = labelled({ bossTimer = { colour = 0x123456 } }) }))
+    assert.are.equal(0x123456, label("01:25").rgb)
+    show(nil)
+    assert.is_false(fake.shown(timer))
   end)
 
   it("draws the icons as the game does, with nothing round or behind them, until they have a look", function()
@@ -429,9 +446,10 @@ describe("bossframe", function()
       local fields = { icons = { { sprite = next(bossicons.MAGES) }, { sprite = POISON, label = "3" } } }
       fields.phase, fields.bars = "Phase: 3", { { text = "Anima: 40%", value = 40, max = 100, colour = GREY } }
       fields.second = { name = "Vorkath", colour = RED, value = 300, max = 1000 }
-      show(500, fields)
+      local timer = { text = "01:24", rgb = 0xffffff }
+      show(500, fields, nil, timer)
       fake.writes = 0
-      assert.is_false(show(500, fields))
+      assert.is_false(show(500, fields, nil, timer))
       frame.ease(0.02)
       assert.are.equal(0, fake.writes)
       show(nil)

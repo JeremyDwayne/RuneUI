@@ -6,8 +6,7 @@
 local adapter = require("src/game/adapter")
 local ammouse = require("src/hud/ammouse")
 local bartips = require("src/hud/bartips")
-local bossbar = require("src/game/bossbar")
-local bossmodel = require("src/track/bossmodel")
+local bosswatch = require("src/hud/bosswatch")
 local channel = require("src/track/channel")
 local cooldownbars = require("src/hud/cooldownbars")
 local frames = require("src/track/frames")
@@ -20,10 +19,6 @@ local combathud = {}
 
 -- Event.Logic runs 50 times a second, so each of its ticks is 0.02 s.
 combathud.LOGIC_SECONDS = 0.02
-
--- The logic tick after a server tick by which the game has filled the boss bar's icons, which it does up to 4 frames
--- after the tick's first. Read before that, some are missing.
-local BOSS_SETTLED = 10
 
 -- The elements whose bars ease to a new fill.
 local EASED = { "player", "target", "boss", "resource", "familiarLife", "familiarPoints" }
@@ -71,6 +66,7 @@ function combathud.create(hud, deps)
     state = state,
   })
   local mode = modewatch.create({ on = on, elements = elements, tracker = tracker })
+  local boss = bosswatch.create({ on = on, elements = elements, saved = saved, state = state })
   -- Logic ticks since the last server tick, and the action bar slots and stacks read on it.
   local logicTicks = 0
   local slots = {}
@@ -82,8 +78,8 @@ function combathud.create(hud, deps)
   -- cooldown icon shows have.
   local barsChanged = false
   local iconsChanged = false
-  -- What each enemy had at 100%, for src/track/frames' target, and what the boss's bar has shown.
-  local fullHealth, bosses = {}, bossmodel.create()
+  -- What each enemy had at 100%, for src/track/frames' target.
+  local fullHealth = {}
   -- The models last drawn, which the tooltips read.
   local drawn = { bars = NO_RESOURCES }
 
@@ -94,7 +90,7 @@ function combathud.create(hud, deps)
   frames.watch(adapter.varbit)
 
   -- What keeps the model of its element itself.
-  local keepers = { ammoIcon = ammo, ammoText = ammo, combatMode = mode }
+  local keepers = { ammoIcon = ammo, ammoText = ammo, combatMode = mode, boss = boss }
   local tips = bartips.create({
     elements = elements,
     tooltip = deps.tooltip,
@@ -215,17 +211,6 @@ function combathud.create(hud, deps)
     return moved, playerReads, targetReads, target
   end
 
-  -- Shows what the game's boss bar says, or the sample fight's boss, on the boss frame. Runs with the server tick's
-  -- redraw, by when its vars are in, and BOSS_SETTLED logic ticks after it with filled, for the icons. Returns whether
-  -- the frame's bounds changed.
-  local function updateBoss(filled)
-    local reads = on.bossFrame and (state.sample and samplefight.BOSS or bossbar.read(filled)) or nil
-    local model = bosses.update(reads, saved.appearance().bossLifepoints)
-    state.hasBoss, elements.boss.inUse = reads ~= nil, on.bossFrame
-    drawn.boss = model.main
-    return elements.boss.update(model)
-  end
-
   function s.onVar(name, old, new)
     if frames.VARS[name] and old ~= new then
       barsChanged = true
@@ -259,7 +244,7 @@ function combathud.create(hud, deps)
   function s.update()
     barsChanged = false
     local moved, playerReads, targetReads, target = updateBars(effects.debuffs())
-    moved = updateBoss() or moved
+    moved = boss.update() or moved
     moved = mode.update() or moved
     deps.followDeath(target)
     if wants.effects then
@@ -279,10 +264,10 @@ function combathud.create(hud, deps)
   end
 
   -- Shows a channel, cooldown or queue change on the logic tick after its vars arrive, and counts down every logic
-  -- tick: the cast bar, cooling tiles, the global cooldown and the queued tile's border, and eases the health,
-  -- prayer, adrenaline and familiar bars to their new fills. Makes no client call while none of it runs, but for one
-  -- more read of a boss's bar in each server tick. The sample fight stays at the start of its tick. Returns the seconds
-  -- since the server tick and whether an element's bounds changed.
+  -- tick: the cast bar, cooling tiles, the global cooldown and the queued tile's border, and eases the health, prayer,
+  -- adrenaline and familiar bars to their new fills. Makes no client call while none of it runs, but for the reads of
+  -- src/hud/bosswatch while a boss or its timer shows. The sample fight stays at the start of its tick. Returns the
+  -- seconds since the server tick and whether an element's bounds changed.
   function s.step()
     local seconds = combathud.LOGIC_SECONDS
     logicTicks = state.sample and 0 or logicTicks + 1
@@ -293,9 +278,7 @@ function combathud.create(hud, deps)
       elements.castbar.step(seconds)
     end
     local moved = tracker.changed() and s.updateCooldowns()
-    if state.hasBoss and logicTicks == BOSS_SETTLED then
-      moved = updateBoss(true) or moved
-    end
+    moved = boss.step(logicTicks) or moved
     local since = logicTicks * seconds
     elements.globalbar.step(since)
     for _, name in ipairs(EASED) do
