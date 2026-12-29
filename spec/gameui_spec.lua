@@ -128,9 +128,10 @@ describe("gameui.apply over the game's windows", function()
       given = { ... }
     end
     local styles = {}
-    gameui.apply(LOOK, styles, {}, "magic")
+    gameui.apply(LOOK, styles, { bossTimer = true }, "magic")
     windowskin.apply = apply
-    assert.are.same({ LOOK, styles, "magic", { GROUP_LIST_WINDOW = false } }, given)
+    assert.are.same({ LOOK, styles, "magic", { GROUP_LIST_WINDOW = false, BOSS_TIMER_WINDOW = true } }, given)
+    gameui.apply(LOOK, styles, {})
   end)
 end)
 

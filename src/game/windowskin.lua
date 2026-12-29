@@ -56,7 +56,7 @@ local painted = {}
 -- with marks, whether the tab that shows is to have its bar, the mark. That one's shapes also have what tabMoved looks
 -- up.
 local drawn = {}
--- Whether each window is held transparent, by its frame's name, which leaves that frame undrawn.
+-- Whether each window is held transparent, by its frame's name, which leaves that frame undrawn and its alpha alone.
 local heldNow = {}
 -- Each open frame's probe by name, a src/game/windowsprites one whose look says whether the frame is still restyled, or
 -- false for one whose sprites are in the game's look. nil until the frame is painted, and while the client has built no
@@ -81,7 +81,7 @@ end
 -- The opacity in percent frame draws its background at, or nil for the game's own.
 local function opacityOf(frame)
   local percent = lookOf(frame).opacity
-  return not frame.held and percent < 100 and percent or nil
+  return not frame.held and not heldNow[frame.name] and percent < 100 and percent or nil
 end
 
 -- The ids child, one of a static's dynamic children, is looked up by.
@@ -328,12 +328,13 @@ local function allGames()
   return isGames(sharedLook)
 end
 
--- Notes held, as apply takes it, and returns whether that changed for a window.
+-- Notes held, as apply takes it, and returns whether that changed for a window, which paintOpen then paints again.
 local function noteHeld(held)
   local changed = false
   for name, on in pairs(held) do
-    changed = changed or on ~= (heldNow[name] == true)
-    heldNow[name] = on
+    if on ~= (heldNow[name] == true) then
+      changed, heldNow[name], probes[name] = true, on, nil
+    end
   end
   return changed
 end

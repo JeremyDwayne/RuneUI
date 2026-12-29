@@ -3,6 +3,7 @@
 local frames = require("src/track/frames")
 local framespreview = require("src/options/framespreview")
 local rows = require("src/options/rows")
+local samplefight = require("src/track/samplefight")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
 local textrows = require("src/options/textrows")
@@ -71,7 +72,7 @@ local function unit(ctx, name, label)
   end
 
   local function sections()
-    local texts = textrows.element(ctx, SMALL, nil, { onBar = isBoss })
+    local texts = textrows.element(ctx, SMALL, { bossTimer = samplefight.BOSS_TIMER.rgb }, { onBar = isBoss })
     local iconTexts = textrows.element(ctx, SMALL, nil, { onIcon = true })
     -- The row of a text that has formats. choices lists them, and the appearance setting called field keeps the one
     -- picked.
@@ -107,13 +108,17 @@ local function unit(ctx, name, label)
           and {
             texts.tick("Phase text", "bossPhase"),
             texts.tick("Enrage text", "bossEnrage"),
+            texts.tick("Timer text", "bossTimer"),
             iconTexts.tick("Icon stacks", "bossStacks"),
             iconTexts.tick("Icon order number", "bossOrder", { more = boxLook(saved, hudRows, "bossOrder", true) }),
           },
       },
       -- The boss's shows whenever the game's boss bar would, so the Out of combat setting leaves it.
       visibility = {
-        isBoss and hudRows.tick("Hide game boss bar", "hideBossBar") or rows.onGlobal(ctx, "Out of combat"),
+        isBoss and {
+          hudRows.tick("Hide game boss bar", "hideBossBar"),
+          hudRows.tick("Hide game boss timer", "hideBossTimer"),
+        } or rows.onGlobal(ctx, "Out of combat"),
       },
     }
   end

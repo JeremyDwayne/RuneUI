@@ -102,6 +102,8 @@ savedappearance.FIELDS = {
     bossFrame = fields.bool(true),
     -- The game's boss bar is hidden until chosen otherwise, since the boss frame shows all it does, in its colours.
     hideBossBar = fields.bool(true),
+    -- The same for its boss kill timer, whose time and colours the boss frame shows.
+    hideBossTimer = fields.bool(true),
     playerColour = fields.colour(styling.BAR_COLOURS, "default"),
     targetColour = fields.colour(styling.BAR_COLOURS, "default"),
     -- What each unit frame takes in place of its colour while that changes with health.
@@ -263,6 +265,7 @@ savedappearance.LABELS = {
     labeldefs.new("bossValue", 6),
     labeldefs.outside("bossPhase", 8, "right"),
     labeldefs.outside("bossEnrage", 8, "right"),
+    labeldefs.outside("bossTimer", 6, "center"),
     labeldefs.new("bossStacks", 9),
     labeldefs.sized("bossOrder", 1, 9),
   },
