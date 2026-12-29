@@ -93,7 +93,8 @@ local OVERLAYS = { "SLOT_BORDER_LAYER", "COOLDOWN_LAYER" }
 
 -- An ability book as the game has it: every icon and overlay numbered in ids made as the window loads, at the top left
 -- corner. draw(shown, locked) draws it again, hiding all of them, then showing the icons and overlays numbered in shown
--- in one row, 34 apart, with a lock on locked. open(isOpen) opens or closes the window, which stays loaded.
+-- in one row, 34 apart, with a lock on locked. open(isOpen) opens or closes the window, which stays loaded, and close()
+-- closes its interface.
 local function book(name, ids)
   local base = component({})
   local function layer(called)
@@ -137,6 +138,7 @@ local function book(name, ids)
   function b.open(isOpen)
     base.byGame(not isOpen)
   end
+  b.close = base.close
   -- How far across the icon numbered index is.
   function b.across(index)
     return icons.children[index].position.x
@@ -257,6 +259,12 @@ describe("bookfilter", function()
       assert.are.same({ 2, 5, 9 }, window.seen())
     end
   )
+
+  it("looks through no icons of a book whose interface the game has closed, which still reads as shown", function()
+    book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 2, 5, 9 }).close()
+    bookfilter.apply(MELEE, hashes("FURY"))
+    assert.are.same({}, asked)
+  end)
 
   it("never shows an icon the game has hidden since", function()
     local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 2, 5, 9 })

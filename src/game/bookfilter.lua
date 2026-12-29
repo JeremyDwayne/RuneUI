@@ -79,8 +79,8 @@ local function numbers(w)
   return listOn[page.field] or nil
 end
 
--- Whether the window of w is open.
-local function isOpen(w)
+-- Whether the window of w reads as in sight, which one the game has closed can too.
+local function inSight(w)
   return bookpack.inSight(interfaces.combined(w.window.icons))
 end
 
@@ -138,7 +138,7 @@ local function sweep(w)
     w.moves = nil
   end
   local list, shown = w.list, {}
-  if list ~= nil and isOpen(w) then
+  if list ~= nil and inSight(w) and interfaces.isOpen(interfaces.combined(w.window.icons)) then
     for _, index in ipairs(list.all) do
       shown[index] = gameShows(w, index)
     end
@@ -189,7 +189,7 @@ end
 -- Runs on every rendered frame, hiding again what the game has shown since.
 function bookfilter.keep()
   for _, w in ipairs(held) do
-    local drawn = w.moves ~= nil and isOpen(w) and not bookpack.stands(w.window, w.moves)
+    local drawn = w.moves ~= nil and inSight(w) and not bookpack.stands(w.window, w.moves)
     if drawn or fresh > 0 and w.moves == nil then
       w.list, w.again = numbers(w), drawn
       sweep(w)

@@ -487,10 +487,21 @@ function interfaces.label(interfaceID, staticID, categoryID, dynamicID)
   end
 end
 
+-- Whether the game has the interface that c is on open, as it always has the top level. The client goes on giving the
+-- parts of one it has closed, which read as visible with the text they start out with, but no `parent` leads out of the
+-- interface from them.
+function interfaces.isOpen(c)
+  local home = interfaces.read(c, "interfaceID")
+  while c ~= nil and home ~= interfaces.WINDOWS and interfaces.read(c, "interfaceID") == home do
+    c = interfaces.read(c, "parent")
+  end
+  return c ~= nil
+end
+
 -- The static of interface interfaceID while the game shows it, or nil.
 function interfaces.shown(interfaceID, staticID)
   local c = interfaces.component(interfaceID, staticID)
-  return c ~= nil and interfaces.read(c, "visibleGlobal") == true and c or nil
+  return c ~= nil and interfaces.read(c, "visibleGlobal") == true and interfaces.isOpen(c) and c or nil
 end
 
 -- The text of a label the game shows, on one line and without tags, and the label, or nil. staticID can be nil.

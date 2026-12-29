@@ -23,12 +23,24 @@ local function part(name)
   return window[id.Component["TIMED_KILL__" .. name] & 0xFFFF]
 end
 
+-- Gives every part as the interface starts out, all of it reading as shown, with frame, nil for none, holding its
+-- layer. The client goes on giving these once the game has closed the window, with nothing holding them.
+local function close(frame)
+  window = {}
+  local root = id.Component.TIMED_KILL__CONTAINER_LAYER & 0xFFFF
+  window[root] = { parent = frame }
+  for staticID = 0, id.Component.TIMED_KILL__BESPOKE_WINDOW_BORDER & 0xFFFF do
+    local c = window[staticID] or { parent = window[root] }
+    c.interfaceID, c.alpha, c.hidden, c.visibleGlobal = TIMER, 1, false, true
+    c.IterateDynamicComponents = function() end
+    window[staticID] = c
+  end
+  part("TIME_TEXT").content, part("TIME_TEXT").rgb = "00:00:00", WHITE
+end
+
 -- Opens the window as the game does: the time counting, no button in its place and no new record.
 local function open()
-  window = {}
-  for staticID = 0, id.Component.TIMED_KILL__BESPOKE_WINDOW_BORDER & 0xFFFF do
-    window[staticID] = { alpha = 1, hidden = false, visibleGlobal = true, IterateDynamicComponents = function() end }
-  end
+  close({ interfaceID = id.Interface.TOPLEVEL_V2 })
   local background = part("BESPOKE_WINDOW_BACKGROUND")
   background.sprite = { alpha = 1, spriteID = 1, rgb = WHITE, categoryID = 0, dynamicID = 0 }
   function background.IterateDynamicComponents(_, fn)
@@ -62,6 +74,12 @@ describe("bosstimer", function()
     assert.are.same({ text = "01:24 New Record!", rgb = WHITE }, bosstimer.read())
     part("TIME_TEXT").visibleGlobal = false
     assert.are.same({ text = "New Record!", rgb = WHITE }, bosstimer.read())
+  end)
+
+  it("reads nothing once the game has closed the window", function()
+    open()
+    close()
+    assert.is_nil(bosstimer.read())
   end)
 
   -- The alpha of the time and of the window, and whether the icon that can be pressed and the record's model are
@@ -111,11 +129,14 @@ describe("bosstimer", function()
     assert.are.same({ 0.6, 0, 0, 0.6, 1 }, alphasThrough(false))
   end)
 
-  it("says whether the time waits behind a button", function()
-    assert.is_false(bosstimer.waits())
+  it("stays as it is while the time waits behind a button, and once the game has closed it", function()
+    assert.is_false(bosstimer.stays())
     open()
-    assert.is_false(bosstimer.waits())
+    assert.is_false(bosstimer.stays())
     part("POSITIVE_BUTTON_LAYER").visibleGlobal = true
-    assert.is_true(bosstimer.waits())
+    assert.is_true(bosstimer.stays())
+    close()
+    part("POSITIVE_BUTTON_LAYER").visibleGlobal = false
+    assert.is_true(bosstimer.stays())
   end)
 end)

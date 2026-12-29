@@ -1012,7 +1012,7 @@ function adapter.relationNames(again, all)
   for _, list in ipairs(interfaces.RELATION_LISTS) do
     local kind = list.kind
     local c = component(list.id, list.static)
-    local shows = c ~= nil and read(c, "visibleGlobal") == true
+    local shows = c ~= nil and read(c, "visibleGlobal") == true and interfaces.isOpen(c)
     if c ~= nil and (all or shows and (again or not listOpen[kind])) then
       local names = {}
       pcall(addNames, c, names)

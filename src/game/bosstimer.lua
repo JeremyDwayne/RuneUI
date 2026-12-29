@@ -26,9 +26,11 @@ function bosstimer.read()
   return { text = table.concat({ time or record, time and record }, " "), rgb = interfaces.read(label, "rgb") }
 end
 
--- Whether the window shows the button that brings the time up, which the player needs in sight.
-function bosstimer.waits()
-  return TIMER ~= nil and interfaces.shown(TIMER.id, TIMER.showTime) ~= nil
+-- Whether the window stays as it is: while the game has it closed, and while it shows the button that brings the time
+-- up, which the player needs in sight.
+function bosstimer.stays()
+  local root = TIMER and interfaces.component(TIMER.id, TIMER.root)
+  return root ~= nil and (not interfaces.isOpen(root) or interfaces.shown(TIMER.id, TIMER.showTime) ~= nil)
 end
 
 -- What holds the timer's window out of sight, still counting, as src/game/transparency gives it, or nil when the

@@ -1211,6 +1211,7 @@ describe("adapter.relationNames", function()
       end
       return {
         visibleGlobal = shows,
+        parent = { interfaceID = 1477 },
         IterateDynamicComponents = function(_, fn)
           for _, child in ipairs(children) do
             fn(child)
@@ -1243,6 +1244,10 @@ describe("adapter.relationNames", function()
     -- A closed window with no names says nothing of who is on its list.
     lists["1110:85"] = list(false)
     assert.are.same({ friend = friends, guest = {} }, adapter.relationNames(false, true))
+    -- One whose interface the game has closed goes on reading as shown, with no names and nothing holding it.
+    lists["550:9"] = list(true)
+    lists["550:9"].parent = nil
+    assert.are.same({ guest = {} }, adapter.relationNames(true))
   end)
 end)
 
