@@ -20,11 +20,10 @@ local BOOKS = {
   { enum = "COMBATV2_ABILITIES_CONSTITUTION_ABILITY_DISPLAY_LIST", source = "Constitution" },
 }
 -- The client's enums of what else an action bar slot can hold, with the source of what starts names, the start of its
--- structs' names. They are read after the books and the spellbooks, and give only what those do not. Those marked round
--- draw their larger pictures, which the game cuts to a circle as their icons are and other abilities' are not.
+-- structs' names. They are read after the books and the spellbooks, and give only what those do not.
 local SLOTS = {
-  { enum = "COMBATV2_ABILITIES_PRAYER", source = "Prayers", starts = "COMBATV2_PRAYER_", round = true },
-  { enum = "COMBATV2_ABILITIES_PRAYER", source = "Curses", starts = "COMBATV2_CURSE_", round = true },
+  { enum = "COMBATV2_ABILITIES_PRAYER", source = "Prayers", starts = "COMBATV2_PRAYER_" },
+  { enum = "COMBATV2_ABILITIES_PRAYER", source = "Curses", starts = "COMBATV2_CURSE_" },
   { enum = "COMBATV2_ABILITIES_MAGIC", source = "Other spells", starts = "" },
   { enum = "COMBATV2_SUMMONING_BUTTON_ID_TO_STRUCT", source = "Familiar", starts = "COMBATV2_SUMMONING_" },
 }
@@ -42,6 +41,9 @@ for _, slots in ipairs(SLOTS) do
   end
 end
 local SPELL = "MAGIC_"
+-- The first words of the keys of what draws its larger picture: prayers and curses, as the game cuts every larger
+-- picture to a circle, and only their icons are round already.
+local ROUND = { PRAYER = true, CURSE = true }
 
 local COOLDOWN_KEYS = ids.COOLDOWN_KEYS
 local STRUCT = "COMBATV2_ABILITY_"
@@ -243,6 +245,11 @@ function abilitybook.create(client)
   local version = 0
   local book = {}
 
+  -- The larger picture of the icon of the prayer or curse with key, or nil for any other key.
+  local function largeIcon(key)
+    return ROUND[key:match("^%u+")] and client.largeIcon("COMBATV2_" .. key) or nil
+  end
+
   local function addNamed(list, keys)
     for _, named in ipairs(NAMED) do
       local key, source = named[1], named[2]
@@ -346,7 +353,7 @@ function abilitybook.create(client)
         entry.untimed = not client.hasCooldown(key) or nil
         add(read, byKey, key, list.source, entry)
         gate(byKey[key], struct, entry.level)
-        byKey[key].large = list.round and client.largeIcon(struct) or nil
+        byKey[key].large = largeIcon(key)
       end
     end
   end
@@ -459,6 +466,16 @@ function abilitybook.create(client)
         weapon = row.weapon,
         struct = struct,
       }
+    end
+    return out
+  end
+
+  -- { [key] = { large } } of the prayers and curses in known, a table by key, for src/track/cooldowns' seed. It reads
+  -- the client for those alone, so it needs no book.
+  function book.pictures(known)
+    local out = {}
+    for key in pairs(known) do
+      out[key] = { large = largeIcon(key) }
     end
     return out
   end

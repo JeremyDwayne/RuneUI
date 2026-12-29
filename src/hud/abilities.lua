@@ -40,6 +40,7 @@ function abilities.create(saved)
 
   tracker.seed(presets.INFO)
   tracker.seed(saved.known())
+  tracker.seed(book.pictures(saved.known()))
   -- The var sends no change until it next differs.
   tracker.onVar("COMBATV2_MAINHAND_STYLE", nil, adapter.playerVar("COMBATV2_MAINHAND_STYLE"))
   -- XP sends a change on every hit, and only a level that changed can unlock an ability.
