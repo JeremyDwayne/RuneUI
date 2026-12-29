@@ -2,9 +2,11 @@
 local fake = require("spec/support/fake_ui")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
+local util = require("src/lib/util")
 
 local function entry(name, level, more)
-  local made = { struct = name:upper():gsub(" ", "_"), name = name, icon = 100, level = level }
+  local struct = name:upper():gsub(" ", "_")
+  local made = { struct = struct, hash = util.hash(struct), name = name, icon = 100, level = level }
   for key, value in pairs(more or {}) do
     made[key] = value
   end
@@ -63,48 +65,55 @@ describe("ability books page", function()
     end)[1]
   end
 
+  -- The names of the hidden spells, in their list's order.
   local function hidden()
     local names = {}
-    for name in pairs(r.saved.hiddenAbilities()) do
-      names[#names + 1] = name
+    for _, spell in ipairs(LISTS.COMBATV2_ABILITIES_MAGIC) do
+      if r.saved.hiddenAbilities()[spell.hash] then
+        names[#names + 1] = spell.name
+      end
     end
-    table.sort(names)
     return names
   end
 
   it("lists what a page of a book holds, of one spellbook or all, and says when the game gives nothing", function()
-    assert.is_true(rig.shows("Surge", "Level 5", "1 shown, 0 hidden"))
+    assert.is_true(rig.shows("Surge", "Level 5", "1 of 1 ticked"))
     list("Combat spells")
-    assert.is_true(rig.shows("Ice Rush", "Ice Blitz", "Level 82", "2 shown, 0 hidden"))
+    assert.is_true(rig.shows("Ice Rush", "Ice Blitz", "Level 82", "2 of 2 ticked"))
     list("All spellbooks")
-    assert.is_true(rig.shows("Fire Bolt", "Ice Rush", "Ice Blitz", "3 shown, 0 hidden"))
+    assert.is_true(rig.shows("Fire Bolt", "Ice Rush", "Ice Blitz", "3 of 3 ticked"))
     list("Teleports")
-    assert.is_true(rig.shows("Paddewwa Teleport", "1 shown, 0 hidden"))
+    assert.is_true(rig.shows("Paddewwa Teleport", "1 of 1 ticked"))
     rig.press("Prayer")
     assert.is_true(rig.shows("Steel Skin", "Thick Skin, Rock Skin", "Level 1"))
     list("Curses")
     assert.are.same({ true, false }, { rig.shows("Soul Split"), rig.shows("Steel Skin") })
     rig.press("Melee")
     assert.is_true(rig.shows("The game did not give its list of abilities"))
+    LISTS.COMBATV2_ABILITIES_MELEE = { entry("Fury", 24) }
+    r.window.switched()
+    rig.frame()
+    LISTS.COMBATV2_ABILITIES_MELEE = nil
+    assert.is_true(rig.shows("Fury", "1 of 1 ticked"))
   end)
 
   it("hides all but a few of what is listed, by a tick or a click beside it", function()
     list("Combat spells")
     list("All spellbooks")
     rig.press("Hide all")
-    assert.are.same({ "FIRE_BOLT", "ICE_BLITZ", "ICE_RUSH" }, hidden())
+    assert.are.same({ "Fire Bolt", "Ice Rush", "Ice Blitz" }, hidden())
     rig.type("Search combat spells", "magic")
     assert.is_true(rig.shows("Nothing by that name"))
     rig.type("magic", "ice")
-    assert.are.same({ true, false }, { rig.shows("0 shown, 2 hidden"), rig.shows("Nothing by that name") })
+    assert.are.same({ true, false }, { rig.shows("0 of 2 ticked"), rig.shows("Nothing by that name") })
     tick("Ice Rush")
-    assert.are.same({ "FIRE_BOLT", "ICE_BLITZ" }, hidden())
+    assert.are.same({ "Fire Bolt", "Ice Blitz" }, hidden())
     assert.are.same({ true, false }, { box("Ice Rush").value, box("Ice Blitz").value })
     local blitz = samples.label("Ice Blitz")
     fake.hook(rowUnder(blitz), "ONCLICK", blitz.x)
     rig.frame()
-    assert.are.same({ "FIRE_BOLT" }, hidden())
-    assert.is_true(rig.shows("2 shown, 0 hidden"))
+    assert.are.same({ "Fire Bolt" }, hidden())
+    assert.is_true(rig.shows("2 of 2 ticked"))
     rig.type("ice", "")
     rig.press("Show all")
     assert.are.same({}, hidden())

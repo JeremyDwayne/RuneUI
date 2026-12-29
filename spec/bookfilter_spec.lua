@@ -1,6 +1,7 @@
 require("spec/support/globals")
 _G.log = function() end
 local gamepart = require("spec/support/gamepart")
+local util = require("src/lib/util")
 local component = gamepart.create
 
 -- The struct params src/game/adapter reads a list with, each standing for itself.
@@ -61,8 +62,8 @@ _G.config = { Param = params, Enum = enums, Struct = {} }
 -- What each of the vars that say which page a window is turned to reads, 0 for one not here.
 local vars
 -- The loaded components by combined id, each layer's children under children, and how many times the client was asked
--- for one or for a var.
-local parts, lookups
+-- for one or for a var, with the set of the numbers it was asked for.
+local parts, lookups, asked
 _G.var = {
   VarPlayer = setmetatable({}, {
     __index = function(_, name)
@@ -82,6 +83,7 @@ _G.ui = {
       if dynamicID == nil or layer == nil then
         return layer
       end
+      asked[dynamicID] = true
       return layer.children[dynamicID]
     end,
   },
@@ -155,9 +157,18 @@ end
 
 local MELEE = { filterMelee = true }
 
+-- What the player hides, as src/settings/savedbooks gives it, by struct names.
+local function hashes(...)
+  local hidden = {}
+  for _, name in ipairs({ ... }) do
+    hidden[util.hash(name)] = true
+  end
+  return hidden
+end
+
 describe("bookfilter", function()
   before_each(function()
-    parts, lookups, vars = {}, 0, {}
+    parts, lookups, asked, vars = {}, 0, {}, {}
   end)
   after_each(bookfilter.restore)
 
@@ -168,7 +179,7 @@ describe("bookfilter", function()
     window.draw({ 2, 5, 9 }, 5)
     twin.draw({ 2, 5, 9 })
     defence.draw({ 2 })
-    bookfilter.apply(MELEE, { FURY = true, ASSAULT = true })
+    bookfilter.apply(MELEE, hashes("FURY", "ASSAULT"))
     assert.are.same({ { 9 }, { 9 }, { 2 } }, { window.seen(), twin.seen(), defence.seen() })
     assert.is_true(window.icons[1005].hidden)
     assert.are.same({ 0, 0, 0.8 }, { window.borders[2].alpha, window.cooldowns[5].alpha, window.borders[9].alpha })
@@ -176,7 +187,7 @@ describe("bookfilter", function()
 
   it("puts every icon, lock and overlay back once the filter is off", function()
     local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 2, 5, 9 })
-    local hidden = { FURY = true, ASSAULT = true }
+    local hidden = hashes("FURY", "ASSAULT")
     window.draw({ 2, 5, 9 }, 5)
     bookfilter.apply(MELEE, hidden)
     bookfilter.apply({}, hidden)
@@ -187,14 +198,14 @@ describe("bookfilter", function()
 
   it("closes the gaps, again after the game draws the book anew, and opens them once the filter is off", function()
     local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 2, 5, 9 })
-    local hidden = { FURY = true, ASSAULT = true }
+    local hidden = hashes("FURY", "ASSAULT")
     window.draw({ 2, 5, 9 })
     bookfilter.apply(MELEE, hidden)
     assert.are.same({ 0, 0 }, { window.across(9), window.borders[9].position.x })
     window.draw({ 2, 5, 9 })
     bookfilter.keep()
     assert.are.same({ 0, 0 }, { window.across(9), window.borders[9].position.x })
-    bookfilter.apply(MELEE, { FURY = true })
+    bookfilter.apply(MELEE, hashes("FURY"))
     assert.are.same({ 0, 34 }, { window.across(5), window.across(9) })
     window.draw({ 5, 2, 9 })
     bookfilter.apply({}, hidden)
@@ -204,7 +215,7 @@ describe("bookfilter", function()
   it("gives no place to an icon the game leaves out, which stays where it was last drawn", function()
     local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 1, 2, 5, 9 })
     window.draw({ 2, 5, 9 })
-    bookfilter.apply(MELEE, { FURY = true })
+    bookfilter.apply(MELEE, hashes("FURY"))
     assert.are.same({ 0, 34 }, { window.across(5), window.across(9) })
     window.draw({ 2, 9 })
     bookfilter.keep()
@@ -213,12 +224,13 @@ describe("bookfilter", function()
 
   it("keeps a closed book as it is, and closes the gaps of one drawn again meanwhile as it opens", function()
     local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 2, 5, 9 })
-    local hidden = { FURY = true }
+    local hidden = hashes("FURY")
     bookfilter.apply(MELEE, hidden)
     bookfilter.apply(MELEE, hidden)
     window.open(false)
-    gamepart.writes = 0
+    gamepart.writes, lookups = 0, 0
     bookfilter.keep()
+    assert.are.equal(1, lookups)
     bookfilter.apply(MELEE, hidden)
     assert.are.equal(0, gamepart.writes)
     window.open(true)
@@ -234,7 +246,7 @@ describe("bookfilter", function()
   it("never shows an icon the game has hidden since", function()
     local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 2, 5, 9 })
     window.draw({ 2, 5, 9 })
-    bookfilter.apply(MELEE, { FURY = true, ASSAULT = true })
+    bookfilter.apply(MELEE, hashes("FURY", "ASSAULT"))
     window.draw({ 5, 9 })
     bookfilter.keep()
     assert.are.same({ 9 }, window.seen())
@@ -246,7 +258,7 @@ describe("bookfilter", function()
   it("hides them again on the next frame after the game draws the book anew, and writes nothing between", function()
     local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 2, 5, 9 })
     window.draw({ 5, 9 })
-    local hidden = { FURY = true, ASSAULT = true }
+    local hidden = hashes("FURY", "ASSAULT")
     bookfilter.apply(MELEE, hidden)
     for _, shown in ipairs({ { 2, 5, 9 }, { 2, 9 }, { 5, 9 } }) do
       window.draw(shown)
@@ -259,8 +271,8 @@ describe("bookfilter", function()
       bookfilter.apply(MELEE, hidden)
       assert.are.equal(0, gamepart.writes)
     end
-    -- One icon and its border, and the ribbon's window, which is not open.
-    assert.are.equal(3, lookups)
+    -- The window, one icon and its border, and the ribbon's window, which is not loaded.
+    assert.are.equal(4, lookups)
   end)
 
   it(
@@ -268,7 +280,7 @@ describe("bookfilter", function()
     function()
       local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 2, 5, 9 })
       window.draw({ 9 })
-      bookfilter.apply(MELEE, { FURY = true })
+      bookfilter.apply(MELEE, hashes("FURY"))
       window.draw({ 2, 9 })
       bookfilter.watch()
       bookfilter.keep()
@@ -285,7 +297,7 @@ describe("bookfilter", function()
 
   it("follows the window that shows either defensive book", function()
     local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_DEFCON", { 2 })
-    local on, hidden = { filterConstitution = true }, { SIPHON = true }
+    local on, hidden = { filterConstitution = true }, hashes("SIPHON")
     window.draw({ 2 })
     bookfilter.apply(on, hidden)
     assert.are.same({ 2 }, window.seen())
@@ -301,7 +313,7 @@ describe("bookfilter", function()
 
   it("filters each page of a book by a switch of its own, also in legacy combat, which has no abilities", function()
     local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MAGIC", { 2, 5, 7, 8, 9 })
-    local hidden = { SURGE = true, ICE_RUSH = true, HOME_TELEPORT = true, LOW_ALCHEMY = true }
+    local hidden = hashes("SURGE", "ICE_RUSH", "HOME_TELEPORT", "LOW_ALCHEMY")
     -- What shows once the game has turned the window to the page numbered category, which holds shown.
     local function turn(category, shown)
       vars.ABILITY_BOOK_WINDOW_MAGIC_CATEGORY = category
@@ -316,6 +328,7 @@ describe("bookfilter", function()
       { turn(0, { 2 }), turn(1, { 5 }), turn(2, { 7, 8 }), turn(3, { 9 }) }
     )
     assert.are.equal(0, window.across(9))
+    assert.are.same({ true, nil }, { asked[7], asked[2] })
     vars.TOPLEVEL_V2_LEGACY_COMBAT = 1
     assert.are.same({ { 5 }, { 8 }, { 9 } }, { turn(0, { 5 }), turn(1, { 7, 8 }), turn(2, { 9 }) })
     bookfilter.apply({ filterMagicCombat = true, filterMagicSkilling = true }, hidden)
@@ -327,9 +340,9 @@ describe("bookfilter", function()
     vars.ABILITY_BOOK_WINDOW_NECROMANCY_CATEGORY = 1
     assert.are.equal("incantations", bookfilter.page(window).id)
     assert.is_nil(bookfilter.page(1))
-    bookfilter.apply({}, { FURY = true })
+    bookfilter.apply({}, hashes("FURY"))
     lookups = 0
-    bookfilter.apply({}, { FURY = true })
+    bookfilter.apply({}, hashes("FURY"))
     bookfilter.keep()
     assert.are.equal(0, lookups)
   end)
@@ -347,7 +360,7 @@ describe("bookfilter", function()
     local function seen()
       return { icons.children[0].visibleGlobal, icons.children[1].visibleGlobal }
     end
-    local on, hidden = { filterPrayers = true, filterCurses = true }, { PIETY = true, SAP = true, TURMOIL = true }
+    local on, hidden = { filterPrayers = true, filterCurses = true }, hashes("PIETY", "SAP", "TURMOIL")
     draw()
     bookfilter.apply(on, hidden)
     assert.are.same({ { true, false }, 0 }, { seen(), glows.children[1].alpha })

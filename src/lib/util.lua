@@ -95,6 +95,16 @@ function util.sentence(word)
   return word:sub(1, 1) .. word:sub(2):lower()
 end
 
+-- A number that stands for name, a client name, in saved settings, so what it gives a name must never change. Two names
+-- share one with a chance of 1 in 16 million. It stays below 2^24, as the game's save rounds larger numbers.
+function util.hash(name)
+  local n = 0
+  for i = 1, #name do
+    n = (n ~ name:byte(i)) * 0x01000193 & 0xFFFFFFFF
+  end
+  return (n ~ n >> 24) & 0xFFFFFF
+end
+
 -- The game's text without its markup: "Basic<nbsp>Attack" as "Basic Attack". An input field draws a tag as typed, and
 -- a tag's letters would count toward a name's width.
 function util.plain(text)

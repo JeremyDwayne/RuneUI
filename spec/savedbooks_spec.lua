@@ -1,7 +1,13 @@
 local savedbooks = require("src/settings/savedbooks")
+local settings = require("src/settings/settings")
 local fakeStore = require("spec/support/fake_store")
+local util = require("src/lib/util")
 
-local FURY, ASSAULT = { struct = "FURY" }, { struct = "ASSAULT" }
+-- A src/game/adapter bookEntries entry, as much of it as is saved.
+local function entry(struct)
+  return { hash = util.hash(struct) }
+end
+local FURY, ASSAULT = entry("FURY"), entry("ASSAULT")
 
 describe("savedbooks", function()
   it("saves what is hidden, and only a change, in a new table each time", function()
@@ -9,19 +15,33 @@ describe("savedbooks", function()
     local saved = savedbooks.load(store)
     local before = saved.hiddenAbilities()
     saved.setAbilitiesHidden({ FURY, ASSAULT }, true)
-    assert.are.same({ ASSAULT = true, FURY = true }, saved.hiddenAbilities())
+    assert.are.same({ [ASSAULT.hash] = true, [FURY.hash] = true }, saved.hiddenAbilities())
     assert.are_not.equal(before, saved.hiddenAbilities())
     local after = saved.hiddenAbilities()
-    saved.setAbilitiesHidden({ FURY }, true)
+    assert.is_false(saved.setAbilitiesHidden({ FURY }, true))
     assert.are.equal(after, saved.hiddenAbilities())
     saved.setAbilitiesHidden({ FURY }, false)
-    assert.are.same({ "ASSAULT" }, store.get("hiddenAbilities"))
-    assert.are.same({ ASSAULT = true }, savedbooks.load(store).hiddenAbilities())
+    assert.are.same({ ASSAULT.hash }, store.get("hiddenAbilities"))
+    assert.are.same({ [ASSAULT.hash] = true }, savedbooks.load(store).hiddenAbilities())
   end)
 
-  it("drops malformed names", function()
+  it("reads a name as its hash, and drops malformed entries", function()
     local store = fakeStore()
-    store.set("hiddenAbilities", { "FURY", 7, "lower", ("X"):rep(200), "<col=ff0000>" })
-    assert.are.same({ FURY = true }, savedbooks.load(store).hiddenAbilities())
+    store.set("hiddenAbilities", { "FURY", ASSAULT.hash + 0.0, 0.5, {}, true })
+    assert.are.same({ [FURY.hash] = true, [ASSAULT.hash] = true }, savedbooks.load(store).hiddenAbilities())
+  end)
+
+  it("takes little room in an exported profile with everything the books hold hidden", function()
+    local saved = settings.load(fakeStore())
+    local function exported()
+      local text = saved.profiles().export(saved.profiles().active())
+      return #text
+    end
+    local before, entries = exported(), {}
+    for i = 1, 450 do
+      entries[i] = entry("COMBATV2_ABILITY_" .. i)
+    end
+    saved.setAbilitiesHidden(entries, true)
+    assert.is_true(exported() - before < 1500, exported() - before)
   end)
 end)

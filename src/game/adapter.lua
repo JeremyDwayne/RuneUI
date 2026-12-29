@@ -1218,15 +1218,20 @@ adapter.iconStruct = guarded(function(structID)
   }
 end)
 
+-- The value of struct's whole number param called name, or nil.
+local function wholeParam(struct, name)
+  local param = config.Param[name]
+  local value = param ~= nil and struct:HasParam(param) and struct:GetParamValue(param) or nil
+  return type(value) == "number" and math.tointeger(value) or nil
+end
+
 local function readEntry(struct)
   local name, icon = nameAndIcon(struct)
   local configName = struct.configName
   if type(name) ~= "string" or name == "" or type(icon) ~= "number" or type(configName) ~= "string" then
     return nil
   end
-  local levelParam = config.Param.COMBATV2_ABILITY_LEVEL_REQ
-  local level = struct:HasParam(levelParam) and struct:GetParamValue(levelParam) or nil
-  level = type(level) == "number" and math.tointeger(level) or nil
+  local level = wholeParam(struct, "COMBATV2_ABILITY_LEVEL_REQ")
   return { struct = configName, name = name, icon = math.tointeger(icon), level = level and level > 1 and level or nil }
 end
 
@@ -1240,13 +1245,6 @@ adapter.abilityBook = guarded(function(enum)
   end
   return entries
 end)
-
--- The value of struct's whole number param called name, or nil.
-local function wholeParam(struct, name)
-  local param = config.Param[name]
-  local value = param ~= nil and struct:HasParam(param) and struct:GetParamValue(param) or nil
-  return type(value) == "number" and math.tointeger(value) or nil
-end
 
 -- What the params of a prayer with tiers call each tier's struct, the lowest first.
 local TIERS = { "COMBATV2_TIER1_STRUCT", "COMBATV2_TIER2_STRUCT", "COMBATV2_TIER3_STRUCT" }
@@ -1286,7 +1284,7 @@ local readBook = guarded(function(enum)
     local struct = pair[2]
     local entry = readEntry(struct) or readTiers(struct)
     if entry ~= nil then
-      entry.id = math.tointeger(pair[1])
+      entry.id, entry.hash = math.tointeger(pair[1]), util.hash(entry.struct)
       entry.spellbook = wholeParam(struct, "COMBATV2_WHICH_SPELLBOOK")
       entry.kind = wholeParam(struct, "COMBATV2_TYPE_OF_SPELL")
       entry.classification = wholeParam(struct, "COMBATV2_SPELL_CLASSIFICATION")
@@ -1301,9 +1299,10 @@ end)
 local bookLists = {}
 
 -- All that enum, a list of the game's named by src/data/abilitybooks, holds by level and then name, or nil when it
--- does not read. Each is an abilityBook entry, whose level is nil when it is 1, with id, its number there, tiers, the
--- lower tiers' names for a prayer that has them, spellbook, the number of the one a spell is in, and kind and
--- classification, the numbers the game sorts magic and necromancy by. Read from the client once. Read only.
+-- does not read. Each is an abilityBook entry, whose level is nil when it is 1, with id, its number there, hash,
+-- what src/settings/savedbooks saves it as, tiers, the lower tiers' names for a prayer that has them, spellbook, the
+-- number of the one a spell is in, and kind and classification, the numbers the game sorts magic and necromancy by.
+-- Read from the client once. Read only.
 function adapter.bookEntries(enum)
   local entries = bookLists[enum] or readBook(enum)
   if entries ~= nil and #entries > 0 then

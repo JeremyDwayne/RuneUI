@@ -113,11 +113,11 @@ end
 -- Draws page, one of book's, on parent, w by h, as the body of a src/options/pages part.
 local function body(book, page, parent, w, h, ctx)
   local saved, setHidden = ctx.saved, ctx.saves("setAbilitiesHidden")
-  -- The id of the spellbook listed and what is typed, with what those leave.
-  local spellbook, query, found = page.spellbooks and page.spellbooks[1].id or ALL.id, "", {}
+  -- The id of the spellbook listed and what is typed, with what the page holds of that spellbook and what both leave.
+  local spellbook, query, held, found = page.spellbooks and page.spellbooks[1].id or ALL.id, "", {}, {}
 
   local function shows(entry)
-    return not saved.hiddenAbilities()[entry.struct]
+    return not saved.hiddenAbilities()[entry.hash]
   end
 
   local words = draw.windowText(parent, draw.FONTS.body, LEFT, PAD, WORDS_Y, w - PAD, H)
@@ -148,13 +148,13 @@ local function body(book, page, parent, w, h, ctx)
       "content",
       on and "Ticked " .. page.noun .. " show in the book" or "The filter is off, so all " .. page.noun .. " show"
     )
-    draw.set(count, "content", ("%d shown, %d hidden"):format(shown, #found - shown))
+    draw.set(count, "content", ("%d of %d ticked"):format(shown, #found))
     list.show(inColumns(found))
   end
 
   -- Lists what the spellbook picked and what is typed leave, from the top.
   local function find()
-    local held = holds(page, spellbook, ctx.bookEntries)
+    held = holds(page, spellbook, ctx.bookEntries)
     found = query == "" and held or search.find(held, query)
     draw.set(
       nothing,
@@ -164,6 +164,15 @@ local function body(book, page, parent, w, h, ctx)
     draw.set(nothing, "hidden", #found > 0)
     list.first = 0
     show()
+  end
+
+  -- Shows what changed, listing again while the game's list has not read.
+  local function refresh()
+    if #held == 0 then
+      find()
+    else
+      show()
+    end
   end
 
   local function each(hide)
@@ -211,7 +220,7 @@ local function body(book, page, parent, w, h, ctx)
   end
   find()
 
-  return { show = show, cancel = list.cancel, close = list.destroy }
+  return { show = refresh, cancel = list.cancel, close = list.destroy }
 end
 
 function bookspage.create(ctx)

@@ -1498,11 +1498,15 @@ describe("adapter.bookEntries", function()
       },
     }
     local entries = adapter.bookEntries("SPELLS")
-    assert.are.same({
+    local expected = {
       { id = 2, struct = "SURGE", name = "Surge", icon = 7, level = 5, spellbook = 3, kind = 5 },
       { id = 85, struct = "RUSH", name = "Ice Rush", icon = 7, level = 58, spellbook = 1, kind = 0 },
       { id = 4, struct = "BLOAT", name = "Bloat", icon = 7, level = 99, classification = 11 },
-    }, entries)
+    }
+    for _, entry in ipairs(expected) do
+      entry.hash = util.hash(entry.struct)
+    end
+    assert.are.same(expected, entries)
     assert.are.equal(entries, adapter.bookEntries("SPELLS"))
     assert.are.equal(1, reads)
     assert.is_nil(adapter.bookEntries("MISSING"))
@@ -1528,6 +1532,7 @@ describe("adapter.bookEntries", function()
     assert.are.same({
       id = 0,
       struct = "DEFENCE_TIERS",
+      hash = util.hash("DEFENCE_TIERS"),
       name = "Steel Skin",
       icon = 7,
       level = 4,

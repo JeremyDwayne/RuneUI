@@ -389,9 +389,9 @@ describe("settings", function()
         end,
       },
       books = {
-        { "setAbilitiesHidden", { { struct = "MAGIC_ICE_RUSH" } }, true },
+        { "setAbilitiesHidden", { { hash = 7 } }, true },
         function(s)
-          return s.hiddenAbilities().MAGIC_ICE_RUSH == true
+          return s.hiddenAbilities()[7] == true
         end,
       },
       positions = {

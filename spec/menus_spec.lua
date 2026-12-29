@@ -179,4 +179,14 @@ describe("menus.bookFilter", function()
     menu.ready({})
     assert.are.equal("Turn off RuneUI filter", added[3])
   end)
+
+  it("adds nothing while page gives false, as it does with the filters switched off", function()
+    local menu = menus.bookFilter({
+      page = function()
+        return false
+      end,
+    })
+    menu.entry({})
+    menu.ready({})
+  end)
 end)

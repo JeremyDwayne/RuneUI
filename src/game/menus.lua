@@ -164,9 +164,9 @@ function menus.minimap(deps)
 end
 
 -- RuneUI's own filter of prayers or curses, and Choose with which of them, which opens their list in the options. Both
--- go over the prayer window's filter button, as that opens no menu for src/hud/bookmenu to sit against. deps: { page(e)
--- = the src/data/abilitybooks page whose filter button e's entry is for, or nil, isOn(page), flip(page), list(page),
--- add }.
+-- go over the prayer window's filter button, as that opens no menu for src/hud/bookmenu to add rows to. deps: { page(e)
+-- = the src/data/abilitybooks page whose filter button e's entry is for, or false or nil, isOn(page), flip(page),
+-- list(page), add }.
 function menus.bookFilter(deps)
   local over = nil
   return {
@@ -174,7 +174,7 @@ function menus.bookFilter(deps)
       over = over or deps.page(e)
     end,
     ready = function(e)
-      if over ~= nil then
+      if over then
         deps.add(e, deps.isOn(over) and "Turn off RuneUI filter" or "Turn on RuneUI filter", deps.flip, over)
         deps.add(e, entryText("Choose", over.noun), deps.list, over)
         over = nil

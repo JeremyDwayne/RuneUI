@@ -7,7 +7,7 @@
 -- prayers have no border, and the glow behind each does the same work.
 --
 -- main.lua calls apply each server tick, and gameui the rest. The frames between read one hidden icon of each open
--- book, as a redraw changes that one too.
+-- book, as a redraw changes that one too, and only whether it is open of one that is closed.
 local adapter = require("src/game/adapter")
 local bookpack = require("src/game/bookpack")
 local books = require("src/data/abilitybooks")
@@ -57,8 +57,8 @@ local function anyOn(window)
   return false
 end
 
--- The icons of the page w shows now, { all = every number in the game's list it is part of, hides = those to hide as
--- { [index] = true } }, or nil when none is to be hidden.
+-- The icons of the page w shows now, { all = the numbers of what it holds, hides = the set of those to hide }, or nil
+-- when none is to be hidden.
 local function numbers(w)
   -- Asked first, so a player with none on has nothing read each tick.
   local page = anyOn(w.window) and pageOf(w.window) or nil
@@ -68,15 +68,20 @@ local function numbers(w)
   local entries = listOn[page.field] == nil and adapter.bookEntries(page.enum)
   if entries then
     local all, hides = {}, {}
-    for i, entry in ipairs(entries) do
-      all[i] = entry.id
-      if hiddenAbilities[entry.struct] and (page.holds == nil or page.holds(entry)) then
-        hides[entry.id] = true
+    for _, entry in ipairs(entries) do
+      if page.holds == nil or page.holds(entry) then
+        all[#all + 1] = entry.id
+        hides[entry.id] = hiddenAbilities[entry.hash]
       end
     end
     listOn[page.field] = next(hides) ~= nil and { all = all, hides = hides }
   end
   return listOn[page.field] or nil
+end
+
+-- Whether the window of w is open.
+local function isOpen(w)
+  return bookpack.inSight(interfaces.combined(w.window.icons))
 end
 
 -- Whether the game shows the icon at index, also while RuneUI hides it.
@@ -125,12 +130,15 @@ end
 
 -- Brings a whole window in line with what is to be hidden.
 local function sweep(w)
+  if w.list == nil and w.moves == nil and next(w.alphas) == nil then
+    return
+  end
   if w.moves ~= nil then
     bookpack.undo(w.window, w.moves)
     w.moves = nil
   end
   local list, shown = w.list, {}
-  if list ~= nil and bookpack.inSight(interfaces.combined(w.window.icons)) then
+  if list ~= nil and isOpen(w) then
     for _, index in ipairs(list.all) do
       shown[index] = gameShows(w, index)
     end
@@ -181,7 +189,7 @@ end
 -- Runs on every rendered frame, hiding again what the game has shown since.
 function bookfilter.keep()
   for _, w in ipairs(held) do
-    local drawn = w.moves ~= nil and not bookpack.stands(w.window, w.moves)
+    local drawn = w.moves ~= nil and isOpen(w) and not bookpack.stands(w.window, w.moves)
     if drawn or fresh > 0 and w.moves == nil then
       w.list, w.again = numbers(w), drawn
       sweep(w)
