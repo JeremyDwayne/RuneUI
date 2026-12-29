@@ -85,18 +85,30 @@ describe("bosstimer", function()
     assert.are.same({ 1, 1, false, false }, look())
   end)
 
-  it("takes the window's opacity off while it is held, and puts it back as it was", function()
+  -- The alpha of the window's background through a hold of a window at 60% opacity and after a restore, with the window
+  -- in sight as the hold starts or not.
+  local function alphasThrough(inSight)
     open()
     local faded = { windowFrameColour = "game", windowBackgroundColour = "game", windowOpacity = 60 }
     local alphas = {}
-    for _, held in ipairs({ false, true, true, false }) do
+    local function tick(held, shown)
+      part("CONTAINER_LAYER").visibleGlobal = shown
       gameui.apply(faded, nil, { bossTimer = held })
       gameui.onFrame({ timeDeltaSecs = 0.03 })
       alphas[#alphas + 1] = part("BESPOKE_WINDOW_BACKGROUND").sprite.alpha
     end
+    tick(false, true)
+    tick(true, inSight)
+    tick(true, true)
+    tick(false, true)
     gameui.restore()
     alphas[#alphas + 1] = part("BESPOKE_WINDOW_BACKGROUND").sprite.alpha
-    assert.are.same({ 0.6, 0, 0, 0.6, 1 }, alphas)
+    return alphas
+  end
+
+  it("takes the window's opacity off while it is held, and puts it back as it was", function()
+    assert.are.same({ 0.6, 0, 0, 0.6, 1 }, alphasThrough(true))
+    assert.are.same({ 0.6, 0, 0, 0.6, 1 }, alphasThrough(false))
   end)
 
   it("says whether the time waits behind a button", function()

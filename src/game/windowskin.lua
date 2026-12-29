@@ -328,15 +328,15 @@ local function allGames()
   return isGames(sharedLook)
 end
 
--- Notes held, as apply takes it, and returns whether that changed for a window, which paintOpen then paints again.
+-- Notes held, as apply takes it, and paints each restyled window for which that changed, also one out of sight, so a
+-- window is at its own alphas before its hold starts.
 local function noteHeld(held)
-  local changed = false
   for name, on in pairs(held) do
     if on ~= (heldNow[name] == true) then
-      changed, heldNow[name], probes[name] = true, on, nil
+      heldNow[name] = on
+      probes[name] = painted[name] and actionbars.redraw(paint, painted[name])
     end
   end
-  return changed
 end
 
 -- Runs each server tick with the appearance settings, the windows with a style of their own, { [name] = own } as
@@ -349,7 +349,7 @@ function windowskin.apply(appearance, styles, equippedStyle, held)
     appearance, styles = GAME_LOOK, NO_STYLES
   end
   local recolour, repaint = restyleAll(appearance, equippedStyle, styles or NO_STYLES)
-  recolour = noteHeld(held or NO_STYLES) or recolour
+  noteHeld(held or NO_STYLES)
   if repaint then
     probes, watch, tabbedCount = {}, nil, 0
     idle = allGames()
