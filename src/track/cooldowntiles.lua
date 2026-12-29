@@ -22,8 +22,6 @@ local SPIRITS = {}
 for _, spirit in ipairs(spirits.LIST) do
   SPIRITS[spirit.conjure], SPIRITS[spirit.command] = spirit, spirit
 end
--- The start of the key of an item's tile, which shows the action bar slot the item sits in.
-local ITEM = "ITEM_"
 -- The names on item tiles too long for one.
 local SHORT = { [SPECIAL] = "Spec", ITEM_VULNERABILITY_BOMB = "Vuln" }
 
@@ -156,13 +154,18 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
     end
   end
 
+  -- The icon of the ability or item with key: an item's is that of the action bar slot in slots that holds it, as each
+  -- dose of a potion has its own, or else the one last seen.
+  local function iconOf(key, slots)
+    return slots[key] or (abilities[key] or NONE).icon
+  end
+
   -- Whether the tile with key shows for slots, as tracker.tiles takes them: an ability's once the player has unlocked
   -- it or while an action bar holds it, and the special attack's, the Essence of Finality's and an item's only while
   -- one does, as no level or unlock says the player has them.
   function tracker.onBar(key, slots)
-    if key:sub(1, #ITEM) == ITEM then
-      local a = abilities[key]
-      return a ~= nil and slots[a.icon] ~= nil
+    if ids.isItem(key) then
+      return slots[iconOf(key, slots)] ~= nil
     end
     if key == SPECIAL or key == ESSENCE then
       return specialSlot(key, slots) ~= nil
@@ -195,8 +198,9 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
     if slot == UNWORN then
       slot = slots[SPECIAL_SLOT]
     elseif slot == nil then
-      local a = abilities[standsFor(key, slots)]
-      slot = a == nil or a.icon == nil or barSlot(a, a.icon, slots)
+      local acting = standsFor(key, slots)
+      local icon = iconOf(acting, slots)
+      slot = icon == nil or barSlot(abilities[acting] or NONE, icon, slots)
     end
     return slot ~= nil and slot ~= false
   end
@@ -206,7 +210,7 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
     local acting = standsFor(key, slots, buffs)
     local a = abilities[acting] or {}
     local name = a.name or nameFromKey(key)
-    local icon = a.icon
+    local icon = iconOf(acting, slots)
     -- A weapon special with only the shared icon takes its weapon's item, once that weapon has been worn.
     if icon == SPECIAL_SLOT and a.weapon ~= nil then
       a.item = special.wearing(a.weapon) or a.item
@@ -268,7 +272,7 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
       acting = acting,
       name = name,
       initials = initials(name),
-      item = key == SPECIAL or ids.isWeapon(key) or key:sub(1, #ITEM) == ITEM,
+      item = key == SPECIAL or ids.isWeapon(key) or ids.isItem(key),
       short = SHORT[key],
       buff = buff,
       debuff = debuff,

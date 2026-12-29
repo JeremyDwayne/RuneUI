@@ -4,10 +4,11 @@ local ids = {}
 -- What COMBATV2_MAINHAND_STYLE holds with no main-hand weapon.
 ids.BARE_HANDED = 7
 
--- The keys of cooldown tiles that are no ability of a book: what a weapon special's starts with, the special
--- attack's, the Essence of Finality's, the ammo in use's, that of the one tile for Flurry and Hurricane, and the one
--- cooldown every combat spell shares.
+-- The keys of cooldown tiles that are no ability of a book: what a weapon special's and an item's start with, the
+-- special attack's, the Essence of Finality's, the ammo in use's, that of the one tile for Flurry and Hurricane, and
+-- the one cooldown every combat spell shares.
 ids.WEAPON_KEY = "WEAPON_"
+ids.ITEM_KEY = "ITEM_"
 ids.SPECIAL_KEY = "CONSTITUTION_SPECIAL_ATTACK"
 ids.ESSENCE_KEY = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
 ids.AMMO_KEY = "AMMO_IN_USE"
@@ -41,6 +42,16 @@ end
 -- Whether tile key is a weapon special's.
 function ids.isWeapon(key)
   return key:sub(1, #ids.WEAPON_KEY) == ids.WEAPON_KEY
+end
+
+-- Whether tile key is an item's.
+function ids.isItem(key)
+  return key:sub(1, #ids.ITEM_KEY) == ids.ITEM_KEY
+end
+
+-- The tile key of what the game calls name: start, one of the two above, and the name in capitals.
+function ids.named(start, name)
+  return start .. name:upper():gsub("'", ""):gsub("[^%w]+", "_"):gsub("_$", "")
 end
 
 -- The icon of item obj as a buff bar slot showing one reads it, minus the item's id, or nil for nil.

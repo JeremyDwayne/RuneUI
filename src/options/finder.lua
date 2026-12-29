@@ -18,6 +18,8 @@ local WIDTH, PAD, ROW_PAD, LIST_H = 576, panel.PAD, controls.ROW_PAD, 304
 local LIST_Y = controls.H + 2 * PAD
 local GROUPS_W, GROUP_H, COUNT_W = 206, 28, 34
 local ROW_H, ICON, BUTTON_W = 38, 26, 58
+-- The line over a group's rows, and its button.
+local OVER_H, OVER_BUTTON_W = 34, 100
 local MOST_TYPED = 30
 -- The opacity of a locked row's icon, under its padlock.
 local LOCKED_ALPHA = 0.45
@@ -38,6 +40,8 @@ local LOCKED_ALPHA = 0.45
 --   groups, start,            the group names in the order they list, none for no groups, and the one listed first
 --   more(query), reading(),   further rows for a query of search.FIND_ONLY characters or more, and whether those are
 --                             still being read
+--   over(group),              what goes over the rows of the group chosen, { text, label, press }, a line with a button
+--                             that closes the popup and runs press(), or nil for nothing
 --   about(row), needs(row) }  a second line, and one for a row the player has yet to unlock
 function finder.create(parent, room, closed)
   -- What open was given.
@@ -46,6 +50,9 @@ function finder.create(parent, room, closed)
   local query, group, wasReading = "", nil, false
   -- The src/ui/rowlist of the groups and that of what was found, and the text for no match.
   local groups, results, nothing = nil, nil, nil
+  -- Where what was found goes, { layer, x, y, w }, the line over it, { layer, text, button }, and how tall that is
+  -- while it shows.
+  local area, over, overH = nil, nil, 0
   -- The row that could not be picked, with why, { row, why }.
   local refused = nil
   local box = panel.create(parent, room, function()
@@ -53,39 +60,12 @@ function finder.create(parent, room, closed)
       groups.destroy()
     end
     results.destroy()
-    groups, results = nil, nil
+    groups, results, over = nil, nil, nil
     if closed ~= nil then
       closed()
     end
   end)
   local f = { isOpen = box.isOpen, close = box.close }
-
-  -- Lists what the query finds.
-  local function find()
-    local found = search.find(what.rows, query)
-    if what.more ~= nil and #query >= search.FIND_ONLY then
-      for _, row in ipairs(what.more(search.meaning(query))) do
-        found[#found + 1] = row
-      end
-    end
-    if groups ~= nil then
-      local listed, has = search.groups(found, what.groups), false
-      for _, each in ipairs(listed) do
-        has = has or each.name == group
-      end
-      group = has and group or search.ALL
-      groups.show(listed)
-    end
-    wasReading = what.reading ~= nil and what.reading()
-    draw.set(nothing, "content", wasReading and "Still reading the game's items" or "Nothing by that name")
-    draw.set(nothing, "hidden", #found > 0)
-    results.show(search.inGroup(found, group or search.ALL))
-  end
-
-  function f.type(typed)
-    query, refused, results.first = typed:lower(), nil, 0
-    find()
-  end
 
   local function press(row)
     local item = row.item
@@ -96,24 +76,6 @@ function finder.create(parent, room, closed)
     end
     refused = why and { row = item, why = why }
     results.refill()
-  end
-
-  local function buildGroup(row, w)
-    row.bg = draw.hitArea(draw.rect(row.layer, W.sidebar, 0, 0, w, GROUP_H))
-    row.face = draw.inside(row.layer, W.sidebar, 0, 0, w, GROUP_H)
-    row.nameW = w - COUNT_W - 8
-    row.name = draw.windowText(row.layer, draw.FONTS.row, LEFT, ROW_PAD, 0, row.nameW, GROUP_H)
-    row.count = draw.windowText(row.layer, draw.FONTS.small, RIGHT, w - COUNT_W - 6, 0, COUNT_W, GROUP_H)
-    draw.on(row.bg, "ONCLICK", function()
-      group, results.first = row.item.name, 0
-      find()
-    end)
-  end
-
-  local function fillGroup(row, item)
-    controls.paintChosen(row.bg, row.face, item.name == group, W.sidebar)
-    draw.set(row.name, "content", labels.windowCut(item.name, row.nameW, draw.POINTS.row))
-    draw.set(row.count, "content", tostring(item.count))
   end
 
   local function buildResult(row, w)
@@ -160,6 +122,92 @@ function finder.create(parent, room, closed)
     draw.set(row.button.label, "rgb", picked and W.accent or W.text)
   end
 
+  -- The line that goes over the rows of a group.
+  local function buildOver()
+    local layer, y = draw.new(ui.Layer, area.layer), (OVER_H - controls.H) // 2
+    draw.pos(layer, area.x, area.y)
+    draw.size(layer, area.w, OVER_H)
+    draw.rect(layer, W.sidebar, 0, 0, area.w, OVER_H)
+    local right = area.w - OVER_BUTTON_W
+    return {
+      layer = layer,
+      text = draw.windowText(layer, draw.FONTS.body, LEFT, ROW_PAD, 0, right - 8 - ROW_PAD, OVER_H),
+      button = controls.button(layer, "", right, y, OVER_BUTTON_W, controls.H, "dark", function()
+        local run = what.over(group).press
+        f.close()
+        run()
+      end),
+    }
+  end
+
+  -- Shows what goes over the rows of the group chosen, and makes the list of them, anew when that changes its height.
+  local function makeRoom()
+    local line = over ~= nil and what.over(group) or nil
+    if over ~= nil then
+      draw.set(over.layer, "hidden", line == nil)
+    end
+    if line ~= nil then
+      draw.set(over.text, "content", line.text)
+      draw.set(over.button.label, "content", line.label)
+    end
+    local top = line ~= nil and OVER_H or 0
+    if results ~= nil and top == overH then
+      return
+    elseif results ~= nil then
+      results.destroy()
+      draw.destroy(results.layer)
+    end
+    overH = top
+    local place = { x = area.x, y = area.y + top, w = area.w, rows = (LIST_H - top) // ROW_H }
+    results = rowlist.create(area.layer, place, ROW_H, true, buildResult, fillResult)
+  end
+
+  -- Lists what the query finds.
+  local function find()
+    local found = search.find(what.rows, query)
+    if what.more ~= nil and #query >= search.FIND_ONLY then
+      for _, row in ipairs(what.more(search.meaning(query))) do
+        found[#found + 1] = row
+      end
+    end
+    if groups ~= nil then
+      local listed, has = search.groups(found, what.groups), false
+      for _, each in ipairs(listed) do
+        has = has or each.name == group
+      end
+      group = has and group or search.ALL
+      groups.show(listed)
+    end
+    makeRoom()
+    wasReading = what.reading ~= nil and what.reading()
+    draw.set(nothing, "content", wasReading and "Still reading the game's items" or "Nothing by that name")
+    draw.set(nothing, "hidden", #found > 0)
+    results.show(search.inGroup(found, group or search.ALL))
+  end
+
+  function f.type(typed)
+    query, refused, results.first = typed:lower(), nil, 0
+    find()
+  end
+
+  local function buildGroup(row, w)
+    row.bg = draw.hitArea(draw.rect(row.layer, W.sidebar, 0, 0, w, GROUP_H))
+    row.face = draw.inside(row.layer, W.sidebar, 0, 0, w, GROUP_H)
+    row.nameW = w - COUNT_W - 8
+    row.name = draw.windowText(row.layer, draw.FONTS.row, LEFT, ROW_PAD, 0, row.nameW, GROUP_H)
+    row.count = draw.windowText(row.layer, draw.FONTS.small, RIGHT, w - COUNT_W - 6, 0, COUNT_W, GROUP_H)
+    draw.on(row.bg, "ONCLICK", function()
+      group, results.first = row.item.name, 0
+      find()
+    end)
+  end
+
+  local function fillGroup(row, item)
+    controls.paintChosen(row.bg, row.face, item.name == group, W.sidebar)
+    draw.set(row.name, "content", labels.windowCut(item.name, row.nameW, draw.POINTS.row))
+    draw.set(row.count, "content", tostring(item.count))
+  end
+
   function f.open(opened, under, typedFirst)
     f.close()
     what, query, group = opened, (typedFirst or ""):lower(), opened.groups and (opened.start or search.ALL)
@@ -178,12 +226,12 @@ function finder.create(parent, room, closed)
     local x, right = PAD, width - PAD
     if what.groups ~= nil then
       draw.rect(layer, W.sidebar, x, y, GROUPS_W, LIST_H)
-      local area = { x = x, y = y, w = GROUPS_W, rows = LIST_H // GROUP_H }
-      groups = rowlist.create(layer, area, GROUP_H, true, buildGroup, fillGroup)
+      local column = { x = x, y = y, w = GROUPS_W, rows = LIST_H // GROUP_H }
+      groups = rowlist.create(layer, column, GROUP_H, true, buildGroup, fillGroup)
       x = x + GROUPS_W
     end
-    local area = { x = x, y = y, w = right - x, rows = LIST_H // ROW_H }
-    results = rowlist.create(layer, area, ROW_H, true, buildResult, fillResult)
+    area = { layer = layer, x = x, y = y, w = right - x }
+    over = what.over ~= nil and buildOver() or nil
     nothing = draw.windowText(layer, draw.FONTS.body, ui.AlignMode.CENTRE, x, y, right - x, LIST_H)
     find()
   end

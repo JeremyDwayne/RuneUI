@@ -1075,8 +1075,9 @@ end)
 
 -- Action bars -----------------------------------------------------------------------------------------------
 
--- Each bar's slots as last read, { [bar id] = { [slot] = { sprite, icon, keybind } } }, icon being sprite or minus
--- the id of the item a slot holds, and ticks since every keybind label was read.
+-- Each bar's slots as last read, { [bar id] = { [slot] = { sprite, icon, keybind, item } } }, icon being sprite or
+-- minus the id of the item a slot holds and item what slotItem gives of that, and ticks since every keybind label was
+-- read.
 local slotCache = {}
 local keybindTicks = KEYBIND_TICKS
 
@@ -1086,11 +1087,29 @@ local function slotIcon(c, sprite)
   return objID and objID >= 0 and -objID or sprite
 end
 
+-- What slotItem gave for each item id, false for one with no name.
+local slotItems = {}
+
+-- The item a slot with icon holds as { key, name }, its cooldown tile's key and its name, both without the doses or
+-- charges left, so that a potion stays the same item as it is drunk. nil for a slot with none.
+local function slotItem(icon)
+  if icon >= 0 then
+    return nil
+  end
+  if slotItems[icon] == nil then
+    local name = adapter.itemName(-icon)
+    name = name and name:gsub(" ?%(%d+%)$", "")
+    slotItems[icon] = name and { key = ids.named(ids.ITEM_KEY, name), name = name } or false
+  end
+  return slotItems[icon] or nil
+end
+
 -- { [icon] = { keybind, usable, main } } for every filled action bar slot, by its icon's sprite id, or minus the item
 -- id for a slot holding an item. keybind is nil on a slot with none, usable is false while the client dims the slot's
 -- icon, and main is the first slot of the main bar with that icon, counted from 1, or nil. An ability on several bars
--- reads from the first bar, main bar first, whose slot has a keybind. Reads each slot's icon every tick, and its
--- keybind label and item only when the icon changed or every KEYBIND_TICKS ticks.
+-- reads from the first bar, main bar first, whose slot has a keybind. An item has an entry more, its icon by its
+-- cooldown tile's key. Reads each slot's icon every tick, and its keybind label and item only when the icon changed or
+-- every KEYBIND_TICKS ticks.
 function adapter.barSlots()
   keybindTicks = keybindTicks + 1
   local rereadKeybinds = keybindTicks >= KEYBIND_TICKS
@@ -1118,7 +1137,12 @@ function adapter.barSlots()
             icon = slotIcon(icon, sprite),
             keybind = label(bar.id, base + interfaces.SLOT_KEYBIND),
           }
+          entry.item = slotItem(entry.icon)
           cache[slot] = entry
+        end
+        local key = entry.item and entry.item.key
+        if key ~= nil and (slots[key] == nil or slots[slots[key]].keybind == nil) then
+          slots[key] = entry.icon
         end
         local first = slots[entry.icon]
         if first == nil or first.keybind == nil then
@@ -1132,6 +1156,24 @@ function adapter.barSlots()
     end
   end
   return slots
+end
+
+-- What each action bar holds now, the main bar first, as a list of its filled slots in order, each { icon, keybind,
+-- item } as barSlots keeps it. A bar that is not on the screen reads as empty. Reads every slot of each.
+function adapter.actionBars()
+  keybindTicks = KEYBIND_TICKS
+  adapter.barSlots()
+  local bars = {}
+  for i, bar in ipairs(ACTION_BARS) do
+    bars[i] = {}
+    for slot = 0, interfaces.SLOTS_PER_BAR - 1 do
+      local entry = slotCache[bar.id][slot]
+      if entry ~= nil and entry.icon ~= interfaces.SLOT_ITEM then
+        table.insert(bars[i], entry)
+      end
+    end
+  end
+  return bars
 end
 
 -- The icon of the action bar slot that COMBATV2_QUEUED_BAR and _SLOT name, bar and slot, as barSlots last read

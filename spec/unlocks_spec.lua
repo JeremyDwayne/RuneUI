@@ -61,6 +61,18 @@ describe("unlocks", function()
     assert.is_true(u.unlocked("MAGIC_SUNSHINE"))
   end)
 
+  it("asks for the Prayer level of a prayer or a curse", function()
+    local c = client()
+    c.levels = { PRAYER = 70 }
+    local u = unlocks.create(c)
+    u.read({
+      row("PRAYER_PIETY", { "COMBATV2_PRAYER_PIETY", 70 }),
+      row("CURSE_SOULSPLIT", { "COMBATV2_CURSE_SOULSPLIT", 92 }),
+    })
+    assert.is_nil(u.needsFor("PRAYER_PIETY"))
+    assert.are.equal("level 92 Prayer", u.needsFor("CURSE_SOULSPLIT"))
+  end)
+
   it("locks an ability whose unlock var reads 0, named by its struct or its key, and watches its base", function()
     local c = client()
     c.varbits = {

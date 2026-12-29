@@ -379,6 +379,58 @@ describe("adapter.barSlots", function()
     assert.are.equal(-385, adapter.slotSprite(1003, 2))
   end)
 
+  -- The client with the names of items, by id.
+  local function nameItems(items)
+    _G.config = {
+      Obj = {
+        FromID = function(objID)
+          return { name = items[objID] }
+        end,
+      },
+    }
+  end
+
+  it("finds an item by its name without its doses, in the first slot of it with a keybind", function()
+    nameItems({ [139] = "Prayer potion (3)", [2434] = "Prayer potion (4)", [21512] = "Vecna skull" })
+    -- Main bar 1430: slots 0 to 2 hold a prayer potion of three doses, one of four on Q and an item on W.
+    loadBars({
+      [1430] = {
+        [66] = { spriteID = 14520, associatedObjectID = 139, rgb = 0xffffff },
+        [79] = { spriteID = 14520, associatedObjectID = 2434, rgb = 0xffffff },
+        [86] = { content = "Q" },
+        [92] = { spriteID = 14520, associatedObjectID = 21512, rgb = 0xffffff },
+        [99] = { content = "W" },
+      },
+    })
+    local slots = adapter.barSlots()
+    assert.are.same({ -2434, -21512 }, { slots.ITEM_PRAYER_POTION, slots.ITEM_VECNA_SKULL })
+    assert.are.equal("Q", slots[-2434].keybind)
+  end)
+
+  it("lists what each of the five bars holds in slot order, without its empty slots", function()
+    nameItems({ [2436] = "Super attack (4)" })
+    -- Main bar 1430: slot 0 Concentrated Blast on Q, slot 1 empty, slot 2 a potion, slot 3 an item slot with none.
+    -- Action bar 2: slot 0 Wild Magic.
+    loadBars({
+      [1430] = {
+        [66] = { spriteID = 13309, rgb = 0xffffff },
+        [73] = { content = "Q" },
+        [79] = { spriteID = -1 },
+        [92] = { spriteID = 14520, associatedObjectID = 2436, rgb = 0xffffff },
+        [105] = { spriteID = 14520, associatedObjectID = -1, rgb = 0xffffff },
+      },
+      [1670] = { [21] = { spriteID = 14385, rgb = 0xffffff } },
+    })
+    local listed = {}
+    for i, bar in ipairs(adapter.actionBars()) do
+      listed[i] = {}
+      for j, slot in ipairs(bar) do
+        listed[i][j] = { slot.icon, slot.keybind or "", slot.item and slot.item.key }
+      end
+    end
+    assert.are.same({ { { 13309, "Q" }, { -2436, "", "ITEM_SUPER_ATTACK" } }, { { 14385, "" } }, {}, {}, {} }, listed)
+  end)
+
   it("names the icon in the queued bar and slot from the last read, without reading the client", function()
     -- Main bar 1430: slot 0 Concentrated Blast, slot 1 Wild Magic.
     loadBars({

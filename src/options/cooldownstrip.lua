@@ -1,5 +1,5 @@
 -- The preview of a cooldown bar: its src/options/iconstrip, under the src/options/cooldownicons lists that pick which
--- of its lists of abilities shows, and a button that clears that one.
+-- of its lists of abilities shows, a button that clears that one and one that copies an action bar to it.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local grid = require("src/options/grid")
@@ -14,7 +14,7 @@ local cooldownstrip = {}
 
 -- How far in the lists are on their layer, which starts inside the strip's edge line, and their height.
 local INSET, LIST_H = previewstage.EDGE - 1, previewstage.CONTROL_H
-local CLEAR_W = 52
+local CLEAR_W, COPY_W = 52, 118
 -- What an icon shows: its ability ready, with nothing running.
 local READY = { ready = true }
 -- How long each ability takes to cool, in turn, as timer bars, which all have as long left so that they stay in order.
@@ -97,6 +97,9 @@ function cooldownstrip.create(layer, stage)
       onConfirm = part.icons.clear.run,
     })
   end)
+  local copy = controls.button(stage.over, "Copy action bar", 0, INSET, COPY_W, LIST_H, "dark", function()
+    ctx.find(part.icons.find(true))
+  end)
   return {
     show = function(icon)
       strip.show(icon)
@@ -107,6 +110,7 @@ function cooldownstrip.create(layer, stage)
         shown = picker.shows() and shown + 1 or shown
       end
       clear.group.place(left(shown + 1), INSET)
+      copy.group.place(left(shown + 1) + CLEAR_W + grid.GAP, INSET)
     end,
     cancel = strip.cancel,
     close = strip.close,

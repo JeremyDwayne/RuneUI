@@ -403,6 +403,7 @@ optionsWindow = options.create(top, {
   describe = adapter.structInfo,
   book = skills.book,
   cooldown = adapter.abilityCooldown,
+  actionBars = adapter.actionBars,
   unlocks = { needsFor = combat.needsFor, version = skills.unlocks.version },
   state = function()
     local now = rules()

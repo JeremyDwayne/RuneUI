@@ -473,6 +473,18 @@ describe("cooldowns.tracker", function()
     })
   end)
 
+  it("follows an item from one dose to the next, and shows it only while an action bar holds it", function()
+    local FULL, HALF, KEY = -2434, -139, "ITEM_PRAYER_POTION"
+    local tracker = cooldowns.tracker()
+    tracker.seed({ [KEY] = { name = "Prayer potion", icon = FULL } })
+    local slots = { [HALF] = { keybind = "s-1", usable = true }, [KEY] = HALF }
+    local tile = tracker.tiles({ KEY }, slots)[1]
+    assert.are.same({ "Prayer potion", HALF, "s-1", true }, { tile.name, tile.icon, tile.keybind, tile.item })
+    assert.are.same({ true, true }, { tracker.onBar(KEY, slots), tracker.held(KEY, slots) })
+    assert.are.same({ false, false }, { tracker.onBar(KEY, {}), tracker.held(KEY, {}) })
+    assert.are.equal(FULL, tracker.tiles({ KEY }, {})[1].icon)
+  end)
+
   it("ignores unchanged values and the global cooldown", function()
     local tracker = cooldowns.tracker()
     tracker.onVar(CB .. "_START", 1000, 1000)

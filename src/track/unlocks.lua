@@ -7,7 +7,8 @@ local util = require("src/lib/util")
 
 local unlocks = {}
 
--- The skill an ability's level is in, by the first word of its struct's name. Every melee ability asks for Attack.
+-- The skill an ability's level is in, by the first word of its struct's name, after COMBATV2_ for a prayer or a curse.
+-- Every melee ability asks for Attack.
 local SKILLS = {
   NECROMANCY = "NECROMANCY",
   MAGIC = "MAGIC",
@@ -17,6 +18,8 @@ local SKILLS = {
   MELEE = "ATTACK",
   DEFENCE = "DEFENCE",
   CONSTITUTION = "HITPOINTS",
+  PRAYER = "PRAYER",
+  CURSE = "PRAYER",
 }
 -- The skills whose name in the game is not the client's.
 local SKILL_NAMES = { HITPOINTS = "Constitution" }
@@ -116,7 +119,8 @@ function unlocks.create(client)
   -- What the form of the ability with key named by struct needs, with the level its struct asks or nil. An unlock var
   -- of an upgraded form, such as Greater Sunshine's, never stands for its base ability.
   local function needOf(key, struct, level)
-    local need = { level = level, skill = AGILITY[struct] and "AGILITY" or SKILLS[struct:match("^[^_]+")] }
+    local word = struct:gsub("^COMBATV2_", ""):match("^[^_]+")
+    local need = { level = level, skill = AGILITY[struct] and "AGILITY" or SKILLS[word] }
     for _, name in ipairs({ STRUCT .. struct .. UNLOCKED, STRUCT .. key .. UNLOCKED, VARS[struct] }) do
       if need.var == nil and watch(name) then
         need.var = name

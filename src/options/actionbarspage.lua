@@ -25,7 +25,7 @@ local function sections(ctx)
   local saved, hudRows = ctx.saved, ctx.hudRows
   local modes, opacities, anyHovers = {}, {}, false
   for n = 1, savedappearance.ACTION_BARS do
-    local name = n == 1 and "Main bar" or "Action bar " .. n
+    local name = savedappearance.barName(n)
     local mode = modeOf(saved.appearance(), n)
     anyHovers = anyHovers or mode == "mouseover"
     modes[n] = {
@@ -48,7 +48,7 @@ local function sections(ctx)
   return {
     visibility = {
       modes,
-      rows.when("Main bar", anyHovers, { hudRows.tick("Show all bars on mouseover", "hoverAllBars") }),
+      rows.when(savedappearance.barName(1), anyHovers, { hudRows.tick("Show all bars on mouseover", "hoverAllBars") }),
       { kind = "help", label = UNLOCKED },
     },
     style = opacities,
