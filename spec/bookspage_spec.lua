@@ -42,11 +42,16 @@ describe("ability books page", function()
     rig.frame()
   end
 
+  -- The box beside label.
+  local function box(label)
+    return samples.onRow(label, function(c)
+      return fake.hasHook(c, "ONBUTTONPRESSED")
+    end)[1]
+  end
+
   -- Ticks or unticks the box beside label.
   local function tick(label)
-    fake.tick(samples.onRow(label, function(c)
-      return fake.hasHook(c, "ONBUTTONPRESSED")
-    end)[1])
+    fake.tick(box(label))
     rig.frame()
   end
 
@@ -83,10 +88,13 @@ describe("ability books page", function()
     list("All")
     rig.press("Hide all")
     assert.are.same({ "FIRE_BOLT", "ICE_BLITZ", "ICE_RUSH", "SURGE" }, hidden())
-    rig.type("Search spells", "ice")
-    assert.is_true(rig.shows("0 shown, 2 hidden"))
+    rig.type("Search spells", "magic")
+    assert.is_true(rig.shows("Nothing by that name"))
+    rig.type("magic", "ice")
+    assert.are.same({ true, false }, { rig.shows("0 shown, 2 hidden"), rig.shows("Nothing by that name") })
     tick("Ice Rush")
     assert.are.same({ "FIRE_BOLT", "ICE_BLITZ", "SURGE" }, hidden())
+    assert.are.same({ true, false }, { box("Ice Rush").value, box("Ice Blitz").value })
     local blitz = samples.label("Ice Blitz")
     fake.hook(rowUnder(blitz), "ONCLICK", blitz.x)
     rig.frame()
@@ -115,5 +123,7 @@ describe("ability books page", function()
     assert.are.same({ true, true, false }, { look.filterBooks, look.filterMagic, look.filterPrayer })
     rig.press("Prayer")
     assert.is_true(rig.shows("The filter is off, so all prayers show"))
+    rig.press("Magic")
+    assert.is_true(fake.tickBeside("Filter this book").value)
   end)
 end)

@@ -100,6 +100,15 @@ describe("bookpack", function()
     assert.are.same({ 0.25, 0, 0 }, at(ICONS, 1004))
   end)
 
+  it("goes by where the game has each icon, not by its number, also where that is in pixels", function()
+    local all = draw({ { 1, 2, 3, 4 } })
+    for index, x in ipairs({ 102, 0, 68, 34 }) do
+      layers[ICONS].children[index] = part(x, 0)
+    end
+    close(all, { 1, 3 })
+    assert.are.same({ { 0, 0, 0 }, { 0, 34, 0 } }, { at(ICONS, 3), at(ICONS, 1) })
+  end)
+
   it("gives no icon the place of one the game leaves out itself", function()
     local all = draw({ { 1, 2, 3 } })
     layers[ICONS].children[1].position.x = 999
@@ -126,6 +135,8 @@ describe("bookpack", function()
     draw({ { 1, 2, 3, 4 }, { 5, 6, 7, 8 }, { 9 } })
     close(all, { 9 })
     assert.are.equal(40, layers[SCROLLER].scrollHeight)
+    close(draw({ 1501, { 1 }, 1502, { 2 }, 1503, { 3, 4 } }), { 2, 3 })
+    assert.are.equal(104, layers[SCROLLER].scrollHeight)
   end)
 
   it("puts everything back where the game had it", function()

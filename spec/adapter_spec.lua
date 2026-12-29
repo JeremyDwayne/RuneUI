@@ -1509,7 +1509,7 @@ describe("adapter.bookEntries", function()
   it("reads a prayer with tiers as its top tier, from the level of its first, whichever way a tier reads", function()
     local steel = named("STEELSKIN", "Steel Skin", 28)
     local tiered = struct("DEFENCE_TIERS", {
-      COMBATV2_TIER1_STRUCT = named("THICKSKIN", "Thick Skin", 1),
+      COMBATV2_TIER1_STRUCT = named("THICKSKIN", "Thick Skin", 4),
       COMBATV2_TIER2_STRUCT = named("ROCKSKIN", "Rock Skin", 10),
       COMBATV2_TIER3_STRUCT = 40.0,
     })
@@ -1528,6 +1528,7 @@ describe("adapter.bookEntries", function()
       struct = "DEFENCE_TIERS",
       name = "Steel Skin",
       icon = 7,
+      level = 4,
       tiers = "Thick Skin, Rock Skin",
       isAbility = false,
     }, entry)

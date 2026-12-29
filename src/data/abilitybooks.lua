@@ -110,7 +110,8 @@ local function add(book, name, icons, overlays, scroller, enums, mode)
   end
 end
 
-local OVERLAYS = { "SLOT_BORDER_LAYER", "COOLDOWN_LAYER", "COOLDOWN_TEXT_LAYER", "ABILITY_FLASH_LAYER" }
+-- The flash that ends a cooldown has a layer too, left out here as the game never puts it over an icon.
+local OVERLAYS = { "SLOT_BORDER_LAYER", "COOLDOWN_LAYER" }
 local SCROLLER = "SCROLLING_LAYER"
 for _, shown in ipairs({
   { magic, "MAGIC", { MAGIC } },

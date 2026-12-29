@@ -75,7 +75,7 @@ local function component(fields)
   })
 end
 
-local OVERLAYS = { "SLOT_BORDER_LAYER", "COOLDOWN_LAYER", "COOLDOWN_TEXT_LAYER", "ABILITY_FLASH_LAYER" }
+local OVERLAYS = { "SLOT_BORDER_LAYER", "COOLDOWN_LAYER" }
 
 -- An ability book as the game has it: every icon and overlay of enum made as the window loads. draw(shown, locked)
 -- draws it again, hiding all of them, then showing the icons and overlays numbered in shown in one row, 34 apart, with
@@ -95,7 +95,7 @@ local function book(name, ids)
       layer.children[index] = component({ hidden = true, alpha = 0.8 })
     end
   end
-  local b = { icons = icons.children, borders = layers[1].children, flashes = layers[4].children }
+  local b = { icons = icons.children, borders = layers[1].children, cooldowns = layers[2].children }
   function b.draw(shown, locked)
     for _, index in ipairs(ids) do
       icons.children[index].hidden = true
@@ -108,6 +108,7 @@ local function book(name, ids)
       icons.children[index].hidden = false
       icons.children[index]:SetPos(34 * (i - 1), 0)
       for _, layer in ipairs(layers) do
+        layer.children[index]:SetPos(34 * (i - 1), 0)
         layer.children[index].hidden = false
       end
     end
@@ -152,7 +153,7 @@ describe("bookfilter", function()
     bookfilter.apply(MELEE, { FURY = true, ASSAULT = true })
     assert.are.same({ { 9 }, { 9 }, { 2 } }, { window.seen(), twin.seen(), defence.seen() })
     assert.is_true(window.icons[1005].hidden)
-    assert.are.same({ 0, 0, 0.8 }, { window.borders[2].alpha, window.flashes[5].alpha, window.borders[9].alpha })
+    assert.are.same({ 0, 0, 0.8 }, { window.borders[2].alpha, window.cooldowns[5].alpha, window.borders[9].alpha })
   end)
 
   it("puts every icon, lock and overlay back once the filter is off", function()
@@ -163,7 +164,7 @@ describe("bookfilter", function()
     bookfilter.apply({}, hidden)
     assert.are.same({ 2, 5, 9 }, window.seen())
     assert.is_false(window.icons[1005].hidden)
-    assert.are.same({ 0.8, 0.8 }, { window.borders[2].alpha, window.flashes[5].alpha })
+    assert.are.same({ 0.8, 0.8 }, { window.borders[2].alpha, window.cooldowns[5].alpha })
   end)
 
   it("closes the gaps, again after the game draws the book anew, and opens them once the filter is off", function()
@@ -171,10 +172,10 @@ describe("bookfilter", function()
     local hidden = { FURY = true, ASSAULT = true }
     window.draw({ 2, 5, 9 })
     bookfilter.apply(MELEE, hidden)
-    assert.are.equal(0, window.across(9))
+    assert.are.same({ 0, 0 }, { window.across(9), window.borders[9].position.x })
     window.draw({ 2, 5, 9 })
     bookfilter.keep()
-    assert.are.equal(0, window.across(9))
+    assert.are.same({ 0, 0 }, { window.across(9), window.borders[9].position.x })
     bookfilter.apply(MELEE, { FURY = true })
     assert.are.same({ 0, 34 }, { window.across(5), window.across(9) })
     window.draw({ 5, 2, 9 })

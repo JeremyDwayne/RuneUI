@@ -17,7 +17,7 @@ local H, CHECK, PAD = controls.H, controls.CHECK, controls.ROW_PAD
 -- Where the line of words over the list and the list start, down the page.
 local WORDS_Y = H + grid.GAP
 local LIST_Y = WORDS_Y + controls.HEAD_H
-local COLUMNS, ROW_H, ICON, LEVEL_W = 3, 36, 28, 54
+local COLUMNS, ROW_H, ICON, LEVEL_W = 3, 36, 28, 68
 local MOST_TYPED = 30
 -- What the select list offers after the parts of a book.
 local ALL = { id = "all", label = "All" }
@@ -32,8 +32,8 @@ local function holds(book, listID, bookEntries)
       read[list.enum] = true
       for _, entry in ipairs(bookEntries(list.enum) or {}) do
         if listID == ALL.id or books.lists(list, entry) then
-          local row = { name = entry.name, source = book.label, key = entry.struct, cause = entry.tiers, entry = entry }
-          rows[#rows + 1] = row
+          -- No source, which a search would find each of them by.
+          rows[#rows + 1] = { name = entry.name, source = "", key = entry.struct, cause = entry.tiers, entry = entry }
         end
       end
     end
