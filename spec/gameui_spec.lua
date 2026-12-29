@@ -119,7 +119,7 @@ describe("gameui.apply holding the target panel", function()
 end)
 
 describe("gameui.apply over the game's windows", function()
-  it("hands them the look, their own styles and the worn weapon's style", function()
+  it("hands them the look, their own styles, the worn weapon's style and which it holds transparent", function()
     loadTargetPanel()
     local apply, given = windowskin.apply, nil
     windowskin.apply = function(...)

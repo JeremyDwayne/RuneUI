@@ -47,6 +47,9 @@ local HELD = {
   castBar = castBar,
 }
 
+-- Whether each window RuneUI holds with its frame is held now, by the frame's name in src/data/windowframes.
+local heldFrames = {}
+
 -- Runs each server tick with the appearance settings and hides, a src/data/modules hides result saying which game
 -- interfaces RuneUI stands in for, hiding or showing each, the windows with a style of their own as
 -- src/settings/savedwindows gives them, the worn weapon's combat style, which can colour the windows, and whether the
@@ -58,7 +61,8 @@ function gameui.apply(appearance, windowStyles, hides, equippedStyle, unlocked)
     held.hide(hides[name])
   end
   actionbars.fade(appearance, unlocked)
-  windowskin.apply(appearance, windowStyles, equippedStyle, groupwindow.isHeld())
+  heldFrames.GROUP_LIST_WINDOW = groupwindow.isHeld()
+  windowskin.apply(appearance, windowStyles, equippedStyle, heldFrames)
 end
 
 -- Watches the held buff bars, the boss bar's icons among them, for a slot filling. Runs on whatever the client can fill
