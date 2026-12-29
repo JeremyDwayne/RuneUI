@@ -1253,6 +1253,10 @@ local TIERS = { "COMBATV2_TIER1_STRUCT", "COMBATV2_TIER2_STRUCT", "COMBATV2_TIER
 -- highest the player has in one place, so it goes by the top one's name and icon and the lowest one's level, with the
 -- other names in tiers.
 local function readTiers(struct)
+  local configName = struct.configName
+  if type(configName) ~= "string" then
+    return nil
+  end
   local entry, tiers, level = nil, {}, nil
   for i, name in ipairs(TIERS) do
     local param = config.Param[name]
@@ -1266,7 +1270,7 @@ local function readTiers(struct)
     level = i == 1 and entry.level or level
   end
   table.remove(tiers)
-  entry.struct, entry.level, entry.tiers = struct.configName, level, table.concat(tiers, ", ")
+  entry.struct, entry.level, entry.tiers = configName, level, table.concat(tiers, ", ")
   return entry
 end
 

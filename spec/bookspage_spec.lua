@@ -119,6 +119,21 @@ describe("ability books page", function()
     assert.are.same({}, hidden())
   end)
 
+  it("stays scrolled where it was as one is ticked", function()
+    local spells = {}
+    for i = 1, 200 do
+      spells[i] = entry("Spell " .. i, i, { classification = 11 })
+    end
+    LISTS.COMBATV2_ABILITIES_NECROMANCY = spells
+    rig.press("Necromancy")
+    assert.is_true(rig.shows("Spell 1"))
+    fake.hook(rowUnder(samples.label("Spell 1")), "ONSCROLLWHEEL", 5)
+    rig.frame()
+    assert.is_false(rig.shows("Spell 1"))
+    tick("Spell 12")
+    assert.are.same({ false, true }, { rig.shows("Spell 1"), rig.shows("Spell 12", "199 of 200 ticked") })
+  end)
+
   it("finds a prayer by the name of a lower tier", function()
     rig.press("Prayer")
     rig.type("Search prayers", "soul")

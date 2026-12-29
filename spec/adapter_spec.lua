@@ -1514,30 +1514,33 @@ describe("adapter.bookEntries", function()
 
   it("reads a prayer with tiers as its top tier, from the level of its first, whichever way a tier reads", function()
     local steel = named("STEELSKIN", "Steel Skin", 28)
-    local tiered = struct("DEFENCE_TIERS", {
+    local tiers = {
       COMBATV2_TIER1_STRUCT = named("THICKSKIN", "Thick Skin", 4),
       COMBATV2_TIER2_STRUCT = named("ROCKSKIN", "Rock Skin", 10),
       COMBATV2_TIER3_STRUCT = 40.0,
-    })
+    }
     _G.config = {
       Param = config.Param,
-      Enum = { PRAYERS = { values = { { 0, tiered } } } },
+      -- One the client has no config name for is left out.
+      Enum = { PRAYERS = { values = { { 0, struct("DEFENCE_TIERS", tiers) }, { 1, struct(nil, tiers) } } } },
       Struct = {
         FromID = function(structID)
           return structID == 40 and steel or nil
         end,
       },
     }
-    local entry = adapter.bookEntries("PRAYERS")[1]
+    local entries = adapter.bookEntries("PRAYERS")
     assert.are.same({
-      id = 0,
-      struct = "DEFENCE_TIERS",
-      hash = util.hash("DEFENCE_TIERS"),
-      name = "Steel Skin",
-      icon = 7,
-      level = 4,
-      tiers = "Thick Skin, Rock Skin",
-    }, entry)
+      {
+        id = 0,
+        struct = "DEFENCE_TIERS",
+        hash = util.hash("DEFENCE_TIERS"),
+        name = "Steel Skin",
+        icon = 7,
+        level = 4,
+        tiers = "Thick Skin, Rock Skin",
+      },
+    }, entries)
   end)
 end)
 

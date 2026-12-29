@@ -31,17 +31,20 @@ describe("savedbooks", function()
     assert.are.same({ [FURY.hash] = true, [ASSAULT.hash] = true }, savedbooks.load(store).hiddenAbilities())
   end)
 
-  it("takes little room in an exported profile with everything the books hold hidden", function()
+  it("takes little room in an exported profile with everything the books hold hidden, and all of it imports", function()
     local saved = settings.load(fakeStore())
     local function exported()
-      local text = saved.profiles().export(saved.profiles().active())
-      return #text
+      return (saved.profiles().export(saved.profiles().active()))
     end
-    local before, entries = exported(), {}
+    local before, entries = #exported(), {}
     for i = 1, 450 do
       entries[i] = entry("COMBATV2_ABILITY_" .. i)
     end
     saved.setAbilitiesHidden(entries, true)
-    assert.is_true(exported() - before < 1500, exported() - before)
+    local text = exported()
+    assert.is_true(#text - before < 1500, #text - before)
+    local other = settings.load(fakeStore())
+    other.importProfile(text)
+    assert.are.same(saved.hiddenAbilities(), other.hiddenAbilities())
   end)
 end)

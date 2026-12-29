@@ -243,6 +243,21 @@ describe("bookfilter", function()
     assert.are.same({ { 5, 9 }, 0, 34 }, { window.seen(), window.across(5), window.across(9) })
   end)
 
+  it(
+    "shows one the filter hid again when the game does, also when the game had left it out as the filter went off",
+    function()
+      local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 2, 5, 9 })
+      local hidden = hashes("FURY")
+      window.draw({ 2, 5, 9 })
+      bookfilter.apply(MELEE, hidden)
+      window.draw({ 5, 9 })
+      bookfilter.keep()
+      bookfilter.apply({}, hidden)
+      window.draw({ 2, 5, 9 })
+      assert.are.same({ 2, 5, 9 }, window.seen())
+    end
+  )
+
   it("never shows an icon the game has hidden since", function()
     local window = book("TOPLEVEL_V2_WINDOW_ABILITY_BOOK_MELEE", { 2, 5, 9 })
     window.draw({ 2, 5, 9 })
