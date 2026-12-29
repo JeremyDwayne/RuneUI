@@ -27,6 +27,7 @@ local DATA = {
   "elements/modesymbols",
   "elements/cooldowntile",
   "ui/form",
+  "hud/bookmenu",
   "options/globalpreview",
   "options/partypreview",
   "options/platespreview",
@@ -62,6 +63,19 @@ for _, module in ipairs(DATA) do
     end
   end
 end
+
+-- src/data/abilitybooks builds its component names, so it is run to note each one it looks up.
+_G.id = setmetatable({}, {
+  __index = function(_, kind)
+    return setmetatable({}, {
+      __index = function(_, name)
+        wanted[kind][name] = true
+        return 0
+      end,
+    })
+  end,
+})
+require("src/data/abilitybooks")
 
 -- Calls row(fields) for each line of a TSV after its header.
 local function eachRow(file, row)

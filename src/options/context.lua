@@ -22,6 +22,7 @@ local context = {}
 -- describe(struct)         what the game says the ability with that struct does, or nil
 -- cooldown(struct)         its cooldown in seconds, or nil
 --
+-- bookEntries(enum)        what one of the game's own ability books holds, as src/game/adapter gives it, or nil
 -- unlocks                  needsFor(key), what the player still needs for an ability, or nil
 -- tracker, book, view      a src/track/cooldowns, a src/track/abilitybook and src/elements/view
 -- elements                 that view's elements by name, but for one not made yet

@@ -9,6 +9,7 @@ local profiles = require("src/settings/profiles")
 local resetmodules = require("src/settings/resetmodules")
 local savedammo = require("src/settings/savedammo")
 local savedappearance = require("src/settings/savedappearance")
+local savedbooks = require("src/settings/savedbooks")
 local savedbuffrows = require("src/settings/savedbuffrows")
 local savedbuffs = require("src/settings/savedbuffs")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
@@ -24,6 +25,18 @@ local savedwindows = require("src/settings/savedwindows")
 local templates = require("src/settings/templates")
 
 local settings = {}
+
+-- The saved parts that nothing in settings.load builds on.
+local ALONE = {
+  savedknown,
+  savedappearance,
+  savedresourcebars,
+  savedparty,
+  savedwindows,
+  savednpcs,
+  savedbooks,
+  savedammo,
+}
 
 -- How far down the right side of the stack bars group a bar taken out of it starts, clear of those already there. s is
 -- what settings.load returns.
@@ -89,14 +102,10 @@ function settings.load(store, windowHeight, windowWidth)
       stacks,
       cooldownBars,
       buffs,
-      savedknown.load(scoped),
-      savedappearance.load(scoped),
-      savedresourcebars.load(scoped),
-      savedparty.load(scoped),
-      savedwindows.load(scoped),
-      savednpcs.load(scoped),
-      savedammo.load(scoped),
     }
+    for _, module in ipairs(ALONE) do
+      parts[#parts + 1] = module.load(scoped)
+    end
     local seen = {}
     for _, part in ipairs(parts) do
       for name, fn in pairs(part) do

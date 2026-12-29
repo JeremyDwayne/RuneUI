@@ -61,6 +61,7 @@ function rig.deps(root, saved, changes)
     actionBars = function()
       return {}
     end,
+    bookEntries = function() end,
     unlocks = unlocks.create({}),
     state = function()
       return { style = tracker.style(), hands = nil, inCombat = false, hasTarget = false }

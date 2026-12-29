@@ -31,6 +31,9 @@ end
 local abilities = require("src/hud/abilities")
 local adapter = require("src/game/adapter")
 local autohide = require("src/settings/autohide")
+local bookfilter = require("src/game/bookfilter")
+local bookmenu = require("src/hud/bookmenu")
+local books = require("src/data/abilitybooks")
 local bossicons = require("src/data/bossicons")
 local bosstimer = require("src/game/bosstimer")
 local buffhud = require("src/hud/buffhud")
@@ -39,6 +42,7 @@ local catalog = require("src/data/catalog")
 local combathud = require("src/hud/combathud")
 local damagemeter = require("src/hud/damagemeter")
 local draw = require("src/ui/draw")
+local dropdown = require("src/game/dropdown")
 local entities = require("src/hud/entities")
 local gameui = require("src/game/gameui")
 local grouphud = require("src/hud/grouphud")
@@ -366,6 +370,7 @@ function refresh()
   readModules()
   local appearance = saved.appearance()
   gameui.apply(appearance, saved.windowStyles(), hides, skills.tracker.style(), adapter.windowsUnlocked())
+  bookfilter.apply(on, saved.hiddenAbilities())
   local resized, restyled = saved.setWindow(windowSize()), restyle()
   local player, target, moved = combat.update()
   names.setSelf(player.name)
@@ -405,6 +410,7 @@ optionsWindow = options.create(top, {
   book = skills.book,
   cooldown = adapter.abilityCooldown,
   actionBars = adapter.actionBars,
+  bookEntries = adapter.bookEntries,
   unlocks = { needsFor = combat.needsFor, version = skills.unlocks.version },
   state = function()
     local now = rules()
@@ -432,6 +438,26 @@ optionsWindow = options.create(top, {
     return partyHud.closePicker() or damageMeter.escape()
   end,
 })
+
+-- What the game's ability books offer of RuneUI's filter of them, in the menu under the funnel and on the right click
+-- menu, while the options have it on.
+local bookChoices = {
+  menu = function()
+    local owner = on.filterBooks and adapter.openMenu()
+    return bookfilter.page(owner), owner
+  end,
+  isOn = function(page)
+    return on[page.field]
+  end,
+  set = function(page, filtered)
+    modules.show(saved, page.field, filtered)
+    optionsWindow.switched()
+  end,
+  list = function(page)
+    optionsWindow.open("books", page.book, page.id)
+  end,
+}
+local bookMenu = bookmenu.create(bookChoices)
 
 local add = adapter.addMenuEntry
 menus.subscribe({
@@ -461,6 +487,18 @@ menus.subscribe({
     changed = refresh,
     add = add,
   }),
+  menus.bookFilter({
+    page = function(e)
+      local button = on.filterBooks and adapter.componentEntry(e)
+      return button and books.FILTER_BUTTONS[button] and bookfilter.page(button >> 16)
+    end,
+    isOn = bookChoices.isOn,
+    flip = function(page)
+      bookChoices.set(page, not bookChoices.isOn(page))
+    end,
+    list = bookChoices.list,
+    add = add,
+  }),
 })
 
 -- Events ----------------------------------------------------------------------------------------------------
@@ -478,8 +516,9 @@ Event.VarTransmit.Subscribe("vars", function(e)
   damageMeter.onVar(name)
 end)
 
-Event.KeyDown.Subscribe("gameui", gameui.watch)
-Event.MiniMenuEntrySelected.Subscribe("gameui", gameui.watch)
+Event.KeyDown.Subscribe("gameui", gameui.pressed)
+Event.MiniMenuEntrySelected.Subscribe("gameui", gameui.pressed)
+Event.MiniMenuEntrySelected.Subscribe("bookmenu", bookMenu.clicked)
 
 Event.InventoryAdded.Subscribe("gear", adapter.inventoryChanged)
 Event.InventoryUpdated.Subscribe("gear", adapter.inventoryChanged)
@@ -539,8 +578,10 @@ end)
 Event.Logic.Subscribe("press", function()
   combat.press(pressed(combathud.LOGIC_SECONDS))
 end)
+Event.Logic.Subscribe("bookmenu", dropdown.hold)
 
 Event.Draw.Subscribe("gameui", gameui.onFrame)
+Event.Draw.Subscribe("bookmenu", bookMenu.frame)
 
 Event.ServerLogic.Subscribe("tick", function()
   gameui.watch()
@@ -599,6 +640,7 @@ function PluginShutdown()
   -- Closing the options puts back what is held in them, which can redraw the HUD and hide the game's interfaces again.
   optionsWindow.shutdown()
   gameui.restore()
+  bookMenu.close()
   partyHud.destroy()
   names.destroy()
   draw.destroy(plate.layer)

@@ -523,6 +523,20 @@ function adapter.box(c)
   end
 end
 
+-- The interface and the static id of the component whose button opened the game's drop-down menu, or nil while no menu
+-- is open.
+function adapter.openMenu()
+  if adapter.box(interfaces.DROPDOWN and interfaces.combined(interfaces.DROPDOWN)) == nil then
+    return nil
+  end
+  -- A component or its combined id.
+  local opener = varValue("VarPlayer", "DYNAMIC_DROPDOWN_SELECTED_LAYER")
+  if type(opener) == "number" then
+    return opener >> 16, opener & 0xFFFF
+  end
+  return read(opener, "interfaceID"), read(opener, "staticID")
+end
+
 -- Each member row's cell box on the screen, reused between calls, for groupRowBoxes.
 local rowBoxes, rowBoxPool = {}, {}
 
@@ -615,6 +629,13 @@ function adapter.groupRowEntry(e)
   end
   local dynamic = read(c, "dynamicID")
   return dynamic and dynamic + 1
+end
+
+-- The combined id of the component an Event.MiniMenuEntryAdded payload's entry is for, or nil for anything else.
+function adapter.componentEntry(e)
+  local c = read(read(read(e, "entry"), "componentData"), "component")
+  local interfaceID, staticID = read(c, "interfaceID"), read(c, "staticID")
+  return interfaceID and staticID and interfaceID << 16 | staticID
 end
 
 -- What an Event.MiniMenuEntryAdded payload's entry is for: "npc" or "player" and the entity's uid, or nil for
@@ -1239,15 +1260,20 @@ adapter.iconStruct = guarded(function(structID)
   }
 end)
 
+-- The value of struct's whole number param called name, or nil.
+local function wholeParam(struct, name)
+  local param = config.Param[name]
+  local value = param ~= nil and struct:HasParam(param) and struct:GetParamValue(param) or nil
+  return type(value) == "number" and math.tointeger(value) or nil
+end
+
 local function readEntry(struct)
   local name, icon = nameAndIcon(struct)
   local configName = struct.configName
   if type(name) ~= "string" or name == "" or type(icon) ~= "number" or type(configName) ~= "string" then
     return nil
   end
-  local levelParam = config.Param.COMBATV2_ABILITY_LEVEL_REQ
-  local level = struct:HasParam(levelParam) and struct:GetParamValue(levelParam) or nil
-  level = type(level) == "number" and math.tointeger(level) or nil
+  local level = wholeParam(struct, "COMBATV2_ABILITY_LEVEL_REQ")
   return { struct = configName, name = name, icon = math.tointeger(icon), level = level and level > 1 and level or nil }
 end
 
@@ -1261,6 +1287,75 @@ adapter.abilityBook = guarded(function(enum)
   end
   return entries
 end)
+
+-- What the params of a prayer with tiers call each tier's struct, the lowest first.
+local TIERS = { "COMBATV2_TIER1_STRUCT", "COMBATV2_TIER2_STRUCT", "COMBATV2_TIER3_STRUCT" }
+
+-- A prayer with tiers, such as Thick Skin, Rock Skin and Steel Skin, as an entry of its own, or nil. The game shows the
+-- highest the player has in one place, so it goes by the top one's name and icon and the lowest one's level, with the
+-- other names in tiers.
+local function readTiers(struct)
+  local configName = struct.configName
+  if type(configName) ~= "string" then
+    return nil
+  end
+  local entry, tiers, level = nil, {}, nil
+  for i, name in ipairs(TIERS) do
+    local param = config.Param[name]
+    local tier = param ~= nil and struct:HasParam(param) and struct:GetParamValue(param) or nil
+    tier = type(tier) == "number" and config.Struct.FromID(math.tointeger(tier)) or tier
+    entry = tier and readEntry(tier)
+    if entry == nil then
+      return nil
+    end
+    tiers[i] = entry.name
+    level = i == 1 and entry.level or level
+  end
+  table.remove(tiers)
+  entry.struct, entry.level, entry.tiers = configName, level, table.concat(tiers, ", ")
+  return entry
+end
+
+local function byLevel(a, b)
+  local first, second = a.level or 1, b.level or 1
+  if first ~= second then
+    return first < second
+  end
+  return a.name < b.name
+end
+
+local readBook = guarded(function(enum)
+  local entries = {}
+  for _, pair in ipairs(config.Enum[enum].values) do
+    local struct = pair[2]
+    local entry = readEntry(struct) or readTiers(struct)
+    if entry ~= nil then
+      entry.id, entry.hash = math.tointeger(pair[1]), util.hash(entry.struct)
+      entry.spellbook = wholeParam(struct, "COMBATV2_WHICH_SPELLBOOK")
+      entry.kind = wholeParam(struct, "COMBATV2_TYPE_OF_SPELL")
+      entry.classification = wholeParam(struct, "COMBATV2_SPELL_CLASSIFICATION")
+      entries[#entries + 1] = entry
+    end
+  end
+  table.sort(entries, byLevel)
+  return entries
+end)
+
+-- Each list bookEntries has read, by enum.
+local bookLists = {}
+
+-- All that enum, a list of the game's named by src/data/abilitybooks, holds by level and then name, or nil when it
+-- does not read. Each is an abilityBook entry, whose level is nil when it is 1, with id, its number there, hash,
+-- what src/settings/savedbooks saves it as, tiers, the lower tiers' names for a prayer that has them, spellbook, the
+-- number of the one a spell is in, and kind and classification, the numbers the game sorts magic and necromancy by.
+-- Read from the client once. Read only.
+function adapter.bookEntries(enum)
+  local entries = bookLists[enum] or readBook(enum)
+  if entries ~= nil and #entries > 0 then
+    bookLists[enum] = entries
+  end
+  return bookLists[enum]
+end
 
 -- The ability struct with config name name as { struct, name, icon, level }, or nil.
 adapter.abilityStruct = guarded(function(name)

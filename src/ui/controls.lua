@@ -96,6 +96,11 @@ end
 -- Three buttons and the space between them are as wide as a column of settings.
 local BUTTON_W, BUTTON_GAP = 104, 8
 
+-- How wide a line of n buttons is.
+function controls.lineW(n)
+  return n * BUTTON_W + (n - 1) * BUTTON_GAP
+end
+
 -- A line of buttons at y on parent, { label, press } each, from the last, which ends at right. Returns what
 -- controls.button does for each.
 function controls.buttonLine(parent, right, y, buttons)

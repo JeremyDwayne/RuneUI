@@ -388,6 +388,12 @@ describe("settings", function()
           return s.appearance().fadeBar3
         end,
       },
+      books = {
+        { "setAbilitiesHidden", { { hash = 7 } }, true },
+        function(s)
+          return s.hiddenAbilities()[7] == true
+        end,
+      },
       positions = {
         { "setPosition", "player", { x = 10, y = 20, anchorX = 0, anchorY = 0 } },
         function(s)

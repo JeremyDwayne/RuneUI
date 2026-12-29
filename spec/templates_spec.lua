@@ -25,17 +25,25 @@ local function loaded(name)
   return settings.load(store), store
 end
 
+-- The ids of the parts that are off in on, a modules.state result, but for the filters of the game's ability books,
+-- which every template leaves off.
+local function partsOff(on)
+  local out = {}
+  for _, module in ipairs(modules.LIST) do
+    out[#out + 1] = not on[module.id] and module.under ~= "filterBooks" and module.id or nil
+  end
+  return out
+end
+
 describe("templates", function()
   it(
     "shows less in Leveling than in Endgame, and less again in Essentials, which leaves the game its buff bars",
     function()
       -- What name leaves out: the parts and bars it has off, and whether it reminds of an overload.
       local function without(name)
-        local s, out = loaded(name), {}
+        local s = loaded(name)
         local on = modules.state(s, {})
-        for _, module in ipairs(modules.LIST) do
-          out[#out + 1] = not on[module.id] and module.id or nil
-        end
+        local out = partsOff(on)
         for _, bar in ipairs({ "familiarLife", "familiarPoints" }) do
           out[#out + 1] = not s.resourceBars()[bar].on and bar or nil
         end
@@ -311,11 +319,7 @@ describe("templates", function()
     local defaults = settings.load(fakeStore())
     local s = loaded("Skilling")
     assert.are.same({ "familiar" }, s.keptFamilies())
-    local state = modules.state(s, {})
-    local off = {}
-    for _, module in ipairs(modules.LIST) do
-      off[#off + 1] = not state[module.id] and module.id or nil
-    end
+    local off = partsOff(modules.state(s, {}))
     assert.are.same({
       "unitFrames",
       "playerFrame",

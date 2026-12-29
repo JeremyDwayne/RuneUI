@@ -59,6 +59,11 @@ interfaces.FRAME_CONTENTS = pieces(
 
 -- The layer the game shows its hover tooltips in, above every window, or nil when the client lacks it.
 interfaces.TOOLTIPS = gameids.Component.TOPLEVEL_V2__TOOLTIPS_LAYER
+-- The one drop-down menu every window's buttons share, the layer of its rows' text and that of the light behind the row
+-- the mouse is on, each nil when the client lacks it.
+interfaces.DROPDOWN = gameids.Component.TOPLEVEL_V2__DROPDOWN_PANEL
+interfaces.DROPDOWN_ROWS = gameids.Component.TOPLEVEL_V2__DROPDOWN_LIST
+interfaces.DROPDOWN_LIGHT = gameids.Component.TOPLEVEL_V2__DROPDOWN_HIGHLIGHT
 
 -- The client's ids, for the rest of this file, which note in interfaces.missing each name the client lacks.
 local id = {
@@ -375,26 +380,40 @@ local LAYOUT_FIELDS = {
   size = { "width", "height", "widthParentPc", "heightParentPc" },
 }
 
+-- Reads the fields of c's property, position or size, into layout by name. Returns whether they all read.
+local function readLayout(c, property, layout)
+  local value = interfaces.read(c, property)
+  for _, field in ipairs(LAYOUT_FIELDS[property]) do
+    local n = value ~= nil and interfaces.read(value, field)
+    if type(n) ~= "number" then
+      return false
+    end
+    layout[field] = n
+  end
+  return true
+end
+
+-- Where the client places c in its parent, as its position's fields by name, or nil when one does not read.
+function interfaces.placeOf(c)
+  local place = {}
+  return readLayout(c, "position", place) and place or nil
+end
+
+-- Places c as interfaces.placeOf read it.
+function interfaces.setPlace(c, place)
+  c:SetPos(place.x, place.y, place.xParentPc, place.yParentPc, place.xSelfPc, place.ySelfPc)
+end
+
 -- How the client lays c out, as its position's and size's fields by name, or nil when one does not read. A
 -- part laid out by a share of its parent follows the parent, which the box it resolves to does not say.
 function interfaces.layoutOf(c)
-  local layout = {}
-  for property, fields in pairs(LAYOUT_FIELDS) do
-    local value = interfaces.read(c, property)
-    for _, field in ipairs(fields) do
-      local n = value ~= nil and interfaces.read(value, field)
-      if type(n) ~= "number" then
-        return nil
-      end
-      layout[field] = n
-    end
-  end
-  return layout
+  local layout = interfaces.placeOf(c)
+  return layout and readLayout(c, "size", layout) and layout or nil
 end
 
 -- Lays c out as interfaces.layoutOf read it.
 function interfaces.setLayout(c, layout)
-  c:SetPos(layout.x, layout.y, layout.xParentPc, layout.yParentPc, layout.xSelfPc, layout.ySelfPc)
+  interfaces.setPlace(c, layout)
   c:SetSize(layout.width, layout.height, layout.widthParentPc, layout.heightParentPc)
 end
 

@@ -180,6 +180,26 @@ describe("adapter.targetDocked", function()
   end)
 end)
 
+describe("adapter.openMenu", function()
+  it("gives the component whose button opened the game's menu, only while it is open", function()
+    local menu = { visibleGlobal = true, xyGlobal = { x = 40, y = 60 }, width = 200, height = 120 }
+    _G.ui = {
+      Interfaces = {
+        GetComponent = function(_, interfaceID, staticID)
+          return interfaceID == 1477 and staticID == 938 and menu or nil
+        end,
+      },
+    }
+    local layer = { value = 1461 << 16 | 7 }
+    _G.var = { VarPlayer = { DYNAMIC_DROPDOWN_SELECTED_LAYER = layer } }
+    assert.are.same({ 1461, 7 }, { adapter.openMenu() })
+    layer.value = { interfaceID = 1452, staticID = 9 }
+    assert.are.same({ 1452, 9 }, { adapter.openMenu() })
+    menu.visibleGlobal = false
+    assert.is_nil(adapter.openMenu())
+  end)
+end)
+
 describe("adapter.windowsUnlocked", function()
   it("tells windows the player can move from locked ones, as the game does, and says no before login", function()
     local player, client = {}, {}
@@ -1291,6 +1311,12 @@ describe("adapter.groupRowEntry", function()
     assert.is_nil(adapter.groupRowEntry({}))
   end)
 
+  it("tells the component an entry is for by its combined id, and nil for any other entry", function()
+    assert.are.equal(1458 << 16 | 34, adapter.componentEntry(entry(1458, 34, nil, 1)))
+    assert.is_nil(adapter.componentEntry({ entry = { npcData = {} } }))
+    assert.is_nil(adapter.componentEntry({}))
+  end)
+
   it("tells the NPC or player an entry is for by uid, and nil for any other entry", function()
     local function entityEntry(fields)
       return { adapter.entityEntry({ entry = fields }) }
@@ -1486,6 +1512,97 @@ describe("adapter.abilityBook", function()
     assert.is_nil(adapter.abilityStruct("MISSING"))
     assert.are.equal(3216, adapter.largeIcon("COMBATV2_ABILITY_MAGIC_SURGE"))
     assert.is_nil(adapter.largeIcon("MISSING"))
+  end)
+end)
+
+describe("adapter.bookEntries", function()
+  -- A struct whose params are named as in config.Param below.
+  local function struct(configName, params)
+    return {
+      configName = configName,
+      HasParam = function(_, param)
+        return params[param] ~= nil
+      end,
+      GetParamValue = function(_, param)
+        return params[param]
+      end,
+    }
+  end
+  local function named(configName, name, level, more)
+    local params = { COMBATV2_ABILITY_NAME = name, COMBATV2_ABILITY_ICON = 7.0, COMBATV2_ABILITY_LEVEL_REQ = level }
+    for param, value in pairs(more or {}) do
+      params[param] = value
+    end
+    return struct(configName, params)
+  end
+
+  it("reads a list by level, with a spell's spellbook and what the game sorts it as, once", function()
+    local reads = 0
+    local surge = named("SURGE", "Surge", 5, { COMBATV2_WHICH_SPELLBOOK = 3.0, COMBATV2_TYPE_OF_SPELL = 5.0 })
+    local rush = named("RUSH", "Ice Rush", 58, { COMBATV2_WHICH_SPELLBOOK = 1.0, COMBATV2_TYPE_OF_SPELL = 0.0 })
+    local bloat = named("BLOAT", "Bloat", 99, { COMBATV2_SPELL_CLASSIFICATION = 11.0 })
+    local function list()
+      reads = reads + 1
+      return { { 85.0, rush }, { 2.0, surge }, { 3.0, struct("NAMELESS", {}) }, { 4.0, bloat } }
+    end
+    _G.config = {
+      Param = setmetatable({}, {
+        __index = function(_, name)
+          return name
+        end,
+      }),
+      Enum = {
+        SPELLS = setmetatable({}, {
+          __index = function()
+            return list()
+          end,
+        }),
+      },
+    }
+    local entries = adapter.bookEntries("SPELLS")
+    local expected = {
+      { id = 2, struct = "SURGE", name = "Surge", icon = 7, level = 5, spellbook = 3, kind = 5 },
+      { id = 85, struct = "RUSH", name = "Ice Rush", icon = 7, level = 58, spellbook = 1, kind = 0 },
+      { id = 4, struct = "BLOAT", name = "Bloat", icon = 7, level = 99, classification = 11 },
+    }
+    for _, entry in ipairs(expected) do
+      entry.hash = util.hash(entry.struct)
+    end
+    assert.are.same(expected, entries)
+    assert.are.equal(entries, adapter.bookEntries("SPELLS"))
+    assert.are.equal(1, reads)
+    assert.is_nil(adapter.bookEntries("MISSING"))
+  end)
+
+  it("reads a prayer with tiers as its top tier, from the level of its first, whichever way a tier reads", function()
+    local steel = named("STEELSKIN", "Steel Skin", 28)
+    local tiers = {
+      COMBATV2_TIER1_STRUCT = named("THICKSKIN", "Thick Skin", 4),
+      COMBATV2_TIER2_STRUCT = named("ROCKSKIN", "Rock Skin", 10),
+      COMBATV2_TIER3_STRUCT = 40.0,
+    }
+    _G.config = {
+      Param = config.Param,
+      -- One the client has no config name for is left out.
+      Enum = { PRAYERS = { values = { { 0, struct("DEFENCE_TIERS", tiers) }, { 1, struct(nil, tiers) } } } },
+      Struct = {
+        FromID = function(structID)
+          return structID == 40 and steel or nil
+        end,
+      },
+    }
+    local entries = adapter.bookEntries("PRAYERS")
+    assert.are.same({
+      {
+        id = 0,
+        struct = "DEFENCE_TIERS",
+        hash = util.hash("DEFENCE_TIERS"),
+        name = "Steel Skin",
+        icon = 7,
+        level = 4,
+        tiers = "Thick Skin, Rock Skin",
+      },
+    }, entries)
   end)
 end)
 

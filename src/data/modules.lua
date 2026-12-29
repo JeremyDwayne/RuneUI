@@ -2,6 +2,8 @@
 -- while its own switch and that of the module it is under are both on, so turning a module off leaves its parts'
 -- switches as they were. What is off draws nothing, and main.lua reads from the client only what is on needs, as reads
 -- says, and holds a game interface transparent only while what stands in for it is on, as hides says. Pure.
+local abilitybooks = require("src/data/abilitybooks")
+
 local modules = {}
 
 -- A switch kept in an appearance field, under module, or a module's own for nil.
@@ -57,7 +59,11 @@ modules.LIST = {
   appearance("targetPlate", "plates"),
   appearance("meter"),
   appearance("minimapButton"),
+  appearance("filterBooks"),
 }
+for _, page in ipairs(abilitybooks.PAGES) do
+  table.insert(modules.LIST, appearance(page.field, "filterBooks"))
+end
 modules.BY_ID = {}
 for _, module in ipairs(modules.LIST) do
   modules.BY_ID[module.id] = module
@@ -69,6 +75,15 @@ function modules.set(saved, id, on)
   if module.get(saved) ~= on then
     module.set(saved, on)
   end
+end
+
+-- Has what the switch called id turns on show, with the module it is under, or turns off that switch alone.
+function modules.show(saved, id, on)
+  local under = modules.BY_ID[id].under
+  if on and under ~= nil then
+    modules.set(saved, under, true)
+  end
+  modules.set(saved, id, on)
 end
 
 -- Whether what the switch called id turns on shows: it and the module it is under are on.

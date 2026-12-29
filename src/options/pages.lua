@@ -33,6 +33,7 @@
 -- Every page is made from a src/options/context.
 local actionbarspage = require("src/options/actionbarspage")
 local barspage = require("src/options/barspage")
+local bookspage = require("src/options/bookspage")
 local buffspage = require("src/options/buffspage")
 local cooldownpage = require("src/options/cooldownpage")
 local framespage = require("src/options/framespage")
@@ -51,7 +52,7 @@ local GROUPS = {
     heading = "HUD",
     makers = { framespage, partypage, cooldownpage, barspage, buffspage, platespage, meterpage },
   },
-  { heading = "Game interface", makers = { actionbarspage, windowspage } },
+  { heading = "Game interface", makers = { actionbarspage, windowspage, bookspage } },
 }
 
 -- Every page as groups, { heading, pages }, and by its id.
