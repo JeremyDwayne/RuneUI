@@ -12,8 +12,8 @@ local transparency = {}
 local read = interfaces.read
 local write = interfaces.write
 local component = interfaces.component
--- How many statics of a held part each server tick reads. The largest, of 94, takes 5 ticks.
-local SWEEP = 20
+-- How many statics of a held part each server tick reads. The largest, of 94, takes 10 ticks.
+local SWEEP = 10
 
 -- Whether c reads an alpha above 0.
 function transparency.opaque(c)
@@ -119,42 +119,12 @@ function transparency.hold(part)
     end
   end
 
-  -- Whether c, a held component of staticID, is shown again. category and dynamic are nil for the static itself.
-  local function showsAgain(c, staticID, category, dynamic)
-    if part.hides ~= nil and part.hides(staticID, category, dynamic) then
-      return read(c, "hidden") == false
-    end
-    return transparency.opaque(c)
-  end
-
-  -- The static whose dynamic children childShows is asked of, and whether one is shown again. Shared, so that asking
-  -- allocates nothing.
-  local asked, found = nil, false
-  local function askChild(child)
-    if not found and part.hides ~= nil then
-      found = showsAgain(child, asked, read(child, "categoryID"), read(child, "dynamicID"))
-    elseif not found then
-      found = transparency.opaque(child)
-    end
-    return false
-  end
-  local function childShows(c, staticID)
-    local iterate = read(c, "IterateDynamicComponents")
-    asked, found = staticID, false
-    return iterate ~= nil and pcall(iterate, c, askChild) and found
-  end
-
-  -- Holds again each of count statics, from the from-th on and round to the first, that the client has shown, itself or
-  -- a dynamic child of it.
+  -- Holds count statics again, from the from-th on and round to the first.
   local function sweep(from, count)
     local first = part.first or 0
     local size = part.last - first + 1
     for i = from, from + math.min(count, size) - 1 do
-      local staticID = first + i % size
-      local c = staticID ~= left and component(part.id, staticID) or nil
-      if c ~= nil and (showsAgain(c, staticID) or childShows(c, staticID)) then
-        each(staticID, holdOne)
-      end
+      each(first + i % size, holdOne)
     end
   end
 

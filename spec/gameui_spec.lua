@@ -316,9 +316,9 @@ describe("gameui.apply holding every interface RuneUI stands in for", function()
   end
 
   -- Loads them all in full, each static with a dynamic child no hold watches. Returns the statics and children by
-  -- interface and static, with writes counting what is written to them.
+  -- interface and static, with writes counting what is written to them and lookups the statics asked for.
   local function loadAll()
-    local all = { statics = {}, children = {}, writes = 0 }
+    local all = { statics = {}, children = {}, writes = 0, lookups = 0 }
     local function part(fields)
       return setmetatable({}, {
         __index = fields,
@@ -346,6 +346,7 @@ describe("gameui.apply holding every interface RuneUI stands in for", function()
     _G.ui = {
       Interfaces = {
         GetComponent = function(_, interfaceID, staticID, categoryID)
+          all.lookups = all.lookups + 1
           return categoryID == nil and all.statics[interfaceID] and all.statics[interfaceID][staticID] or nil
         end,
       },
@@ -376,20 +377,33 @@ describe("gameui.apply holding every interface RuneUI stands in for", function()
     return shown
   end
 
-  it("fades what the game draws on one once it has loaded, on the next tick", function()
+  it("fades what the game draws on one once it has loaded, or loaded again, on the next tick", function()
     local all = loadAll()
     gameui.apply(LOOK, nil, ALL)
+    gameui.onFrame({ timeDeltaSecs = 0.03 })
+    assert.are.same({}, shownAfter(all, 1))
+    for interfaceID, last in pairs(HELD) do
+      for staticID = 0, last do
+        all.statics[interfaceID][staticID].alpha = 1
+      end
+    end
+    gameui.onFrame({ timeDeltaSecs = 0.03 })
     assert.are.same({}, shownAfter(all, 1))
   end)
 
-  it("fades what the game shows on one later within 5 ticks, and writes nothing on a tick it shows none", function()
-    local all = loadAll()
-    for _ = 1, 3 do
+  it(
+    "fades what the game shows on one later within 10 ticks, reading a few parts and writing nothing on each",
+    function()
+      local all = loadAll()
+      for _ = 1, 3 do
+        gameui.apply(LOOK, nil, ALL)
+      end
+      assert.are.same({}, shownAfter(all, 10))
+      all.writes, all.lookups = 0, 0
       gameui.apply(LOOK, nil, ALL)
+      assert.are.equal(0, all.writes)
+      -- Ten statics of each of the 11 interfaces, and those each has watched.
+      assert.is_true(all.lookups < 150, all.lookups .. " lookups")
     end
-    assert.are.same({}, shownAfter(all, 5))
-    all.writes = 0
-    gameui.apply(LOOK, nil, ALL)
-    assert.are.equal(0, all.writes)
-  end)
+  )
 end)

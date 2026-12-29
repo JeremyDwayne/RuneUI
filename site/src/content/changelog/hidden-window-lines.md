@@ -10,4 +10,4 @@ A thin line left on screen where nothing should be? With party frames on, a line
 ### Fixed
 
 - The line over the group window's buttons no longer stays on screen while party frames are on
-- The same goes for the game's target panel, boss bar, buff bars, debuff bars and cast bar. Anything the game draws on one after RuneUI has hidden it goes within 3 seconds
+- The same goes for the game's target panel, boss bar, buff bars, debuff bars and cast bar. Anything the game draws on one after RuneUI has hidden it goes within 6 seconds

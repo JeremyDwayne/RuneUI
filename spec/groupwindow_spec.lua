@@ -126,10 +126,10 @@ describe("groupwindow.hold", function()
     assert.is_true(window[0].hidden)
   end)
 
-  it("fades the title and the line the client draws in a window that lists no one, each on the next frame", function()
-    local _, _, labels, _, _, line = loadGroupWindow()
+  it("fades the base, title and line the client shows in a window that lists no one, each on the next frame", function()
+    local window, _, labels, _, _, line = loadGroupWindow()
     groupwindow.hold(true, {}, true, true)
-    for _, drawn in ipairs({ labels[0], line }) do
+    for _, drawn in ipairs({ labels[0], line, window[11] }) do
       drawn.alpha = 1
       groupwindow.keep()
       assert.are.equal(0, drawn.alpha)
