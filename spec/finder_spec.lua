@@ -76,6 +76,35 @@ describe("finder", function()
     assert.is_true(shows("Nothing by that name"))
   end)
 
+  it("has a line over the rows of a group that asks for one, whose button closes the popup and runs", function()
+    local pressed = 0
+    local f = open({
+      over = function(group)
+        return group == "Magic"
+            and {
+              text = "Copy both",
+              label = "Replace",
+              press = function()
+                pressed = pressed + 1
+              end,
+            }
+          or nil
+      end,
+    })
+    assert.is_false(shows("Copy both"))
+    local before = fake.place(samples.label("Sunshine")).y
+    fake.press("Magic")
+    assert.is_true(shows("Copy both", "Sunshine", "Wild Magic"))
+    -- The rows start under it.
+    local line = samples.label("Copy both")
+    assert.is_true(fake.place(samples.label("Sunshine")).y >= fake.place(line).y + line.height)
+    fake.press("All")
+    assert.are.same({ false, before }, { shows("Copy both"), fake.place(samples.label("Sunshine")).y })
+    fake.press("Magic")
+    fake.press("Replace")
+    assert.are.same({ 1, false }, { pressed, f.isOpen() })
+  end)
+
   it("picks a row clicked anywhere, and closes on it when there is one to pick", function()
     local f, picked = open({ once = true, action = "Use" })
     fake.press("Use")

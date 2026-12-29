@@ -9,6 +9,7 @@ local cooldowntile = require("src/elements/cooldowntile")
 local draw = require("src/ui/draw")
 local flash = require("src/elements/flash")
 local hudparts = require("src/elements/hudparts")
+local ids = require("src/data/ids")
 local layout = require("src/lib/layout")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
 local tilelooks = require("src/elements/tilelooks")
@@ -56,9 +57,10 @@ local function flashTile(parts, model, upkeep, shown, upkeeps)
 end
 
 -- The sprite of the buff whose time or count the tile of model shows, its effect kept up in state upkeep, or nil. One
--- marked missing on its tile, such as the spirits' tracker, is not needed in its row either.
+-- marked missing on its tile, such as the spirits' tracker, is not needed in its row either. A potion's is, as only the
+-- row warns before it runs out.
 local function shownBuff(model, upkeep, display, styles)
-  if not styles.buff.on then
+  if not styles.buff.on or ids.isItem(model.key) then
     return nil
   elseif model.buff ~= nil and display.buffStyle ~= "off" then
     return model.buff.sprite
@@ -130,9 +132,9 @@ function cooldownbar.create(root, tooltip, describe, artOf)
   -- The number of tiles asked for when the client last refused one, so a full pool is tried again only for another.
   local refusedFor = nil
   local looks = tilelooks.create(layer, artOf)
-  -- Whether the tiles' labels are built with edge copies, which a look among them needs, and whether their icons can
-  -- zoom, which takes a layer each, from the first shown that does.
-  local edged, clipped = false, false
+  -- Whether the tiles' labels are built with edge copies, which a look among them needs, whether their icons can zoom,
+  -- which takes a layer each, from the first shown that does, and whether they can have a ring, from the first prayer.
+  local edged, clipped, ringed = false, false, false
   -- The step the light on running buffs' borders was last drawn at.
   local lightAt = 0
   -- The src/track/bufftimes upkeep state each ability's effect kept up last had, by its key; see flash.due.
@@ -224,7 +226,7 @@ function cooldownbar.create(root, tooltip, describe, artOf)
     end
     while #tiles < n and refusedFor == nil do
       layers = layers or cooldowntile.layers(layer)
-      local parts = layers and cooldowntile.create(layers, edged, clipped, shown.display.swipe)
+      local parts = layers and cooldowntile.create(layers, edged, clipped, shown.display.swipe, ringed)
       if parts == nil then
         refusedFor = n
       else
@@ -240,7 +242,7 @@ function cooldownbar.create(root, tooltip, describe, artOf)
     cooldowntile.show(parts, model, shown, by.styles, by.art)
   end
 
-  -- Destroys every tile, for the next update to build again with what a new text edge or a zoomed icon needs.
+  -- Destroys every tile, for the next update to build again with what a new text edge, a zoomed icon or a prayer needs.
   local function dropTiles()
     for _, parts in ipairs(tiles) do
       cooldowntile.destroy(parts)
@@ -287,9 +289,9 @@ function cooldownbar.create(root, tooltip, describe, artOf)
     if list ~= nil then
       list.hide()
     end
-    local edges, clips = looks.needs(models)
-    if edges and not edged or clips and not clipped then
-      edged, clipped = edged or edges, clipped or clips
+    local edges, clips, rings = looks.needs(models)
+    if edges and not edged or clips and not clipped or rings and not ringed then
+      edged, clipped, ringed = edged or edges, clipped or clips, ringed or rings
       dropTiles()
     end
     count, moving = build(#models), false

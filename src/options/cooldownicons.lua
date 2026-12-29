@@ -11,6 +11,7 @@ local presets = require("src/data/presets")
 local rows = require("src/options/rows")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
 local showrules = require("src/track/showrules")
+local slotrows = require("src/options/slotrows")
 local textrows = require("src/options/textrows")
 local tileicon = require("src/settings/tileicon")
 local tilelook = require("src/options/tilelook")
@@ -54,8 +55,10 @@ function cooldownicons.texts(ctx, name)
   }
 end
 
--- What src/options/finder lists to add to the bar called name. listId() names the list it adds to.
-local function finder(ctx, name, listId, start)
+-- What src/options/finder lists to add to the bar called name. listId() names the list it adds to. It opens on what is
+-- on the player's action bars, or with copying on the first of them, whose groups have a button that puts all of it in
+-- place of the list. With nothing on them it opens on the group called start, or on every group for nil.
+local function finder(ctx, name, listId, start, copying)
   local saved = ctx.saved
   local function holds(bar, key)
     return util.indexOf(saved.barAbilities(bar, listId()), key) ~= nil
@@ -73,30 +76,87 @@ local function finder(ctx, name, listId, start)
     return #titles > 0 and (#line <= WHERE_CHARS and line or "on " .. #titles .. " bars") or nil
   end
 
+  -- Keeps the name and icon of row, for when the game's books cannot be read and for an item, which is in none. Ammo in
+  -- use has no book.
+  local function learn(row)
+    local key = row.key
+    local named = row.struct ~= nil or ids.isItem(key)
+    if named and saved.known()[key] == nil and presets.INFO[key] == nil then
+      saved.learn(key, row.name, row.sprite)
+      ctx.tracker.seed({ [key] = { name = row.name, icon = row.sprite, forms = row.forms } })
+    end
+  end
+
   local function pick(row, on)
-    local key, why = row.key, on and ctx.noRoom(1)
+    local why = on and ctx.noRoom(1)
     if why then
       return why
     elseif not on then
-      saved.removeAbility(name, listId(), key)
+      saved.removeAbility(name, listId(), row.key)
     else
-      -- The name and icon are kept for when the game's books cannot be read. Ammo in use has no book.
-      if row.struct ~= nil and saved.known()[key] == nil and presets.INFO[key] == nil then
-        saved.learn(key, row.name, row.sprite)
-        ctx.tracker.seed({ [key] = { name = row.name, icon = row.sprite, forms = row.forms } })
-      end
-      saved.addAbility(name, listId(), key)
+      learn(row)
+      saved.addAbility(name, listId(), row.key)
     end
     ctx.changed()
   end
 
+  -- Makes barRows, those of an action bar, the list, in their order.
+  local function copy(barRows)
+    local keys, more = {}, #barRows - #saved.barAbilities(name, listId())
+    local why = more > 0 and ctx.noRoom(more)
+    if why then
+      ctx.refuse(why)
+      return
+    end
+    for i, row in ipairs(barRows) do
+      learn(row)
+      keys[i] = row.key
+    end
+    saved.setAbilities(name, listId(), keys)
+    ctx.changed()
+  end
+
+  -- What goes over the rows of group, one of slotrows' bars, as finder takes it.
+  local function copier(group, bar)
+    local count = #bar.rows
+    return {
+      text = count == bar.filled and "Copy all " .. count or ("Copy %d of %d"):format(count, bar.filled),
+      label = "Replace list",
+      press = function()
+        if #saved.barAbilities(name, listId()) == 0 then
+          copy(bar.rows)
+          return
+        end
+        ctx.confirm({
+          title = "Replace " .. saved.cooldownBar(name).title .. "?",
+          body = ("Every ability in this list comes off, and the %d on your %s go on in the same order."):format(
+            count,
+            group:lower()
+          ),
+          confirmLabel = "Replace",
+          onConfirm = function()
+            copy(bar.rows)
+          end,
+        })
+      end,
+    }
+  end
+
   ctx.book.retry()
+  local named = ctx.book.names()
+  local rowsListed, groups, held = slotrows.read(ctx.actionBars(), named)
+  start = groups[copying and 2 or 1] or start
+  table.move(named, 1, #named, #rowsListed + 1, rowsListed)
+  table.move(abilitybook.SOURCES, 1, #abilitybook.SOURCES, #groups + 1, groups)
   return {
     title = "Add an ability or item",
     empty = "Find by name",
-    groups = abilitybook.SOURCES,
+    groups = groups,
     start = start,
-    rows = ctx.book.names(),
+    rows = rowsListed,
+    over = function(group)
+      return held[group] and copier(group, held[group])
+    end,
     about = function(row)
       local seconds, facts = row.struct and ctx.cooldown(row.struct), {}
       facts[1] = row.subtitle
@@ -198,8 +258,9 @@ function cooldownicons.create(ctx, name, listShown)
     return style and style ~= state.style and "not using " .. style or nil
   end
 
-  function icons.find()
-    return finder(ctx, name, listId, not bar().shared and showrules.STYLE_LABELS[listShown.style] or nil)
+  -- What src/options/finder lists, open on the first action bar with copying.
+  function icons.find(copying)
+    return finder(ctx, name, listId, not bar().shared and showrules.STYLE_LABELS[listShown.style] or nil, copying)
   end
 
   function icons.remove(key)
@@ -220,7 +281,7 @@ function cooldownicons.create(ctx, name, listShown)
   icons.clear = {
     body = "Every ability in this list comes off the bar.",
     run = function()
-      saved.clearAbilities(name, listId())
+      saved.setAbilities(name, listId(), {})
       ctx.changed()
     end,
   }

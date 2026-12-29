@@ -1,6 +1,6 @@
--- Finds an ability's running buff on the game's buff bar for its cooldown tile: under the sprites listed here for its
--- cooldown key, else under the tile's icon or one of the ability's forms' icons. Also names the debuff an ability
--- leaves on the target. Pure data and lookup.
+-- Finds an ability's or an item's running buff on the game's buff bar for its cooldown tile: under the sprites listed
+-- here for its cooldown key, else under the tile's icon or one of the ability's forms' icons. Also names the debuff an
+-- ability leaves on the target. Pure data and lookup.
 local debuffs = require("src/data/debuffs")
 local id = require("src/data/gameids")
 local ids = require("src/data/ids")
@@ -36,6 +36,43 @@ local BY_KEY = {
 }
 for _, spirit in ipairs(spirits.LIST) do
   BY_KEY[spirit.conjure] = spirit.buff
+end
+-- The potions whose buff shows under an icon of its own or that of one of their doses, by the start of the item's name,
+-- which ends in one of KINDS. One with several effects goes by its overload.
+local KINDS = { "", "_POTION", "_FLASK", "_SALVE" }
+local OVERLOADED = id.Sprite.COMBAT_ICON_BUFF_0
+local PRAYER_RENEWAL = id.Sprite.COMBATV2_PRAYER_RESTORE_ICON
+local ANTIFIRE, ANTIPOISON = id.Sprite.BUFF_ICON_ANTI_DRAGONFIRE, id.Sprite.BUFF_ICON_ANTI_POISON
+local ANTISANGUINE = ids.item(id.Obj._4DOSEANTISANGUINE)
+for potion, buff in pairs({
+  ELDER_OVERLOAD = ids.item(id.Obj._6DOSECOMBOELDEROVERLOAD),
+  SUPREME_OVERLOAD = ids.item(id.Obj._6DOSECOMBOSUPREMEOVERLOAD),
+  OVERLOAD = OVERLOADED,
+  HOLY_OVERLOAD = OVERLOADED,
+  SEARING_OVERLOAD = OVERLOADED,
+  AGGROVERLOAD = OVERLOADED,
+  HOLY_AGGROVERLOAD = OVERLOADED,
+  ADRENALINE_RENEWAL = ids.item(id.Obj._4DOSE_POW_ADRENALINE),
+  POWERBURST_OF_ACCELERATION = ids.item(id.Obj._4DOSE_POW_MOVEMENT),
+  POWERBURST_OF_FEATS = ids.item(id.Obj._4DOSE_POW_SPECIAL_MOVES),
+  POWERBURST_OF_VITALITY = ids.item(id.Obj._4DOSE_POW_DOUBLE_LIFEPOINTS),
+  PRAYER_RENEWAL = PRAYER_RENEWAL,
+  SUPER_PRAYER_RENEWAL = PRAYER_RENEWAL,
+  SUMMONING_RENEWAL = ids.item(id.Obj._4DOSELORERENEW),
+  ANTIFIRE = ANTIFIRE,
+  SUPER_ANTIFIRE = ANTIFIRE,
+  EXTENDED_SUPER_ANTIFIRE = ANTIFIRE,
+  WYRMFIRE = ANTIFIRE,
+  ANTIPOISON = ANTIPOISON,
+  SUPER_ANTIPOISON = ANTIPOISON,
+  ANTISANGUINE = ANTISANGUINE,
+  SUPER_ANTISANGUINE = ANTISANGUINE,
+  AGGRESSION = ids.item(id.Obj._3DOSEWILDERNESS_AGGRESSION_POTION),
+  WEAPON_POISON = id.Sprite.BUFF_ICON_WEAPON_POISON,
+}) do
+  for _, kind in ipairs(KINDS) do
+    BY_KEY[ids.ITEM_KEY .. potion .. kind] = buff
+  end
 end
 
 -- The target debuff an ability can keep up, whose time left its tile shows and warns of, by cooldown key.

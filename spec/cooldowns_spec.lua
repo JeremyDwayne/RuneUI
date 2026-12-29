@@ -2,6 +2,7 @@ local bufftimes = require("src/track/bufftimes")
 local cooldowns = require("src/track/cooldowns")
 local frames = require("src/track/frames")
 local ids = require("src/data/ids")
+local prayers = require("src/track/prayers")
 local presets = require("src/data/presets")
 local unlocks = require("src/track/unlocks")
 
@@ -213,6 +214,72 @@ describe("cooldowns.tracker", function()
       return sprite == running.sprite and running or nil
     end
     assert.are.equal(running, cooldowns.tracker().tiles({ "WEAPON_SPLIT_SOUL" }, {}, nil, nil, nil, buffs)[1].buff)
+  end)
+
+  it("shows a potion's buff on its tile in any dose, flask or salve, and one with no value as on", function()
+    local running = {}
+    local function tile(key, icon)
+      local tracker = cooldowns.tracker()
+      return tracker.tiles({ key }, { [key] = icon, [icon] = {} }, nil, nil, nil, function(sprite)
+        return running[sprite]
+      end)[1]
+    end
+    local elder, overloaded = -id.Obj._6DOSECOMBOELDEROVERLOAD, id.Sprite.COMBAT_ICON_BUFF_0
+    running[elder], running[overloaded] = { sprite = elder, text = "5m" }, { sprite = overloaded, text = "3m" }
+    for key, text in pairs({
+      ITEM_ELDER_OVERLOAD_POTION = "5m",
+      ITEM_ELDER_OVERLOAD_SALVE = "5m",
+      ITEM_OVERLOAD = "3m",
+      ITEM_OVERLOAD_FLASK = "3m",
+    }) do
+      local shown = tile(key, -7)
+      assert.are.same({ text, -7 }, { shown.buff.text, shown.icon }, key)
+      assert.is_nil(shown.on)
+    end
+    assert.is_nil(tile("ITEM_SHARK", -7).on)
+    running[-7] = { sprite = -7 }
+    local book = tile("ITEM_SCRIPTURE_OF_JAS", -7)
+    assert.are.same({ true, nil }, { book.on, book.buff })
+  end)
+
+  it("gives a tile the larger picture of its icon, and none while its slot shows another", function()
+    local tracker = cooldowns.tracker()
+    tracker.seed({ CURSE_SOULSPLIT = { name = "Soul Split", icon = 26033, large = 3719 } })
+    -- A name saved from an earlier session has no picture, and keeps this one.
+    tracker.seed({ CURSE_SOULSPLIT = { name = "Soul Split", icon = 26033 } })
+    local function large(slots)
+      return tracker.tiles({ "CURSE_SOULSPLIT" }, slots)[1].large
+    end
+    assert.are.equal(3719, large({}))
+    assert.is_nil(large({ CURSE_SOULSPLIT = 26021 }))
+  end)
+
+  it("says which prayers are on, and that the tiles changed as one goes on or off", function()
+    local vars = { CURSE_SOULSPLIT = 0 }
+    local tracker = cooldowns.tracker(
+      nil,
+      nil,
+      prayers.create({
+        varbit = function(name)
+          return vars[name] and { base = "CURSES_ON", mask = 1 }
+        end,
+        var = function(name)
+          return vars[name]
+        end,
+      })
+    )
+    local function on()
+      local tiles = tracker.tiles({ "CURSE_SOULSPLIT", "MAGIC_SURGE" }, {})
+      return { split = tiles[1].on, surge = tiles[2].on }
+    end
+    assert.are.same({ split = false }, on())
+    assert.is_false(tracker.changed())
+    vars.CURSE_SOULSPLIT = 1
+    tracker.onVar("CURSES_ON", 0, 1)
+    assert.is_true(tracker.changed())
+    assert.are.same({ split = true }, on())
+    tracker.onVar("LASTCASTSPELL", 0, 1)
+    assert.is_false(tracker.changed())
   end)
 
   describe("the special attack tile", function()
@@ -471,6 +538,18 @@ describe("cooldowns.tracker", function()
       tile.short,
       tile.ready,
     })
+  end)
+
+  it("follows an item from one dose to the next, and shows it only while an action bar holds it", function()
+    local FULL, HALF, KEY = -2434, -139, "ITEM_PRAYER_POTION"
+    local tracker = cooldowns.tracker()
+    tracker.seed({ [KEY] = { name = "Prayer potion", icon = FULL } })
+    local slots = { [HALF] = { keybind = "s-1", usable = true }, [KEY] = HALF }
+    local tile = tracker.tiles({ KEY }, slots)[1]
+    assert.are.same({ "Prayer potion", HALF, "s-1", true }, { tile.name, tile.icon, tile.keybind, tile.item })
+    assert.are.same({ true, true }, { tracker.onBar(KEY, slots), tracker.held(KEY, slots) })
+    assert.are.same({ false, false }, { tracker.onBar(KEY, {}), tracker.held(KEY, {}) })
+    assert.are.equal(FULL, tracker.tiles({ KEY }, {})[1].icon)
   end)
 
   it("ignores unchanged values and the global cooldown", function()

@@ -39,6 +39,18 @@ describe("search", function()
     )
   end)
 
+  it("lists a group whose rows have an order in that, and by name under All", function()
+    local rows = {
+      { key = "A", name = "Anticipation", source = "Main bar", order = 2 },
+      { key = "S", name = "Sunshine", source = "Main bar", order = 1 },
+      { key = "S", name = "Sunshine", source = "Magic" },
+    }
+    assert.are.same({ "Sunshine", "Anticipation" }, names("", rows, "Main bar"))
+    assert.are.same({ "Anticipation", "Sunshine" }, names("", rows))
+    -- All has one row for the two of one name, that with an order.
+    assert.are.equal(rows[2], search.inGroup(search.find(rows, ""), search.ALL)[2])
+  end)
+
   it("counts what each group lists: All, then the groups in their order, then the rest by name", function()
     local counts = {}
     for i, group in ipairs(search.groups(search.find(ROWS, ""), search.GROUPS)) do

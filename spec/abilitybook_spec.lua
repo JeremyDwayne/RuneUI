@@ -4,7 +4,9 @@ local presets = require("src/data/presets")
 -- The names of the books src/track/abilitybook asks for, in order.
 local MELEE = "COMBATV2_ABILITIES_MELEE_ABILITY_DISPLAY_LIST"
 local MAGIC = "COMBATV2_ABILITIES_MAGIC_ABILITY_DISPLAY_LIST"
-local BOOKS = 6 + 3 -- and a call for each spellbook
+local BOOKS = 6 + 3 + 4 -- and a call for each spellbook and each list of what an action bar holds
+local PRAYERS, SPELLS = "COMBATV2_ABILITIES_PRAYER", "COMBATV2_ABILITIES_MAGIC"
+local FAMILIAR = "COMBATV2_SUMMONING_BUTTON_ID_TO_STRUCT"
 
 local function entry(struct, name, icon, level)
   return { struct = "COMBATV2_ABILITY_" .. struct, name = name, icon = icon, level = level }
@@ -26,6 +28,10 @@ local function client(books)
   end
   function c.hasCooldown(key)
     return not c.uncooled[key]
+  end
+  -- The game has a larger picture for each but quick prayers.
+  function c.largeIcon(name)
+    return not name:find("QUICKPRAYERS") and "large " .. name or nil
   end
   return c
 end
@@ -50,12 +56,12 @@ describe("abilitybook", function()
     local book = abilitybook.create(c)
     for i = 1, BOOKS do
       assert.are.equal(i == BOOKS, book.step())
-      assert.are.equal(math.min(i, 6), c.reads)
+      assert.are.equal(i <= 6 and i or math.max(6, i - 3), c.reads)
     end
     assert.is_false(book.step())
     book.retry()
     book.step()
-    assert.are.equal(6, c.reads)
+    assert.are.equal(BOOKS - 3, c.reads)
   end)
 
   it("lists the combat spells by spellbook, with or without a cooldown, leaving out one the client lacks", function()
@@ -95,6 +101,63 @@ describe("abilitybook", function()
       bomb.sprite,
     })
   end)
+
+  it(
+    "lists the prayers, curses, spells and familiar buttons an action bar can hold that no book has, each once",
+    function()
+      local function bare(struct, name, icon, level)
+        return { struct = struct, name = name, icon = icon, level = level }
+      end
+      local c = client({
+        [PRAYERS] = {
+          bare("COMBATV2_PRAYER_PIETY", "Piety", 20, 70),
+          bare("COMBATV2_CURSE_SOULSPLIT", "Soul Split", 21, 92),
+          bare("COMBATV2_PRAYER_QUICKPRAYERS_DUMMY_STRUCT", "Quick-prayers 1", 22),
+          bare("COMBATV2_PRAYER_QUICKPRAYERS_PRESET_0", "Quick-prayers 1", 22),
+        },
+        [SPELLS] = {
+          bare("MAGIC_ICE_BARRAGE", "Ice Barrage", 23),
+          bare("MAGIC_VARROCK_TELEPORT", "Varrock Teleport", 24, 25),
+          entry("MAGIC_CHAIN", "Chain", 25),
+        },
+        [FAMILIAR] = { bare("COMBATV2_SUMMONING_BUTTON_CALL", "Call Follower", 26) },
+      })
+      c.uncooled = { PRAYER_PIETY = true }
+      local book = abilitybook.create(c)
+      readAll(book)
+      local listed = {}
+      for _, row in ipairs(book.rows()) do
+        if
+          row.source == "Prayers"
+          or row.source == "Curses"
+          or row.source == "Other spells"
+          or row.source == "Familiar"
+        then
+          listed[#listed + 1] = row.key .. " " .. row.source
+        end
+      end
+      assert.are.same({
+        "SUMMONING_BUTTON_CALL Familiar",
+        "PRAYER_PIETY Prayers",
+        "PRAYER_QUICKPRAYERS_DUMMY_STRUCT Prayers",
+        "CURSE_SOULSPLIT Curses",
+        "MAGIC_VARROCK_TELEPORT Other spells",
+      }, listed)
+      local piety = rowFor(book, "PRAYER_PIETY")
+      assert.are.same({ true, 20, 70 }, { piety.untimed, piety.sprite, piety.structs[1].level })
+      local info = book.info()
+      -- The name that says what it does.
+      assert.are.equal("COMBATV2_PRAYER_PIETY", info.PRAYER_PIETY.struct)
+      -- Only the larger pictures of prayers and curses have the shape of their icons.
+      assert.are.same({ "large COMBATV2_PRAYER_PIETY", "large COMBATV2_CURSE_SOULSPLIT", nil, nil }, {
+        info.PRAYER_PIETY.large,
+        info.CURSE_SOULSPLIT.large,
+        info.PRAYER_QUICKPRAYERS_DUMMY_STRUCT.large,
+        info.MAGIC_VARROCK_TELEPORT.large,
+      })
+      assert.are.equal("Ancient spells", rowFor(book, "MAGIC_ICE_BARRAGE").source)
+    end
+  )
 
   it("lists the books' abilities that have a cooldown under their cooldown's key and their book's source", function()
     local c = client({
@@ -249,7 +312,7 @@ describe("abilitybook", function()
     assert.is_false(book.available("MAGIC_GONE"))
   end)
 
-  it("calls an ability gone only once every book has read, and weapon specials never", function()
+  it("calls an ability gone only once every book has read, and weapon specials and items never", function()
     local book = abilitybook.create(client({ [MAGIC] = { entry("MAGIC_CHAIN", "Chain", 3) } }))
     local version = book.version()
     assert.is_true(book.available("MAGIC_GONE"))
@@ -258,6 +321,7 @@ describe("abilitybook", function()
     assert.is_false(book.available("MAGIC_GONE"))
     assert.is_true(book.available("MAGIC_CHAIN"))
     assert.is_true(book.available("WEAPON_ANYTHING"))
+    assert.is_true(book.available("ITEM_ANYTHING"))
     assert.is_true(book.available("MAGIC_COMBAT_SPELL_SHARED"))
   end)
 
