@@ -27,6 +27,7 @@ local DATA = {
   "elements/modesymbols",
   "elements/cooldowntile",
   "ui/form",
+  "hud/bookmenu",
   "options/globalpreview",
   "options/partypreview",
   "options/platespreview",

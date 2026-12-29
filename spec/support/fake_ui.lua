@@ -601,6 +601,7 @@ _G.id = {
   Seq = byName({}),
   Interface = names.Interface,
   Component = names.Component,
+  Inv = names.Inv,
   Obj = names.Obj,
   StyleSheet = {},
 }

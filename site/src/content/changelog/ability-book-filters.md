@@ -18,5 +18,5 @@ Only use four ancient spells? Hide the rest. The ones you keep close up, so you 
 
 **In the book's own menu**
 - Click the funnel in a book and tick **RuneUI filter** to switch between your list and the whole page
-- The button under it opens that page's list
+- The row under it opens that page's list
 - In the prayer window, right click the filter button for both

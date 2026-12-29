@@ -523,16 +523,18 @@ function adapter.box(c)
   end
 end
 
--- The game's drop-down menu while one is open: the interface of the button that opened it, then its box as adapter.box
--- gives it. Nil while none is.
+-- The interface and the static id of the component whose button opened the game's drop-down menu, or nil while no menu
+-- is open.
 function adapter.openMenu()
-  local x, y, w, h = adapter.box(interfaces.DROPDOWN and interfaces.combined(interfaces.DROPDOWN))
-  if x == nil then
+  if adapter.box(interfaces.DROPDOWN and interfaces.combined(interfaces.DROPDOWN)) == nil then
     return nil
   end
-  -- The layer it was opened from, a component or its combined id.
-  local layer = varValue("VarPlayer", "DYNAMIC_DROPDOWN_SELECTED_LAYER")
-  return type(layer) == "number" and layer >> 16 or read(layer, "interfaceID"), x, y, w, h
+  -- A component or its combined id.
+  local opener = varValue("VarPlayer", "DYNAMIC_DROPDOWN_SELECTED_LAYER")
+  if type(opener) == "number" then
+    return opener >> 16, opener & 0xFFFF
+  end
+  return read(opener, "interfaceID"), read(opener, "staticID")
 end
 
 -- Each member row's cell box on the screen, reused between calls, for groupRowBoxes.

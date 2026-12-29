@@ -1,61 +1,84 @@
--- What RuneUI adds to the filter menu of the game's ability books, which their funnel button opens: a panel against
--- that menu with a tick for RuneUI's own filter of the page the book is turned to, and a button that opens the list of
--- what that page shows in the options. The game's menu is only read, and the panel goes when it does. The prayer
+-- What RuneUI adds to the filter menu of the game's ability books, which their funnel button opens: two more rows in
+-- that menu, under the game's own and drawn as they are. One ticks RuneUI's own filter of the page the book is turned
+-- to, and the other opens the list of what that page shows in the options. They go when the menu does. The prayer
 -- window's funnel opens no menu, so src/game/menus has the same two for it.
 --
--- Nothing tells of the menu opening, so frame looks for it for a moment after each click, follows it while it is open,
--- and reads nothing at any other time.
-local controls = require("src/ui/controls")
+-- Nothing tells of the menu opening, so frame looks for it for a moment after each click and while it is open, and
+-- reads nothing at any other time.
 local draw = require("src/ui/draw")
-local popup = require("src/ui/popup")
+local dropdown = require("src/game/dropdown")
+local id = require("src/data/gameids")
 
 local bookmenu = {}
 
 -- Frames after a click in which the menu it opens is looked for, about half a second.
 local LOOKS = 15
--- The panel's padding, the heights of its tick's row and its button, and the least width both fit in.
-local PAD = 6
-local ROW_H = 18
-local BUTTON_H = 22
-local MIN_W = 150
-local H = 3 * PAD + ROW_H + BUTTON_H
+-- The side of a tick's picture and where the game starts it in a row, and the picture for on and for off.
+local TICK, TICK_X = 14, 5
+local TICKS = { [true] = id.Sprite.RS3_BTN_CHECKBOX_SMALL_2, [false] = id.Sprite.RS3_BTN_CHECKBOX_SMALL_0 }
 
--- root is a layer over the game's windows that spans the screen at the game's own size. deps:
+-- deps:
 --
--- menu()          the src/data/abilitybooks page that the game's open drop-down menu is for, and that menu's box, x, y,
---                 w, h, or nil when it is for none
+-- menu()          the src/data/abilitybooks page that the game's open drop-down menu is for and the interface that
+--                 opened it, or nil when it is for none
 -- isOn(page)      whether RuneUI filters that page
 -- set(page, on)   turns that on or off
 -- list(page)      opens the options on that page's list
 --
--- Returns { clicked = function run on each click, frame = function run on each rendered frame }.
-function bookmenu.create(root, deps)
+-- Returns { clicked = function run on each click, frame = function run on each rendered frame, close = function that
+-- takes the rows out of the menu }.
+function bookmenu.create(deps)
   local looks = 0
-  -- The panel while it is open: { page, menuW, w, layer, tick }, menuW being the width of the menu it is against.
-  local panel = nil
+  -- The rows while the menu is open: { page, owner, layer, tick }.
+  local rows = nil
 
-  local function build(page, menuW)
-    local W = draw.WINDOW
-    local w = math.max(menuW, MIN_W)
-    local layer = draw.new(ui.Layer, root)
-    draw.size(layer, w, H)
-    draw.hitArea(draw.rect(layer, W.bronze, 0, 0, w, H))
-    draw.inside(layer, W.popup, 0, 0, w, H)
-    -- Its label ticks it too, as in the game's menu.
-    local row = draw.hitArea(draw.rect(layer, W.popup, PAD, PAD, w - 2 * PAD, ROW_H))
-    draw.on(row, "ONCLICK", function()
+  local function build(page, owner)
+    local room = dropdown.grow(2)
+    if room == nil then
+      return nil
+    end
+    local layer = draw.new(ui.Layer, room.parent)
+    draw.pos(layer, 0, room.y)
+    draw.size(layer, room.w, 2 * room.h)
+    local light = draw.rect(layer, draw.WINDOW.buttonHover, 0, 0, room.w, room.h)
+    draw.set(light, "hidden", true)
+    -- The row the mouse is on, as the client can tell of the next before it tells that this one was left.
+    local lit = nil
+
+    local function row(place, words, onClick)
+      local y = (place - 1) * room.h
+      local hit = draw.hitArea(draw.rect(layer, 0x000000, 0, y, room.w, room.h))
+      draw.set(hit, "alpha", 0)
+      draw.on(hit, "ONMOUSEOVER", function()
+        lit = place
+        draw.set(light, "rgb", dropdown.light(false) or draw.WINDOW.buttonHover)
+        draw.pos(light, 0, y)
+        draw.set(light, "hidden", false)
+      end)
+      draw.on(hit, "ONMOUSELEAVE", function()
+        if lit == place then
+          lit = nil
+          draw.set(light, "hidden", true)
+          dropdown.light(true)
+        end
+      end)
+      draw.on(hit, "ONCLICK", onClick)
+      local font = room.font or draw.FONTS.tipText
+      local label = draw.text(layer, font, ui.AlignMode.TOPLEFT, room.x, y, room.w - room.x, room.h)
+      draw.set(label, "rgb", room.rgb or draw.COLOURS.tipText)
+      draw.set(label, "content", words)
+    end
+
+    row(1, "RuneUI filter", function()
       deps.set(page, not deps.isOn(page))
     end)
-    local tick = controls.check(layer, PAD, PAD + (ROW_H - controls.CHECK) // 2, function(on)
-      deps.set(page, on)
-    end)
-    local x = PAD + controls.CHECK + controls.GAP
-    local label = draw.windowText(layer, draw.FONTS.tipText, ui.AlignMode.TOPLEFT, x, PAD, w - PAD - x, ROW_H)
-    draw.set(label, "content", "RuneUI filter")
-    controls.button(layer, "Choose " .. page.noun, PAD, 2 * PAD + ROW_H, w - 2 * PAD, BUTTON_H, "dark", function()
+    row(2, "Choose " .. page.noun, function()
       deps.list(page)
     end)
-    return { page = page, menuW = menuW, w = w, layer = layer, tick = tick }
+    local tick = draw.new(ui.Sprite, layer)
+    draw.pos(tick, TICK_X, (room.h - TICK) // 2)
+    draw.size(tick, TICK, TICK)
+    return { page = page, owner = owner, layer = layer, tick = tick }
   end
 
   local m = {}
@@ -64,22 +87,31 @@ function bookmenu.create(root, deps)
     looks = LOOKS
   end
 
+  function m.close()
+    if rows ~= nil then
+      dropdown.shrink()
+      draw.destroy(rows.layer)
+      rows = nil
+    end
+  end
+
   function m.frame()
-    if panel == nil and looks == 0 then
+    if rows == nil and looks == 0 then
       return
     end
     looks = math.max(looks - 1, 0)
-    local page, x, y, w, h = deps.menu()
-    if panel ~= nil and (panel.page ~= page or panel.menuW ~= w) then
-      draw.destroy(panel.layer)
-      panel = nil
+    local page, owner = deps.menu()
+    if rows ~= nil and (rows.page ~= page or rows.owner ~= owner) then
+      m.close()
     end
     if page == nil then
       return
     end
-    panel = panel or build(page, w)
-    draw.pos(panel.layer, popup.place({ x = x, y = y, h = h }, panel.w, H, draw.window(root)))
-    panel.tick.show(deps.isOn(page))
+    rows = rows or build(page, owner)
+    if rows ~= nil then
+      dropdown.hold()
+      draw.set(rows.tick, "sprite", TICKS[deps.isOn(page)])
+    end
   end
 
   return m

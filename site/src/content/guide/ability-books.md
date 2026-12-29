@@ -25,7 +25,7 @@ RuneUI leaves the size of the window to you. Turn the filter on, then resize the
 
 ## Turn a filter on or off from the book
 
-Click the funnel at the top of a book. Under the game's own choices is **RuneUI filter**, and a button that opens the list for the page you are on.
+Click the funnel at the top of a book. The menu's last two rows are RuneUI's: **RuneUI filter** switches the filter of the page you are on, and the one under it, such as **Choose teleports**, opens that page's list.
 
 The filter button in the prayer window has no menu, so right click it for the same two.
 

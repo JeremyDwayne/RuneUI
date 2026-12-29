@@ -42,6 +42,7 @@ local catalog = require("src/data/catalog")
 local combathud = require("src/hud/combathud")
 local damagemeter = require("src/hud/damagemeter")
 local draw = require("src/ui/draw")
+local dropdown = require("src/game/dropdown")
 local entities = require("src/hud/entities")
 local gameui = require("src/game/gameui")
 local grouphud = require("src/hud/grouphud")
@@ -441,10 +442,8 @@ optionsWindow = options.create(top, {
 -- menu, while the options have it on.
 local bookChoices = {
   menu = function()
-    if on.filterBooks then
-      local owner, x, y, w, h = adapter.openMenu()
-      return bookfilter.page(owner), x, y, w, h
-    end
+    local owner = on.filterBooks and adapter.openMenu()
+    return bookfilter.page(owner), owner
   end,
   isOn = function(page)
     return on[page.field]
@@ -457,9 +456,7 @@ local bookChoices = {
     optionsWindow.open("books", page.book, page.id)
   end,
 }
--- On a layer of its own at 100%, as the game's menu it sits against does not follow the HUD's scale.
-local menuLayer = draw.span(top)
-local bookMenu = bookmenu.create(menuLayer, bookChoices)
+local bookMenu = bookmenu.create(bookChoices)
 
 local add = adapter.addMenuEntry
 menus.subscribe({
@@ -580,6 +577,7 @@ end)
 Event.Logic.Subscribe("press", function()
   combat.press(pressed(combathud.LOGIC_SECONDS))
 end)
+Event.Logic.Subscribe("bookmenu", dropdown.hold)
 
 Event.Draw.Subscribe("gameui", gameui.onFrame)
 Event.Draw.Subscribe("bookmenu", bookMenu.frame)
@@ -641,6 +639,7 @@ function PluginShutdown()
   -- Closing the options puts back what is held in them, which can redraw the HUD and hide the game's interfaces again.
   optionsWindow.shutdown()
   gameui.restore()
+  bookMenu.close()
   partyHud.destroy()
   names.destroy()
   draw.destroy(plate.layer)
@@ -652,7 +651,6 @@ function PluginShutdown()
   draw.destroy(outside)
   draw.destroy(barLayer)
   draw.destroy(over)
-  draw.destroy(menuLayer)
   tooltip.destroy()
 end
 

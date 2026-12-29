@@ -181,7 +181,7 @@ describe("adapter.targetDocked", function()
 end)
 
 describe("adapter.openMenu", function()
-  it("gives the window whose button opened the game's menu, and the menu's box, only while it is open", function()
+  it("gives the component whose button opened the game's menu, only while it is open", function()
     local menu = { visibleGlobal = true, xyGlobal = { x = 40, y = 60 }, width = 200, height = 120 }
     _G.ui = {
       Interfaces = {
@@ -192,9 +192,9 @@ describe("adapter.openMenu", function()
     }
     local layer = { value = 1461 << 16 | 7 }
     _G.var = { VarPlayer = { DYNAMIC_DROPDOWN_SELECTED_LAYER = layer } }
-    assert.are.same({ 1461, 40, 60, 200, 120 }, { adapter.openMenu() })
-    layer.value = { interfaceID = 1452, staticID = 7 }
-    assert.are.equal(1452, (adapter.openMenu()))
+    assert.are.same({ 1461, 7 }, { adapter.openMenu() })
+    layer.value = { interfaceID = 1452, staticID = 9 }
+    assert.are.same({ 1452, 9 }, { adapter.openMenu() })
     menu.visibleGlobal = false
     assert.is_nil(adapter.openMenu())
   end)
