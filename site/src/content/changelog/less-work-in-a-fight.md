@@ -20,6 +20,7 @@ When a lot changed on one game tick, RuneUI drew its bars several times over, an
 
 ### Fixed
 
+- Vulnerability shows its time when you pick your target up to 5 ticks after you throw the bomb
 - Picking a picture for an icon, a search for an item that starts with G, such as gold or granite, finds it
 - The damage meter starts afresh when you switch to another character
 - A debuff on your target keeps the right time after its bar was hidden for a while
