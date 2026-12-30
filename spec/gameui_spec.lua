@@ -1,8 +1,12 @@
 _G.log = function() end
 _G.var = { VarPlayer = {} }
+local actionbars = require("src/game/actionbars")
 local adapter = require("src/game/adapter")
+local bookfilter = require("src/game/bookfilter")
 local bossparts = require("src/game/bossparts")
+local gameribbon = require("src/game/gameribbon")
 local gameui = require("src/game/gameui")
+local groupwindow = require("src/game/groupwindow")
 local interfaces = require("src/game/interfaces")
 local windowskin = require("src/game/windowskin")
 
@@ -75,6 +79,24 @@ describe("gameui.apply holding the target panel", function()
 
     gameui.apply(LOOK, nil, { targetPanel = false })
     assert.are.same({ 1, 1, 0.5 }, { panel[0].alpha, panel[21].alpha, panel[26].alpha })
+  end)
+
+  it("puts every other part back when one fails to go back", function()
+    local parts, restores, back = { groupwindow, actionbars, gameribbon, windowskin, bookfilter }, {}, 0
+    for i, part in ipairs(parts) do
+      restores[i] = part.restore
+      function part.restore()
+        back = back + 1
+        error("gone")
+      end
+    end
+    finally(function()
+      for i, part in ipairs(parts) do
+        part.restore = restores[i]
+      end
+    end)
+    gameui.restore()
+    assert.are.equal(#parts, back)
   end)
 
   it("makes rebuilt border and background sprites transparent on the next frame", function()

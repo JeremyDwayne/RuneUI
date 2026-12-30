@@ -450,6 +450,16 @@ function interfaces.guarded(fn)
   end
 end
 
+-- Runs each of steps, logging one that raises, so that the rest of a shutdown still puts the game's interfaces back.
+function interfaces.runAll(steps)
+  for _, step in ipairs(steps) do
+    local ok, why = pcall(step)
+    if not ok then
+      log("cannot finish stopping:", why)
+    end
+  end
+end
+
 -- What the eachChild under way was given, which visit reads, so that no call builds a closure.
 local walk = {}
 local function visit(child)
