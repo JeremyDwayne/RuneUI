@@ -5,6 +5,7 @@ local ids = require("src/data/ids")
 local extraactions = {}
 
 -- The cooldown in server ticks of each button, by the pictures the game draws it with: at rest, and under the cursor.
+-- Inanna's Howl is left out, as it has a different cooldown in each of its two fights and one picture for both.
 extraactions.COOLDOWNS = {}
 
 for _, button in ipairs({
