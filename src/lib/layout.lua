@@ -297,13 +297,15 @@ end
 -- The layout.cells of a cooldown bar's count icons, each size wide with gap between, in lines of up to per. The room
 -- it starts in, roomW wide, holds a line of per and as many lines as max icons fill, so the edge opposite its second
 -- way stays still as lines are added. An empty bar's bounds are one line deep with their ends meeting in its middle.
--- With w, the icons fill that instead, about where they are at size and gap.
+-- With w, the icons fill that instead, about where they are at size and gap, which is where an empty line keeps its
+-- middle.
 function layout.grid(count, size, gap, per, grow, max, least, w)
   local lines, own, ownGap = math.ceil(max / per), size + gap, gap
-  if w ~= nil then
+  local way = grows.BY_ID[grow]
+  if w ~= nil and (count > 0 or way.column) then
     size, gap = layout.fill(w, layout.across(count, per, grow, least), gap)
   end
-  local step, way = size + gap, grows.BY_ID[grow]
+  local step = size + gap
   local across, down = way.column and lines or per, way.column and per or lines
   local g = { count = count, max = max, per = per, grow = grow, room = per, lines = lines, least = least }
   g.x, g.y = shift(way.x, across, step, gap, own, ownGap), shift(way.y, down, step, gap, own, ownGap)

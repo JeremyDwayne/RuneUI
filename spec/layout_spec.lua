@@ -418,6 +418,13 @@ describe("layout", function()
     end
   )
 
+  it("keeps the middle of an empty line where it is at any width", function()
+    for _, grow in ipairs({ "centerdown", "right", "left" }) do
+      local own, fitted = layout.grid(0, 36, 2, 7, grow, 14), layout.grid(0, 36, 2, 7, grow, 14, nil, 600)
+      assert.are.equal(own.bounds.x, fitted.bounds.x, grow)
+    end
+  end)
+
   it("fits a bar's longest line to a width on whole units, whichever way it grows", function()
     for _, way in ipairs(grows.ALL) do
       for count = 1, 9 do
