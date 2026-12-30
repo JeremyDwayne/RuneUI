@@ -110,6 +110,9 @@ describe("modules", function()
     assert.are.same({ "group", "player", "players" }, wanted(modules.reads(only("party"), {})))
     assert.are.same({ "group", "player", "players" }, wanted(modules.reads(only("nameplates"), {})))
     assert.are.same({ "channel" }, wanted(modules.reads(only("castBar"), {})))
+    for _, module in ipairs({ "combatBuffs", "upkeepBuffs", "playerDebuffs", "extraAction" }) do
+      assert.are.same({ "buffs" }, wanted(modules.reads(only(module), {})), module)
+    end
     assert.are.same({ "effects", "target" }, wanted(modules.reads(only("targetDebuffs"), {})))
     assert.are.same({ "effects", "target" }, wanted(modules.reads(only("buffRows"), {}, true)))
     assert.are.same({ "effects", "target" }, wanted(modules.reads(only("cooldownBars"), {}, false, true)))

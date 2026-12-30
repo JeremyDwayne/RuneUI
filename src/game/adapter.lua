@@ -523,6 +523,27 @@ function adapter.box(c)
   end
 end
 
+-- The part of the extra action button with a combined id, nil for one the client lacks, or nil while the game hides it.
+local function shownPart(combinedID)
+  return combinedID and interfaces.shown(combinedID >> 16, combinedID & 0xFFFF)
+end
+
+-- The screen box of the picture on the game's extra action button, as adapter.box gives it, or nil while none shows.
+function adapter.extraActionBox()
+  return adapter.box(shownPart(interfaces.EXTRA_ACTION_BOX))
+end
+
+-- How much of the cooldown of the game's extra action button is left by how far the swipe over it is, from 1 down to 0,
+-- and the sprite of the button's picture, or nil while the game shows no such button or it is not cooling down.
+function adapter.extraActionCooldown()
+  local first, last = interfaces.SWIPE_FIRST, interfaces.SWIPE_LAST
+  local swipe = shownPart(interfaces.EXTRA_ACTION_SWIPE)
+  local step = swipe and first and last and read(swipe, "spriteID")
+  if step and step >= first and step < last then
+    return (last - step) / (last - first), read(shownPart(interfaces.EXTRA_ACTION_PICTURE), "spriteID")
+  end
+end
+
 -- The interface and the static id of the component whose button opened the game's drop-down menu, or nil while no menu
 -- is open.
 function adapter.openMenu()

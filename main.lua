@@ -44,6 +44,7 @@ local damagemeter = require("src/hud/damagemeter")
 local draw = require("src/ui/draw")
 local dropdown = require("src/game/dropdown")
 local entities = require("src/hud/entities")
+local extraaction = require("src/hud/extraaction")
 local gameui = require("src/game/gameui")
 local grouphud = require("src/hud/grouphud")
 local icons = require("src/data/icons")
@@ -118,8 +119,8 @@ readModules()
 
 -- The parts of the HUD, built from the back to the front ---------------------------------------------------------
 
--- What the HUD shows over the game's windows: the group sidebar, and the lists that open from the party frames and the
--- damage meter.
+-- What the HUD shows over the game's windows: the group sidebar, the time on the extra action button, and the lists
+-- that open from the party frames and the damage meter.
 local over = draw.span(top)
 -- Draws the HUD at the scale the player set for it, and what is added to it later. Returns whether that changed.
 local hudScale = nil
@@ -174,6 +175,10 @@ local plate = targetplate.create(bottom, {
   place = adapter.targetPlace,
   standIn = names.standIn,
 })
+
+-- What runs on the game's buff bars, and the time on its extra action button.
+local buffs = bufftimes.tracker()
+local extraAction = extraaction.create(over, on, buffs)
 
 -- Every element edit mode places, by name.
 local elements = {
@@ -300,7 +305,7 @@ local shared = {
   tooltip = tooltip,
   info = iconNames.info,
   abilities = skills,
-  buffs = bufftimes.tracker(),
+  buffs = buffs,
   effects = targeteffects.tracker(adapter.varbit),
   plate = plate,
   followDeath = targetdeath.create(names, inCombat),
@@ -322,10 +327,13 @@ local buffRows = buffhud.create(barLayer, shared)
 
 -- The world map draws under the HUD's layer, so the HUD hides while it is open. The Out of combat setting fades or
 -- hides it too, but for these: only the world map hides the party grid, the group sidebar, the minimap button, the
--- target's nameplate and the boss frame, which stands in for a bar the game also shows out of combat, and the damage
--- meter has an out of combat setting of its own.
+-- target's nameplate, the time on the game's extra action button and the boss frame, which stands in for a bar the game
+-- also shows out of combat, and the damage meter has an out of combat setting of its own.
 view.hudLayers(elements)
-view.hudLayers({ elements.party, elements.sidebar, elements.meter, elements.boss, minimapIcon, plate }, true)
+view.hudLayers(
+  { elements.party, elements.sidebar, elements.meter, elements.boss, minimapIcon, plate, extraAction },
+  true
+)
 
 -- Drawing ---------------------------------------------------------------------------------------------------
 
@@ -361,6 +369,7 @@ local function restyle()
   tooltip.setLook(look)
   names.setLook(look.plates)
   plate.setLook(look)
+  extraAction.setLook(look)
   draw.recolour(windowpalette.of(saved.appearance(), style))
   return view.setLook(elements, look) or scaled
 end
@@ -383,6 +392,7 @@ function refresh()
   moved = buffRows.update() or moved
   moved = damageMeter.update(appearance, target) or moved
   minimapIcon.redraw(appearance, saved.appearanceVersion())
+  extraAction.update()
   showHud()
   -- Elements follow the place and width of one whose shown bounds changed, and the ones at an edge of the game window
   -- that.
@@ -565,6 +575,7 @@ Event.Logic.Subscribe("fills", function()
     return
   end
   buffRows.read(true)
+  extraAction.update()
   local moved = combat.buffsChanged()
   if buffRows.update() or moved then
     placeAll()
@@ -576,6 +587,7 @@ Event.Logic.Subscribe("hud", function()
     placeAll()
   end
   buffRows.step(since, combathud.LOGIC_SECONDS)
+  extraAction.step(since)
 end)
 Event.Logic.Subscribe("bars", function()
   if combat.redrawChanged() then
@@ -607,6 +619,7 @@ Event.ServerLogic.Subscribe("tick", function()
   state.sample = optionsWindow.sampling()
   readModules()
   combat.tick()
+  extraAction.tick()
   -- Read only while the Out of combat setting, a bar's show rule or the damage meter uses it.
   local needed = autohide.reads(saved.appearance()) or combat.usesCombat()
   local metered = damageMeter.follows()

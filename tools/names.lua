@@ -23,6 +23,7 @@ local DATA = {
   "track/abilitybook",
   "data/families",
   "data/spirits",
+  "data/extraactions",
   "elements/unitframe",
   "elements/modesymbols",
   "elements/cooldowntile",
@@ -32,6 +33,7 @@ local DATA = {
   "options/partypreview",
   "options/platespreview",
   "options/meterpreview",
+  "options/extraactionpreview",
 }
 
 local wanted = { Sprite = {}, Interface = {}, Component = {}, Inv = {}, Obj = {} }

@@ -19,7 +19,7 @@ resetmodules.LIST = {
   {
     id = "cooldowns",
     label = "Cooldown manager",
-    covers = "Bars, their abilities and icons, ammo",
+    covers = "Bars, their abilities and icons, ammo, extra action button",
     keys = { "cooldownGroups", savedcooldownbars.INDEX, "ammo" },
     bars = true,
   },

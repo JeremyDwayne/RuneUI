@@ -327,6 +327,7 @@ describe("templates", function()
       "bossFrame",
       "combatMode",
       "cooldownBars",
+      "extraAction",
       "resourceBars",
       "castBar",
       "targetDebuffs",
