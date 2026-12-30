@@ -14,9 +14,10 @@ local MAIN = "resource"
 -- anchored where the group is, and it is as wide as the widest of them.
 --
 -- "anchor" follows what a part is anchored to on any side, or where that takes no room what it is itself over or
--- under, and so on up. What hangs from the stack bars group follows what the group's home hangs from, so it stays put
--- as the group moves away or its bars go, unless its anchor follows the group. A resource bar that finds nothing is as
--- wide as adrenaline, and any other part has its own size, as one does whose picked part takes no room.
+-- under, and so on up. What hangs from the stack bars group follows what the group's home is over or under, so it stays
+-- put as the group moves away or its bars go, unless its anchor follows the group. A resource bar that finds nothing is
+-- as wide as adrenaline, and any other part has its own size, as one does whose picked part takes no room. Parts that
+-- follow each other in a loop settle by the first of them in the alphabet.
 function widthfit.fit(elements, anchors, homes, matchOf)
   local group = elements[GROUP]
   local grouped, inGroup = group ~= nil and group.names() or {}, {}
@@ -38,16 +39,28 @@ function widthfit.fit(elements, anchors, homes, matchOf)
     return math.floor(widest + 0.5)
   end
 
-  -- The width of the nearest part with room that name hangs from, or nil.
-  local function anchoredWidth(name)
+  -- The widest of the group's bars, shown or not, and adrenaline's width with none.
+  local function groupWidth()
+    local widest = 0
+    for _, name in ipairs(grouped) do
+      if fit(name) then
+        widest = math.max(widest, elements[name].width())
+      end
+    end
+    return widest > 0 and widest or elements[MAIN].width()
+  end
+
+  -- The width of the nearest part with room that name hangs from, or nil. beside says whether name's own anchor counts
+  -- at a side of its target.
+  local function anchoredWidth(name, beside)
     local seen, at = {}, name
     while not seen[at] do
       seen[at] = true
       local anchor = anchors[inGroup[at] and GROUP or at]
-      if anchor ~= nil and anchor.target == GROUP and not anchor.follow then
-        anchor = homes ~= nil and homes[GROUP] or anchor
-      end
-      if anchor == nil or at ~= name and (anchor.side == "left" or anchor.side == "right") then
+      local home = anchor ~= nil and anchor.target == GROUP and not anchor.follow and homes ~= nil and homes[GROUP]
+      anchor = home or anchor
+      beside = beside and at == name and not home
+      if anchor == nil or not beside and (anchor.side == "left" or anchor.side == "right") then
         return nil
       end
       at = anchor.target
@@ -65,12 +78,15 @@ function widthfit.fit(elements, anchors, homes, matchOf)
       return nil
     end
     if match ~= "anchor" and not visiting[match] then
+      -- The width of a resource bar and of the group holds while they hide.
+      if match == GROUP and group ~= nil then
+        return groupWidth()
+      end
       local width = widthOf(match)
-      -- A resource bar's width holds while it hides.
       width = width == 0 and bardefs.BY_NAME[match] and elements[match] ~= nil and elements[match].width() or width
       return width > 0 and width or nil
     end
-    local width = anchoredWidth(name)
+    local width = anchoredWidth(name, match == "anchor")
     if width ~= nil then
       return width
     elseif match ~= "anchor" then
@@ -100,17 +116,16 @@ function widthfit.fit(elements, anchors, homes, matchOf)
     return true
   end
 
+  local order = {}
   for name in pairs(elements) do
-    if name ~= GROUP then
-      fit(name)
-    end
+    order[#order + 1] = name ~= GROUP and name or nil
+  end
+  table.sort(order)
+  for _, name in ipairs(order) do
+    fit(name)
   end
   if group ~= nil then
-    local widest = 0
-    for _, name in ipairs(grouped) do
-      widest = math.max(widest, elements[name].width())
-    end
-    group.fit(widest > 0 and widest or elements[MAIN].width())
+    group.fit(groupWidth())
   end
 end
 

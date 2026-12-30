@@ -25,6 +25,7 @@ local util = require("src/lib/util")
 local savedupgrade = {}
 
 local tableOr = util.tableOr
+local GROUP = bardefs.GROUP
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
 local VERSION = 28
@@ -547,13 +548,13 @@ local function groupStacks(store)
     alone[name] = util.indexOf(group, name) == nil or nil
   end
   store.set(savedstacks.KEY, { order = savedstacks.complete(group), alone = alone })
-  anchors[bardefs.GROUP], places[bardefs.GROUP] = held[root], places[root]
+  anchors[GROUP], places[GROUP] = held[root], places[root]
   for _, name in ipairs(group) do
     anchors[name], places[name] = nil, nil
   end
   for _, anchor in pairs(anchors) do
     if type(anchor) == "table" and util.indexOf(group, anchor.target) ~= nil then
-      anchor.target = bardefs.GROUP
+      anchor.target = GROUP
     end
   end
   store.set("anchors", anchors)
@@ -918,17 +919,48 @@ end
 
 -- What the width of each resource bar and row of timer bars followed, saved until now with the bar's own settings, goes
 -- with the anchors. It was that of what the bar was anchored over or under, or for a resource bar beside another that
--- of adrenaline, and now is that of what it is anchored to on any side.
+-- of adrenaline, and now is that of what it is anchored to on any side. A bar in a stack bars group with a place for
+-- each combat style is beside another where the group is in any of them.
 local function joinMatches(store, windowHeight, windowWidth)
   local matches, bars = tableOr(store.get("matches")), tableOr(store.get(savedresourcebars.KEY))
-  local anchors, stacks = savedlayout.load(store, windowHeight, windowWidth).anchors(), savedstacks.load(store)
-  local function isBeside(name)
-    local side = tableOr(anchors[stacks.placedAs(name)]).side
+  local layout, stacks = savedlayout.load(store, windowHeight, windowWidth), savedstacks.load(store)
+  local anchors, homes = layout.anchors(), layout.homes()
+  local places = tableOr(store.get("stackPlaces"))
+  places = places.perStyle == true and tableOr(places.styles) or {}
+  local function isSide(anchor)
+    local side = tableOr(anchor).side
     return side == "left" or side == "right"
+  end
+  -- What at's width came from: for what hangs from the group, what the group's home hangs from.
+  local function anchorOf(at)
+    local anchor = anchors[at]
+    return anchor and anchor.target == GROUP and not anchor.follow and homes[GROUP] or anchor
+  end
+  local function isBeside(name)
+    local at = stacks.placedAs(name)
+    local beside = isSide(anchorOf(at))
+    for _, place in pairs(at == GROUP and places or {}) do
+      beside = beside or isSide(tableOr(place).anchor)
+    end
+    return beside
+  end
+  -- Whether adrenaline is over or under name, itself or through other bars. It had name's own width then.
+  local function holdsAdrenaline(name)
+    local at, seen = "resource", {}
+    while at ~= nil and not seen[at] and (bardefs.BY_NAME[at] or at == GROUP) do
+      seen[at] = true
+      local anchor = anchorOf(at)
+      at = anchor and not isSide(anchor) and stacks.placedAs(anchor.target) or nil
+      if at == stacks.placedAs(name) then
+        return true
+      end
+    end
+    return false
   end
   for _, def in ipairs(bardefs.BARS) do
     local name, match = def.name, tableOr(bars[def.name]).match
-    if match == false or name == "resource" and isBeside(name) then
+    local own = isBeside(name) and (name == "resource" or match ~= true and holdsAdrenaline(name))
+    if match == false or own then
       matches[name] = false
     elseif match == true or isBeside(name) then
       matches[name] = "resource"

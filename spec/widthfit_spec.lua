@@ -6,6 +6,7 @@ local settings = require("src/settings/settings")
 local style = require("src/settings/style")
 local timerbars = require("src/settings/timerbars")
 local view = require("src/elements/view")
+local widthfit = require("src/elements/widthfit")
 
 -- The default HUD's bars under a Rotation of 40 px icons. Returns { saved, elements, icons(count), width(name),
 -- place() }: icons shows count icons in Rotation, place redraws after a change of settings or bounds, and width is what
@@ -116,6 +117,14 @@ describe("widthfit", function()
     assert.are.equal(208, h.width("castbar"))
   end)
 
+  it("gives a bar under a stack bars group that is beside a part adrenaline's width", function()
+    local h = hud()
+    h.elements.major.update({ { key = "A", name = "A", initials = "A", ready = true } })
+    h.saved.setAnchor("stacks", { target = "major", side = "right", align = "top", gap = 0, offset = 0 })
+    h.place()
+    assert.are.same({ 120, 208, 208 }, { h.width("souls"), h.width("castbar"), h.width("resource") })
+  end)
+
   it("goes on to what an empty row is anchored to", function()
     local h = hud()
     h.elements.major.update({ { key = "A", name = "A", initials = "A", ready = true } })
@@ -132,6 +141,20 @@ describe("widthfit", function()
     h.elements.souls.conceal(false)
     h.place()
     assert.are.same({ 210, 0 }, { h.width("stacks"), h.elements.stacks.bounds.h })
+  end)
+
+  it("holds the width picked from the stack bars group while its bars hide", function()
+    local h = hud()
+    for _, name in ipairs(h.saved.groupedStacks()) do
+      h.saved.setMatch(name, false)
+      h.saved.setResourceBar(name, "width", 210)
+    end
+    h.saved.setMatch("castbar", "stacks")
+    h.place()
+    assert.are.equal(210, h.width("castbar"))
+    h.elements.souls.conceal(false)
+    h.place()
+    assert.are.equal(210, h.width("castbar"))
   end)
 
   it("fits a frame to a row it is not anchored to, and a row's icons to a frame", function()
@@ -201,5 +224,29 @@ describe("widthfit", function()
     h.saved.setMatch("castbar", "resource")
     h.place()
     assert.are.same({ 278, 278 }, { h.width("resource"), h.width("castbar") })
+  end)
+
+  it("settles every loop by the same one of its parts", function()
+    local elements, anchors = {}, {}
+    local function part(name, own, target)
+      local bounds = { w = own }
+      elements[name] = {
+        bounds = bounds,
+        fit = function(w)
+          bounds.w = w or own
+        end,
+      }
+      anchors[name] = { target = target, side = "bottom" }
+    end
+    for i = 1, 20 do
+      part("a" .. i, 100, "b" .. i)
+      part("b" .. i, 200, "a" .. i)
+    end
+    widthfit.fit(elements, anchors, {}, function()
+      return "anchor"
+    end)
+    for i = 1, 20 do
+      assert.are.same({ 200, 200 }, { elements["a" .. i].bounds.w, elements["b" .. i].bounds.w })
+    end
   end)
 end)

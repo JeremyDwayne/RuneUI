@@ -943,4 +943,26 @@ describe("savedupgrade", function()
       buffs1 = "anchor",
     }, store.data.matches)
   end)
+
+  it("keeps the widths of bars whose anchors lead through the stack bars group or back to themselves", function()
+    local function beside(target)
+      return { target = target, side = "right", align = "top", gap = 0, offset = 0 }
+    end
+    local function matches(data)
+      data.upgraded = { version = 27 }
+      local store = fakeStore(data)
+      settings.load(store)
+      return store.data.matches
+    end
+    -- The stack bars had adrenaline's width with the style that has them beside a part.
+    local styles = { magic = { anchor = beside("target") }, melee = { anchor = under("resource") } }
+    local places = { perStyle = true, home = under("resource"), styles = styles }
+    assert.are.equal("resource", matches({ stackPlaces = places }).souls)
+    -- Adrenaline under a cast bar that is beside a part had the cast bar's own width.
+    local loop = { castbar = beside("target"), resource = under("castbar") }
+    assert.are.same({ castbar = false }, matches({ anchors = loop }))
+    -- A row beside the group had the width of what the group's home is under.
+    local bars = { playerDebuffs = { show = "bars" } }
+    assert.are.same({}, matches({ auraTimers = bars, anchors = { playerDebuffs = beside("stacks") } }))
+  end)
 end)
