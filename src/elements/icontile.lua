@@ -5,7 +5,6 @@ local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local labels = require("src/settings/labels")
 local paint = require("src/ui/paint")
-local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
 local zoomicon = require("src/elements/zoomicon")
@@ -150,7 +149,7 @@ end
 -- show as a square.
 function icontile.dimmed(tint, background, shade)
   if colour.opacity(background) < 100 then
-    return style.mix(tint, 0x000000, shade), style.mix(background, 0x000000, shade), nil
+    return colour.mix(tint, 0x000000, shade), colour.mix(background, 0x000000, shade), nil
   end
   return tint, background, shade
 end

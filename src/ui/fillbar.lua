@@ -2,7 +2,6 @@
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local paint = require("src/ui/paint")
-local style = require("src/settings/style")
 
 local fillbar = {}
 
@@ -44,11 +43,11 @@ function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
     if w <= 0 then
       return
     end
-    local light, dark = style.mix(rgb, 0xffffff, LIGHTEN), style.mix(rgb, 0x000000, DARKEN)
+    local light, dark = colour.mix(rgb, 0xffffff, LIGHTEN), colour.mix(rgb, 0x000000, DARKEN)
     if texture == "vertical" then
       paint.down(canvas, 0, 0, w, height, draw.rgba(light), draw.rgba(dark))
     else
-      local start, stop = draw.rgba(dark), draw.rgba(style.mix(dark, light, w / width))
+      local start, stop = draw.rgba(dark), draw.rgba(colour.mix(dark, light, w / width))
       paint.across(canvas, 0, 0, w, height, reversed and stop or start, reversed and start or stop)
     end
   end

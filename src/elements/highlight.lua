@@ -2,9 +2,9 @@
 -- that never moves, painted on one canvas. A light border is the dark band src/elements/cooldowntile runs a light
 -- round. Cooldown tiles, buff and ammo icons and timer bars' icons are marked with them, and Global settings lists
 -- them.
+local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local paint = require("src/ui/paint")
-local style = require("src/settings/style")
 
 local highlight = {}
 
@@ -20,14 +20,14 @@ local DARK = draw.opaque(0x000000)
 local BAND_DARK = 0.55
 
 -- Draws dashes band deep along a side from a to b: across when along is "x" at row fixed, else down at column fixed.
-local function dashes(canvas, along, fixed, a, b, band, colour)
+local function dashes(canvas, along, fixed, a, b, band, rgba)
   local at = a
   while at < b do
     local length = math.min(DASH, b - at)
     if along == "x" then
-      paint.rect(canvas, at, fixed, length, band, colour)
+      paint.rect(canvas, at, fixed, length, band, rgba)
     else
-      paint.rect(canvas, fixed, at, band, length, colour)
+      paint.rect(canvas, fixed, at, band, length, rgba)
     end
     at = at + DASH + DASH_GAP
   end
@@ -37,31 +37,31 @@ end
 -- dashed one band pixels wide.
 local function paintBorder(canvas, side, rgb, border, band)
   canvas:Clear()
-  local colour, pixel = draw.rgba(rgb), draw.px(canvas, 1)
+  local rgba, pixel = draw.rgba(rgb), draw.px(canvas, 1)
   if border == "light" then
-    paint.frame(canvas, 0, 0, side, side, BAND, draw.rgba(style.mix(rgb, 0x000000, BAND_DARK)))
+    paint.frame(canvas, 0, 0, side, side, BAND, draw.rgba(colour.mix(rgb, 0x000000, BAND_DARK)))
   elseif border == "solid" then
-    paint.frame(canvas, 0, 0, side, side, band, colour)
+    paint.frame(canvas, 0, 0, side, side, band, rgba)
   elseif border == "double" then
-    paint.frame(canvas, 0, 0, side, side, BAND, colour)
-    for i, line in ipairs({ DARK, colour }) do
+    paint.frame(canvas, 0, 0, side, side, BAND, rgba)
+    for i, line in ipairs({ DARK, rgba }) do
       local inset = (BAND + i - 1) * pixel
       paint.frame(canvas, inset, inset, side - 2 * inset, side - 2 * inset, 1, line)
     end
   elseif border == "dashed" then
     paint.frame(canvas, 0, 0, side, side, band, DARK)
     local deep = band * pixel
-    dashes(canvas, "x", 0, 0, side, deep, colour)
-    dashes(canvas, "x", side - deep, 0, side, deep, colour)
-    dashes(canvas, "y", 0, deep, side - deep, deep, colour)
-    dashes(canvas, "y", side - deep, deep, side - deep, deep, colour)
+    dashes(canvas, "x", 0, 0, side, deep, rgba)
+    dashes(canvas, "x", side - deep, 0, side, deep, rgba)
+    dashes(canvas, "y", 0, deep, side - deep, deep, rgba)
+    dashes(canvas, "y", side - deep, deep, side - deep, deep, rgba)
   elseif border == "corners" then
     local arm, thick = math.min(ARM, draw.trim(canvas, side / 2)), CORNER * pixel
     local far, edge = side - arm, side - thick
     for _, corner in ipairs({ { 0, 0 }, { far, 0 }, { 0, far }, { far, far } }) do
       local x, y = corner[1], corner[2]
-      paint.rect(canvas, x, y == 0 and 0 or edge, arm, thick, colour)
-      paint.rect(canvas, x == 0 and 0 or edge, y, thick, arm, colour)
+      paint.rect(canvas, x, y == 0 and 0 or edge, arm, thick, rgba)
+      paint.rect(canvas, x == 0 and 0 or edge, y, thick, arm, rgba)
     end
   end
 end

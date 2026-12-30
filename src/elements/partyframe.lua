@@ -7,14 +7,15 @@
 local partyframe = {}
 
 local boxborder = require("src/elements/boxborder")
+local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local fillbar = require("src/ui/fillbar")
 local hudparts = require("src/elements/hudparts")
 local id = require("src/data/gameids")
-local labels = require("src/settings/labels")
 local paint = require("src/ui/paint")
 local party = require("src/track/party")
 local style = require("src/settings/style")
+local textfit = require("src/lib/textfit")
 
 local set = draw.set
 local pos = draw.pos
@@ -30,7 +31,7 @@ local IDLE = 0x2c3138
 local GOLD = COLOURS.adrenaline
 local DEAD_EDGE = draw.opaque(COLOURS.dimText)
 local LOW_EDGE = draw.opaque(COLOURS.highlight)
-local DARK_EDGE = draw.opaque(style.DARK_TEXT)
+local DARK_EDGE = draw.opaque(colour.DARK_TEXT)
 -- The space at the sides of a cell's labels, and the leader icon's size.
 local PAD = 2
 local LEADER = 12
@@ -46,14 +47,14 @@ local NO_CELLS = {}
 -- plain.
 local function styleLabel(label, font, look, dark, rgb)
   set(label, "font", id.Font[look.outline and not dark and draw.outlineFont(label, font) or font])
-  set(label, "rgb", dark and style.DARK_TEXT or rgb or look.text)
+  set(label, "rgb", dark and colour.DARK_TEXT or rgb or look.text)
   set(label, "isShadowed", look.shadow and not dark)
 end
 
 -- Whether Auto draws content dark over the cell at p, w wide and filled to fill, in text of points size in a label's
 -- box, { x, w, column } from the cell's left edge, aligned to its column.
 local function darkOver(p, fill, w, box, content, points)
-  local textW = labels.width(content, points)
+  local textW = textfit.width(content, points)
   local left = box.x + (box.w - textW) * box.column / 2
   return hudparts.darkText(p, fill, math.max(0, left / w), math.min(1, (left + textW) / w))
 end
@@ -105,7 +106,7 @@ local function showMark(p, state, w, h)
   if state == nil then
     return
   end
-  local edge = style.dark(p.missingRgb) and DARK_EDGE or state == "dead" and DEAD_EDGE or LOW_EDGE
+  local edge = colour.dark(p.missingRgb) and DARK_EDGE or state == "dead" and DEAD_EDGE or LOW_EDGE
   if not draw.stale(p.mark, state, w, h, edge) then
     return
   end
@@ -162,7 +163,7 @@ local function fitTags(p, layer, tags, font)
     size(tag.text, model.w, model.h)
     set(tag.edge, "rgb", gold and GOLD or COLOURS.text)
     set(tag.face, "rgb", gold and GOLD or COLOURS.border)
-    set(tag.text, "rgb", gold and style.DARK_TEXT or COLOURS.text)
+    set(tag.text, "rgb", gold and colour.DARK_TEXT or COLOURS.text)
     set(tag.text, "font", font)
     set(tag.text, "content", model.text)
   end
@@ -246,11 +247,11 @@ function partyframe.create(root, tooltip)
       p.fill.setTexture(look.texture)
     end
     if refit or p.named ~= c.name then
-      p.named, p.shownName = c.name, labels.cut(c.name, p.nameBox.w, name.points)
+      p.named, p.shownName = c.name, textfit.cut(c.name, p.nameBox.w, name.points)
     end
     if refit or p.text ~= c.text then
       -- The words of a member who is away may be too wide for the cell, where a number never is.
-      local wide = c.away and p.numberBox and c.text and labels.cut(c.text, p.numberBox.w, number.points) ~= c.text
+      local wide = c.away and p.numberBox and c.text and textfit.cut(c.text, p.numberBox.w, number.points) ~= c.text
       p.text, p.shownText = c.text, wide and "Far" or c.text
     end
     local left, missing = style.healthRgb(own.rgb, own.health, c.fill)

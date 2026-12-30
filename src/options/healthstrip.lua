@@ -2,6 +2,7 @@
 -- on, a strip for the health left and one for the missing health, each from no health to full in the colours that part
 -- takes, with a mark for each colour, then the chosen mark's percent. A press on a mark chooses it and drags it, and
 -- one elsewhere on a strip adds a mark there. src/options/colourpicker picks the chosen mark's colour.
+local colour = require("src/lib/colour")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local grid = require("src/options/grid")
@@ -38,7 +39,7 @@ healthstrip.ON_H = STEPPER_Y + 36
 -- The colour a frame of rgb first blends to: red, or gold beside a red or green, which gold stands apart from however
 -- the player sees colour.
 local function lowColour(rgb)
-  local hue, sat = style.hsv(rgb)
+  local hue, sat = colour.hsv(rgb)
   local near = sat > 0.5 and (hue < 20 or hue > 340 or hue > 80 and hue < 160)
   return near and "gold" or "red"
 end

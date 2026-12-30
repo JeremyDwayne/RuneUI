@@ -1,9 +1,9 @@
+local colour = require("src/lib/colour")
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local bardefs = require("src/settings/bardefs")
 local labels = require("src/settings/labels")
 local resourcebar = require("src/elements/resourcebar")
-local style = require("src/settings/style")
 
 local marks = samples.marks
 local look = samples.look
@@ -75,7 +75,7 @@ describe("resourcebar", function()
       return samples.label("50%").rgb
     end
     local light = rgbAt(0, 0.1)
-    assert.are.same({ style.DARK_TEXT, light }, { rgbAt(-60, 0.5), rgbAt(60, 0.5) })
+    assert.are.same({ colour.DARK_TEXT, light }, { rgbAt(-60, 0.5), rgbAt(60, 0.5) })
   end)
 
   it("draws adrenaline's percent at 11 pt across the bar, a pixel low to sit in the middle of its fill", function()
@@ -108,7 +108,7 @@ describe("resourcebar", function()
     fake.reset()
     bar = adrenaline({ labels = moved, colour = 0xffea00 })
     bar.show({ fill = 0.2, text = "50%" })
-    assert.are.equal(style.DARK_TEXT, samples.label("50%").rgb)
+    assert.are.equal(colour.DARK_TEXT, samples.label("50%").rgb)
   end)
 
   it("keeps its place hidden or gives it up, and jumps to its fill when it shows again", function()

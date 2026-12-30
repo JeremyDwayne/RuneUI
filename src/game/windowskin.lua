@@ -16,6 +16,7 @@
 -- Each window looks as all of them do unless it has a style of its own, from src/settings/savedwindows. Game for both
 -- colours of every window with all at 100, or restore on shutdown, writes the game's look back.
 local actionbars = require("src/game/actionbars")
+local colour = require("src/lib/colour")
 local gameribbon = require("src/game/gameribbon")
 local interfaces = require("src/game/interfaces")
 local style = require("src/settings/style")
@@ -216,7 +217,7 @@ local function drawFrame(frame, anew)
   if frame.tabs ~= nil then
     drawPart(frame, "tabs", line, 1, anew)
     parts.marks = not bare and not isGames(look)
-    drawPart(frame, "mark", parts.marks and style.brighter(line or style.GAME_WINDOW.frame) or nil, 1, anew)
+    drawPart(frame, "mark", parts.marks and colour.brighter(line or style.GAME_WINDOW.frame) or nil, 1, anew)
     if parts.mark ~= nil then
       parts.mark.reads = barReads(frame, parts.mark)
     end

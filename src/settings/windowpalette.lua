@@ -40,11 +40,11 @@ windowpalette.TRIM = { "trimLight", "trimDark" }
 
 local PLAIN = windowpalette.PLAIN
 local BLACK, WHITE = 0x000000, 0xffffff
-local mix = style.mix
+local mix = colour.mix
 
 -- rgb, moved toward white or black until its contrast with beside is at least least.
 local function apart(rgb, toward, beside, least)
-  while style.contrast(rgb, beside) < least do
+  while colour.contrast(rgb, beside) < least do
     rgb = mix(rgb, toward, 0.08)
   end
   return rgb
@@ -62,7 +62,7 @@ local function paintBackground(out, wash, alpha)
   repeat
     out.wash, wash = colour.with(wash, opacity), mix(wash, BLACK, 0.1)
     background = style.washed(style.GAME_WINDOW.background, out.wash, 1)
-  until style.contrast(out.mutedText, over(0.24)) >= 4.5
+  until colour.contrast(out.mutedText, over(0.24)) >= 4.5
   out.panel, out.sidebar = background, mix(BLACK, background, 0.55)
   out.row, out.rowAlt, out.popup = over(0.05), over(0.1), over(0.05)
   out.button, out.buttonHover = over(0.14), over(0.24)
@@ -81,8 +81,8 @@ end
 
 -- rgb's hue at its brightest, a little paler, for words and thin edges on a dark background.
 local function bright(rgb)
-  local hue, saturation = style.hsv(rgb)
-  return style.rgb(hue, saturation * 0.85, 1)
+  local hue, saturation = colour.hsv(rgb)
+  return colour.rgb(hue, saturation * 0.85, 1)
 end
 
 -- The colours for appearance, src/settings/settings', with a weapon of equippedStyle worn, laid out as PLAIN is.

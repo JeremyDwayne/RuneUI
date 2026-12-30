@@ -3,7 +3,6 @@
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local paint = require("src/ui/paint")
-local style = require("src/settings/style")
 
 local shades = {}
 
@@ -17,7 +16,7 @@ local HUE_STOPS = { 0xFF0000FF, 0xFF00FFFF, 0x0000FFFF, 0x00FFFFFF, 0x00FF00FF, 
 -- Paints canvas with the shades of hue.
 local function paintSquare(canvas, hue)
   canvas:Clear()
-  paint.rect(canvas, 0, 0, W, H, draw.opaque(style.rgb(hue, 1, 1)))
+  paint.rect(canvas, 0, 0, W, H, draw.opaque(colour.rgb(hue, 1, 1)))
   paint.across(canvas, 0, 0, W, H, 0xFFFFFFFF, 0xFFFFFF00)
   paint.down(canvas, 0, 0, W, H, 0x00000000, 0x000000FF)
 end
@@ -67,7 +66,7 @@ function shades.create()
   -- Marks rgb, repainting the square for a new hue and the opacity strip for a new colour. held says a press is
   -- picking, which keeps the hue it picked, as the colour's rounding to whole channels would drift it.
   function s.show(rgb, held)
-    local h, sat, v = style.hsv(rgb)
+    local h, sat, v = colour.hsv(rgb)
     -- A hue within a degree of the one shown, 360 beside 0 among them, keeps the mark where it is.
     local apart = math.abs((h - hue + 180) % 360 - 180)
     if sat > 0 and v > 0 and not held and apart > 1 then
@@ -90,14 +89,14 @@ function shades.create()
   -- The colour a press at x, y in the square, or down the hue strip with onHue, picks in place of rgb. A hue picked for
   -- a grey keeps the grey, and only the square repaints in that hue.
   function s.pick(x, y, rgb, onHue)
-    local _, sat, v = style.hsv(rgb)
+    local _, sat, v = colour.hsv(rgb)
     local down = clamp(y / H, 0, 1)
     if onHue then
       hue = (1 - down) * 360
     else
       sat, v = clamp(x / W, 0, 1), 1 - down
     end
-    return style.rgb(hue, sat, v)
+    return colour.rgb(hue, sat, v)
   end
 
   -- The percent a press x across the opacity strip picks.

@@ -10,6 +10,7 @@ local labeldefs = require("src/lib/labeldefs")
 local labels = require("src/settings/labels")
 local ordernumber = require("src/elements/ordernumber")
 local style = require("src/settings/style")
+local textfit = require("src/lib/textfit")
 local unitframe = require("src/elements/unitframe")
 local util = require("src/lib/util")
 
@@ -137,7 +138,7 @@ function bossframe.create(root, tooltip, info)
     for _, text in ipairs(TEXTS) do
       local r, content = texts[text.id], reads[text.id]
       if r.on and content and content ~= "" and (r.outside or not text.onBar) then
-        local w = math.max(labels.width(content, r.points), labels.numberWidth(content, r.points, shown.family))
+        local w = math.max(textfit.width(content, r.points), textfit.numberWidth(content, r.points, shown.family))
         widest[text.id] = math.max(w, widest[text.id] or 0)
         out[#out + 1] = {
           id = text.id,

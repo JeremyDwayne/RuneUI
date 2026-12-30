@@ -94,7 +94,7 @@ function windowtrim.paint(shapes, rgb, alpha)
   if rgb ~= shapes.rgb then
     shapes.rgb = rgb
     for _, shape in ipairs(shapes) do
-      interfaces.write(shape.c, "rgb", style.mix(0x000000, rgb, shape.share))
+      interfaces.write(shape.c, "rgb", colour.mix(0x000000, rgb, shape.share))
     end
   end
   local shown = alpha * (colour.opacity(rgb) / 100)

@@ -10,8 +10,8 @@ local grows = require("src/lib/grows")
 local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
-local labels = require("src/settings/labels")
 local layout = require("src/lib/layout")
+local textfit = require("src/lib/textfit")
 local tileborder = require("src/settings/tileborder")
 local timerbars = require("src/settings/timerbars")
 local util = require("src/lib/util")
@@ -143,8 +143,8 @@ end
 local function nameText(s, name, stacks, w, points)
   if draw.stale(s, name, stacks, w, points) then
     local after = stacks ~= nil and "(" .. stacks .. ")" or ""
-    local room = w - labels.width(after, points)
-    local line = name ~= nil and room >= points and labels.shorten(name, room, points) or ""
+    local room = w - textfit.width(after, points)
+    local line = name ~= nil and room >= points and textfit.shorten(name, room, points) or ""
     s.nameText = line .. (line ~= "" and after ~= "" and " " or "") .. after
   end
   return s.nameText

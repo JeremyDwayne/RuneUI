@@ -3,13 +3,13 @@
 -- next hit highlight with the buff's time over it, and while its cooldown runs a dimmed icon with that time in the same
 -- place and no stacks.
 local ammoelement = require("src/elements/ammoelement")
+local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
-local labels = require("src/settings/labels")
 local layout = require("src/lib/layout")
-local style = require("src/settings/style")
+local textfit = require("src/lib/textfit")
 local tileicon = require("src/settings/tileicon")
 local zoomicon = require("src/elements/zoomicon")
 
@@ -92,7 +92,7 @@ function ammoicon.create(root)
     local text = hudparts.resolve(own.name, look, ROLES.name)
     local name = settings.short and model.short or model.name
     local mode = text.on and settings.name or "none"
-    local nameW, nameH = labels.width(name, text.points), text.points + 4
+    local nameW, nameH = textfit.width(name, text.points), text.points + 4
     local blocked = settings.stacks == "blocks" and own.stacks.on and model.max ~= nil and not earned
 
     local border = tileicon.forRecord(settings, "border", look.hudBorder)
@@ -136,7 +136,7 @@ function ammoicon.create(root)
     end
     if mode == "on" then
       local _, _, side = icontile.labelBox(parts, false)
-      onIcon("name", text, text.outside and name or labels.fit(name, side - 2 * PAD, text.points), side - 4, look)
+      onIcon("name", text, text.outside and name or textfit.fit(name, side - 2 * PAD, text.points), side - 4, look)
     else
       set(icontile.label(parts, "name", false), "hidden", mode == "none")
     end
@@ -146,7 +146,7 @@ function ammoicon.create(root)
       draw.size(parts.name, nameBoxW, nameH)
       draw.align(parts.name, draw.COLUMNS[column])
       local rgb = plated and COLOURS.highlight or text.rgb
-      hudparts.styleFont(parts.name, text.font, look, plated and style.dark(buffed.rgb), rgb)
+      hudparts.styleFont(parts.name, text.font, look, plated and colour.dark(buffed.rgb), rgb)
     end
     local number = settings.stacks == "number" and not earned and model.cooldown == nil
     local count = number and model.count and tostring(model.count) or nil

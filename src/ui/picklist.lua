@@ -2,11 +2,11 @@
 -- what the player can do to each: drag it to another place by its dots, rename it, copy it or delete it.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
-local labels = require("src/settings/labels")
 local listdrag = require("src/ui/listdrag")
 local marks = require("src/ui/marks")
 local panel = require("src/ui/panel")
 local rowlist = require("src/ui/rowlist")
+local textfit = require("src/lib/textfit")
 
 local picklist = {}
 
@@ -41,7 +41,7 @@ function picklist.box(parent, x, y, w, h, onClick)
   marks.draw(parent, "down", x + w - marks.SIZE - 6, y + (h - marks.SIZE) // 2, W.accent)
   draw.on(edge, "ONCLICK", onClick)
   return function(name)
-    draw.set(label, "content", labels.windowCut(name, labelW, draw.POINTS.body))
+    draw.set(label, "content", textfit.windowCut(name, labelW, draw.POINTS.body))
   end
 end
 
@@ -134,7 +134,7 @@ function picklist.create(parent, room, closed)
     local w = 0
     for _, item in ipairs(entries) do
       local after = (item.note and NOTE_W or 0) + marksWidth(item)
-      w = math.max(w, labelX(item) + labels.windowWidth(item.label, draw.POINTS.body) + after + 2 * PAD)
+      w = math.max(w, labelX(item) + textfit.windowWidth(item.label, draw.POINTS.body) + after + 2 * PAD)
     end
     return w
   end

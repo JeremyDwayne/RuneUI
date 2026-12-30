@@ -1,6 +1,5 @@
 -- Resolves the saved appearance settings into the look every HUD element draws with: font names per text role, text
 -- edge and colour, unit frame colours, border and each frame's size, and each resource bar's size, colours and text.
--- Also parses and formats hex colours and converts them to and from hue, saturation and value for the colour picker.
 -- Pure: fonts are client font names, which src/elements/hudparts turns into ids.
 local alerts = require("src/settings/alerts")
 local bardefs = require("src/settings/bardefs")
@@ -71,7 +70,7 @@ style.EDGES = {
   { id = "outlineShadow", label = "Outline, shadow", outline = true, shadow = true },
 }
 
--- Auto draws white, and dark text over a fill style.dark picks.
+-- Auto draws white, and dark text over a fill colour.dark picks.
 style.TEXT_COLOURS = {
   { id = "white", label = "White", rgb = 0xffffff },
   { id = "yellow", label = "Yellow", rgb = 0xffea00 },
@@ -96,7 +95,6 @@ function style.ownOr(own, hud)
 end
 local ownOr = style.ownOr
 
-style.DARK_TEXT = 0x111316
 style.LIGHT_EDGE = 0xffffff
 style.DARK_EDGE = 0x000000
 
@@ -287,7 +285,7 @@ function style.windowLook(appearance, equippedStyle, own)
   local wash, washBright =
     windowPiece(appearance, own, equippedStyle, "windowBackgroundColour", "windowBackgroundBrightness")
   if line ~= nil then
-    line = colour.with(style.mix(WINDOW_DARK, line, lineBright / 100), colour.opacity(line))
+    line = colour.with(colour.mix(WINDOW_DARK, line, lineBright / 100), colour.opacity(line))
   end
   local opacity = style.ownOr(own and own.windowOpacity or "hud", appearance.windowOpacity)
   return line, wash, wash and WINDOW_WASH * washBright / 100, opacity
@@ -296,109 +294,6 @@ end
 -- The client's outlined copy of a font name, or nil when it has none.
 function style.outlineFont(name)
   return OUTLINE_FONTS[name]
-end
-
--- A typed "#RRGGBB" or "RRGGBB" as an opaque colour, or nil.
-function style.parseHex(text)
-  local digits = type(text) == "string" and text:match("^%s*#?(%x%x%x%x%x%x)%s*$")
-  return digits and tonumber(digits, 16)
-end
-
-function style.formatHex(rgb)
-  return string.format("#%06X", colour.plain(rgb))
-end
-
-local function channels(rgb)
-  return (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF
-end
-
--- Hue in degrees from 0 to 360, saturation and value from 0 to 1.
-function style.hsv(rgb)
-  local r, g, b = channels(rgb)
-  local max = math.max(r, g, b)
-  local min = math.min(r, g, b)
-  local d = max - min
-  local h = 0
-  if d > 0 then
-    if max == r then
-      h = ((g - b) / d) % 6
-    elseif max == g then
-      h = (b - r) / d + 2
-    else
-      h = (r - g) / d + 4
-    end
-  end
-  return h * 60, max > 0 and d / max or 0, max / 255
-end
-
-function style.rgb(h, s, v)
-  local function channel(n)
-    local k = (n + h / 60) % 6
-    return math.floor((v - v * s * math.max(0, math.min(k, 4 - k, 1))) * 255 + 0.5)
-  end
-  return (channel(5) << 16) | (channel(3) << 8) | channel(1)
-end
-
--- rgb a quarter brighter, 255 at most in each channel, at rgb's opacity.
-function style.brighter(rgb)
-  local r, g, b = channels(rgb)
-  local function channel(from)
-    return math.min(255, math.floor(from * 1.25 + 0.5))
-  end
-  return rgb >> 24 << 24 | channel(r) << 16 | channel(g) << 8 | channel(b)
-end
-
--- rgb with share, 0 to 1, of into mixed in, at rgb's opacity.
-function style.mix(rgb, into, share)
-  local r, g, b = channels(rgb)
-  local r2, g2, b2 = channels(into)
-  local function channel(from, to)
-    return math.floor(lerp(from, to, share) + 0.5)
-  end
-  return rgb >> 24 << 24 | channel(r, r2) << 16 | channel(g, g2) << 8 | channel(b, b2)
-end
-
--- What a sprite's channel at from is tinted with to come out at want, 255 at most.
-local function tinted(want, from)
-  return math.min(255, (want * 255 + from // 2) // math.max(1, from))
-end
-
--- The tint that draws the parts of a sprite that are art, an rgb, as close to rgb as a tint can, which only darkens.
-function style.tint(rgb, art)
-  local r, g, b = channels(rgb)
-  local r2, g2, b2 = channels(art)
-  return rgb >> 24 << 24 | tinted(r, r2) << 16 | tinted(g, g2) << 8 | tinted(b, b2)
-end
-
--- sRGB relative luminance above which a fill needs dark text.
-local DARK_TEXT_LUMINANCE = 0.28
-
-local function linear(c)
-  c = c / 255
-  return c <= 0.03928 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4
-end
-
--- rgb's sRGB relative luminance.
-local function luminance(rgb)
-  local r, g, b = channels(rgb)
-  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
-end
-
--- The contrast ratio of two colours, from 1 for alike to 21 for black and white.
-function style.contrast(a, b)
-  a, b = luminance(a), luminance(b)
-  return (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05)
-end
-
--- Whether Auto draws dark text over a fill of rgb.
-function style.dark(rgb)
-  return luminance(rgb) > DARK_TEXT_LUMINANCE
-end
-
--- Whether Auto draws text that runs over both a and b dark: when dark text's lower contrast of the two beats white's.
--- 0.05 is the light a contrast ratio adds to each side, and white's is 1.05.
-function style.darkAcross(a, b)
-  return (luminance(a) + 0.05) * (luminance(b) + 0.05) > 1.05 * (luminance(style.DARK_TEXT) + 0.05)
 end
 
 -- The rgb of the appearance's highlight colour field, such as "nextColour".
@@ -492,7 +387,7 @@ function style.stopRgb(stops, percent)
       end
       local share = (percent - stop.at) / (over.at - stop.at)
       local opacity = lerp(colour.opacity(stop.rgb), colour.opacity(over.rgb), share)
-      return colour.with(style.mix(stop.rgb, over.rgb, share), math.floor(opacity + 0.5))
+      return colour.with(colour.mix(stop.rgb, over.rgb, share), math.floor(opacity + 0.5))
     end
   end
   return stops[#stops].rgb
@@ -603,7 +498,7 @@ end
 -- background, one the game draws, under a window skin's wash at alpha, as src/game/windowskin has it: at half its
 -- brightness, with the colour over it.
 function style.washed(background, wash, alpha)
-  return style.mix(style.mix(0x000000, background, 0.5), wash, alpha * colour.opacity(wash) / 100)
+  return colour.mix(colour.mix(0x000000, background, 0.5), wash, alpha * colour.opacity(wash) / 100)
 end
 
 -- The most luminance a tooltip's background has, which its name is 4.5 times as light as.
@@ -620,16 +515,16 @@ local function tooltipLook(appearance, equippedStyle)
   local out = { table.unpack(style.GAME_TOOLTIP) }
   if line ~= nil then
     for i = 1, #out - 1 do
-      out[i] = style.mix(0x000000, out[i], (style.WINDOW_TINTS.frame & 0xff) / 0xff)
+      out[i] = colour.mix(0x000000, out[i], (style.WINDOW_TINTS.frame & 0xff) / 0xff)
     end
     for _, l in ipairs(style.WINDOW_LINES) do
-      out[l.at + 1] = style.mix(out[l.at + 1], style.mix(0x000000, line, l.share), colour.opacity(line) / 100)
+      out[l.at + 1] = colour.mix(out[l.at + 1], colour.mix(0x000000, line, l.share), colour.opacity(line) / 100)
     end
   end
   if wash ~= nil then
     local face = style.washed(out[#out], wash, alpha)
-    while luminance(face) > TOOLTIP_LUMINANCE do
-      face = style.mix(face, 0x000000, 0.1)
+    while colour.luminance(face) > TOOLTIP_LUMINANCE do
+      face = colour.mix(face, 0x000000, 0.1)
     end
     out[#out] = face
   end
@@ -645,7 +540,7 @@ function style.windowPanel(appearance, equippedStyle)
   end
   local line, wash, alpha = style.windowLook(appearance, equippedStyle)
   if line ~= nil then
-    frame = style.mix(WINDOW_DARK, line, colour.opacity(line) / 100)
+    frame = colour.mix(WINDOW_DARK, line, colour.opacity(line) / 100)
   end
   if wash ~= nil then
     background = style.washed(background, wash, alpha)

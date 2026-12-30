@@ -3,6 +3,7 @@
 local unitframe = {}
 
 local boxborder = require("src/elements/boxborder")
+local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local fillbar = require("src/ui/fillbar")
 local healthmarks = require("src/elements/healthmarks")
@@ -10,6 +11,7 @@ local hudparts = require("src/elements/hudparts")
 local id = require("src/data/gameids")
 local labels = require("src/settings/labels")
 local style = require("src/settings/style")
+local textfit = require("src/lib/textfit")
 local tileborder = require("src/settings/tileborder")
 local set = draw.set
 local pos = draw.pos
@@ -143,7 +145,7 @@ local function unitFrame(root, kind)
       w = 0
     elseif text:find(" ", 1, true) then
       local points = labels.points(look.labels[valuePart.id], look, valuePart.role)
-      w = math.max(w, labels.numberWidth(text, points, look.family) + 1)
+      w = math.max(w, textfit.numberWidth(text, points, look.family) + 1)
     end
     local nameW = math.max(0, bounds.w - w - VALUE_GAP)
     local moved = namePart.spot.w ~= nameW or valuePart.spot.w ~= w
@@ -205,7 +207,7 @@ local function unitFrame(root, kind)
       local on, text = part.bar, part.style
       local dark = false
       if text.rgb == nil and (on.bright or on.open) then
-        local w = labels.width(part.text or "", text.points)
+        local w = textfit.width(part.text or "", text.points)
         local right = part.centre and part.centre + w / 2 or part.right
         local left = part.left or right - w
         local inner = bounds.w - 2 * edge
@@ -260,8 +262,8 @@ local function unitFrame(root, kind)
     namePart.whole, namePart.cutTo = whole, namePart.w
     local text = whole
     for word in (whole or ""):gmatch("%S+") do
-      if labels.cut(word, namePart.w, namePart.style.points) ~= word then
-        text = labels.cut(whole, namePart.w, namePart.style.points)
+      if textfit.cut(word, namePart.w, namePart.style.points) ~= word then
+        text = textfit.cut(whole, namePart.w, namePart.style.points)
       end
     end
     showText(namePart, text)
@@ -350,7 +352,7 @@ local function unitFrame(root, kind)
       marks.update(healthBar.marks, healthBar.left, size.reversed)
     end
     if hasPrayer then
-      prayerBar.bright = look.auto and style.dark(look.prayer)
+      prayerBar.bright = look.auto and colour.dark(look.prayer)
       prayer.setColour(look.prayer)
       prayer.setTexture(look.texture)
       prayer.setReversed(size.reversed == true)
