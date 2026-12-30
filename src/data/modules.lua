@@ -125,7 +125,8 @@ function modules.reads(on, into, rowTarget, barTarget)
   -- The action bars' slots, and the ability being channelled.
   into.slots = on.anyCooldownBar
   into.channel = on.castBar
-  into.group = on.party
+  -- The game's group window, whose members' names show over their heads at any distance.
+  into.group = on.party or on.nameplates
   -- The game's buff bars, which a cooldown icon shows a buff's time from.
   into.buffs = on.combatBuffs or on.upkeepBuffs or on.playerDebuffs or on.anyAddedRow or on.anyCooldownBar
   -- The players in view, whom the party grid dims members out of.

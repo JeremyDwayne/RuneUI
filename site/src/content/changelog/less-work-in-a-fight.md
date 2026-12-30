@@ -14,6 +14,11 @@ When a lot changed on one game tick, RuneUI drew its bars several times over, an
 - The options let go of the list of the game's items as you close them, and read it only on the pages that search it
 - Your HUD looks the same, and your settings stay as they are
 
+**Names over players**
+- Names show within 30 tiles, one on each tile, so a crowded bank stays readable
+- Your group's names show at any distance, and first on a tile they share. Open the game's group window once after you join
+- After your group come friends and people in your clan chat or friends chat
+
 **Edit mode and the options**
 - Opening the options now ends edit mode, so the two are never on top of each other
 - Pick another profile from the ribbon while in edit mode, and the toolbar shows that profile's own grid

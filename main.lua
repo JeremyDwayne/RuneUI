@@ -161,7 +161,8 @@ end)
 local bossNames = icons.index({ names = bossicons.NAMES }, iconClient)
 -- The group's roster, and which of its players are in view.
 local roster = party.tracker()
-local nearby = entities.create(bottom, { saved = saved, on = on, wants = wants, near = roster.near })
+local nearby =
+  entities.create(bottom, { saved = saved, on = on, wants = wants, near = roster.near, inGroup = roster.inGroup })
 local names = nearby.names
 local tooltip = view.tooltip(hud, true)
 -- The target's nameplate, over the names.

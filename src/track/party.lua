@@ -204,6 +204,8 @@ end
 function party.tracker()
   local t = {}
   local rows = {}
+  -- The names in rows, by party.key.
+  local members = {}
   local leader = nil
   local open = false
   -- How many entities in view carry each name, each member's tags, and those arranged for the grid and for the group
@@ -229,27 +231,25 @@ function party.tracker()
     return #rows > 0 and #rows or nil
   end
 
-  -- Whether the roster holds a member with party.key key.
-  local function inRoster(key)
-    for _, row in ipairs(rows) do
-      if party.key(row.name) == key then
-        return true
-      end
-    end
-    return false
+  -- Whether the group had a member with party.key key when it was last read.
+  function t.inGroup(key)
+    return members[key] == true
   end
 
   -- Takes each server tick's src/game/adapter groupReads. The last roster stays while the window is closed.
   function t.read(reads)
     open = reads.open
     if open then
-      rows = reads.rows
+      rows, members = reads.rows, {}
+      for _, row in ipairs(rows) do
+        members[party.key(row.name)] = true
+      end
       leader = leaderOf(reads.title)
       -- A list read short for a tick, as while the client rebuilds its rows, keeps the tags; a member missing
       -- from LEFT_READS reads in a row has left.
       for key in pairs(tags) do
         local misses = (missing[key] or 0) + 1
-        if inRoster(key) then
+        if members[key] then
           missing[key] = nil
         elseif misses >= party.LEFT_READS then
           tags[key], missing[key], gridTags[key], rowTags[key] = nil, nil, nil, nil
@@ -265,7 +265,7 @@ function party.tracker()
   function t.toggleTag(name, tag)
     local key = party.key(name)
     tag = tag:match("^%s*(.-)%s*$")
-    if not inRoster(key) or #tag < 1 or #tag > party.MAX_TAG then
+    if not members[key] or #tag < 1 or #tag > party.MAX_TAG then
       return
     end
     local list, had = {}, false

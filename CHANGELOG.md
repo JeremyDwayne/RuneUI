@@ -31,6 +31,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - Boss frame. It takes the place of the game's boss bar and shows what that does: name, lifepoints, phases, shield, text and icons. The game's kill timer sits beside it.
 - Target nameplate. While RuneUI hides the game's target panel, your target has a nameplate with its name, lifepoints and debuffs.
 - Names over enemies within 14 tiles. Bosses are larger and in yellow, and go by the short names players use. Right click a name to hide it.
+- Names over players within 30 tiles, and one on each tile. Your group's names show at any distance, and first on a tile they share.
 - Combat mode. Symbols beside your frame show Revolution, Auto Revolution or Classic, and whether auto retaliate is on.
 - Damage meter. It shows your damage per minute or per second and how often you used each ability, and saves the last 50 boss fights of each character. It needs the game's Metrics window open.
 - Party frames. Give a member as many role tags as you like. A member who is offline or on another world says so, and each size of group has more settings of its own.

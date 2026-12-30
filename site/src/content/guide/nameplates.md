@@ -26,6 +26,8 @@ To hide one, right click the enemy and pick **Hide nameplate**. The **Enemies** 
 
 ## Names over players
 
+Names show over players within 30 tiles, one name on each tile. When players share a tile, it names a member of your group first, then a friend or someone in your clan chat or friends chat. Your group's names show at any distance, for as far as the game draws players. The game lists your group only while its group window is open, so open that once after you join.
+
 Friends, and players in your clan chat or friends chat, take the colour you gave that chat. The game loads those lists only while they are open, so open each one once after logging in. A player on your ignore list has no name over their head.
 
 Every name hides while you are opted in to Wilderness PvP.
