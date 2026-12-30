@@ -15,7 +15,7 @@ Cooldown bars show the time left on your abilities, spells and weapon specials, 
 | Number in the middle | Seconds until it is ready. In gold, the time left on its buff, or on its debuff on your target, as with Bloat. |
 | Letter or number in a corner | Its keybind on your action bar, at the bottom left in a new profile. Its charges or stacks are at the top right. |
 | Small bars along an edge | Its charges, stacks or running buff. |
-| Clock sweeping over it | The global cooldown. |
+| Clock sweeping over it | The global cooldown. Prayers and curses have none, so it never shows on theirs. |
 | Gold border | It is queued, or its key is pressed. |
 | Gold ring round a prayer or curse | It is on, as on your action bar. Its icon is a little smaller while it is. |
 | Two lights running round the edge | Its buff is active, or the item is on. |

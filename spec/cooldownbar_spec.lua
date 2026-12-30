@@ -6,6 +6,7 @@ local ammo = require("src/track/ammo")
 local bardefs = require("src/settings/bardefs")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
+local samplefight = require("src/track/samplefight")
 local savedappearance = require("src/settings/savedappearance")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
 local style = require("src/settings/style")
@@ -653,6 +654,21 @@ describe("cooldownbar", function()
     g.update(tiles, 0, { start = 1003, remaining = 1.8, length = 1.8 })
     assert.are.equal(2, shown[1].runs)
     g.update(tiles, 0)
+    assert.are.equal(0, #wipes(g))
+  end)
+
+  it("runs no global cooldown over prayers, curses and quick prayers, on, off or in the sample fight", function()
+    local g = cooldownBar()
+    local tiles = readyTiles(5)
+    for i, key in ipairs({ "PRAYER_PIETY", "CURSE_SOULSPLIT", "PRAYER_QUICKPRAYERS_DUMMY_STRUCT" }) do
+      tiles[i + 1].key = key
+    end
+    tiles[5].key = "PRAYER_QUICKPRAYERS_PRESET_1"
+    -- The client has not said whether the first is on.
+    tiles[3].on, tiles[4].on, tiles[5].on = true, false, true
+    g.update(tiles, 0, { start = 1000, remaining = 1.8, length = 1.8 })
+    assert.are.equal(1, #wipes(g))
+    g.update(samplefight.tiles(tiles, function() end), 0, samplefight.GLOBAL)
     assert.are.equal(0, #wipes(g))
   end)
 

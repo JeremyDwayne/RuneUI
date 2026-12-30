@@ -24,3 +24,7 @@ Lining up your health bar with your rotation bar no longer takes trial and error
 - Fade or hide the game's ribbon, and it shows again under your mouse
 - Find it in Global settings, under Visibility
 - It stays shown until you change it
+
+### Fixed
+
+- The global cooldown no longer sweeps over the icons of prayers and curses, which have none

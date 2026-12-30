@@ -14,6 +14,9 @@ ids.ESSENCE_KEY = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
 ids.AMMO_KEY = "AMMO_IN_USE"
 ids.FLURRY_HURRICANE_KEY = "MELEE_FLURRY_OR_HURRICANE"
 ids.SHARED_SPELL_KEY = "MAGIC_COMBAT_SPELL_SHARED"
+-- What the keys of prayers and quick prayers start with, and those of curses.
+ids.PRAYER_KEY = "PRAYER_"
+ids.CURSE_KEY = "CURSE_"
 
 -- The cooldown keys of abilities whose cooldown has another name than their struct. Dive and Bladed Dive share one.
 ids.COOLDOWN_KEYS = {
@@ -49,7 +52,12 @@ function ids.isItem(key)
   return key:sub(1, #ids.ITEM_KEY) == ids.ITEM_KEY
 end
 
--- The tile key of what the game calls name: start, one of the two above, and the name in capitals.
+-- Whether tile key is that of a prayer, a curse or quick prayers.
+function ids.isPrayer(key)
+  return key:sub(1, #ids.PRAYER_KEY) == ids.PRAYER_KEY or key:sub(1, #ids.CURSE_KEY) == ids.CURSE_KEY
+end
+
+-- The tile key of what the game calls name: start, WEAPON_KEY or ITEM_KEY above, and the name in capitals.
 function ids.named(start, name)
   return start .. name:upper():gsub("'", ""):gsub("[^%w]+", "_"):gsub("_$", "")
 end
