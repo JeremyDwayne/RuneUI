@@ -1,8 +1,9 @@
--- Saved HUD layout: each element's position and anchor, a place for each combat style's stack bars, and whether edit
--- mode snaps. A position is saved from the edge of the window it is near, by src/lib/layout, and read and given from
--- the window's bottom middle, in the units the HUD draws in. Pure: reads and writes go through a store with get(key)
--- and set(key, table), so specs use a fake.
+-- Saved HUD layout: each element's position and anchor, a place for each combat style's stack bars, and edit mode's
+-- grid. A position is saved from the edge of the window it is near, by src/lib/layout, and read and given from the
+-- window's bottom middle, in the units the HUD draws in. Pure: reads and writes go through a store with get(key) and
+-- set(key, table), so specs use a fake.
 local bardefs = require("src/settings/bardefs")
+local fields = require("src/settings/fields")
 local layout = require("src/lib/layout")
 local savedbuffrows = require("src/settings/savedbuffrows")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
@@ -105,6 +106,9 @@ local BOSS_LEFT, BOSS_TOP = 0.1, 0.18
 local PARTY_HALF = 104
 -- How far its top sits above the Conjures bar's at least: a column of seven party cells and a gap.
 local PARTY_COLUMN = 296
+-- How far apart the lines of edit mode's grid can be.
+savedlayout.GRID = { min = 4, max = 128, step = 4 }
+local GRID = fields.strict(savedlayout.GRID, 16)
 local POSITION_FIELDS = { "x", "y", "anchorX", "anchorY" }
 -- A src/lib/layout rect with no size.
 local POINT = { x = 0, y = 0, w = 0, h = 0 }
@@ -125,7 +129,7 @@ local function addedPosition(name, windowHeight)
 end
 
 -- Whether name is an element's: one with a default place, or any added cooldown bar or buff row.
-local function isElement(name)
+function savedlayout.isElement(name)
   return savedlayout.DEFAULT_POSITIONS[name] ~= nil
     or savedcooldownbars.customNumber(name) ~= nil
     or savedbuffrows.rowNumber(name) ~= nil
@@ -158,7 +162,7 @@ end
 
 -- A saved anchor naming a known element, side and alignment, or nil.
 local function copyAnchor(anchor)
-  if type(anchor) ~= "table" or not isElement(anchor.target) then
+  if type(anchor) ~= "table" or not savedlayout.isElement(anchor.target) then
     return nil
   end
   local aligns = layout.ALIGNS[anchor.side]
@@ -181,7 +185,7 @@ end
 local function copyAnchors(saved)
   local anchors = {}
   for name, anchor in pairs(saved) do
-    if isElement(name) then
+    if savedlayout.isElement(name) then
       anchors[name] = copyAnchor(anchor)
     end
   end
@@ -266,7 +270,7 @@ end
 local function readPositions(saved)
   local positions = {}
   for name, pos in pairs(util.tableOr(saved)) do
-    if isElement(name) then
+    if savedlayout.isElement(name) then
       positions[name] = copyPosition(pos)
     end
   end
@@ -307,8 +311,8 @@ function savedlayout.load(store, windowHeight, windowWidth)
   places.home = places.home or copyAnchor(anchors[STACKS])
   -- The combat style whose place the group has, nil until one is used.
   local placedFor = nil
-  local savedEditMode = store.get("editMode")
-  local editMode = { snap = type(savedEditMode) ~= "table" or savedEditMode.snap ~= false }
+  local editMode = util.tableOr(store.get("editMode"))
+  editMode = { snap = editMode.snap ~= false, grid = GRID.check(editMode.grid) or GRID.default }
 
   local s = {}
 
@@ -573,6 +577,16 @@ function savedlayout.load(store, windowHeight, windowWidth)
 
   function s.setSnap(on)
     editMode.snap = on
+    store.set("editMode", editMode)
+  end
+
+  -- How far apart the grid's lines are.
+  function s.gridStep()
+    return editMode.grid
+  end
+
+  function s.setGridStep(step)
+    editMode.grid = GRID.check(step) or editMode.grid
     store.set("editMode", editMode)
   end
 

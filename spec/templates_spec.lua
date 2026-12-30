@@ -189,8 +189,8 @@ describe("templates", function()
           anchors.globalbar.side,
           anchors.resource.target,
         }, template.name)
-        for name, bar in pairs(s.resourceBars()) do
-          assert.are.equal("parent", bar.match, template.name .. " " .. name)
+        for name in pairs(s.resourceBars()) do
+          assert.are.equal("anchor", s.matchOf(name), template.name .. " " .. name)
         end
         assert.are.same({ nil, s.positions().party }, { anchors.party, settings.load(fakeStore()).positions().party })
       end

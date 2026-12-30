@@ -9,12 +9,13 @@ Right click the RuneUI button on the minimap and pick **Edit mode**, or press **
 
 | To | Do this |
 | --- | --- |
-| Move a part | Drag it. It snaps to the parts near it. |
+| Move a part | Drag it. It snaps to the parts near it, and to the grid. |
+| Change the grid | **Grid** in the toolbar sets how far apart its lines are, from 4 to 128 pixels. The two thicker lines cross at the middle of the screen. |
 | Move it freely | Hold Shift as you drag, or press **Snap on** in the toolbar to turn snapping off. |
 | Move it by one pixel | Shift click it, then press H, J, K or L for left, down, up or right. |
 | Put back what you are dragging | Press Esc. |
 | Reach a part under another | Ctrl+Shift click there. A list of the parts at that spot lets you hide the ones in the way while you work. |
-| Start over | Press **Reset positions**. Your bars and settings stay. |
+| Start over | Press **Reset positions**, which also forgets the widths you picked. Your bars and other settings stay. |
 
 ## Anchor one part to another
 
@@ -25,6 +26,16 @@ An anchored part moves with the part it is attached to.
 3. Pick a side, then set **Spacing** and **Slide**.
 
 Click an anchored part again to change any of that, or press **Remove anchor**.
+
+## Match the width of another part
+
+Press **Width** on a part's outline to pick what its width follows.
+
+- **Off** gives the part its own width.
+- **Anchor** follows the part it is anchored to.
+- Any other part in the list can be followed too, anchored or not.
+
+The part keeps following as the other changes size. A bar of icons sizes its icons to fit. **Match width** on each part's page in the options is the same setting.
 
 ## Stack bars
 

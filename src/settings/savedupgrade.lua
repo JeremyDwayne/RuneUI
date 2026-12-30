@@ -25,9 +25,10 @@ local util = require("src/lib/util")
 local savedupgrade = {}
 
 local tableOr = util.tableOr
+local GROUP = bardefs.GROUP
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 27
+local VERSION = 28
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(sprites.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -547,13 +548,13 @@ local function groupStacks(store)
     alone[name] = util.indexOf(group, name) == nil or nil
   end
   store.set(savedstacks.KEY, { order = savedstacks.complete(group), alone = alone })
-  anchors[bardefs.GROUP], places[bardefs.GROUP] = held[root], places[root]
+  anchors[GROUP], places[GROUP] = held[root], places[root]
   for _, name in ipairs(group) do
     anchors[name], places[name] = nil, nil
   end
   for _, anchor in pairs(anchors) do
     if type(anchor) == "table" and util.indexOf(group, anchor.target) ~= nil then
-      anchor.target = bardefs.GROUP
+      anchor.target = GROUP
     end
   end
   store.set("anchors", anchors)
@@ -916,6 +917,82 @@ local function styleWindows(store)
   store.set("windows", windows)
 end
 
+-- What the width of each resource bar and row of timer bars followed, saved until now with the bar's own settings, goes
+-- with the anchors. It was that of what the bar was anchored over or under, or for a resource bar beside another that
+-- of adrenaline, and now is that of what it is anchored to on any side. A bar in a stack bars group with a place for
+-- each combat style is beside another where the group is in any of them. What hangs from the group still follows what
+-- the group's home is over or under, or else adrenaline.
+local function joinMatches(store, windowHeight, windowWidth)
+  local matches, bars = tableOr(store.get("matches")), tableOr(store.get(savedresourcebars.KEY))
+  local layout, stacks = savedlayout.load(store, windowHeight, windowWidth), savedstacks.load(store)
+  local anchors, homes = layout.anchors(), layout.homes()
+  local places = tableOr(store.get("stackPlaces"))
+  places = places.perStyle == true and tableOr(places.styles) or {}
+  local function isSide(anchor)
+    local side = tableOr(anchor).side
+    return side == "left" or side == "right"
+  end
+  -- What at's width came from: for what hangs from the group, what the group's home hangs from.
+  local function anchorOf(at)
+    local anchor = anchors[at]
+    return anchor and anchor.target == GROUP and not anchor.follow and homes[GROUP] or anchor
+  end
+  local function isBeside(name)
+    local at = stacks.placedAs(name)
+    local beside = isSide(anchors[at]) and anchors[at] == anchorOf(at)
+    for _, place in pairs(at == GROUP and places or {}) do
+      beside = beside or isSide(tableOr(place).anchor)
+    end
+    return beside
+  end
+  -- Whether name is beside a part and adrenaline over or under it, itself or through other bars, none with a width of
+  -- its own. Both had name's own width then.
+  local function holdsAdrenaline(name)
+    if not isBeside(name) and not isSide(anchorOf(stacks.placedAs(name))) then
+      return false
+    end
+    local at, seen = "resource", {}
+    while at ~= nil and not seen[at] and (bardefs.BY_NAME[at] or at == GROUP) do
+      if tableOr(bars[at]).match == false then
+        return false
+      end
+      seen[at] = true
+      local anchor = anchorOf(at)
+      at = anchor and not isSide(anchor) and stacks.placedAs(anchor.target) or nil
+      if at == stacks.placedAs(name) then
+        return true
+      end
+    end
+    return false
+  end
+  for _, def in ipairs(bardefs.BARS) do
+    local name, match = def.name, tableOr(bars[def.name]).match
+    local own = name == "resource" and isBeside(name) or match ~= true and holdsAdrenaline(name)
+    if match == false or own then
+      matches[name] = false
+    elseif match == true or isBeside(name) then
+      matches[name] = "resource"
+    end
+  end
+  local function follow(name, timers)
+    timers = tableOr(timers)
+    if DEBUFF_FRAMES[name] and (timers.match == false or isBeside(name)) then
+      matches[name] = false
+    elseif timers.show == "bars" and timers.match == true and not isBeside(name) then
+      matches[name] = "anchor"
+    end
+  end
+  local rows = tableOr(store.get("auraTimers"))
+  for _, row in ipairs(buffrows) do
+    follow(row.name, rows[row.name])
+  end
+  for _, group in ipairs(tableOr(store.get("buffGroups"))) do
+    group = tableOr(group)
+    follow("buffs" .. tostring(group.id), group.timers)
+  end
+  store.set("matches", matches)
+end
+
 -- Every upgrade in the order they run, each on a profile whose saved version is below its to. The first eight save
 -- what a profile drew at, by which src/settings/barupgrade then places its bars, so they run ahead of their numbers.
 -- The rest run in the order of theirs.
@@ -952,6 +1029,7 @@ local STEPS = {
   { to = 25, run = gateParts },
   { to = 26, run = keepEdges },
   { to = 27, run = styleWindows },
+  { to = 28, run = joinMatches },
 }
 
 -- Marks the profile store writes to as having had every upgrade, as a profile written in the current layout of keys.

@@ -88,7 +88,8 @@ local function unit(ctx, name, label)
     local side = math.min(appearance[name .. "Width"], appearance[name .. "Height"])
     return {
       layout = {
-        hudRows.number("Width", name .. "Width", savedappearance.FRAME_WIDTH),
+        rows.match(ctx, name),
+        rows.fitted(ctx, name, hudRows.number("Width", name .. "Width", savedappearance.FRAME_WIDTH)),
         hudRows.number("Height", name .. "Height", savedappearance.FRAME_HEIGHT),
         isPlayer and hudRows.number("Prayer bar height", "prayerHeight", savedappearance.PRAYER_HEIGHT),
         isBoss and iconPlaces(hudRows),
@@ -149,7 +150,10 @@ local function modes(ctx)
     preview = framespreview.modes,
     sections = function()
       return {
-        layout = { hudRows.number("Icon size", "combatModeIcon", savedappearance.BUFF_ICON) },
+        layout = {
+          rows.match(ctx, "combatMode"),
+          rows.fitted(ctx, "combatMode", hudRows.number("Icon size", "combatModeIcon", savedappearance.BUFF_ICON)),
+        },
         style = { rows.onGlobal(ctx, "Revolution colour") },
         visibility = {
           hudRows.tick("Combat mode", "combatModeSymbol"),

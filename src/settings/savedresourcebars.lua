@@ -37,7 +37,6 @@ local SCHEMA = {
 local SCHEMAS = {}
 for _, def in ipairs(bardefs.BARS) do
   local own = {
-    match = fields.option(def.name == "resource" and { "parent", false } or { "parent", false, true }),
     height = fields.number(bardefs.HEIGHTS[def.kind]),
     changeAt = fields.number({ min = 0, max = def.max or 100 }),
   }

@@ -1,103 +1,29 @@
--- Edit mode: moves, anchors and resizes each HUD element from an outline over it. This module lists the elements,
--- locks onto one and places them all, and wires its parts: src/editmode/editoverlays the outlines,
--- src/editmode/editdrag their drags, src/editmode/anchorpick their anchors, src/editmode/overlappanel the list of
--- overlapping displays, src/editmode/stackpanel the stack bars, src/editmode/popups where those three open, and
--- src/editmode/edittoolbar the toolbar.
+-- Edit mode: moves, anchors and resizes each HUD element from an outline over it. This module locks onto one and places
+-- them all, and wires its parts: src/editmode/editgrid the grid, src/editmode/editoverlays the outlines,
+-- src/editmode/editdrag their drags, src/editmode/anchorpick their anchors, src/editmode/widthlist what their widths
+-- follow, src/editmode/overlappanel the list of overlapping displays, src/editmode/stackpanel the stack bars,
+-- src/editmode/popups where the popups of those and of an anchor sit, and src/editmode/edittoolbar the toolbar.
 local anchormenu = require("src/editmode/anchormenu")
 local anchorpick = require("src/editmode/anchorpick")
 local bardefs = require("src/settings/bardefs")
-local buffrows = require("src/data/buffrows")
 local draw = require("src/ui/draw")
 local editdrag = require("src/editmode/editdrag")
+local editgrid = require("src/editmode/editgrid")
 local editoverlays = require("src/editmode/editoverlays")
 local edittoolbar = require("src/editmode/edittoolbar")
 local layout = require("src/lib/layout")
 local overlappanel = require("src/editmode/overlappanel")
-local paint = require("src/ui/paint")
+local parts = require("src/editmode/parts")
 local popups = require("src/editmode/popups")
 local showrules = require("src/track/showrules")
 local stackpanel = require("src/editmode/stackpanel")
 local util = require("src/lib/util")
+local widthlist = require("src/editmode/widthlist")
 
 local editmode = {}
 
 local set = draw.set
 local COLOURS = draw.COLOURS
-
--- HUD elements in stacking order, later ones on top, with the cooldown bars in use between BELOW and ABOVE and the
--- added buff rows last. A cooldown bar or an added buff row takes its label from deps.label.
-local BELOW = {
-  { name = "player", label = "Player" },
-  { name = "target", label = "Target" },
-  { name = "boss", label = "Boss" },
-  { name = "combatMode", label = "Combat mode" },
-}
-for _, def in ipairs(bardefs.BARS) do
-  if def.name == bardefs.STACKS[1] then
-    BELOW[#BELOW + 1] = { name = bardefs.GROUP, label = "Stack bars" }
-  end
-  BELOW[#BELOW + 1] = { name = def.name, label = def.label }
-end
-local ABOVE = { table.unpack(buffrows) }
-for _, entry in ipairs({
-  { name = "party", label = "Party" },
-  { name = "meter", label = "Damage meter" },
-  { name = "ammoIcon", label = "Ammo icon" },
-  { name = "ammoText", label = "Ammo text" },
-  { name = "sidebar", label = "Group sidebar" },
-}) do
-  ABOVE[#ABOVE + 1] = entry
-end
-local LABELS = {}
-for _, list in ipairs({ BELOW, ABOVE }) do
-  for _, entry in ipairs(list) do
-    LABELS[entry.name] = entry.label
-  end
-end
-
--- The grid that src/editmode/editdrag snaps to, with brighter lines every GRID_MAJOR and a teal line up the window's
--- center. Canvas colours are 0xRRGGBBAA.
-local GRID = editdrag.GRID
-local GRID_MAJOR = 64
-local GRID_RGBA = 0xFFFFFF12
-local GRID_MAJOR_RGBA = 0xFFFFFF24
-local GRID_CENTER_RGBA = (COLOURS.accent << 8) | 0x73
-
-local function drawGrid(grid, w, h)
-  draw.size(grid, w, h)
-  grid:Clear()
-  local cx, line = w // 2, draw.px(grid, 1)
-  for dx = GRID, cx, GRID do
-    local rgba = dx % GRID_MAJOR == 0 and GRID_MAJOR_RGBA or GRID_RGBA
-    paint.rect(grid, cx - dx, 0, line, h, rgba)
-    paint.rect(grid, cx + dx, 0, line, h, rgba)
-  end
-  for dy = GRID, h, GRID do
-    paint.rect(grid, 0, h - dy, w, line, dy % GRID_MAJOR == 0 and GRID_MAJOR_RGBA or GRID_RGBA)
-  end
-  paint.rect(grid, cx, 0, line, h, GRID_CENTER_RGBA)
-end
-
--- The names of the elements edit mode may outline, in stacking order.
-local function elementNames(saved)
-  local names = {}
-  local function add(name)
-    names[#names + 1] = name
-  end
-  for _, entry in ipairs(BELOW) do
-    add(entry.name)
-  end
-  for _, name in ipairs(saved.cooldownBarNames()) do
-    add(name)
-  end
-  for _, entry in ipairs(ABOVE) do
-    add(entry.name)
-  end
-  for _, name in ipairs(saved.addedBuffRowNames()) do
-    add(name)
-  end
-  return names
-end
 
 -- Whether name is the stack bars group or one of its bars out of it.
 local function isStack(name)
@@ -105,11 +31,10 @@ local function isStack(name)
 end
 
 -- deps: { saved = src/settings/settings, elements = src/elements/view elements by name, view = src/elements/view,
--- label = function returning a cooldown bar's or an added buff row's title by element name, reset = function asking to
--- reset positions, done = function run by the toolbar's Done, changed = function run as edit mode opens or closes,
--- typed = as src/editmode/editdrag takes it, style = the combat style in hand, barAway = src/hud/combathud's barAway,
--- refresh = function redrawing the HUD }. src/options/options builds edit mode as it opens, since every plugin shares
--- the plugin layer's dynamic ids, and leaving destroys it.
+-- reset = function asking to reset positions, done = function run by the toolbar's Done, changed = function run as edit
+-- mode opens or closes, typed = as src/editmode/editdrag takes it, style = the combat style in hand, barAway =
+-- src/hud/combathud's barAway, refresh = function redrawing the HUD }. src/options/options builds edit mode as it
+-- opens, since every plugin shares the plugin layer's dynamic ids, and leaving destroys it.
 function editmode.create(root, deps)
   local saved = deps.saved
   local elements = deps.elements
@@ -148,9 +73,9 @@ function editmode.create(root, deps)
   function edit.label(name)
     if name == bardefs.GROUP then
       local style = saved.stacksPerStyle() and showrules.STYLE_LABELS[saved.stackStyle()]
-      return (style and style .. " bars" or LABELS[name]) .. (elements[name].empty and ", empty" or "")
+      return (style and style .. " bars" or parts.label(saved, name)) .. (elements[name].empty and ", empty" or "")
     end
-    return LABELS[name] or deps.label(name) or name
+    return parts.label(saved, name)
   end
 
   -- The box name's element shows in, from the window's bottom center.
@@ -164,7 +89,7 @@ function editmode.create(root, deps)
     w, h = w or 0, h or 0
     if w ~= edit.w or h ~= edit.h then
       edit.w, edit.h = w, h
-      drawGrid(edit.grid, w, h)
+      edit.grid.show()
     end
   end
 
@@ -252,7 +177,7 @@ function editmode.create(root, deps)
     end
     edit.fitWindow()
     showOverlays()
-    edit.resolved, edit.against = deps.view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
+    edit.resolved, edit.against = deps.view.arrange(elements, saved)
     edit.overlays.refresh()
     edit.drag.refollow()
     edit.pick.place()
@@ -275,7 +200,7 @@ function editmode.create(root, deps)
   -- the outlines of hidden displays, a clear hit area over the window for edit.catchClicks, and the shade over the HUD
   -- while picking.
   edit.popups = popups.create(edit)
-  edit.grid = draw.new(ui.Canvas, edit.hud)
+  edit.grid = editgrid.create(edit)
   edit.panel = overlappanel.create(edit)
   edit.blank = draw.hitArea(draw.rect(edit.hud, COLOURS.accent, 0, 0, 0, 0))
   set(edit.blank, "alpha", 0)
@@ -287,7 +212,8 @@ function editmode.create(root, deps)
   edit.dim = draw.hitArea(draw.rect(edit.hud, COLOURS.border, 0, 0, 0, 0))
   set(edit.dim, "alpha", 0.5)
   set(edit.dim, "hidden", true)
-  edit.overlays = editoverlays.create(edit, elementNames(saved))
+  edit.widths = widthlist.create(edit)
+  edit.overlays = editoverlays.create(edit, parts.names(saved))
   edit.pick = anchorpick.create(edit)
   edit.drag = editdrag.create(edit, deps.typed)
   edit.toolbar = edittoolbar.create(edit, deps.reset, function()
@@ -337,7 +263,7 @@ function editmode.create(root, deps)
         return true
       end
     end
-    for _, name in ipairs(elementNames(saved)) do
+    for _, name in ipairs(parts.names(saved)) do
       if elements[name] ~= nil and built[name] == nil then
         return true
       end
@@ -345,10 +271,10 @@ function editmode.create(root, deps)
     return false
   end
 
-  -- Esc, with nothing held, cancels a pick or closes the anchor popup, or closes the overlap panel, or unlocks a locked
-  -- element, or else leaves edit mode.
+  -- Esc, with nothing held, closes the list of widths, or cancels a pick or closes the anchor popup, or closes the
+  -- overlap panel, or unlocks a locked element, or else leaves edit mode.
   function mode.escape()
-    if edit.pick.cancel() or edit.panel.close() then
+    if edit.widths.close() or edit.pick.cancel() or edit.panel.close() then
       return
     elseif edit.locked ~= nil then
       edit.lock(nil)
@@ -363,6 +289,7 @@ function editmode.create(root, deps)
       return
     end
     editing = false
+    edit.widths.close()
     for _, part in ipairs({ edit.drag, edit.panel, edit.toolbar, edit.menu, stackPanel }) do
       part.destroy()
     end

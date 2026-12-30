@@ -4,8 +4,8 @@
 local bardefs = require("src/settings/bardefs")
 local draw = require("src/ui/draw")
 local layout = require("src/lib/layout")
-local matchparent = require("src/editmode/matchparent")
 local paint = require("src/ui/paint")
+local widthlist = require("src/editmode/widthlist")
 
 local anchorpick = {}
 
@@ -233,8 +233,6 @@ function anchorpick.create(edit)
   -- Anchors the popup's element at spot, keeping its spacing.
   function pick.anchor(spot)
     local name = subject()
-    matchparent.keepWidth(saved, name, edit.elements)
-    edit.refreshHud()
     save(name, { target = pick.target, side = spot.side, align = spot.align, offset = 0 })
     open(name)
   end
@@ -250,10 +248,10 @@ function anchorpick.create(edit)
     start(pick.editing)
   end
 
-  -- Removes the anchor the popup is open on, leaving its element where it is.
+  -- Removes the anchor the popup is open on, leaving its element where it is and as wide.
   function pick.remove()
     local name = pick.editing
-    matchparent.keepWidth(saved, name, edit.elements)
+    widthlist.keep(saved, name)
     saved.setPosition(name, edit.resolved[name])
     saved.setAnchor(name, nil)
     pick.cancel()

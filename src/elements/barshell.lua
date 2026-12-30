@@ -1,5 +1,5 @@
 -- What every resource bar has round what it draws: a layer it hides and shows, the room it keeps while hidden, its
--- look and its width, which src/elements/barfit may set in place of its look's.
+-- look and its width, its look's until it is fitted to another.
 local bardefs = require("src/settings/bardefs")
 local draw = require("src/ui/draw")
 local hudparts = require("src/elements/hudparts")
@@ -10,13 +10,13 @@ local barshell = {}
 -- for each new look or width, own being the bar's part of the look and margin how far into the layer the bar sits, a
 -- hudparts.margin, and returns inset, how much further down it sits, or nil for 0. reveal(blank) shows the bar, its
 -- layer still hidden with blank as it has nothing to draw, conceal(keeps) hides it, keeping its room when keeps is
--- true, and fit(width) sets its width. These and setLook(look) return whether the bounds or origin changed, or for a
--- look that sizes it another way, so the caller places the HUD again, which fits it.
+-- true, and fit(w) draws it w wide, or for nil as wide as its look says. These and setLook(look) return whether the
+-- bounds or origin changed.
 function barshell.create(layer, name, restyle)
   local def = bardefs.BY_NAME[name]
   local bar = { layer = layer, bounds = { x = 0, y = 0, w = 0, h = 0 }, hidden = true, inset = 0 }
   bar.origin = { x = 0, y = 0 }
-  local look, width = hudparts.DEFAULT_LOOK, nil
+  local look, fitted = hudparts.DEFAULT_LOOK, nil
   -- A stack bar that waits for an item or starts off begins with no room.
   local room = def.kind ~= "stacks" or def.absent == nil and not def.off
   draw.set(layer, "hidden", true)
@@ -39,28 +39,22 @@ function barshell.create(layer, name, restyle)
   end
 
   function bar.width()
-    return width or look.bars[name].width
-  end
-
-  function bar.look()
-    return look
+    return fitted and math.max(bardefs.WIDTH.min, fitted) or look.bars[name].width
   end
 
   function bar.setLook(new)
     if new == look then
       return false
     end
-    local old, own = look.bars[name], new.bars[name]
+    local was = bar.width()
     look = new
-    return redraw() or old.width ~= own.width or old.match ~= own.match
+    return redraw() or bar.width() ~= was
   end
 
-  function bar.fit(to)
-    if to == bar.width() then
-      return false
-    end
-    width = to
-    return redraw()
+  function bar.fit(w)
+    local was = bar.width()
+    fitted = w
+    return bar.width() ~= was and redraw()
   end
 
   function bar.reveal(blank)

@@ -18,7 +18,8 @@ function meterpage.create(ctx)
     local text = textrows.element(ctx, { meterRate = "seconds", meterTotal = "smallSeconds" }, meter.TEXT_RGB)
     return {
       layout = {
-        hudRows.number("Width", "meterWidth", savedappearance.METER_WIDTH),
+        rows.match(ctx, "meter"),
+        rows.fitted(ctx, "meter", hudRows.number("Width", "meterWidth", savedappearance.METER_WIDTH)),
         hudRows.number("Rows", "meterRows", savedappearance.METER_ROWS),
       },
       style = {

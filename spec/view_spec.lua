@@ -88,10 +88,10 @@ describe("view", function()
     local function tick(count)
       local moved = elements.rotation.update(readyTiles(count))
       if moved then
-        view.arrange(elements, saved.positions(), saved.anchors())
+        view.arrange(elements, saved)
       end
     end
-    view.arrange(elements, saved.positions(), saved.anchors())
+    view.arrange(elements, saved)
     tick(4)
     local x = elements.player.layer.x
     tick(5)
@@ -147,7 +147,7 @@ describe("view", function()
       -- Where icon n of count is on the screen.
       local function placeOf(n, count)
         elements[name].update({ table.unpack(TWELVE, 1, count) }, saved.buffTimers(name))
-        view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
+        view.arrange(elements, saved)
         local layer, box = elements[name].layer, elements[name].box(n)
         return { layer.x + box.x, layer.y + box.y }
       end
@@ -160,7 +160,7 @@ describe("view", function()
   it("places what hangs from a buff row at once as the row's lines turn", function()
     local elements, saved = hudWith({ "upkeepBuffs", "combatBuffs" }), settings.load(fakeStore(), H, W)
     local function arrange()
-      view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
+      view.arrange(elements, saved)
       return elements.combatBuffs.layer.y
     end
     elements.upkeepBuffs.update(TWELVE, saved.buffTimers("upkeepBuffs"))

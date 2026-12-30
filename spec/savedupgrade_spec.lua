@@ -176,10 +176,10 @@ describe("savedupgrade", function()
     local cast = bars.castbar
     assert.are.same(
       { false, 410, 22, "purple", "cinzel", 16 },
-      { cast.match, cast.width, cast.height, cast.colour, cast.font, cast.labels.name.size }
+      { s.matchOf("castbar"), cast.width, cast.height, cast.colour, cast.font, cast.labels.name.size }
     )
     assert.are.same({ false, true }, { bars.familiarLife.on, bars.familiarPoints.on })
-    assert.are.same({ false, 300 }, { bars.necrosis.match, bars.necrosis.width })
+    assert.are.same({ false, 300 }, { s.matchOf("necrosis"), bars.necrosis.width })
   end)
 
   it("keeps what was anchored beside the resource bar where it was, and the bar where it was dragged", function()
@@ -391,7 +391,7 @@ describe("savedupgrade", function()
     )
     assert.are.same({ 6, "MAGIC_SUNSHINE" }, { major.perRow, s.barAbilities("major", "magic")[1] })
     assert.are.same({ 8, 8, 5 }, { defensives.perRow, #defensives.keys, #s.barAbilities("utility", nil) })
-    assert.is_false(s.resourceBars().resource.match)
+    assert.is_false(s.matchOf("resource"))
     local anchors = s.anchors()
     assert.are.same({ "bottom", "top", "top", "custom1", "custom2" }, {
       anchors.upkeepBuffs.side,
@@ -418,7 +418,7 @@ describe("savedupgrade", function()
       { 40, 9, 2, { "A" } },
       { rotation.size, rotation.perRow, rotation.gap, own.barAbilities("rotation", "magic") }
     )
-    assert.are.same({ "parent", "major" }, { own.resourceBars().resource.match, own.anchors().upkeepBuffs.target })
+    assert.are.same({ "anchor", "major" }, { own.matchOf("resource"), own.anchors().upkeepBuffs.target })
     assert.are.same({ x = 145, y = -232, anchorX = 0.5, anchorY = 1 }, own.positions().ammoIcon)
   end)
 
@@ -427,17 +427,21 @@ describe("savedupgrade", function()
     local function drawn(data)
       local s = settings.load(fakeStore(data))
       local bars, anchor = s.resourceBars(), s.anchors().resource
+      local widths = {}
+      for i, name in ipairs({ "globalbar", "souls", "wenStacks", "castbar", "resource" }) do
+        widths[i] = s.matchOf(name)
+      end
       return {
         { bars.globalbar.height, bars.souls.height, bars.corruption.height, bars.wenStacks.height },
-        { bars.globalbar.match, bars.souls.match, bars.wenStacks.match, bars.castbar.match, bars.resource.match },
+        widths,
         anchor and anchor.gap,
       }
     end
-    local all = "parent"
+    local all, main = "anchor", "resource"
     assert.are.same({ { 4, 10, 10, 14 }, { all, all, all, all, all }, 6 }, drawn({}))
-    assert.are.same({ { 3, 6, 6, 14 }, { true, true, true, true, all }, 5 }, drawn({ upgraded = { version = 17 } }))
+    assert.are.same({ { 3, 6, 6, 14 }, { main, main, main, main, all }, 5 }, drawn({ upgraded = { version = 17 } }))
     assert.are.same(
-      { { 5, 20, 6, 14 }, { true, false, true, true, all } },
+      { { 5, 20, 6, 14 }, { main, false, main, main, all } },
       drawn({
         upgraded = { version = 17 },
         resourceBars = { globalbar = { height = 5 }, souls = { height = 20, match = false } },
@@ -896,18 +900,75 @@ describe("savedupgrade", function()
   it("matches debuff bars to the unit frame they hang from unless the player gave them a width", function()
     local function matches(timers, anchors)
       local s = settings.load(fakeStore({ upgraded = { version = 21 }, auraTimers = timers, anchors = anchors }))
-      return { s.buffTimers("playerDebuffs").match, s.buffTimers("targetDebuffs").match }
+      return { s.matchOf("playerDebuffs"), s.matchOf("targetDebuffs") }
     end
     local function bars(width)
       return { show = "bars", width = width }
     end
-    assert.are.same({ true, true }, matches({ playerDebuffs = bars(220), targetDebuffs = bars() }))
-    assert.are.same({ false, true }, matches({ playerDebuffs = bars(300) }))
+    assert.are.same({ "anchor", "anchor" }, matches({ playerDebuffs = bars(220), targetDebuffs = bars() }))
+    assert.are.same({ false, "anchor" }, matches({ playerDebuffs = bars(300), targetDebuffs = bars() }))
     -- Bars hung from anything else keep the width they have.
     local elsewhere = { target = "major", side = "top", align = "left", gap = 0, offset = 0 }
     assert.are.same(
-      { false, true },
+      { false, "anchor" },
       matches({ playerDebuffs = bars(220), targetDebuffs = bars(220) }, { playerDebuffs = elsewhere })
     )
+  end)
+
+  it("keeps what each bar's width followed, by an anchor over or under another or by adrenaline", function()
+    local beside = { target = "major", side = "left", align = "top", gap = 0, offset = 0 }
+    local matched, own = { show = "bars", match = true }, { show = "bars", match = false }
+    local store = fakeStore({
+      upgraded = { version = 27 },
+      resourceBars = {
+        castbar = { match = true },
+        souls = { match = false },
+        familiarLife = { match = "parent" },
+        sparks = { match = "wide" },
+      },
+      stackAlone = {},
+      auraTimers = { combatBuffs = matched, upkeepBuffs = { match = true }, targetDebuffs = own },
+      buffGroups = { { id = 1, timers = matched }, { id = 2, timers = own } },
+      anchors = { resource = beside, familiarLife = beside, playerDebuffs = beside, buffs1 = under("major") },
+    })
+    settings.load(store)
+    assert.are.same({
+      castbar = "resource",
+      souls = false,
+      resource = false,
+      familiarLife = "resource",
+      combatBuffs = "anchor",
+      playerDebuffs = false,
+      targetDebuffs = false,
+      buffs1 = "anchor",
+    }, store.data.matches)
+  end)
+
+  it("keeps the widths of bars whose anchors lead through the stack bars group or back to themselves", function()
+    local function beside(target)
+      return { target = target, side = "right", align = "top", gap = 0, offset = 0 }
+    end
+    local function matches(data)
+      data.upgraded = { version = 27 }
+      local store = fakeStore(data)
+      settings.load(store)
+      return store.data.matches
+    end
+    -- The stack bars had adrenaline's width with the style that has them beside a part.
+    local styles = { magic = { anchor = beside("target") }, melee = { anchor = under("resource") } }
+    local places = { perStyle = true, home = under("resource"), styles = styles }
+    assert.are.equal("resource", matches({ stackPlaces = places }).souls)
+    -- What hangs from the group still changes with where each style has it.
+    places.home = beside("target")
+    assert.is_nil(matches({ stackPlaces = places, anchors = { stacks = beside("target") } }).castbar)
+    -- Adrenaline under a cast bar that is beside a part had the cast bar's own width.
+    local loop = { castbar = beside("target"), resource = under("castbar") }
+    assert.are.same({ castbar = false }, matches({ anchors = loop }))
+    -- With a width of its own, adrenaline gave that to the cast bar.
+    local own = { resource = { match = false } }
+    assert.are.same({ castbar = "resource", resource = false }, matches({ anchors = loop, resourceBars = own }))
+    -- A row beside the group had the width of what the group's home is under.
+    local bars = { playerDebuffs = { show = "bars" } }
+    assert.are.same({}, matches({ auraTimers = bars, anchors = { playerDebuffs = beside("stacks") } }))
   end)
 end)

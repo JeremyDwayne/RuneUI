@@ -168,7 +168,7 @@ local function build(s)
   resourcebars
     .create({ elements = elements, saved = s, on = { resourceBars = true } })
     .update(frames.resources(READS, s.markers()), { style = "necromancy" })
-  view.arrange(elements, s.positions(), s.anchors(), s.homes())
+  view.arrange(elements, s)
   return elements
 end
 
@@ -199,7 +199,7 @@ describe("the HUD's places", function()
         elements[name].update(tilesOf(s, name, combat), 0)
       end
       before[1] = left - (combat == "melee" and (group.size + group.gap) / 2 or 0)
-      view.arrange(elements, s.positions(), s.anchors(), s.homes())
+      view.arrange(elements, s)
       assert.are.same(before, bounds(elements.target), combat)
     end
   end)
@@ -213,7 +213,7 @@ describe("the HUD's places", function()
       end
       local elements = build(s)
       local function castbar()
-        view.arrange(elements, s.positions(), s.anchors(), s.homes())
+        view.arrange(elements, s)
         local box = bounds(elements.castbar)
         return box[1] + box[3] // 2
       end

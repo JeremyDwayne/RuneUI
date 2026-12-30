@@ -12,7 +12,9 @@ local picklist = {}
 
 local W = draw.WINDOW
 local LEFT, RIGHT = ui.AlignMode.TOPLEFT, ui.AlignMode.BOTTOMRIGHT
-local ROW, MARK, ICON, PAD = 28, 24, 22, 10
+-- How tall each entry of a list is.
+picklist.ROW = 28
+local ROW, MARK, ICON, PAD = picklist.ROW, 24, 22, 10
 local NOTE_W = 34
 -- How much further in an entry under a heading starts.
 local INNER = 12

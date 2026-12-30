@@ -18,7 +18,7 @@ Each bar moves, sizes and turns off by itself.
 
 ## Settings
 
-- **Match width** makes a bar as wide as Adrenaline, or as the part it is anchored to. In a new profile the bars follow the width of the Rotation icons.
+- **Match width** makes a bar as wide as the part it is anchored to, or as any other part you pick. In a new profile the bars follow the width of the Rotation icons.
 - **Display mode** draws a stack bar as blocks or as one bar.
 - **Colour by value** changes a bar's colour below, or at or above, a number you pick.
 - **Hide when empty** hides a stack bar with no stacks.

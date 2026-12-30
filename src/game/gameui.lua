@@ -1,14 +1,15 @@
 -- Hides and restores the game's own interfaces: the target panel, boss bar and timer, buff bars and cast bar while
--- RuneUI replaces them, the action bars faded through src/game/actionbars, every window frame coloured through
--- src/game/windowskin, the group window through src/game/groupwindow, and what the player filters out of the ability
--- books through src/game/bookfilter. The client rebuilds parts of each between server ticks, so onFrame reads a few
--- watched components each rendered frame and writes them back, and reads nothing while no interface is held.
--- Every change has a restore path: apply with the option off, or restore on shutdown.
+-- RuneUI replaces them, the action bars faded through src/game/actionbars, the ribbon through src/game/gameribbon,
+-- every window frame coloured through src/game/windowskin, the group window through src/game/groupwindow, and what the
+-- player filters out of the ability books through src/game/bookfilter. The client rebuilds parts of each between server
+-- ticks, so onFrame reads a few watched components each rendered frame and writes them back, and reads nothing while no
+-- interface is held. Every change has a restore path: apply with the option off, or restore on shutdown.
 local actionbars = require("src/game/actionbars")
 local bookfilter = require("src/game/bookfilter")
 local bossbar = require("src/game/bossbar")
 local bosstimer = require("src/game/bosstimer")
 local buffbars = require("src/game/buffbars")
+local gameribbon = require("src/game/gameribbon")
 local groupwindow = require("src/game/groupwindow")
 local hovertips = require("src/game/hovertips")
 local interfaces = require("src/game/interfaces")
@@ -73,6 +74,7 @@ function gameui.apply(appearance, windowStyles, hides, equippedStyle, unlocked)
   -- to put back the alphas the game gave it.
   holdWhere(hides, false)
   actionbars.fade(appearance, unlocked)
+  gameribbon.fade(appearance, unlocked)
   heldFrames.GROUP_LIST_WINDOW, heldFrames.BOSS_TIMER_WINDOW = groupwindow.isHeld(), hides.bossTimer == true
   windowskin.apply(appearance, windowStyles, equippedStyle, heldFrames)
   holdWhere(hides, true)
@@ -106,6 +108,7 @@ function gameui.onFrame(e)
   end
   groupwindow.keep()
   actionbars.keepFaded()
+  gameribbon.keep()
   windowskin.onFrame()
   bookfilter.keep()
 end
@@ -117,6 +120,7 @@ function gameui.restore()
   end
   groupwindow.restore()
   actionbars.restore()
+  gameribbon.restore()
   windowskin.restore()
   bookfilter.restore()
 end

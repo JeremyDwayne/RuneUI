@@ -155,7 +155,7 @@ function combathud.create(hud, deps)
   -- Shows each cooldown bar's tiles for the worn weapon's style, with the queued ability's tile marked, each running
   -- buff's time and the ammo in use as last read, and the global cooldown over each ready tile and on its bar.
   -- Returns whether a bar's bounds changed.
-  local barReads = { buffs = buffs.buff, slotOf = mode.slotOf }
+  local barReads = { buffs = buffs.buff, slotOf = mode.slotOf, offGlobal = deps.abilities.offGlobal }
   function s.updateCooldowns()
     local running = globalCooldown()
     barReads.since = logicTicks * combathud.LOGIC_SECONDS

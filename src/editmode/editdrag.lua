@@ -9,9 +9,9 @@ local editdrag = {}
 
 local set = draw.set
 
--- Pixels within which a drag snaps to another element, and the spacing in the HUD's units of the grid it falls back to.
+-- Pixels within which a drag snaps to another element or a line of the grid, or half the grid's spacing where that is
+-- less, so a drag can stop on each line of a tight one.
 local SNAP_RANGE = 6
-editdrag.GRID = 16
 -- Pixels a press may wander on each axis and still count as a click.
 local CLICK_SLOP = 3
 -- How far a press or key repeat of each nudge key moves the locked element: left, down, up and right.
@@ -94,7 +94,8 @@ function editdrag.create(edit, typed)
     if saved.snap() and not shift then
       local b = move.bounds[move.name]
       local box = { x = x + b.x, y = y + b.y, w = b.w, h = b.h }
-      local snapped = layout.snap(box, move.targets, edit.px(SNAP_RANGE), editdrag.GRID)
+      local lines = edit.grid.lines()
+      local snapped = layout.snap(box, move.targets, math.min(edit.px(SNAP_RANGE), lines.step / 2), lines)
       x, y = snapped.x - b.x, snapped.y - b.y
       lineX, lineY = snapped.guideX, snapped.guideY
     end

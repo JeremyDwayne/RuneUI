@@ -61,6 +61,7 @@ describe("combathud", function()
         tracker = tracker,
         unlocks = unlocked,
         book = { version = zero, available = zero },
+        offGlobal = none,
       },
       buffs = buffs,
       effects = targeteffects.tracker(function() end),

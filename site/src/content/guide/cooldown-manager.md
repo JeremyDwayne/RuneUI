@@ -15,7 +15,7 @@ Cooldown bars show the time left on your abilities, spells and weapon specials, 
 | Number in the middle | Seconds until it is ready. In gold, the time left on its buff, or on its debuff on your target, as with Bloat. |
 | Letter or number in a corner | Its keybind on your action bar, at the bottom left in a new profile. Its charges or stacks are at the top right. |
 | Small bars along an edge | Its charges, stacks or running buff. |
-| Clock sweeping over it | The global cooldown. |
+| Clock sweeping over it | The global cooldown. Prayers, items and abilities such as Surge never wait for it, so it doesn't show on theirs. |
 | Gold border | It is queued, or its key is pressed. |
 | Gold ring round a prayer or curse | It is on, as on your action bar. Its icon is a little smaller while it is. |
 | Two lights running round the edge | Its buff is active, or the item is on. |
@@ -37,6 +37,7 @@ The preview shows each icon on the bar with no times, keybinds or stacks over it
 | Copy a bar | Press the copy mark beside it in the list of bars. |
 | Start a new bar | Press **New bar** in the list of bars. |
 | Choose when it shows | Under Visibility, pick Always, In combat or With a target, the combat styles, and two-handed or dual wield. |
+| Match another part's width | Pick what to follow from **Match width**. The icons grow or shrink to fill it. |
 | Show timer bars in place of icons | Set **Display mode** to Bars. |
 
 ## Copy an action bar

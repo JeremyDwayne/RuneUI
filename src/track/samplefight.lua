@@ -181,6 +181,7 @@ function samplefight.tile(model, state)
     item = model.item,
     short = model.short,
     keybind = model.keybind,
+    offGlobal = model.offGlobal,
   }
   for field, value in pairs(state) do
     tile[field] = value

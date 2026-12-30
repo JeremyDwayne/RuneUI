@@ -59,11 +59,21 @@ local function frames(ctx, tier)
     }
   end
 
+  -- Why the frames for this size of group do not show, or nil while they do.
+  local function waits()
+    local players = ctx.groupSize()
+    if players == nil then
+      return "not in a group"
+    end
+    return party.tier(players) ~= tier.id and "group of " .. players or nil
+  end
+
   local function sections()
     local text = texts()
     return {
       layout = {
-        own.number("Width", "w", LIMITS.w),
+        rows.match(ctx, "party"),
+        rows.fitted(ctx, "party", own.number("Width", "w", LIMITS.w), waits() ~= nil),
         own.number("Height", "h", LIMITS.h),
         rows.grow({
           noun = "Frames",
@@ -111,13 +121,7 @@ local function frames(ctx, tier)
     element = "party",
     -- The one switch for groups of every size.
     enable = ctx.switch("Enable party frames", "party"),
-    waits = function()
-      local players = ctx.groupSize()
-      if players == nil then
-        return "not in a group"
-      end
-      return party.tier(players) ~= tier.id and "group of " .. players or nil
-    end,
+    waits = waits,
     preview = partypreview.create,
     sections = sections,
   }

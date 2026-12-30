@@ -6,12 +6,12 @@ local tileborder = require("src/settings/tileborder")
 
 local bardefs = {}
 
--- kind is "global" for the global cooldown strip, "fill" for a percent, "stacks" for blocks or "cast". rgb is its
--- Default colour, role its text's HUD role, max the most it holds and shape its first of SHAPES, blocks when nil.
--- style is whose weapons a stack bar starts out showing with, keep whether it starts out staying through a swap of
--- weapon or ammo, absent why one that waits for something does not show without it, untilWorn that it is offered once
--- its item is worn, and off that it starts turned off. An ammo's bar also times the buff its stacks earn and, with
--- cooldown, the wait to build again.
+-- short is what a narrow list calls it. kind is "global" for the global cooldown strip, "fill" for a percent, "stacks"
+-- for blocks or "cast". rgb is its Default colour, role its text's HUD role, max the most it holds and shape its first
+-- of SHAPES, blocks when nil. style is whose weapons a stack bar starts out showing with, keep whether it starts out
+-- staying through a swap of weapon or ammo, absent why one that waits for something does not show without it, untilWorn
+-- that it is offered once its item is worn, and off that it starts turned off. An ammo's bar also times the buff its
+-- stacks earn and, with cooldown, the wait to build again.
 bardefs.BARS = {
   { name = "globalbar", label = "Global cooldown", kind = "global", rgb = 0xf2c66d },
   { name = "resource", label = "Adrenaline", kind = "fill", rgb = 0xffb000, role = "body" },
@@ -81,6 +81,7 @@ bardefs.BARS = {
   {
     name = "bow",
     label = "Bow of the Last Guardian",
+    short = "BOLG stacks",
     kind = "stacks",
     rgb = 0x2b8a1e,
     role = "small",
@@ -93,6 +94,7 @@ bardefs.BARS = {
   {
     name = "corruption",
     label = "Essence Corruption",
+    short = "Corruption",
     kind = "stacks",
     rgb = 0xc56a1a,
     role = "small",
@@ -106,6 +108,7 @@ bardefs.BARS = {
   {
     name = "ammoStacks",
     label = "Deathspore stacks",
+    short = "Deathspore",
     kind = "stacks",
     rgb = 0x9fd3ee,
     role = "small",
@@ -133,6 +136,7 @@ bardefs.BARS = {
   {
     name = "familiarLife",
     label = "Familiar lifepoints",
+    short = "Familiar life",
     kind = "fill",
     rgb = 0xc8281c,
     role = "small",
@@ -196,16 +200,14 @@ local STACK_HEIGHT = 10
 -- The bars that start with Global settings' border. The rest are thin, and start with a square one.
 local HUD_BORDER = { resource = true, castbar = true }
 
--- The settings name's bar starts with: on, its showrules rule, size and colour, and what its kind adds. match is true
--- for the adrenaline bar's width, "parent" for that of what the bar is anchored above or below, as
--- src/elements/barfit works it out, and false for its own. border is a src/settings/tileborder and texture an id, or
--- either is "hud" to follow Global settings, and labels holds each of the kind's LABELS settings by id. changeWhen,
--- changeAt and changeColour turn the bar another colour below, or at or above, a percent or number of stacks.
--- timerColour and cooldownColour are an ammo's earned buff's and its cooldown's.
+-- The settings name's bar starts with: on, its showrules rule, size and colour, and what its kind adds. border is a
+-- src/settings/tileborder and texture an id, or either is "hud" to follow Global settings, and labels holds each of the
+-- kind's LABELS settings by id. changeWhen, changeAt and changeColour turn the bar another colour below, or at or
+-- above, a percent or number of stacks. timerColour and cooldownColour are an ammo's earned buff's and its cooldown's.
 function bardefs.defaults(name)
   local def = bardefs.BY_NAME[name]
   local rule = showrules.read(def.style and { styles = { [def.style] = true } })
-  local bar = { on = not def.off, rule = rule, width = 278, match = "parent", colour = "default", keep = def.keep }
+  local bar = { on = not def.off, rule = rule, width = 278, colour = "default", keep = def.keep }
   bar.height = HEIGHT[name] or STACK_HEIGHT
   bar.border = HUD_BORDER[name] and "hud" or tileborder.HUD.square
   if def.kind == "global" then

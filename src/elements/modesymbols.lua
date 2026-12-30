@@ -5,6 +5,7 @@
 local draw = require("src/ui/draw")
 local hudparts = require("src/elements/hudparts")
 local id = require("src/data/gameids")
+local layout = require("src/lib/layout")
 
 local modesymbols = {}
 
@@ -33,12 +34,16 @@ function modesymbols.create(root)
   set(letter, "isShadowed", false)
   set(layer, "hidden", true)
   local look = hudparts.DEFAULT_LOOK
-  local model = nil
+  local model, fitted = nil, nil
+
+  function element.width()
+    return fitted or look.modes.size
+  end
 
   -- Shows a symbol by its sprites on parts, in the place after count others, or hides it for nil and while the client
   -- lacks its first. Returns the new count.
   local function symbol(parts, sprites, count)
-    local size = look.modes.size
+    local size = element.width()
     sprites = sprites and sprites[1] and sprites or nil
     for i, part in ipairs(parts) do
       local shown = sprites ~= nil and sprites[i] ~= nil
@@ -58,7 +63,7 @@ function modesymbols.create(root)
       return hudparts.setBounds(element, 0, 0, 0, 0)
     end
     local modes, on = look.modes, model.retaliates
-    local size, when = modes.size, modes.retaliate
+    local size, when = element.width(), modes.retaliate
     local emblem = modes.symbol and model.mode and MODES[model.mode] or nil
     local count = symbol(mode, emblem, 0)
     local lettered = count > 0 and model.mode == "auto"
@@ -83,6 +88,15 @@ function modesymbols.create(root)
     model = on and newModel or nil
     element.inUse = on
     return show()
+  end
+
+  -- Draws the symbols w wide, or for nil their own size.
+  function element.fit(w)
+    local size = w and layout.fill(w, 1, 0)
+    if size ~= fitted then
+      fitted = size
+      show()
+    end
   end
 
   function element.setLook(newLook)

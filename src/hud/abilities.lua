@@ -5,11 +5,15 @@ local abilitybook = require("src/track/abilitybook")
 local adapter = require("src/game/adapter")
 local amulets = require("src/track/amulets")
 local cooldowns = require("src/track/cooldowns")
+local ids = require("src/data/ids")
 local prayers = require("src/track/prayers")
 local presets = require("src/data/presets")
 local unlocks = require("src/track/unlocks")
 
 local abilities = {}
+
+-- What holds the struct of the Bone Shield the player has up, which pressing it again takes down.
+local SHIELD, SHIELD_UP = "BONE_SHIELD", "COMBATV2_BUFF_NECROMANCY_BONE_SHIELD_ABILITY_STRUCT"
 
 -- saved is src/settings/settings. Returns the functions below, tracker = the src/track/cooldowns tracker, book = the
 -- src/track/abilitybook book and unlocks = the src/track/unlocks of the player.
@@ -51,6 +55,18 @@ function abilities.create(saved)
   end)
 
   local s = { tracker = tracker, book = book, unlocks = unlocked }
+
+  -- Whether the player can use what model, a src/track/cooldowns tile's, shows while the global cooldown runs, so that
+  -- the game's action bars never draw it there: a prayer, an item, a button of the familiar's, an ability such as
+  -- Surge, or a Bone Shield that is up.
+  function s.offGlobal(model)
+    local key = model.key
+    return ids.isPrayer(key)
+      or ids.isItem(key)
+      or ids.isFamiliar(key)
+      or adapter.offGlobal(tracker.structOf(model.acting or key, model.icon))
+      or key:find(SHIELD, 1, true) ~= nil and (adapter.playerVar(SHIELD_UP) or 0) > 0
+  end
 
   function s.onLogin()
     unlocksStale = true

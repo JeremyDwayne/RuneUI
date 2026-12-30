@@ -3,6 +3,7 @@
 -- rendered frame and writes them back, and nothing while no bar is faded. Every change has a restore path: fade with
 -- the option off, or restore on shutdown.
 local barfade = require("src/game/barfade")
+local fader = require("src/game/fader")
 local hovers = require("src/game/hovers")
 local hovertips = require("src/game/hovertips")
 local interfaces = require("src/game/interfaces")
@@ -51,13 +52,8 @@ for _, bar in ipairs(ACTION_BARS) do
   end
 end
 
--- Each action bar RuneUI fades, by number, its components keyed "interface:static" or
--- "interface:static:category:dynamic":
--- - level is its opacity, away whether its root went missing since it last faded whole, and window its
---   window's statics.
--- - base holds each component's alpha as the client set it, written the alpha RuneUI wrote, and hidden whether
---   each one RuneUI hid was hidden before.
--- - watch lists the components read each frame, as { interface, static, category, dynamic, key }.
+-- Each action bar RuneUI fades, by number, a src/game/fader record with more of its own:
+-- - away is whether its root went missing since it last faded whole.
 -- - items lists the icons that hold an item, counts each one's count mode, and noCount the hidden mode as it reads.
 -- - hovered holds the hover statics the mouse is over, spot where it rests, and hold the ticks left of a press.
 local fades = {}
@@ -121,71 +117,19 @@ local function showCounts(bar, fade)
   end
 end
 
--- Gives c the hidden state and alpha of part at the fade's level, writing only what changed. A component the client
--- hid stays hidden. check is set after the client rebuilt part of the bar: a component it showed or set since is
--- hidden again or fades from that alpha, and the rest keep the alpha first read, so a bar never fades from its own
--- fade.
-local function fadeComponent(fade, key, c, part, check)
-  local hidden, scale = barfade.state(part, fade.level)
-  if hidden then
-    if fade.hidden[key] == nil then
-      fade.hidden[key] = read(c, "hidden") == true
-      if not fade.hidden[key] then
-        write(c, "hidden", true)
-      end
-    elseif check and not fade.hidden[key] and read(c, "hidden") ~= true then
-      write(c, "hidden", true)
-    end
-  elseif fade.hidden[key] ~= nil then
-    if not fade.hidden[key] then
-      write(c, "hidden", false)
-    end
-    fade.hidden[key] = nil
-  end
-  local written = fade.written[key]
-  local reset = false
-  if written == nil then
-    if scale == 1 then
-      return
-    end
-    fade.base[key] = read(c, "alpha") or 1
-  elseif check then
-    local current = read(c, "alpha")
-    if current ~= nil and not interfaces.sameAlpha(current, written) then
-      fade.base[key] = current
-      reset = true
-    end
-  end
-  local alpha = fade.base[key] * scale
-  if reset or written ~= alpha then
-    write(c, "alpha", alpha)
-    fade.written[key] = alpha
-  end
-  if scale == 1 then
-    fade.base[key] = nil
-    fade.written[key] = nil
-  end
-end
-
--- Fades a static of interfaceID as part and, under one of no slot part, its dynamic children. watched has keepFaded
--- watch the first of those. check passes to fadeComponent, and is always set for the parts the client resets.
-local function fadeStatic(fade, interfaceID, staticID, part, check, watched)
-  local c = component(interfaceID, staticID)
-  if c == nil then
+-- Fades a static of bar as its part and, under one of no slot part, its dynamic children. watched and check are as
+-- fader.static takes them, and check is always set for the parts the client resets.
+local function fadeStatic(fade, bar, staticID, check, watched)
+  local part = barPart(bar, staticID)
+  if part == "other" then
+    fader.static(fade, bar.id, staticID, check, watched)
     return
   end
-  local key = interfaceID .. ":" .. staticID
-  fadeComponent(fade, key, c, part, check or barfade.RESET[part])
-  if part ~= "other" then
-    return
+  local c = component(bar.id, staticID)
+  if c ~= nil then
+    local hides, scale = barfade.state(part, fade.level)
+    fader.component(fade, bar.id .. ":" .. staticID, c, hides, scale, check or barfade.RESET[part])
   end
-  interfaces.eachChild(c, key, function(childKey, child, category, dynamic)
-    fadeComponent(fade, childKey, child, part, check)
-    if watched then
-      fade.watch[#fade.watch + 1] = { interfaceID, staticID, category, dynamic, childKey }
-      watched = false
-    end
-  end)
 end
 
 -- The background, border and settings button statics of the window in 1477 holding bar, those fade last had while the
@@ -203,13 +147,10 @@ local function fadeBar(bar, fade, check)
   fade.watch = {}
   fade.away = fade.away or component(bar.id, 0) == nil
   for staticID = 0, bar.last do
-    local watched = bar.id == MAIN_BAR and IS_STAT_BAR[staticID]
-    fadeStatic(fade, bar.id, staticID, barPart(bar, staticID), check, watched)
+    fadeStatic(fade, bar, staticID, check, bar.id == MAIN_BAR and IS_STAT_BAR[staticID] and 1 or nil)
   end
   fade.window = windowStatics(bar, fade)
-  for i, staticID in ipairs(fade.window or {}) do
-    fadeStatic(fade, WINDOWS, staticID, "other", check, i == 1)
-  end
+  fader.window(fade, check, true)
   if fade.level < 100 then
     hideCounts(bar, fade)
   else
@@ -223,19 +164,6 @@ local function rebuilt(bar, fade, root)
   return written ~= nil and not interfaces.sameAlpha(read(root, "alpha") or 1, written)
 end
 
--- Whether the client set the alpha of a component the fade watches since RuneUI wrote it, as locking or
--- unlocking the interface does to the window frame.
-local function shellsChanged(fade)
-  for _, w in ipairs(fade.watch) do
-    local written = fade.written[w[5]]
-    local alpha = written and read(component(w[1], w[2], w[3], w[4]), "alpha")
-    if alpha and not interfaces.sameAlpha(alpha, written) then
-      return true
-    end
-  end
-  return false
-end
-
 -- Fades the window frame of bar number i again, and the main bar's stat bars, from the alpha the client gave each
 -- component it changed. Does nothing for a bar that shows in full.
 local function refadeShells(i, fade)
@@ -245,33 +173,11 @@ local function refadeShells(i, fade)
   end
   if bar.id == MAIN_BAR then
     for _, staticID in ipairs(STAT_BARS) do
-      fadeStatic(fade, MAIN_BAR, staticID, "other", true)
+      fader.static(fade, MAIN_BAR, staticID, true)
     end
   end
-  for _, staticID in ipairs(windowStatics(bar, fade) or {}) do
-    fadeStatic(fade, WINDOWS, staticID, "other", true)
-  end
-end
-
--- Puts the window holding a faded bar back at the alphas the fade started from, but for those the client set since, and
--- forgets them.
-local function unfadeWindow(fade)
-  local function putBack(key, c)
-    local written = fade.written[key]
-    if written ~= nil and interfaces.sameAlpha(read(c, "alpha") or written, written) then
-      write(c, "alpha", fade.base[key])
-    end
-  end
-  for _, staticID in ipairs(fade.window) do
-    local c, key = component(WINDOWS, staticID), WINDOWS .. ":" .. staticID
-    putBack(key, c)
-    interfaces.eachChild(c, key, putBack)
-  end
-  for key in pairs(fade.written) do
-    if key:find(WINDOWS .. ":", 1, true) == 1 then
-      fade.base[key], fade.written[key] = nil, nil
-    end
-  end
+  fade.window = windowStatics(bar, fade)
+  fader.window(fade, true)
 end
 
 -- Whether the mouse is over any faded bar.
@@ -368,9 +274,9 @@ function actionbars.fade(appearance, unlocked)
     local root = (wanted or fade ~= nil) and component(bar.id, 0) or nil
     local again = root ~= nil and (fade == nil or fade.away or rebuilt(bar, fade, root))
     if again then
-      fade = fade or { level = 100, base = {}, written = {}, hidden = {}, watch = {}, items = {}, counts = {} }
+      fade = fade or fader.new()
       fades[i] = fade
-      fade.away = false
+      fade.items, fade.counts, fade.away = fade.items or {}, fade.counts or {}, false
       hoverHooks(i, true)
     end
     if root ~= nil then
@@ -394,15 +300,12 @@ function actionbars.fade(appearance, unlocked)
   resizeHook()
 end
 
--- Runs draw(frame), which changes a window frame from src/data/windowframes, and returns what it does. The window of a
--- faded bar is at the alphas of an unfaded one meanwhile, and fades again from those draw leaves.
+-- Runs draw(frame), which changes a window frame from src/data/windowframes, and returns what it does, through
+-- fader.redraw for the window of a faded bar.
 function actionbars.redraw(draw, frame)
-  for i, fade in pairs(fades) do
-    if fade.window ~= nil and WINDOWS << 16 | fade.window[1] == frame.background then
-      unfadeWindow(fade)
-      local result = draw(frame)
-      refadeShells(i, fade)
-      return result
+  for _, fade in pairs(fades) do
+    if fader.has(fade, frame) then
+      return fader.redraw(fade, draw, frame)
     end
   end
   return draw(frame)
@@ -417,7 +320,7 @@ function actionbars.keepFaded()
     hovers.track(ACTION_BARS[i].id, fade.hovered, fade.spot)
     if fade.level < 100 then
       hideCounts(ACTION_BARS[i], fade)
-      if shellsChanged(fade) then
+      if fader.changed(fade) then
         refadeShells(i, fade)
       end
     end
@@ -438,7 +341,8 @@ function actionbars.keepFaded()
       for _, part in ipairs(bar.glows) do
         local c = component(bar.id, part[1])
         if c ~= nil then
-          fadeComponent(fade, part[2], c, "prayer", true)
+          local hides, scale = barfade.state("prayer", fade.level)
+          fader.component(fade, part[2], c, hides, scale, true)
         end
       end
     end

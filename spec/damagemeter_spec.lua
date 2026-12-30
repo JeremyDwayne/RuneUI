@@ -11,6 +11,31 @@ local style = require("src/settings/style")
 local templates = require("src/settings/templates")
 local view = require("src/elements/view")
 
+-- The meter placed on a HUD of its own beside a 100 wide player frame, over store's settings. Returns it, those and
+-- what places the HUD.
+local function onHud(store)
+  local saved = settings.load(store)
+  local root = fake.component()
+  root.width, root.height = 1710, 1041
+  local elements = { player = { layer = fake.component(root), bounds = { x = 0, y = 0, w = 100, h = 40 } } }
+  local meter
+  local function placeAll()
+    view.arrange(elements, saved)
+  end
+  meter = damagemeter.create(root, root, root, {
+    saved = saved,
+    store = fakeStore(),
+    placeAll = placeAll,
+    refresh = function()
+      meter.update(saved.appearance())
+    end,
+  })
+  elements.meter = meter.element
+  meter.update(saved.appearance())
+  placeAll()
+  return meter, saved, placeAll, elements.player
+end
+
 describe("damagemeter", function()
   local reads = {}
   before_each(function()
@@ -103,26 +128,7 @@ describe("damagemeter", function()
     -- The same spot from the window's bottom centre, where the place of a part that is anchored to is kept from.
     local under = { x = 500 - 855, y = 300 - 1041, anchorX = 0.5, anchorY = 1 }
     local store = fakeStore({ appearance = { meter = true }, layout = { meter = place, player = under } })
-    local saved = settings.load(store)
-    local root = fake.component()
-    root.width, root.height = 1710, 1041
-    local player = { layer = fake.component(root), bounds = { x = 0, y = 0, w = 100, h = 40 } }
-    local elements = { player = player }
-    local meter
-    local function placeAll()
-      view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
-    end
-    meter = damagemeter.create(root, root, root, {
-      saved = saved,
-      store = fakeStore(),
-      placeAll = placeAll,
-      refresh = function()
-        meter.update(saved.appearance())
-      end,
-    })
-    elements.meter = meter.element
-    meter.update(saved.appearance())
-    placeAll()
+    local meter, saved, placeAll = onHud(store)
     local layer = meter.element.layer
     local function pull(dx, dy)
       local at = fake.place(layer)
@@ -163,5 +169,33 @@ describe("damagemeter", function()
     mouse.up()
     assert.are.same({ x = 607, y = 345 }, fake.place(layer))
     assert.are.same({ target = "player", side = "right", align = "top", gap = 7, offset = 45 }, savedPlace())
+  end)
+
+  it("has a width of its own again once a drag of its corner changes it", function()
+    local store = fakeStore({ appearance = { meter = true, meterAbilities = true } })
+    local meter, saved, placeAll, player = onHud(store)
+    local element = meter.element
+    saved.setMatch("meter", "player")
+    player.bounds.w = 560
+    placeAll()
+    local followed = element.bounds.w
+    local function drag(dx, dy)
+      element.resize.start()
+      element.resize.by(dx, dy)
+      element.resize.finish()
+      placeAll()
+      return { saved.matchOf("meter"), element.bounds.w }
+    end
+    assert.are.same({ "player", 560 }, { drag(0, 60)[1], followed })
+    assert.are.same({ false, 440 }, drag(-120, 0))
+  end)
+
+  it("gives what is as wide as it no width once it is turned off", function()
+    local meter, saved, placeAll = onHud(fakeStore({ appearance = { meter = true } }))
+    assert.is_true(meter.element.bounds.w > 0)
+    saved.setAppearance("meter", false)
+    meter.update(saved.appearance())
+    placeAll()
+    assert.are.equal(0, meter.element.bounds.w)
   end)
 end)

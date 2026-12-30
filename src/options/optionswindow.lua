@@ -92,9 +92,6 @@ function optionswindow.create(root, deps)
     readingItems = function()
       return not items.done()
     end,
-    widthOf = function(name)
-      return deps.elements[name] and deps.elements[name].width()
-    end,
     ability = function(key)
       return deps.tracker.tiles({ key }, NO_SLOTS)[1]
     end,

@@ -1,7 +1,8 @@
--- Edit mode's toolbar at the top of the window: a snap toggle, Reset positions and Done over a one line hint, or the
--- anchor pick's prompt with Cancel.
+-- Edit mode's toolbar at the top of the window: a snap toggle, the spacing of the grid, Reset positions and Done over a
+-- one line hint, or the anchor pick's prompt with Cancel.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local savedlayout = require("src/settings/savedlayout")
 
 local edittoolbar = {}
 
@@ -12,7 +13,7 @@ local hitArea = draw.hitArea
 local FONTS = draw.FONTS
 local COLOURS = draw.COLOURS
 
-local W = 660
+local W = 780
 local H = 44
 local TOP = 14
 local HINT_H = 22
@@ -44,7 +45,20 @@ function edittoolbar.create(edit, onReset, onDone)
   set(title, "content", "Edit mode")
   local snapToggle = hitArea(rect(layer, COLOURS.button, 98, 7, 86, 30))
   local snapLabel = text(layer, FONTS.body, ui.AlignMode.CENTRE, 98, 7, 86, 30)
-  local shiftHint = note(ui.AlignMode.TOPLEFT, 196, 1, 190, H - 2, "Hold Shift to move freely")
+  -- What is there but while picking, with the spacing on a layer of its own so that all of it hides at once.
+  local spacing = draw.new(ui.Layer, layer)
+  draw.pos(spacing, 196, 1)
+  draw.size(spacing, 200, H - 2)
+  set(text(spacing, FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, 34, H - 2), "content", "Grid")
+  local limits = savedlayout.GRID
+  local stepper
+  stepper = controls.stepper(spacing, 36, (H - 2 - controls.H) // 2, limits.min, limits.max, limits.step, function(step)
+    saved.setGridStep(step)
+    stepper.show(step)
+    edit.grid.show()
+  end)
+  stepper.show(saved.gridStep())
+  local shiftHint = note(ui.AlignMode.TOPLEFT, 408, 1, 160, H - 2, "Hold Shift to move freely")
   local prompt = text(layer, FONTS.body, ui.AlignMode.TOPLEFT, 14, 1, 380, H - 2)
   local escHint = note(ui.AlignMode.TOPLEFT, 400, 1, 100, H - 2, "Esc cancels")
   local reset = controls.button(layer, "Reset positions", W - 206, 7, 120, 30, false, onReset)
@@ -61,7 +75,8 @@ function edittoolbar.create(edit, onReset, onDone)
     set(snapLabel, "content", snap and "Snap on" or "Snap off")
     set(snapLabel, "rgb", snap and COLOURS.accentText or COLOURS.text)
     set(snapLabel, "isShadowed", not snap)
-    set(edit.grid, "hidden", not snap)
+    stepper.fade(not snap)
+    edit.grid.show()
   end
   draw.on(snapToggle, "ONCLICK", function()
     saved.setSnap(not saved.snap())
@@ -74,10 +89,20 @@ function edittoolbar.create(edit, onReset, onDone)
   -- Shows the prompt while picking, and the buttons otherwise.
   function toolbar.show()
     local picking = edit.pick.name ~= nil
-    draw.hideAll(
-      { title, snapToggle, snapLabel, shiftHint, reset.bg, reset.label, done.bg, done.label, hintEdge, hintBg, hint },
-      picking
-    )
+    draw.hideAll({
+      title,
+      snapToggle,
+      snapLabel,
+      spacing,
+      shiftHint,
+      reset.bg,
+      reset.label,
+      done.bg,
+      done.label,
+      hintEdge,
+      hintBg,
+      hint,
+    }, picking)
     draw.hideAll({ prompt, escHint, cancel.bg, cancel.label }, not picking)
   end
 

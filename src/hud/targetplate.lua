@@ -86,7 +86,7 @@ function targetplate.create(root, deps)
       model.id, model.fill = target.id, target.fill
       local format = look.target.health
       model.valueText = frames.lifepointsText(format, target.lifepoints, target.percent, target.max)
-      model.name = fitted(bar.fit(target.id, model.valueText))
+      model.name = fitted(bar.makeRoom(target.id, model.valueText))
       windowW, windowH = draw.window(layer)
     else
       set(layer, "hidden", true)

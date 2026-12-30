@@ -176,6 +176,18 @@ describe("savedlayout", function()
     assert.is_false(savedlayout.load(store).snap())
   end)
 
+  it("keeps the grid's lines 16 apart until the player spaces them, and drops a spacing there is none of", function()
+    local store = fakeStore({ editMode = { snap = false } })
+    local s = savedlayout.load(store)
+    assert.are.equal(16, s.gridStep())
+    s.setGridStep(4)
+    s = savedlayout.load(store)
+    assert.are.same({ 4, false }, { s.gridStep(), s.snap() })
+    s.setGridStep(3)
+    store.data.editMode.grid = 500
+    assert.are.same({ 4, 16 }, { s.gridStep(), savedlayout.load(store).gridStep() })
+  end)
+
   it("gives what was anchored to a removed element its anchor, or its position when it had none", function()
     local store = fakeStore()
     local s = savedlayout.load(store)

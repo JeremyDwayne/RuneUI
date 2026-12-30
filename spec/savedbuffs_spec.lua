@@ -200,19 +200,6 @@ describe("savedbuffs", function()
     assert.are.equal("thin", savedbuffs.load(store).buffTimers("combatBuffs").style)
   end)
 
-  it("matches a debuff row's bars to what it is anchored to until the player gives them a width", function()
-    local store = fakeStore()
-    local s = savedbuffs.load(store)
-    local function matches()
-      return { s.buffTimers("playerDebuffs").match, s.buffTimers("targetDebuffs").match }
-    end
-    assert.are.same({ true, true, false }, { matches()[1], matches()[2], s.buffTimers("combatBuffs").match })
-    s.setBuffTimer("playerDebuffs", "match", false)
-    s = savedbuffs.load(store)
-    assert.are.same({ false, true }, matches())
-    assert.are.same({ playerDebuffs = { match = false } }, store.data.auraTimers)
-  end)
-
   it("gives a debuff in an added row its own row's border until the added one has its own", function()
     local s = savedbuffs.load(fakeStore())
     local name = s.addBuffRow()

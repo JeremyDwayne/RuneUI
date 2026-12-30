@@ -153,6 +153,23 @@ interfaces.QUEUED_SLOT_OFFSET = -1
 -- The window frames every action bar sits in: a bar root's parentStatic is its window's content static, with
 -- the background two statics before it, the border one before and the settings button one after.
 interfaces.WINDOWS = id.Interface.TOPLEVEL_V2
+-- The game's ribbon: its interface, the part that holds the rest, the one that holds its buttons' icons, its highest
+-- static ID, and the background, border and settings button of its window. nil while the client lacks one of those
+-- names, which leaves the ribbon alone.
+local ribbon = {
+  id = gameids.Interface.TOPLEVEL_V2_RIBBON,
+  root = static(gameids.Component.TOPLEVEL_V2_RIBBON__RIBBON_ROOT),
+  icons = static(gameids.Component.TOPLEVEL_V2_RIBBON__WINDOW_CLICK),
+  last = static(gameids.Component.TOPLEVEL_V2_RIBBON__INTERN_NOTE_LAYER),
+  window = ids.list(
+    static(gameids.Component.TOPLEVEL_V2__BUTTONS_WINDOW_BACKGROUND),
+    static(gameids.Component.TOPLEVEL_V2__BUTTONS_WINDOW_BORDER),
+    static(gameids.Component.TOPLEVEL_V2__BUTTONS_WINDOW_SETTINGS_BUTTON)
+  ),
+}
+local named = ribbon.id and ribbon.root and ribbon.icons and ribbon.last and #ribbon.window == 3
+interfaces.RIBBON = named and ribbon or nil
+
 -- A window tab's background sprites, selected and not, and the selected ones alone, the legacy interface's last.
 interfaces.TAB_SPRITES = pieces(
   gameids.Sprite.RS3_CHILD_TAB_SELECTED,

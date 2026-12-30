@@ -37,6 +37,7 @@ function meterpreview.create(layer, stage)
     show = function()
       local appearance = ctx.saved.appearance()
       meter.setLook(ctx.hudLook())
+      meter.fit(ctx.fitOf("meter"))
       meter.update(setmetatable({ meter = true, meterRows = ROWS }, { __index = appearance }), FIGHT, true)
       previewstage.line({ meter }, stage, 0, true)
     end,

@@ -207,6 +207,11 @@ local function spot(toward, room, n, at, step)
   return (toward == "center" and (room - n) * step // 2 or 0) + at * step
 end
 
+-- v on whole units where g, a layout.cells, has steps with parts of one.
+local function whole(g, v)
+  return g.fitted and math.floor(v + 0.5) or v
+end
+
 -- The box round the cells of lines lines, the longest of them n long, in layout.cells g, from its place.
 local function span(g, n, lines)
   local column = g.way.column
@@ -214,7 +219,8 @@ local function span(g, n, lines)
   local wide, high = column and g.lines or g.room, column and g.room or g.lines
   local x = math.min(spot(g.way.x, wide, across, 0, g.stepX), spot(g.way.x, wide, across, across - 1, g.stepX))
   local y = math.min(spot(g.way.y, high, down, 0, g.stepY), spot(g.way.y, high, down, down - 1, g.stepY))
-  return { x = g.x + x, y = g.y + y, w = (across - 1) * g.stepX + g.w, h = (down - 1) * g.stepY + g.h }
+  local w, h = (across - 1) * g.stepX + g.w, (down - 1) * g.stepY + g.h
+  return { x = whole(g, g.x + x), y = whole(g, g.y + y), w = whole(g, w), h = whole(g, h) }
 end
 
 -- Lays out g and returns it. g holds:
@@ -224,6 +230,7 @@ end
 --   x, y, room, lines      where they start from the element's place, and the cells and lines of room there, which they
 --                          fill from the end they grow from
 --   margin, least          the space the layer keeps round every cell, and the least cells the bounds of a line span
+--   fitted                 whether cells are kept on whole units
 --
 -- This adds, all but bounds the same at any count up to max:
 --   layerW, layerH         the layer's size
@@ -251,18 +258,60 @@ function layout.at(g, i)
   else
     x, y = spot(way.x, g.room, n, at, g.stepX), spot(way.y, g.lines, 1, line, g.stepY)
   end
-  return g.originX + (g.gather and g.gather(n) or g.x) + x, g.originY + g.y + y
+  return g.originX + whole(g, (g.gather and g.gather(n) or g.x) + x), g.originY + whole(g, g.y + y)
+end
+
+-- The least and most a side of an icon can be where its row is as wide as something else.
+local ICON = { min = 12, max = 100 }
+
+-- How many of count icons stand side by side, least or more of them along a line, in lines of up to per that grow the
+-- way of grow, a src/lib/grows id.
+function layout.across(count, per, grow, least)
+  local way = grows.BY_ID[grow]
+  if way.column then
+    return way.stacks and math.max(1, math.ceil(count / per)) or 1
+  end
+  count = math.max(1, count, least or 0)
+  return way.stacks and math.min(count, per) or count
+end
+
+-- The size of each of n icons side by side that fill w, about gap apart, and the space between them, which takes what
+-- whole sizes leave. Where they would be outside limits, { min, max } or nil for an icon's, they keep to those and gap.
+function layout.fill(w, n, gap, limits)
+  limits = limits or ICON
+  local size = math.floor((w - (n - 1) * gap) / n)
+  local within = math.max(limits.min, math.min(limits.max, size))
+  if within ~= size or n == 1 then
+    return within, gap
+  end
+  return size, (w - n * size) / (n - 1)
+end
+
+-- How much further along n cells that grow toward start, with step between them, for the end they grow from to stay
+-- where it is with own between them, each a cell and the space after it, gap and ownGap.
+local function shift(toward, n, step, gap, own, ownGap)
+  local spare = n * (own - step) - (ownGap - gap)
+  return toward == "center" and spare // 2 or (toward == "left" or toward == "up") and math.floor(spare + 0.5) or 0
 end
 
 -- The layout.cells of a cooldown bar's count icons, each size wide with gap between, in lines of up to per. The room
 -- it starts in, roomW wide, holds a line of per and as many lines as max icons fill, so the edge opposite its second
 -- way stays still as lines are added. An empty bar's bounds are one line deep with their ends meeting in its middle.
-function layout.grid(count, size, gap, per, grow, max, least)
-  local step, lines = size + gap, math.ceil(max / per)
+-- With w, the icons fill that instead, about where they are at size and gap, which is where an empty line keeps its
+-- middle.
+function layout.grid(count, size, gap, per, grow, max, least, w)
+  local lines, own, ownGap = math.ceil(max / per), size + gap, gap
+  local way = grows.BY_ID[grow]
+  if w ~= nil and (count > 0 or way.column) then
+    size, gap = layout.fill(w, layout.across(count, per, grow, least), gap)
+  end
+  local step = size + gap
+  local across, down = way.column and lines or per, way.column and per or lines
   local g = { count = count, max = max, per = per, grow = grow, room = per, lines = lines, least = least }
-  g.x, g.y, g.w, g.h, g.stepX, g.stepY, g.margin = 0, 0, size, size, step, step, 0
+  g.x, g.y = shift(way.x, across, step, gap, own, ownGap), shift(way.y, down, step, gap, own, ownGap)
+  g.w, g.h, g.stepX, g.stepY, g.margin, g.fitted = size, size, step, step, 0, w ~= nil
   layout.cells(g)
-  g.roomW = (g.way.column and lines or per) * step - gap
+  g.roomW = across * step - gap
   if count == 0 then
     local b = span(g, per, 1)
     if g.way.column then
@@ -286,17 +335,19 @@ end
 -- The layout.cells of count icons, each size square over foot pixels of its own, gap apart in a layer with a margin and
 -- room for max, and spread more, nil for none, about the place a line gap apart has. They grow the way of grow, in
 -- lines of up to per, from where one alone sits at align. For "default" each line of up to max gathers at align, and
--- more lines go over, "up" or "down", from the first. first is the box of the icon they grow from, and for "default" of
--- the first of more lines than one, else nil.
-function layout.line(count, max, size, foot, gap, margin, align, grow, spread, per, over)
-  spread = spread or 0
-  local step, gathers = size + gap + spread, grow == "default"
+-- more go over, "up" or "down", from the first. first is the box of the icon they grow from, or for "default" of the
+-- first of many lines. fit is the { size, gap } of icons that fill a width, or nil.
+function layout.line(count, max, size, foot, gap, margin, align, grow, spread, per, over, fit)
+  local room, step, gathers = max * (size + gap) - gap, size + gap + (spread or 0), grow == "default"
+  if fit ~= nil then
+    size, step = fit.size, fit.size + fit.gap
+  end
+  local g = { count = math.max(1, count), max = max, per = per, grow = grow, room = 1, lines = 1, fitted = fit ~= nil }
   -- The left side of the first of n icons gathered at align.
   local function first(n)
-    local spare = max * (size + gap) + spread - n * step
-    return margin + (align == "right" and spare or align == "centre" and spare // 2 or 0)
+    local spare = room - (n - 1) * step - size
+    return margin + whole(g, align == "right" and spare or align == "centre" and spare // 2 or 0)
   end
-  local g = { count = math.max(1, count), max = max, per = per, grow = grow, room = 1, lines = 1 }
   if gathers then
     g.per, g.grow, g.gather = max, "right" .. over, first
   end
@@ -390,7 +441,8 @@ function layout.canAnchor(anchors, name, target)
 end
 
 -- The shift along one axis that brings a span's start, center or end onto another rect's, the nearest within
--- range, or else one of its ends onto a multiple of grid. Returns the shift and the line it lands on, or 0.
+-- range, or else one of its ends onto a line of grid, as layout.snap takes it. Returns the shift and the line it lands
+-- on, or 0.
 local function snapAxis(start, length, others, pos, size, range, grid)
   local best = nil
   local line = nil
@@ -412,15 +464,15 @@ local function snapAxis(start, length, others, pos, size, range, grid)
   end
   if best == nil and grid ~= nil then
     for _, from in ipairs({ start, start + length }) do
-      try(from, math.floor(from / grid + 0.5) * grid)
+      try(from, grid[pos] + math.floor((from - grid[pos]) / grid.step + 0.5) * grid.step)
     end
   end
   return best or 0, line
 end
 
--- Snaps a dragged rect onto the lines of others, a list of rects, or onto a grid of that spacing when no
--- element line is within range. Returns { x, y, guideX, guideY }, each guide being the line an axis snapped
--- to, or nil.
+-- Snaps a dragged rect onto the lines of others, a list of rects, or when none is within range onto those of grid, step
+-- apart from its middle, x and y. Returns { x, y, guideX, guideY }, each guide being the line an axis snapped to, or
+-- nil.
 function layout.snap(rect, others, range, grid)
   local dx, guideX = snapAxis(rect.x, rect.w, others, "x", "w", range, grid)
   local dy, guideY = snapAxis(rect.y, rect.h, others, "y", "h", range, grid)

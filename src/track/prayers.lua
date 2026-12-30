@@ -1,8 +1,10 @@
 -- Which of the player's prayers and curses are on, by cooldown tile key, from the varbits the game's action bar puts a
 -- gold ring round a prayer by. Pure: client reads the vars.
+local ids = require("src/data/ids")
+
 local prayers = {}
 
-local PRAYER, CURSE, BOOST = "PRAYER_", "CURSE_", "COMBATV2_PRAYER_BOOST_"
+local PRAYER, CURSE, BOOST = ids.PRAYER_KEY, ids.CURSE_KEY, "COMBATV2_PRAYER_BOOST_"
 -- What reads 1 while quick prayers are on, and the number of the set of them in use, from 0. The key of each set ends
 -- in its number, and QUICK is that of the button that turns on whichever is picked.
 local QUICK_ON, QUICK_SET = "TOPSTAT_PRAYER_BUTTON", "PRAYER_QUICK_ACTIVE_PRESET"

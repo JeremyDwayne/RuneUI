@@ -72,18 +72,15 @@ function timerlist.layout(count, capacity, w, h, grow, x, y, per)
   return g
 end
 
--- How many of t's bars, a src/settings/timerbars record, stand side by side across what they are anchored to.
+-- How many of t's bars, a src/settings/timerbars record, stand side by side in a full line.
 local function abreast(t)
   local way = grows.BY_ID[t.grow]
   return way.stacks and not way.column and t.barsPer or 1
 end
 
--- How wide a line of t's bars is with each w wide, and how wide each is for a line across wide.
-function timerlist.across(t, w)
-  return abreast(t) * (w + BESIDE) - BESIDE
-end
-function timerlist.each(t, across)
-  return math.max(timerbars.WIDTH.min, (across + BESIDE) // abreast(t) - BESIDE)
+-- How wide each of t's bars is for a line of them w wide.
+function timerlist.each(t, w)
+  return math.max(timerbars.WIDTH.min, (w + BESIDE) // abreast(t) - BESIDE)
 end
 
 -- A bar's parts, with the list of all but its icon's and its stacks, which hide with that.

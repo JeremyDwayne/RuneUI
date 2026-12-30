@@ -1,12 +1,18 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local settings = require("src/settings/settings")
-local style = require("src/settings/style")
 local view = require("src/elements/view")
 
--- An element w by h whose bounds start at x, y inside its layer.
+-- A bar w by h whose bounds start at x, y inside its layer, which no width it follows changes.
 local function element(root, w, h, x, y)
-  return { layer = ui.Layer.new(root), bounds = { x = x or 0, y = y or 0, w = w, h = h }, fit = function() end }
+  return {
+    layer = ui.Layer.new(root),
+    bounds = { x = x or 0, y = y or 0, w = w, h = h },
+    fit = function() end,
+    width = function()
+      return 278
+    end,
+  }
 end
 
 -- The HUD's bars as boxes: an adrenaline bar, two stack bars showing, one with room for a label over it, and the cast
@@ -20,11 +26,8 @@ local function hud(store)
   end
   h.elements.souls, h.elements.necrosis = element(root, 278, 6), element(root, 200, 8, 0, 3)
   h.elements.stacks = view.stackGroup(root, h.saved.groupedStacks)
-  function h.elements.resource.look()
-    return style.look(h.saved.appearance(), nil, h.saved.resourceBars())
-  end
   function h.arrange()
-    view.arrange(h.elements, h.saved.positions(), h.saved.anchors(), h.saved.homes())
+    view.arrange(h.elements, h.saved)
   end
   function h.at(name)
     local e = h.elements[name]

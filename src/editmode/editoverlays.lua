@@ -1,9 +1,8 @@
 -- Edit mode's overlays: a tinted outline over each HUD element's shown bounds, with a header that names the element
--- and holds its Anchor button. An element too small for a header, a resource bar and the locked element use one
--- shared header above them, over every overlay, so no other element covers its button. The outlines go by the HUD's
--- scale, and the headers and handles keep their size.
+-- and holds its Anchor button. The element under the mouse, or the locked one, has a shared header instead, over every
+-- overlay so no other element covers it, with a Width button too. That one sits above an element too small for a header
+-- and above the locked one. The outlines go by the HUD's scale, and the headers and handles keep their size.
 local draw = require("src/ui/draw")
-local matchparent = require("src/editmode/matchparent")
 local paint = require("src/ui/paint")
 
 local editoverlays = {}
@@ -24,11 +23,26 @@ local TAG_H = 16
 local HEADER_INSIDE_H = 40
 -- The side of the handle in the corner of an element that can be resized.
 local HANDLE = 10
-local FIT = "Match parent"
+-- How far inside its element's outline a header sits.
+local INSET = 2
 -- What an anchored element's button calls the side of its target it sits on.
 local SIDES = { left = "left", right = "right", top = "above", bottom = "below" }
--- The down arrow on that button, saying it opens.
+-- The down arrow on a button that opens something.
 local ARROW_W, ARROW_H = 8, 4
+
+-- The colour text and arrows take on a button's fill: light on the dark panel, dark on a light one.
+local function inkOn(fill)
+  return fill == COLOURS.panel and COLOURS.text or COLOURS.accentText
+end
+
+-- Puts a down arrow for a button of fill on canvas.
+local function paintArrow(canvas, fill)
+  canvas:Clear()
+  draw.size(canvas, ARROW_W, ARROW_H)
+  for i = 0, ARROW_H - 1 do
+    paint.rect(canvas, i, i, ARROW_W - 2 * i, 1, draw.opaque(inkOn(fill)))
+  end
+end
 
 -- A header on a layer of its own on parent, in pixels: a tag and an Anchor button, for fill to size.
 local function header(parent)
@@ -42,19 +56,15 @@ local function header(parent)
   h.button = hitArea(rect(layer, COLOURS.panel, 0, 0, 0, TAG_H))
   h.buttonText = text(layer, FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, 200, TAG_H)
   h.arrow = draw.new(ui.Canvas, layer)
-  draw.size(h.arrow, ARROW_W, ARROW_H)
-  for i = 0, ARROW_H - 1 do
-    paint.rect(h.arrow, i, i, ARROW_W - 2 * i, 1, draw.opaque(COLOURS.accentText))
-  end
+  paintArrow(h.arrow, COLOURS.chip)
   return h
 end
 
--- Fills a header button and colours its text to read on that fill: light on the dark panel, dark on a light one.
+-- Fills a header button and colours its text to read on that fill.
 local function paintButton(bg, label, fill)
-  local plain = fill == COLOURS.panel
   set(bg, "rgb", fill)
-  set(label, "rgb", plain and COLOURS.text or COLOURS.accentText)
-  set(label, "isShadowed", plain)
+  set(label, "rgb", inkOn(fill))
+  set(label, "isShadowed", fill == COLOURS.panel)
 end
 
 -- Shows overlay o's tag and button in header h, leaving more room after them.
@@ -88,7 +98,7 @@ local function build(hud, name, element)
   o.tint = rect(o.layer, COLOURS.accent, 0, 0, 0, 0)
   o.edge = draw.outline(o.layer, COLOURS.accent, 2)
   o.header = header(o.layer)
-  draw.pos(o.header.layer, 2, 2)
+  draw.pos(o.header.layer, INSET, INSET)
   if element.resize ~= nil then
     local side = draw.px(hud, HANDLE)
     o.handleMark = rect(o.layer, COLOURS.highlight, 0, 0, side, side)
@@ -100,51 +110,58 @@ local function build(hud, name, element)
   return o
 end
 
--- Whether overlay o uses the shared header in place of its own.
-local function floats(edit, o)
+-- Whether the shared header goes above overlay o, not inside it as o's own does.
+local function above(edit, o)
   return o.small or o == edit.locked
 end
 
 -- The shared header and the locked element's white outline, built after every overlay so none covers them. Returns
--- { owner, place(), destroy() }: owner is the overlay it shows over, the locked one or else the last one hovered.
+-- { owner, place(), take(o), covers(o) }: owner is the overlay that has it, the locked one or else the last one
+-- hovered, place shows it there, take gives it to overlay o, or to none for nil, and covers says whether o goes without
+-- its own.
 local function sharedHeader(edit)
-  local saved = edit.saved
   local shared = { owner = nil }
   local front = draw.new(ui.Layer, edit.hud)
   local frontEdge = draw.outline(front, COLOURS.highlight, 2)
   set(front, "hidden", true)
   local own = header(edit.hud)
   local layer = own.layer
-  -- A resource bar's Match parent button, teal with a tick while on.
-  local fitButton = hitArea(rect(layer, COLOURS.panel, 0, 0, 0, TAG_H))
-  local fitText = text(layer, FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, 200, TAG_H)
-  set(fitText, "content", FIT)
-  local fitTick = draw.new(ui.Canvas, layer)
-  draw.size(fitTick, 12, 10)
-  paint.tick(fitTick, COLOURS.accentText)
+  -- The Width button, teal while the element's width follows another's, its box on edit.root, and its last fill.
+  local button = hitArea(rect(layer, COLOURS.panel, 0, 0, 0, TAG_H))
+  local label = text(layer, FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, 200, TAG_H)
+  local arrow = draw.new(ui.Canvas, layer)
+  local at, filled = { x = 0, y = 0, w = 0, h = TAG_H }, nil
   set(layer, "hidden", true)
 
-  -- Shows Match parent at x, on or off, or hides it when match is nil. Returns its width.
-  local function placeFit(match, x)
-    hideAll({ fitButton, fitText }, match == nil)
-    set(fitTick, "hidden", not match)
-    if match == nil then
+  -- Shows the Width button of o after its other one, or hides it while one is picked to anchor to. Returns its width.
+  local function placeWidth(o)
+    local words, follows
+    if edit.pick.name == nil then
+      words, follows = edit.widths.text(o.name)
+    end
+    hideAll({ button, label, arrow }, words == nil)
+    if words == nil then
       return 0
     end
-    local w = #FIT * CHAR_W + (match and 28 or 12)
-    draw.pos(fitButton, x, 0)
-    draw.size(fitButton, w, TAG_H)
-    paintButton(fitButton, fitText, match and COLOURS.accent or COLOURS.panel)
-    draw.pos(fitTick, x + 6, (TAG_H - 10) // 2)
-    draw.pos(fitText, x + (match and 22 or 6), 0)
+    local face, w = follows and COLOURS.accent or COLOURS.panel, #words * CHAR_W + ARROW_W + 18
+    set(label, "content", words)
+    draw.pos(button, o.headerW, 0)
+    draw.size(button, w, TAG_H)
+    draw.pos(label, o.headerW + 6, 0)
+    draw.pos(arrow, o.headerW + w - ARROW_W - 6, (TAG_H - ARROW_H) // 2)
+    if face ~= filled then
+      filled = face
+      paintButton(button, label, face)
+      paintArrow(arrow, face)
+    end
     return w
   end
 
-  -- Shows the header above its owner, unless that has its own, and the outline over a locked one, unless that is
-  -- picking, which draws a dashed outline instead.
+  -- Shows the header at its owner, and the outline over a locked one, unless that is picking, which draws a dashed
+  -- outline instead.
   function shared.place()
     local o = shared.owner
-    local shown = o ~= nil and floats(edit, o) and o.at ~= nil
+    local shown = o ~= nil and o.at ~= nil
     set(layer, "hidden", not shown)
     set(front, "hidden", not shown or o ~= edit.locked or edit.pick.name == o.name)
     if not shown then
@@ -155,22 +172,37 @@ local function sharedHeader(edit)
     draw.size(front, b.w, b.h)
     outlineInside(front, frontEdge, b.w, b.h)
     local x, y = edit.pixels(o.at.x + b.x), edit.pixels(o.at.y + b.y)
-    draw.place(layer, x, y - TAG_H - 2, o.at.anchorX, o.at.anchorY)
-    local match = nil
-    if edit.pick.name == nil then
-      match = matchparent.on(saved, o.name)
+    if above(edit, o) then
+      y = y - TAG_H - 2
+    else
+      x, y = x + INSET, y + INSET
     end
-    fill(own, o, placeFit(match, o.headerW))
+    draw.place(layer, x, y, o.at.anchorX, o.at.anchorY)
+    at.w = placeWidth(o)
+    fill(own, o, at.w)
+    at.x = math.floor(o.at.anchorX * edit.pixels(edit.w)) + x + o.headerW
+    at.y = math.floor(o.at.anchorY * edit.pixels(edit.h)) + y
+  end
+
+  function shared.covers(o)
+    return o.small or o == shared.owner
+  end
+
+  function shared.take(o)
+    local last = shared.owner
+    shared.owner = o
+    for _, each in pairs({ last, o }) do
+      set(each.header.layer, "hidden", shared.covers(each))
+    end
+    shared.place()
   end
 
   on(own.button, "ONCLICK", function(_, x)
     draw.pressAt(own.button, x)
     edit.pick.press(shared.owner)
   end)
-  on(fitButton, "ONCLICK", function()
-    matchparent.flip(saved, shared.owner.name, edit.elements)
-    edit.refreshHud()
-    edit.placeAll()
+  on(button, "ONCLICK", function()
+    edit.widths.open(shared.owner.name, at)
   end)
 
   return shared
@@ -195,8 +227,7 @@ function editoverlays.create(edit, names)
     local b = o.element.bounds
     local x, y = position.x + b.x, position.y + b.y
     o.at = position
-    local tooSmall = b.h < edit.px(HEADER_INSIDE_H) or b.w < edit.px(o.headerW + 4)
-    o.small = tooSmall or matchparent.bars(saved, o.name) ~= nil
+    o.small = b.h < edit.px(HEADER_INSIDE_H) or b.w < edit.px(o.headerW + 2 * INSET)
     draw.place(o.layer, x, y, position.anchorX, position.anchorY)
     draw.size(o.layer, b.w, b.h)
     draw.size(o.tint, b.w, b.h)
@@ -207,7 +238,7 @@ function editoverlays.create(edit, names)
       draw.pos(o.handleMark, b.w - inset, b.h - inset)
       o.sizer.rest(x + b.w - inset, y + b.h - inset, side, side, position.anchorX, position.anchorY)
     end
-    set(o.header.layer, "hidden", floats(edit, o))
+    set(o.header.layer, "hidden", shared.covers(o))
     if o == shared.owner then
       shared.place()
     end
@@ -259,15 +290,14 @@ function editoverlays.create(edit, names)
       set(o.handle, "hidden", not shown)
     end
     if not shown and shared.owner == o then
-      shared.owner = nil
-      shared.place()
+      shared.take(nil)
     end
   end
 
-  -- The box name's element shows in, with the header above it when that floats, from the window's bottom center.
+  -- The box name's element shows in, with the header above it when there is one, from the window's bottom center.
   function overlays.box(name)
     local r, o = edit.rectOf(name), overlays.byName[name]
-    if not floats(edit, o) then
+    if not above(edit, o) then
       return r
     end
     local up = edit.px(TAG_H + 2)
@@ -282,8 +312,7 @@ function editoverlays.create(edit, names)
   for _, o in pairs(overlays.byName) do
     on(o.grab, "ONMOUSEOVER", function()
       if shared.owner ~= o and edit.locked == nil and edit.pick.editing == nil then
-        shared.owner = o
-        shared.place()
+        shared.take(o)
       end
       edit.pick.over(o, true)
     end)

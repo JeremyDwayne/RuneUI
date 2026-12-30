@@ -59,7 +59,7 @@ describe("stackbar", function()
   end)
 
   it("draws as one bar filled to its stacks, with the whole casts over them", function()
-    local bar, _, drawn = necrosis({ shape = "bar", match = false, width = 122 })
+    local bar, _, drawn = necrosis({ shape = "bar", width = 122 })
     bar.show(stacks(9, 6))
     local fills, widths = drawn()
     assert.are.same({ { EMPTY, PURPLE, bardefs.GOLD }, { 120, 90, 60 } }, { fills, widths })

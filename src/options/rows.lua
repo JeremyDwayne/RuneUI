@@ -29,6 +29,7 @@
 --            Apply to and Reset leave alone
 -- link       true when it only opens another page
 local grows = require("src/lib/grows")
+local parts = require("src/editmode/parts")
 local showrules = require("src/track/showrules")
 local util = require("src/lib/util")
 
@@ -166,27 +167,35 @@ function rows.grow(source)
   }
 end
 
--- The Width row of a part that can match the width of another. It shows widthNow(), how wide the part draws, and a
--- width typed there becomes its own. get(field) reads and set(field, value) saves its width and match.
-function rows.width(limits, get, set, widthNow)
+-- The row for what the width of the element called name follows.
+function rows.match(ctx, name)
   return {
-    kind = "number",
-    label = "Width",
-    limits = limits,
-    get = widthNow,
-    set = function(width)
-      set("match", false)
-      set("width", width)
+    kind = "pick",
+    label = "Match width",
+    choices = parts.widths(ctx.saved, ctx.elements, name),
+    get = function()
+      return ctx.saved.matchOf(name)
     end,
-    raw = {
-      get = function()
-        return get("width")
-      end,
-      set = function(width)
-        set("width", width)
-      end,
-    },
+    set = ctx.saves("setMatch", name),
   }
+end
+
+-- The number row size, for how wide the element called name is or each of its icons, which shows the width it draws at
+-- while that follows another's. One typed there becomes its own. With apart, set where the HUD now shows the element by
+-- other settings, the row has nothing to do with that width.
+function rows.fitted(ctx, name, size, apart)
+  local get, set = size.get, size.set
+  size.raw = { get = get, set = set }
+  size.get = function()
+    return not apart and ctx.fitOf(name) or get()
+  end
+  size.set = function(value, unsaved)
+    if not apart and ctx.saved.matchOf(name) ~= false then
+      ctx.saved.setMatch(name, false)
+    end
+    set(value, unsaved)
+  end
+  return size
 end
 
 -- The rows for when a part shows, over a src/track/showrules rule that get() reads and set(rule) saves: when at all,
@@ -278,8 +287,9 @@ end
 function rows.copy(from, to, shown)
   for _, row in ipairs(util.flat(from)) do
     local other = rows.copied(row) and not (shown and row.idle) and matching(row, to())
-    if other and row.raw then
-      other.raw.set(row.raw.get())
+    if other and (row.raw or other.raw) then
+      local into = other.raw or other
+      into.set((row.raw or row).get())
     elseif other then
       if row.set ~= nil then
         other.set(row.get())

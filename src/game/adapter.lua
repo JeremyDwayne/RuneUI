@@ -1458,21 +1458,40 @@ local function readAbilityKind(name)
   return struct:GetParamValue(kind)
 end
 
--- What abilityKind gave for each struct key, false for nil.
-local abilityKinds = {}
+-- What readStruct gives for the struct of the ability with struct key, as abilityInfo takes it, or false for nothing.
+local function ofAbility(readStruct, key)
+  local ok, value = pcall(readStruct, "COMBATV2_ABILITY_" .. key)
+  if not ok then
+    ok, value = pcall(readStruct, key)
+  end
+  return ok and value or false
+end
+
+-- What abilityKind gave for each struct key, false for nil, and what offGlobal did.
+local abilityKinds, offGlobals = {}, {}
 
 -- The COMBATV2_ABILITY_ADRENALINE_TYPE of the ability with struct key, as abilityInfo takes it, for
 -- src/track/combatmode, or nil for one the game has revolution skip and for a spell or an item. Each key reads the
 -- client once.
 function adapter.abilityKind(key)
   if abilityKinds[key] == nil then
-    local ok, kind = pcall(readAbilityKind, "COMBATV2_ABILITY_" .. key)
-    if not ok then
-      ok, kind = pcall(readAbilityKind, key)
-    end
-    abilityKinds[key] = ok and kind or false
+    abilityKinds[key] = ofAbility(readAbilityKind, key)
   end
   return abilityKinds[key] or nil
+end
+
+local function readOffGlobal(name)
+  local struct, params = config.Struct[name], config.Param
+  return isOn(struct, params.COMBATV2_IGNORE_GCD_NO_ADRENALINE) or isOn(struct, params.COMBATV2_ABILITY_COOLDOWN_ZERO)
+end
+
+-- Whether the ability or spell with struct key, as abilityInfo takes it, neither starts the global cooldown nor waits
+-- for it, by the two params the game's action bars go by. Each key reads the client once.
+function adapter.offGlobal(key)
+  if offGlobals[key] == nil then
+    offGlobals[key] = ofAbility(readOffGlobal, key)
+  end
+  return offGlobals[key]
 end
 
 -- The name of obj, an item's config, or nil for an item with none, which the game can call "null".

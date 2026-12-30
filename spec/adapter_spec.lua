@@ -781,6 +781,42 @@ describe("adapter.abilityKind", function()
   end)
 end)
 
+describe("adapter.offGlobal", function()
+  it("says which abilities and spells the game marks as off the global cooldown, reading each once", function()
+    local ignores, instant, reads = {}, {}, 0
+    local function struct(on)
+      return {
+        HasParam = function(_, param)
+          reads = reads + 1
+          return param == on
+        end,
+        GetParamValue = function()
+          return true
+        end,
+      }
+    end
+    _G.config = {
+      Param = { COMBATV2_IGNORE_GCD_NO_ADRENALINE = ignores, COMBATV2_ABILITY_COOLDOWN_ZERO = instant },
+      Struct = {
+        COMBATV2_ABILITY_ATTACK_DIVE = struct(ignores),
+        COMBATV2_ABILITY_ATTACK_BARGE = struct(nil),
+        MAGIC_VENGEANCE = struct(instant),
+      },
+    }
+    local function read()
+      local out = {}
+      for i, key in ipairs({ "ATTACK_DIVE", "MAGIC_VENGEANCE", "ATTACK_BARGE", "ATTACK_GONE" }) do
+        out[i] = adapter.offGlobal(key)
+      end
+      return out
+    end
+    assert.are.same({ true, true, false, false }, read())
+    local before = reads
+    read()
+    assert.are.equal(before, reads)
+  end)
+end)
+
 describe("adapter.quest", function()
   it("reads whether a quest is finished and the base var of its progress, or nil when the client lacks it", function()
     local own = { configName = "OPN_VAR" }

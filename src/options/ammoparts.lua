@@ -52,7 +52,10 @@ local function iconSections(ctx)
   end
   local counts = display.get("stacks") == "number"
   return {
-    layout = { own.number("Icon size", "size", savedammo.ICON_SIZE) },
+    layout = {
+      rows.match(ctx, "ammoIcon"),
+      rows.fitted(ctx, "ammoIcon", own.number("Icon size", "size", savedammo.ICON_SIZE)),
+    },
     style = {
       own.number("Icon zoom", "zoom", tileicon.ZOOM, {
         gear = function()

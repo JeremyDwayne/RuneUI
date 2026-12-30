@@ -6,6 +6,7 @@ local ammo = require("src/track/ammo")
 local bardefs = require("src/settings/bardefs")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
+local samplefight = require("src/track/samplefight")
 local savedappearance = require("src/settings/savedappearance")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
 local style = require("src/settings/style")
@@ -654,6 +655,22 @@ describe("cooldownbar", function()
     assert.are.equal(2, shown[1].runs)
     g.update(tiles, 0)
     assert.are.equal(0, #wipes(g))
+  end)
+
+  it("runs no global cooldown over a tile that is off it, nor in the sample fight", function()
+    local g = cooldownBar()
+    local tiles = readyTiles(3)
+    tiles[2].offGlobal = true
+    g.update(tiles, 0, { start = 1000, remaining = 1.8, length = 1.8 })
+    assert.are.equal(2, #wipes(g))
+    -- The sample fight runs it over the second of every three.
+    local function sampled()
+      g.update(samplefight.tiles(tiles, function() end), 0, samplefight.GLOBAL)
+      return #wipes(g)
+    end
+    assert.are.equal(0, sampled())
+    tiles[2].offGlobal = false
+    assert.are.equal(1, sampled())
   end)
 
   it("greys out a ready ability on no action bar, with no border, wipe or flash, until its buff runs", function()
@@ -1871,6 +1888,17 @@ describe("cooldownbar", function()
     fake.writes = 0
     g.step(0.3, 0.02)
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("keeps the middle of its timer bars where it is as they take another's width", function()
+    local g = view.cooldownBar(fake.component(), view.tooltip(fake.component()))
+    g.configure(savedcooldownbars.bar({ size = 36, perRow = 7, timers = { show = "bars" } }))
+    g.update({ { key = "SUN", name = "Sunshine", icon = 20183, remaining = 48, cooldown = 60 } }, 0)
+    local x = g.bounds.x
+    g.fit(250)
+    assert.are.same({ x = x, w = 250 }, { x = g.bounds.x, w = g.bounds.w })
+    g.fit(300)
+    assert.are.same({ x = x - 25, w = 300 }, { x = g.bounds.x, w = g.bounds.w })
   end)
 
   it("goes back to its icons when shown as icons again", function()

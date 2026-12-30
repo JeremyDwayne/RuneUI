@@ -124,15 +124,16 @@ local function shows(content)
   end) ~= nil
 end
 
--- Presses the last Anchor button shown, the shared header's when it shows, since it is built after every overlay.
-local function pressLastAnchor()
+-- Presses the last shown of what reads label. The shared header and the lists are built after every overlay, so theirs
+-- are the last ones.
+local function pressLast(label)
   local count = 0
   for _, c in ipairs(fake.created) do
-    if c.content == "Anchor" and fake.shown(c) then
+    if c.content == label and fake.shown(c) then
       count = count + 1
     end
   end
-  fake.press("Anchor", count)
+  fake.press(label, count)
 end
 
 -- Starts an anchor pick on an element too short for its own header: hovering it shows the shared header above
@@ -142,7 +143,7 @@ local function pickSmall(element)
     return fake.hasHook(c, "ONMOUSEOVER") and d.width == element.bounds.w and d.height == element.bounds.h
   end)
   fake.hook(tint, "ONMOUSEOVER")
-  pressLastAnchor()
+  pressLast("Anchor")
 end
 
 -- The spot at align of side in the open anchor popup.
@@ -455,7 +456,7 @@ describe("edit mode", function()
   it("anchors an element to the side and alignment chosen in the pick, flush against it", function()
     local elements, saved = enterEditMode()
     removeAnchor("Rotation, left, 0")
-    fake.press("Anchor")
+    pressLast("Anchor")
     assert.is_true(shows("Click the element to anchor Player to"))
     fake.hook(overlayOf(elements.rotation), "ONCLICK")
     assert.is_true(shows("Player to Rotation"))
@@ -472,7 +473,7 @@ describe("edit mode", function()
     removeAnchor("Rotation, left, 0")
     local player = elements.player
     player.bounds.first = { x = 100, y = 0, w = 30, h = 30 }
-    fake.press("Anchor")
+    pressLast("Anchor")
     fake.hook(overlayOf(elements.rotation), "ONCLICK")
     fake.hook(spotAt("top", "left"), "ONMOUSEOVER")
     -- Not the outline round where it is now.
@@ -672,7 +673,7 @@ describe("edit mode", function()
     local elements, saved = enterEditMode()
     click(elements.player)
     local x, y = elements.player.layer.x, elements.player.layer.y
-    fake.press("+")
+    fake.press("+", 2)
     fake.hook(field("Slide"), "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "-7")
     assert.are.same(
       { target = "rotation", side = "left", align = "center", gap = 1, offset = -7 },
@@ -727,7 +728,7 @@ describe("edit mode", function()
     local elements, saved = enterEditMode()
     click(elements.player)
     local box = popupBox("Player to Rotation")
-    fake.press("+")
+    fake.press("+", 2)
     assert.are.same(box, popupBox("Player to Rotation"))
     local middle = box.x + box.w // 2
     local tint = grab(elements.player)
@@ -753,7 +754,7 @@ describe("edit mode", function()
       window.placeAll()
       local x, y = elements.familiarLife.layer.x, elements.familiarLife.layer.y
       click(elements.familiarLife)
-      fake.press("+")
+      fake.press("+", 2)
       assert.are.same({ x, y + 1 }, { elements.familiarLife.layer.x, elements.familiarLife.layer.y })
     end
   )
@@ -956,6 +957,50 @@ describe("edit mode", function()
     assert.are.equal(-110, elements.major.layer.x)
   end)
 
+  it("draws the grid out from two middle lines, spaced as the player has it, and only as that changes", function()
+    local _, saved, window = enterEditMode()
+    local canvas = fake.find(function(c)
+      return c.rects ~= nil and c.rects[1].h == c.height and #c.rects > 20
+    end)
+    local w, h = canvas.width, canvas.height
+    -- How wide the line x right of the window's middle is, or nil where there is none.
+    local function line(x)
+      for _, r in ipairs(canvas.rects) do
+        if r.h == h and r.x == w // 2 + x then
+          return r.w
+        end
+      end
+    end
+    assert.are.same({ 2, 1 }, { line(-1), line(16) })
+    local across = canvas.rects[#canvas.rects]
+    assert.are.same({ 0, h // 2 - 1, w, 2 }, { across.x, across.y, across.w, across.h })
+    local clears = canvas.clears
+    window.placeAll()
+    assert.are.equal(clears, canvas.clears)
+    fake.press("+")
+    assert.are.equal(20, saved.gridStep())
+    assert.is_nil(line(16))
+    assert.are.equal(1, line(20))
+    fake.press("Snap on")
+    assert.is_false(fake.shown(canvas))
+  end)
+
+  it("snaps a drag onto the nearest line of a tight grid, counted from the middle of the window", function()
+    local elements, saved = enterEditMode()
+    removeAnchor("Rotation, left, 0")
+    saved.setGridStep(8)
+    local tint = grab(elements.player)
+    shift(false)
+    local layer = elements.player.layer
+    local x, y = layer.x, layer.y
+    fake.mouse.x, fake.mouse.y = 300 - 241, 300 - 243
+    frame()
+    -- Its left edge goes 1 px further to a line, and its bottom edge to one of those counted from halfway up.
+    local bottom = layer.y + elements.player.bounds.h
+    assert.are.same({ -242, -244, 0 }, { layer.x - x, layer.y - y, (bottom + rig.H // 2) % 8 })
+    fake.hook(tint, "ONRELEASE")
+  end)
+
   it("builds edit mode on entering it and destroys it with its handlers on leaving", function()
     local _, _, window, root = openOptions()
     fake.press("Done")
@@ -1066,7 +1111,7 @@ describe("edit mode", function()
     saved.setAnchor("stacks", nil)
     window.placeAll()
     removeAnchor("Rotation, left, 0")
-    fake.press("Anchor")
+    pressLast("Anchor")
     fake.hook(overlayOf(elements.stacks), "ONCLICK")
     chooseSpot("bottom", "left")
     local under = { elements.stacks.layer.x, elements.stacks.layer.y + elements.stacks.bounds.h }
@@ -1078,109 +1123,67 @@ describe("edit mode", function()
     fake.hook(overlayOf(element), "ONMOUSEOVER")
   end
 
-  it("has a bar match its anchored parent's width from its button, and go back to its own", function()
+  -- Has element follow choice from the list on its Width button, which reads now.
+  local function follow(element, now, choice)
+    hover(element)
+    fake.press("Width: " .. now)
+    pressLast(choice)
+  end
+
+  it("has a part follow another's width from the list on its Width button, and go back to its own", function()
     local elements, saved = enterEditMode()
-    hover(elements.major)
-    assert.is_false(shows("Match parent"))
-    for _, name in ipairs({ "castbar", "resource" }) do
-      saved.setResourceBar(name, "match", name ~= "resource")
-      hover(elements[name])
-      fake.press("Match parent")
-      assert.are.equal("parent", saved.resourceBars()[name].match)
-      fake.press("Match parent")
-      assert.is_false(saved.resourceBars()[name].match)
-    end
+    local player, own = elements.player, elements.player.bounds.w
+    follow(player, "Off", "Rotation")
+    assert.are.same({ "rotation", elements.rotation.bounds.w }, { saved.matchOf("player"), player.bounds.w })
+    assert.is_true(shows("Width: Rotation"))
+    follow(player, "Rotation", "Off")
+    assert.are.same({ false, own }, { saved.matchOf("player"), player.bounds.w })
+    follow(elements.rotation, "Off", "Player")
+    assert.are.same({ own, own }, { elements.rotation.bounds.w, player.bounds.w })
   end)
 
-  it("has a debuff row's bars match the frame they hang from, and offers it to no row of icons", function()
-    local elements, saved, window = enterEditMode(function(root)
-      return {
-        playerDebuffs = view.buffRow(root, view.BUFF_ROWS.playerDebuffs, view.tooltip(root), function()
-          return {}
-        end),
-      }
-    end)
-    local debuffs = elements.playerDebuffs
-    hover(debuffs)
-    assert.is_false(shows("Match parent"))
-    saved.setBuffTimer("playerDebuffs", "show", "bars")
-    saved.setBuffTimer("playerDebuffs", "match", false)
-    saved.setBuffTimer("playerDebuffs", "width", 120)
-    -- As the HUD redraws its rows.
-    local function redraw()
-      debuffs.update({ { sprite = 1, text = "9", left = 9, full = 9 } }, saved.buffTimers("playerDebuffs"))
-      window.placeAll()
+  it("lists the parts that are on for a width to follow, and none whose width comes from it", function()
+    local elements, saved = enterEditMode()
+    saved.setMatch("target", "player")
+    hover(elements.player)
+    fake.press("Width: Off")
+    local function listed(label)
+      local count = 0
+      for _, c in ipairs(fake.created) do
+        count = count + (c.content == label and fake.shown(c) and 1 or 0)
+      end
+      return count
     end
-    redraw()
-    hover(debuffs)
-    fake.press("Match parent")
-    redraw()
-    assert.are.same({ true, elements.player.bounds.w }, { saved.buffTimers("playerDebuffs").match, debuffs.width() })
-    hover(debuffs)
-    fake.press("Match parent")
-    local bars = saved.buffTimers("playerDebuffs")
-    assert.are.same({ false, elements.player.bounds.w }, { bars.match, bars.width })
+    -- Each part on the HUD has its name on its overlay as well.
+    assert.are.same({ 2, 1, 0 }, { listed("Rotation"), listed("Target"), listed("Residual souls") })
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    assert.are.same({ 1, true }, { listed("Rotation"), shows("Done") })
   end)
 
-  it("sets every bar of the stack bars group from the group's button, and offers it to no bar at a side", function()
+  it("gives every bar of the stack bars group what the group's list picks, and says when they differ", function()
     local elements, saved, window = enterEditMode()
     elements.stacks.inUse = true
     elements.souls.show({ count = 1, max = 3, gold = 0 })
+    saved.setMatch("souls", false)
     window.placeAll()
-    hover(elements.stacks)
-    fake.press("Match parent")
-    assert.are.same({ "parent", "parent" }, { saved.resourceBars().souls.match, saved.resourceBars().corruption.match })
-    fake.press("Match parent")
-    assert.are.same({ false, false }, { saved.resourceBars().souls.match, saved.resourceBars().corruption.match })
-    saved.setAnchor("castbar", { target = "major", side = "right", align = "top", gap = 0, offset = 0 })
-    window.placeAll()
-    hover(elements.castbar)
-    assert.is_false(shows("Match parent"))
+    follow(elements.stacks, "Mixed", "Rotation")
+    assert.are.same({ "rotation", "rotation" }, { saved.matchOf("souls"), saved.matchOf("corruption") })
+    assert.are.equal(elements.rotation.bounds.w, elements.souls.bounds.w)
   end)
 
-  it("keeps a matching bar's width as its anchor is cleared, under a row wider than a bar is by itself", function()
-    local elements, saved, window = enterEditMode(function(root)
-      return { rotation = group(root, view.tooltip(root), "rotation", 12, 12) }
-    end)
-    saved.setResourceBar("castbar", "match", "parent")
-    saved.setResourceBar("resource", "match", "parent")
-    view.setLook(elements, style.look(saved.appearance(), nil, saved.resourceBars()))
-    window.placeAll()
-    hover(elements.castbar)
-    removeAnchor("Familiar special, below, 0")
-    assert.are.same(
-      { elements.rotation.bounds.w, "parent" },
-      { saved.resourceBars().castbar.width, saved.resourceBars().castbar.match }
-    )
-  end)
-
-  it("keeps the width of a bar under the group as the group's anchor is cleared", function()
+  it("has a part go on following the same width as its anchor is cleared", function()
     local elements, saved, window = enterEditMode()
-    elements.stacks.inUse = true
-    saved.setResourceBar("resource", "match", "parent")
-    saved.setAnchor("resource", { target = "stacks", side = "bottom", align = "center", gap = 0, offset = 0 })
-    saved.setAnchor("stacks", { target = "rotation", side = "bottom", align = "center", gap = 0, offset = 0 })
-    view.setLook(elements, style.look(saved.appearance(), nil, saved.resourceBars()))
-    window.placeAll()
-    assert.are.equal(elements.rotation.bounds.w, elements.resource.width())
-    shiftClick(elements.stacks)
-    removeAnchor("Rotation, below, 0")
-    assert.are.equal(elements.rotation.bounds.w, elements.resource.width())
-  end)
-
-  it("keeps adrenaline's width as it is anchored at a side, and a bar's as it stops matching its parent", function()
-    local elements, saved, window = enterEditMode()
-    saved.setResourceBar("resource", "match", "parent")
-    saved.setResourceBar("castbar", "match", "parent")
-    view.setLook(elements, style.look(saved.appearance(), nil, saved.resourceBars()))
+    saved.setMatch("player", "anchor")
     window.placeAll()
     local wide = elements.rotation.bounds.w
-    hover(elements.castbar)
-    fake.press("Match parent")
-    assert.are.same({ false, wide }, { saved.resourceBars().castbar.match, saved.resourceBars().castbar.width })
-    click(elements.resource)
-    chooseSpot("right", "top")
-    assert.are.same({ "right", wide }, { saved.anchors().resource.side, saved.resourceBars().resource.width })
+    assert.are.equal(wide, elements.player.bounds.w)
+    removeAnchor("Rotation, left, 0")
+    assert.are.same({ "rotation", wide }, { saved.matchOf("player"), elements.player.bounds.w })
+    elements.stacks.inUse = true
+    window.placeAll()
+    shiftClick(elements.stacks)
+    removeAnchor("Adrenaline, below, 2")
+    assert.are.same({ "resource", "resource" }, { saved.matchOf("souls"), saved.matchOf("corruption") })
   end)
 
   it("names the group for the style in hand where each has its own place, and says when it has no bars", function()
@@ -1425,7 +1428,7 @@ describe("edit mode", function()
 
     fake.hook(overlayOf(elements.player), "ONMOUSEOVER")
     assert.is_true(shows("Major locked"))
-    pressLastAnchor()
+    pressLast("Anchor")
     assert.is_true(shows("Click the element to anchor Major to"))
   end)
 
@@ -1570,12 +1573,12 @@ describe("edit mode", function()
       end
       return out
     end
-    local buttons = { "box 454", "Reset positions 454", "box 581", "Done 581" }
-    assert.are.same(buttons, from(420))
+    local buttons = { "box 574", "Reset positions 574", "box 701", "Done 701" }
+    assert.are.same(buttons, from(540))
     pickSmall(elements.major)
-    assert.are.same({ "box 569", "Cancel 569" }, from(420))
+    assert.are.same({ "box 689", "Cancel 689" }, from(540))
     fake.press("Cancel")
-    assert.are.same(buttons, from(420))
+    assert.are.same(buttons, from(540))
   end)
 
   it("shows a one line hint under the toolbar, hidden while picking", function()

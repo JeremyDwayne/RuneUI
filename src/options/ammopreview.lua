@@ -36,7 +36,7 @@ function ammopreview.create(layer, stage)
       end
     end
     local above, below
-    settings.size, above, below = labels.strip(texts, settings.size, stage.h)
+    settings.size, above, below = labels.strip(texts, ctx.fitOf("ammoIcon") or settings.size, stage.h)
     update(settings, look)
     -- A name or blocks under the icon are part of it, and as tall whatever its size.
     local over = shown[1].bounds.h - (stage.h - above - below)

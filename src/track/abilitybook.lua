@@ -41,9 +41,6 @@ for _, slots in ipairs(SLOTS) do
   end
 end
 local SPELL = "MAGIC_"
--- The first words of the keys of what draws its larger picture: prayers and curses, as the game cuts every larger
--- picture to a circle, and only their icons are round already.
-local ROUND = { PRAYER = true, CURSE = true }
 
 local COOLDOWN_KEYS = ids.COOLDOWN_KEYS
 local STRUCT = "COMBATV2_ABILITY_"
@@ -245,9 +242,10 @@ function abilitybook.create(client)
   local version = 0
   local book = {}
 
-  -- The larger picture of the icon of the prayer or curse with key, or nil for any other key.
+  -- The larger picture of the icon of the prayer or curse with key, or nil for any other key, as the game cuts every
+  -- larger picture to a circle, and only their icons are round already.
   local function largeIcon(key)
-    return ROUND[key:match("^%u+")] and client.largeIcon("COMBATV2_" .. key) or nil
+    return ids.isPrayer(key) and client.largeIcon("COMBATV2_" .. key) or nil
   end
 
   local function addNamed(list, keys)
