@@ -94,6 +94,13 @@ function savedmatches.load(store, all)
     edit.changed()
   end
 
+  -- Has name's width follow what from's does, saving nothing where it already does.
+  function s.copyMatch(from, name)
+    if s.matchOf(from) ~= s.matchOf(name) then
+      s.setMatch(name, s.matchOf(from))
+    end
+  end
+
   -- Forgets name, a deleted bar, and has what was as wide as it go back to its own size.
   function s.forgetMatch(name)
     matches[name] = nil

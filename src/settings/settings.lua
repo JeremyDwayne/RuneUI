@@ -181,10 +181,11 @@ function settings.load(store, windowHeight, windowWidth)
   end
 
   -- Puts name, a cooldown bar or buff row just added or nil, free in the middle of the window, where it is easy to find
-  -- and move. Returns name.
-  local function placed(name)
+  -- and move, following the width that from does, the one it is a copy of. Returns name.
+  local function placed(name, from)
     if name ~= nil then
       s.placeAdded(name)
+      s.copyMatch(from or name, name)
     end
     return name
   end
@@ -192,13 +193,13 @@ function settings.load(store, windowHeight, windowWidth)
     return placed(cooldownBars.addCooldownBar())
   end
   function joined.duplicateCooldownBar(name)
-    return placed(cooldownBars.duplicateCooldownBar(name))
+    return placed(cooldownBars.duplicateCooldownBar(name), name)
   end
   function joined.addBuffRow()
     return placed(buffs.addBuffRow())
   end
   function joined.duplicateBuffRow(name)
-    return placed(buffs.duplicateBuffRow(name))
+    return placed(buffs.duplicateBuffRow(name), name)
   end
 
   -- Deletes an added cooldown bar and its place.

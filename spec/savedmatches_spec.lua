@@ -62,6 +62,18 @@ describe("savedmatches", function()
     assert.are.same({ false, false, false }, castbar())
   end)
 
+  it("has a copied bar follow what the first one does", function()
+    local s = settings.load(fakeStore())
+    s.setMatch("rotation", "player")
+    local row = s.addBuffRow()
+    s.setMatch(row, "target")
+    assert.are.same({ "player", false, "target" }, {
+      s.matchOf(s.duplicateCooldownBar("rotation")),
+      s.matchOf(s.duplicateCooldownBar("major")),
+      s.matchOf(s.duplicateBuffRow(row)),
+    })
+  end)
+
   it("goes back to its own size as the bar it follows is deleted, and to the start on a reset", function()
     local s = settings.load(fakeStore())
     local bar = s.addCooldownBar()
