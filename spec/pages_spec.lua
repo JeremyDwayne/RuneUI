@@ -470,6 +470,15 @@ describe("options pages", function()
     assert.are.equal(9, order["Text size"].get())
   end)
 
+  it("steps the extra action button's number through every size, past those of the HUD's font", function()
+    saved.setAppearance("font", "verdana")
+    local size = listed(listed(part("extraAction").sections().text)["Cooldown text"].gear())["Text size"]
+    assert.are.same(
+      { "VERDANA_13PT_BOLD", "NOTOSANS_BOLD_16", "NOTOSANS_BOLD_24" },
+      { size.fontOf(13), size.fontOf(16), size.fontOf(24) }
+    )
+  end)
+
   it("sets the box of the boss's order numbers behind their gear", function()
     local order = listed(listed(part("boss").sections().text)["Icon order number"].gear())
     assert.are.same({ 0x000000, "white" }, { order.Background.get(), order.Border.get() })

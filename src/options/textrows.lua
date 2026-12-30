@@ -1,7 +1,5 @@
 -- The options rows for the texts a HUD element draws. Each is a tick, or a list when the text has formats to pick from,
--- with the rest of its src/settings/labels setting behind its gear.
---
--- The makers here take a source, which says what the texts are:
+-- with the rest of its src/settings/labels setting behind its gear. The makers take a source of the texts:
 --
 -- appearance                        the saved appearance, whose font, text size and text colour the texts follow
 -- font                              optional, the part's own, or "hud" to follow that one
@@ -9,8 +7,9 @@
 -- get(id)                           the setting of the text called id
 -- set(id, field, value, unsaved)    saves one field of it
 -- points(id, step)                  its size while it follows the text size, step points from what it was made for
--- onIcon                            true when the texts are on an icon, which they can also sit outside
--- onBar                             true when they can go at any of the places on and round a bar
+-- onIcon                            true for texts on an icon, which can also sit outside it
+-- onBar                             true for texts that go at any place on and round a bar
+-- anySize                           true for texts in Noto Sans past their font's largest size
 local labels = require("src/settings/labels")
 local rows = require("src/options/rows")
 local style = require("src/settings/style")
@@ -103,7 +102,7 @@ function textrows.over(source)
             return points(id)
           end,
           fontOf = function(size)
-            return labels.fontAt(family, size)
+            return labels.fontAt(source.anySize and style.familyFor(family, size) or family, size)
           end,
           raw = {
             get = function()
