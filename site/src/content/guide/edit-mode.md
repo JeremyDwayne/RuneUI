@@ -15,7 +15,7 @@ Right click the RuneUI button on the minimap and pick **Edit mode**, or press **
 | Move it by one pixel | Shift click it, then press H, J, K or L for left, down, up or right. |
 | Put back what you are dragging | Press Esc. |
 | Reach a part under another | Ctrl+Shift click there. A list of the parts at that spot lets you hide the ones in the way while you work. |
-| Start over | Press **Reset positions**. Your bars and settings stay. |
+| Start over | Press **Reset positions**, which also forgets the widths you picked. Your bars and other settings stay. |
 
 ## Anchor one part to another
 
