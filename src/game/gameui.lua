@@ -115,14 +115,19 @@ end
 
 -- Puts every game interface back as the client drew it, on shutdown.
 function gameui.restore()
+  local steps = {
+    groupwindow.restore,
+    actionbars.restore,
+    gameribbon.restore,
+    windowskin.restore,
+    bookfilter.restore,
+  }
   for _, held in pairs(HELD) do
-    held.hide(false)
+    steps[#steps + 1] = function()
+      held.hide(false)
+    end
   end
-  groupwindow.restore()
-  actionbars.restore()
-  gameribbon.restore()
-  windowskin.restore()
-  bookfilter.restore()
+  interfaces.runAll(steps)
 end
 
 return gameui

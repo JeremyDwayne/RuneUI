@@ -4,11 +4,11 @@
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local grid = require("src/options/grid")
-local labels = require("src/settings/labels")
 local listdrag = require("src/ui/listdrag")
 local marks = require("src/ui/marks")
 local profiles = require("src/settings/profiles")
 local rowlist = require("src/ui/rowlist")
+local textfit = require("src/lib/textfit")
 
 local profilelist = {}
 
@@ -111,10 +111,10 @@ function profilelist.create(parent, ctx)
     local rgb, thick = takes and W.ring or W.bronze, takes and 3 or 1
     local lineY = ROW // 2 - thick // 2
     -- The name is in the middle whatever the note, which is over the end of the second line.
-    local nameW = labels.windowWidth(group.name, draw.POINTS.body)
+    local nameW = textfit.windowWidth(group.name, draw.POINTS.body)
     local side = (row.lineEnd - INNER_X - nameW) // 2 - GAP
-    local note = group.closed and labels.windowCut(inside(group), side - GAP, draw.POINTS.small) or ""
-    local noteW = group.closed and labels.windowWidth(note, draw.POINTS.small) + GAP or 0
+    local note = group.closed and textfit.windowCut(inside(group), side - GAP, draw.POINTS.small) or ""
+    local noteW = group.closed and textfit.windowWidth(note, draw.POINTS.small) + GAP or 0
     draw.set(row.title, "content", group.name)
     draw.set(row.title, "rgb", takes and W.ring or W.accent)
     draw.set(row.note, "content", note)

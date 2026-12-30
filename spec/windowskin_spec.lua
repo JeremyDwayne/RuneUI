@@ -1,5 +1,6 @@
 -- src/game reads the client's ids at load, before the fake client puts names in their place.
 local actionbars = require("src/game/actionbars")
+local colour = require("src/lib/colour")
 local gameribbon = require("src/game/gameribbon")
 require("src/data/windowframes")
 require("spec/support/fake_ui")
@@ -258,7 +259,7 @@ end
 
 -- The rgb of a coloured edge's middle line.
 local function middle(rgb)
-  return style.mix(0, rgb, 0.8)
+  return colour.mix(0, rgb, 0.8)
 end
 
 describe("windowskin", function()
@@ -331,11 +332,11 @@ describe("windowskin", function()
     -- On the window, over the edge the tab's own sprite covers, 25 px down it and from one of its sides to the other.
     local place = { { 8, 34 }, { 40, 2 } }
     windowskin.apply(SKIN)
-    assert.are.same({ { style.brighter(BLUE), table.unpack(place) } }, stub.drawn(103, "rgb", "pos", "box"))
+    assert.are.same({ { colour.brighter(BLUE), table.unpack(place) } }, stub.drawn(103, "rgb", "pos", "box"))
     -- With the game's colours it is brighter than the game's own frame.
     windowskin.apply(look({ windowFrameColour = "game", windowBackgroundColour = "game", windowOpacity = 60 }))
     assert.are.same(
-      { { style.brighter(style.GAME_WINDOW.frame), table.unpack(place) } },
+      { { colour.brighter(style.GAME_WINDOW.frame), table.unpack(place) } },
       stub.drawn(103, "rgb", "pos", "box")
     )
     windowskin.apply(GAME)

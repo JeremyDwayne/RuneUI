@@ -50,7 +50,9 @@ describe("damagemeter", function()
     end
   end)
 
-  it("keeps following the fight while a profile without the meter is only being tried", function()
+  -- A meter of character c1 that follows fights, with its settings, ticks(n, inCombat), n server ticks with a redraw
+  -- after each, and drawn(), the src/track/fights model it last drew.
+  local function following()
     local saved = settings.load(fakeStore({ appearance = { meter = true } }))
     local root = fake.component()
     local function none() end
@@ -78,22 +80,40 @@ describe("damagemeter", function()
         meter.update(saved.appearance(), inCombat and "Goblin" or nil)
       end
     end
+    return meter, saved, ticks, function()
+      return drawn
+    end
+  end
+
+  it("keeps following the fight while a profile without the meter is only being tried", function()
+    local meter, saved, ticks, drawn = following()
     ticks(10, true)
     ticks(15, false)
-    assert.are.equal("Goblin", drawn.name)
+    assert.are.equal("Goblin", drawn().name)
     saved.tryTemplate(templates.START)
     ticks(1, false)
     assert.are.same({ false, true }, { saved.appearance().meter, meter.follows() })
     saved.endTrial()
     ticks(1, false)
-    assert.are.equal("Goblin", drawn.name)
+    assert.are.equal("Goblin", drawn().name)
     -- Another profile put in use without it lets go, and turning it on again starts from no fight.
     saved.setAppearance("meter", false)
     ticks(1, false)
     assert.is_false(meter.follows())
     saved.setAppearance("meter", true)
     ticks(1, false)
-    assert.is_nil(drawn)
+    assert.is_nil(drawn())
+  end)
+
+  it("starts from no fight as another character enters, not as the same one does", function()
+    local meter, _, ticks, drawn = following()
+    ticks(10, true)
+    meter.setCharacter("c1")
+    ticks(1, false)
+    assert.are.equal("Goblin", drawn().name)
+    meter.setCharacter("c2")
+    ticks(1, false)
+    assert.is_nil(drawn())
   end)
 
   it("closes its quick list on Esc, then the fight history, and says when it had neither open", function()

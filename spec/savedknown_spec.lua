@@ -2,13 +2,15 @@ local fakeStore = require("spec/support/fake_store")
 local savedknown = require("src/settings/savedknown")
 
 describe("savedknown", function()
-  it("saves a learned ability only when its name or icon changed", function()
+  it("saves a learned ability once a session, and only when its name or icon changed", function()
     local store = fakeStore()
     local s = savedknown.load(store)
     s.learn("MAGIC_DRAGON_BREATH", "Dragon Breath", 14730)
     local writes = store.writes
     s.learn("MAGIC_DRAGON_BREATH", "Dragon Breath", 14730)
     assert.are.equal(writes, store.writes)
+    s.learn("MAGIC_DRAGON_BREATH", "Chain", 14731)
+    assert.are.same({ writes, "Chain" }, { store.writes, s.known().MAGIC_DRAGON_BREATH.name })
   end)
 
   it("reads a learned ability's name saved with the game's markup without it", function()

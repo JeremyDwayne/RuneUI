@@ -38,20 +38,26 @@ function savedknown.load(store)
   end
 
   local s = {}
+  -- The keys saved since the plugin loaded.
+  local saved = {}
 
   -- { [key] = { name, icon } } for every ability whose struct has been seen.
   function s.known()
     return known
   end
 
-  -- Saves an ability's name and icon when either changed.
+  -- Keeps an ability's name and icon when either changed, and saves only the first change since the plugin loaded, as
+  -- spells that share a cooldown take turns under one key.
   function s.learn(key, name, icon)
     local info = known[key]
     if info ~= nil and info.name == name and info.icon == icon then
       return
     end
     known[key] = { name = name, icon = icon }
-    store.set(KEY, known)
+    if not saved[key] then
+      saved[key] = true
+      store.set(KEY, known)
+    end
   end
 
   return s

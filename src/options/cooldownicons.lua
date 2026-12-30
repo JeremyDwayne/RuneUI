@@ -20,7 +20,7 @@ local util = require("src/lib/util")
 
 local cooldownicons = {}
 
-local INHERIT = { id = "bar", label = "Inherit (Bar)" }
+local INHERIT = rows.INHERIT_BAR
 local ESSENCE = { { id = false, label = "Equipped weapon" }, { id = true, label = "Essence of Finality" } }
 -- Said of an empty list for some weapons, in place of which a bar shows the one for any.
 local SHOWS_ANY = "Empty, so the bar shows the list for any weapon. Click the + to start one for this weapon type."

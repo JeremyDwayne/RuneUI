@@ -24,8 +24,8 @@ The first time you play a character with RuneUI, a small window sets it up in th
 
 ## Colours
 
-- **The game's colours:** your lifepoints red and the target's green.
-- **Your combat style's:** your own frame changes colour with your weapon.
+- **Game:** your lifepoints red and the target's green.
+- **Combat style:** your own frame changes colour with your weapon.
 - **Blue and orange:** your frame blue and the target's orange, which are the easiest to tell apart with red-green colour blindness.
 - **Custom:** any colour you pick.
 

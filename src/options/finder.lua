@@ -3,11 +3,11 @@
 -- the group chosen, each of which a click picks.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
-local labels = require("src/settings/labels")
 local paint = require("src/ui/paint")
 local panel = require("src/ui/panel")
 local rowlist = require("src/ui/rowlist")
 local search = require("src/options/search")
+local textfit = require("src/lib/textfit")
 local util = require("src/lib/util")
 
 local finder = {}
@@ -110,9 +110,9 @@ function finder.create(parent, room, closed)
     end
     local why = refused ~= nil and refused.row == item and refused.why
     local line = why or needs or what.about and what.about(item) or ""
-    draw.set(row.about, "content", labels.windowCut(util.firstLine(line), w, draw.POINTS.small))
+    draw.set(row.about, "content", textfit.windowCut(util.firstLine(line), w, draw.POINTS.small))
     draw.set(row.about, "rgb", why and W.accent or W.mutedText)
-    draw.set(row.name, "content", labels.windowCut(item.name, w, draw.POINTS.body))
+    draw.set(row.name, "content", textfit.windowCut(item.name, w, draw.POINTS.body))
     -- One with no second line has its name down the middle.
     draw.pos(row.name, x, line == "" and 0 or 3)
     draw.size(row.name, w, line == "" and ROW_H or 18)
@@ -166,7 +166,7 @@ function finder.create(parent, room, closed)
   local function find()
     local found = search.find(what.rows, query)
     if what.more ~= nil and #query >= search.FIND_ONLY then
-      for _, row in ipairs(what.more(search.meaning(query))) do
+      for _, row in ipairs(what.more(query)) do
         found[#found + 1] = row
       end
     end
@@ -204,7 +204,7 @@ function finder.create(parent, room, closed)
 
   local function fillGroup(row, item)
     controls.paintChosen(row.bg, row.face, item.name == group, W.sidebar)
-    draw.set(row.name, "content", labels.windowCut(item.name, row.nameW, draw.POINTS.row))
+    draw.set(row.name, "content", textfit.windowCut(item.name, row.nameW, draw.POINTS.row))
     draw.set(row.count, "content", tostring(item.count))
   end
 

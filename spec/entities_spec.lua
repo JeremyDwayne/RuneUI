@@ -3,7 +3,7 @@ require("src/game/interfaces")
 local fake = require("spec/support/fake_ui")
 local adapter = require("src/game/adapter")
 local entities = require("src/hud/entities")
-local nameplates = require("src/hud/nameplates")
+local playernames = require("src/hud/playernames")
 local samples = require("spec/support/samples")
 
 describe("entities", function()
@@ -34,6 +34,12 @@ describe("entities", function()
     reads("headPosition", function()
       return 500, 400
     end)
+    reads("place", function()
+      return 0, 0
+    end)
+    reads("selfPlace", function()
+      return 0, 0
+    end)
     reads("tileWidth", nothing)
     reads("ignoredNames", nothing)
     reads("playerVar", nothing)
@@ -48,26 +54,27 @@ describe("entities", function()
       on = { nameplates = true },
       wants = { players = true },
       near = nothing,
+      inGroup = nothing,
     })
     -- The colour of the friend's name after some server ticks.
     local function colourAfter(ticks)
       for _ = 1, ticks do
         nearby.tick()
+        nearby.show(false)
       end
-      nearby.show(false)
       nearby.names.frame()
       return samples.label("Oakhelm").rgb
     end
     local plain = colourAfter(20)
-    assert.are_not.equal(nameplates.COLOURS.friend, plain)
+    assert.are_not.equal(playernames.COLOURS.friend, plain)
     friends = { "Oakhelm" }
-    assert.are.equal(nameplates.COLOURS.friend, colourAfter(1))
+    assert.are.equal(playernames.COLOURS.friend, colourAfter(1))
     friends = nil
-    assert.are.equal(nameplates.COLOURS.friend, colourAfter(120))
+    assert.are.equal(playernames.COLOURS.friend, colourAfter(120))
     nearby.changeCharacter()
     assert.are.equal(plain, colourAfter(1))
     friends = { "Oakhelm" }
-    assert.are.equal(nameplates.COLOURS.friend, colourAfter(1))
+    assert.are.equal(playernames.COLOURS.friend, colourAfter(1))
   end)
 
   it("follows the NPCs in view for the target's nameplate while their own names are off", function()

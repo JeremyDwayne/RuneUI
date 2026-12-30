@@ -4,10 +4,10 @@ local books = require("src/data/abilitybooks")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local grid = require("src/options/grid")
-local labels = require("src/settings/labels")
 local modules = require("src/data/modules")
 local rowlist = require("src/ui/rowlist")
 local search = require("src/options/search")
+local textfit = require("src/lib/textfit")
 
 local bookspage = {}
 
@@ -61,11 +61,11 @@ local function cell(layer, x, w, shade, toggle)
       return
     end
     draw.icon(icon, entry.icon)
-    draw.set(name, "content", labels.windowCut(entry.name, nameW, draw.POINTS.body))
+    draw.set(name, "content", textfit.windowCut(entry.name, nameW, draw.POINTS.body))
     -- One with no second line has its name down the middle.
     draw.pos(name, nameX, entry.tiers and 2 or 0)
     draw.size(name, nameW, entry.tiers and 18 or ROW_H)
-    draw.set(tiers, "content", labels.windowCut(entry.tiers or "", nameW, draw.POINTS.small))
+    draw.set(tiers, "content", textfit.windowCut(entry.tiers or "", nameW, draw.POINTS.small))
     draw.set(level, "content", "Level " .. (entry.level or 1))
     check.show(ticked)
   end

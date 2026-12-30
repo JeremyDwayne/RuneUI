@@ -43,29 +43,41 @@ local NICKNAMES = {
   sgs = "saradomin godsword",
   zgs = "zamorak godsword",
 }
--- Fewest characters a query needs before rows marked findOnly, such as every wearable item, match.
+-- Fewest characters a query needs before rows marked findOnly, such as an ability's lesser form, match.
 search.FIND_ONLY = 3
+-- The most items a query lists.
+search.MOST_ITEMS = 200
 
 -- The name query, in lower case, stands for: a nickname's, or for g and a word the greater ability's, such as gconc for
 -- Greater Concentrated Blast. Any other query stands for itself.
-function search.meaning(query)
+local function meaningOf(query)
   local greater = #query >= 4 and query:sub(1, 1) == "g" and query:sub(1, 7) ~= "greater"
   return NICKNAMES[query] or greater and "greater " .. query:sub(2) or query
 end
 
--- Whether each of parts, in lower case, is somewhere in what row says.
-local function says(row, parts)
-  local said = {}
-  for _, field in ipairs({ "name", "source", "cause", "subtitle", "info" }) do
-    said[#said + 1] = row[field]
+-- Returns says(text), whether text holds each word of query or the name it stands for, all in lower case.
+function search.matcher(query)
+  local meaning, words = meaningOf(query), {}
+  for word in query:gmatch("%S+") do
+    words[#words + 1] = word
   end
-  local all = table.concat(said, "\n"):lower()
-  for _, part in ipairs(parts) do
-    if all:find(part, 1, true) == nil then
-      return false
+  return function(text)
+    if text:find(meaning, 1, true) ~= nil then
+      return true
     end
+    for _, word in ipairs(words) do
+      if text:find(word, 1, true) == nil then
+        return false
+      end
+    end
+    return true
   end
-  return true
+end
+
+-- All that a query can find row by, in lower case.
+local function textOf(row)
+  local cause, subtitle, info = row.cause or "", row.subtitle or "", row.info or ""
+  return (row.name .. "\n" .. row.source .. "\n" .. cause .. "\n" .. subtitle .. "\n" .. info):lower()
 end
 
 -- What a list shows once: an ability or an icon under one name, since picking any row of an icon picks the icon.
@@ -77,17 +89,15 @@ end
 -- it has: those whose name starts with the query first, then by name, and of one name those with an order first.
 function search.find(rows, query)
   query = query:lower()
-  local words, meaning, found, ids, starts = {}, { search.meaning(query) }, {}, {}, {}
-  for word in query:gmatch("%S+") do
-    words[#words + 1] = word
-  end
+  local says, found, ids, starts = search.matcher(query), {}, {}, {}
   for _, row in ipairs(rows) do
-    local place = row.order and ("%04d"):format(row.order) or row.source
-    local id = row.name .. "\n" .. identity(row) .. "\n" .. place
-    local long = not row.findOnly or #query >= search.FIND_ONLY
-    if long and starts[id] == nil and (says(row, words) or says(row, meaning)) then
-      found[#found + 1] = row
-      ids[row], starts[id] = id, row.name:lower():sub(1, #query) == query
+    if (not row.findOnly or #query >= search.FIND_ONLY) and says(textOf(row)) then
+      local place = row.order and ("%04d"):format(row.order) or row.source
+      local id = row.name .. "\n" .. identity(row) .. "\n" .. place
+      if starts[id] == nil then
+        found[#found + 1] = row
+        ids[row], starts[id] = id, row.name:lower():sub(1, #query) == query
+      end
     end
   end
   table.sort(found, function(a, b)
@@ -108,8 +118,8 @@ end
 function search.inGroup(found, group)
   local rows, listed = {}, {}
   for _, row in ipairs(found) do
-    local id = identity(row)
-    if (group == search.ALL or group == row.source) and not listed[id] then
+    local id = (group == search.ALL or group == row.source) and identity(row)
+    if id and not listed[id] then
       listed[id] = true
       rows[#rows + 1] = row
     end

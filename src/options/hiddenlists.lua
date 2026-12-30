@@ -5,9 +5,9 @@ local bufficons = require("src/options/bufficons")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local grid = require("src/options/grid")
-local labels = require("src/settings/labels")
 local rowlist = require("src/ui/rowlist")
 local savedbuffrows = require("src/settings/savedbuffrows")
+local textfit = require("src/lib/textfit")
 
 local hiddenlists = {}
 
@@ -72,7 +72,7 @@ function hiddenlists.create(parent, w, h, ctx)
   local function fill(row, item)
     draw.icon(row.icon, item.sprite)
     local name = bufficons.name(ctx, item.kind, item.sprite)
-    draw.set(row.name, "content", labels.windowCut(name, row.nameW, draw.POINTS.body))
+    draw.set(row.name, "content", textfit.windowCut(name, row.nameW, draw.POINTS.body))
     row.remove.group.set("hidden", item.kind ~= "buffs")
   end
 

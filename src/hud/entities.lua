@@ -16,9 +16,10 @@ local SYNC_TICKS = 5
 local NONE = {}
 
 -- root is the layer the names draw on. deps: { saved = src/settings/settings, on and wants = the src/data/modules
--- tables main.lua refills, near(name, inView) = called as a player enters or leaves view }. Returns { names = the
--- src/hud/nameplates list, tick() run each server tick, show(mapOpen) showing or hiding the names, changeCharacter()
--- forgetting the friends, clan and ignored players of the character who left the game }.
+-- tables main.lua refills, near(name, inView) = called as a player enters or leaves view, inGroup = a src/track/party
+-- tracker's }. Returns { names = the src/hud/nameplates list, tick() run each server tick, show(mapOpen) showing or
+-- hiding the names, changeCharacter() forgetting the friends, clan and ignored players of the character who left the
+-- game }.
 function entities.create(root, deps)
   local saved, on, wants, near = deps.saved, deps.on, deps.wants, deps.near
   local relationTicks = RELATION_TICKS
@@ -31,6 +32,7 @@ function entities.create(root, deps)
     valid = adapter.entityValid,
     place = adapter.place,
     tileWidth = adapter.tileWidth,
+    inGroup = deps.inGroup,
     npcHidden = function(name)
       return saved.npcHidden(name)
     end,
@@ -115,6 +117,8 @@ function entities.create(root, deps)
     inPvp = (named or on.enemyNames) and adapter.playerVar("WILDY_PVP_OPTED_IN") == 1
     if on.enemyNames then
       names.setBoss(adapter.bossName())
+    end
+    if named or on.enemyNames then
       names.tick(adapter.selfPlace())
     else
       names.tick(nil)

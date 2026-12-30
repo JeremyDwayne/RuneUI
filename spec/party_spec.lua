@@ -150,6 +150,15 @@ describe("party model", function()
     assert.are.same({ "Oakhelm", "Mirelle" }, names(tracker.model(ME, samples.withSelf(TIERS))))
   end)
 
+  it("knows who is in the group whatever their name's case, until an open window lists them no more", function()
+    local tracker = party.tracker()
+    tracker.read(reads("Oakhelm", "Mirelle"))
+    tracker.read({ open = false })
+    assert.are.same({ true, false }, { tracker.inGroup(party.key("OAKHELM")), tracker.inGroup(party.key("Brunt")) })
+    tracker.read(reads("Mirelle"))
+    assert.is_false(tracker.inGroup(party.key("Oakhelm")))
+  end)
+
   it("marks a cell low under 30%, dead at 0 and far when its member is not in view", function()
     local group = reads("Oakhelm", "Brunt", "Ysolde", "Mirelle")
     group.rows[1].lifepoints = "3599/12000"

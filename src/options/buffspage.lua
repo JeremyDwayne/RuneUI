@@ -16,7 +16,7 @@ local timerrows = require("src/options/timerrows")
 
 local buffspage = {}
 
-local GLOBAL = { id = "default", label = "Inherit (Global)" }
+local GLOBAL = rows.INHERIT_GLOBAL
 local DEFAULT = { id = "default", label = "Default" }
 local ICON_LINES = { DEFAULT, table.unpack(grows.ALL_LINES) }
 -- The bars that are built in, by name, and those of them that hold buffs, in the order the page lists them.

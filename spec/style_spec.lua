@@ -84,47 +84,6 @@ describe("style.outlineFont", function()
   end)
 end)
 
-describe("style hex", function()
-  it("parses #RRGGBB in either case, with or without the hash, and formats it back", function()
-    assert.are.equal(0x2f63a8, style.parseHex("#2F63A8"))
-    assert.are.equal(0x2f63a8, style.parseHex(" 2f63a8 "))
-    assert.are.equal("#2F63A8", style.formatHex(0x2f63a8))
-    assert.are.equal("#000000", style.formatHex(0))
-  end)
-
-  it("rejects anything that is not six hex digits", function()
-    for _, bad in ipairs({ "#2f63a", "#2f63a8f", "#2g63a8", "", "blue" }) do
-      assert.is_nil(style.parseHex(bad))
-    end
-  end)
-end)
-
-describe("style hsv", function()
-  it("round-trips a colour through hue, saturation and value", function()
-    for _, rgb in ipairs({ 0x2f63a8, 0xa4511c, 0xffffff, 0x000000, 0xff0000, 0x6b3fa0 }) do
-      assert.are.equal(rgb, style.rgb(style.hsv(rgb)))
-    end
-    local h, s, v = style.hsv(0x00ff00)
-    assert.are.same({ 120, 1, 1 }, { h, s, v })
-  end)
-end)
-
-describe("style.contrast", function()
-  it("goes from 1 for two alike to 21 for black and white, in either order", function()
-    local contrasts = { style.contrast(0x808080, 0x808080), style.contrast(0, 0xffffff), style.contrast(0xffffff, 0) }
-    assert.are.same({ 1, 21, 21 }, contrasts)
-  end)
-end)
-
-describe("style.dark", function()
-  it("wants dark text over a fill above the luminance cut", function()
-    assert.is_true(style.dark(0xffb000))
-    assert.is_true(style.dark(0xdfe4ea))
-    assert.is_false(style.dark(0x2f63a8))
-    assert.is_false(style.dark(0xa4511c))
-  end)
-end)
-
 describe("style.look", function()
   it("resolves today's look from the defaults", function()
     local look = style.look(appearance(), nil)
@@ -234,7 +193,7 @@ describe("style.look", function()
         return { style.healthRgb(look.player, look.health.player, fill) }
       end
       assert.are.same({ black, empty }, colours(1))
-      assert.are.same({ style.mix(red, black, 0.5), empty }, colours(0.6))
+      assert.are.same({ colour.mix(red, black, 0.5), empty }, colours(0.6))
       assert.are.same(colours(0.6), colours(0.6049))
       assert.are.same({ red, empty }, colours(0.1))
       assert.are.same({ black, empty }, colours(nil))
@@ -242,7 +201,7 @@ describe("style.look", function()
       left = { { 100, "green" } }
       local green, missing = style.colourRgb("green"), { { 100, "default" }, { 12, "red" } }
       assert.are.same({ green, empty }, colours(1, missing))
-      assert.are.same({ green, style.mix(red, empty, 0.5) }, colours(0.56, missing))
+      assert.are.same({ green, colour.mix(red, empty, 0.5) }, colours(0.56, missing))
       assert.are.same({ green, red }, colours(0.12, missing))
       assert.are.same({ style.FRAME_COLOURS.player, empty }, colours(0.1, missing, true))
     end
@@ -319,23 +278,6 @@ describe("style.look", function()
     assert.are.same({ game[1], game[2], game[3], game[4], 0x4d4d4d }, colours(skin))
     skin.windowBackgroundBrightness = 40
     assert.are.equal(0x393938, colours(skin)[5])
-  end)
-
-  it("brightens a colour by a quarter, white at most, and leaves its opacity", function()
-    assert.are.same({ 0x4c4e4f, 0xad915a, 0xffffff }, {
-      style.brighter(0x3d3e3f),
-      style.brighter(0x8a7448),
-      style.brighter(0xffffff),
-    })
-    assert.are.equal(colour.with(0x4c4e4f, 40), style.brighter(colour.with(0x3d3e3f, 40)))
-  end)
-
-  it("tints a sprite to the colour wanted, or as near as the sprite's own light parts allow", function()
-    local art = 0xfad394
-    assert.are.equal(0xffffff, style.tint(art, art))
-    assert.are.equal(0x80ffff, style.tint(0x7dffff, art))
-    -- How see-through the colour is stays with it.
-    assert.are.equal(60, colour.opacity(style.tint(colour.with(art, 60), art)))
   end)
 
   it("gives the damage meter its own background and border until it matches the game's windows", function()

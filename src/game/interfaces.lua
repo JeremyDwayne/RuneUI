@@ -364,10 +364,13 @@ local function index(obj, field)
   return obj[field]
 end
 
--- Reads a field from a game proxy, returning nil when the proxy does not expose it. Always one value, so it is
--- safe as a tostring argument. Runs many times a tick, so it passes index to pcall rather than building a
--- closure per read.
+-- Reads a field from a game proxy, returning nil for one that does not expose it and for no proxy. Always one value, so
+-- it is safe as a tostring argument. Runs many times a tick, so it passes index to pcall rather than building a closure
+-- per read, and tests for nil first, as raising builds a message.
 function interfaces.read(obj, field)
+  if obj == nil then
+    return nil
+  end
   local ok, value = pcall(index, obj, field)
   if ok then
     return value
@@ -447,18 +450,35 @@ function interfaces.guarded(fn)
   end
 end
 
+-- Runs each of steps, logging one that raises, so that the rest of a shutdown still puts the game's interfaces back.
+function interfaces.runAll(steps)
+  for _, step in ipairs(steps) do
+    local ok, why = pcall(step)
+    if not ok then
+      log("cannot finish stopping:", why)
+    end
+  end
+end
+
+-- What the eachChild under way was given, which visit reads, so that no call builds a closure.
+local walk = {}
+local function visit(child)
+  if not walk.opaque or interfaces.read(child, "alpha") ~= 0 then
+    local category, dynamic = interfaces.read(child, "categoryID"), interfaces.read(child, "dynamicID")
+    walk.fn(walk.prefix .. ":" .. tostring(category) .. ":" .. tostring(dynamic), child, category, dynamic, walk.arg)
+  end
+  return false
+end
+
 -- Calls fn(key, child, categoryID, dynamicID, arg) for each dynamic child of c, with key
--- prefix .. ":category:dynamic". An id that cannot be read reads nil. arg passes through, so a caller needs no
--- closure of its own.
-function interfaces.eachChild(c, prefix, fn, arg)
-  pcall(function()
-    c:IterateDynamicComponents(function(child)
-      local category = interfaces.read(child, "categoryID")
-      local dynamic = interfaces.read(child, "dynamicID")
-      fn(prefix .. ":" .. tostring(category) .. ":" .. tostring(dynamic), child, category, dynamic, arg)
-      return false
-    end)
-  end)
+-- prefix .. ":category:dynamic", or with opaque only for those not at alpha 0. An id that cannot be read reads nil. arg
+-- passes through, so a caller needs no closure of its own. fn walks no children itself.
+function interfaces.eachChild(c, prefix, fn, arg, opaque)
+  local iterate = interfaces.read(c, "IterateDynamicComponents")
+  if iterate ~= nil then
+    walk.prefix, walk.fn, walk.arg, walk.opaque = prefix, fn, arg, opaque
+    pcall(iterate, c, visit)
+  end
 end
 
 -- A top-level layer by its id alone, a static component, or a dynamic child when categoryID is given, or nil

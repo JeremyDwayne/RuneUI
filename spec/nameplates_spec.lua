@@ -2,18 +2,21 @@ local fake = require("spec/support/fake_ui")
 local draw = require("src/ui/draw")
 local samples = require("spec/support/samples")
 local nameplates = require("src/hud/nameplates")
+local playernames = require("src/hud/playernames")
 local plate = require("src/elements/plate")
 
 local label = samples.label
 
 -- Names on a 1000 by 800 root, shown, with each entity's screen point taken from its at field, and the width of a
--- tile on screen, the hidden NPC names and the root as { tile, hidden, root }.
+-- tile on screen, the hidden NPC names, the party.key of each member of the player's group, the root and how many
+-- screen points were read as { tile, hidden, group, root, points }.
 local function create()
   local root = fake.component()
   root.width, root.height = 1000, 800
-  local client = { tile = nameplates.TILE_WIDTH, hidden = {}, root = root }
+  local client = { tile = nameplates.TILE_WIDTH, hidden = {}, group = {}, root = root, points = 0 }
   local n = nameplates.create(root, {
     position = function(entity)
+      client.points = client.points + 1
       if entity.at ~= nil then
         return entity.at[1], entity.at[2]
       end
@@ -23,6 +26,9 @@ local function create()
     end,
     npcHidden = function(name)
       return client.hidden[name] == true
+    end,
+    inGroup = function(key)
+      return client.group[key] == true
     end,
     tileWidth = function()
       return client.tile
@@ -37,8 +43,9 @@ local function create()
   return n, client
 end
 
-local function player(name, uid, x, y)
-  return { entity = { at = x and { x, y } }, name = name, uid = uid }
+-- A player drawn at screen x, y, tileX tiles east of the player or on a tile of their own.
+local function player(name, uid, x, y, tileX)
+  return { entity = { at = x and { x, y }, tile = tileX or uid }, name = name, uid = uid }
 end
 
 -- An attackable NPC standing tileX tiles east of the player, drawn at screen x, y.
@@ -49,11 +56,57 @@ end
 describe("nameplates", function()
   before_each(fake.reset)
 
+  it("names players within 30 tiles and the group at any distance, reading a frame's places for them alone", function()
+    local n, client = create()
+    client.group.brunt = true
+    n.add(player("Oakhelm", 1, 100, 300, 30))
+    n.add(player("Brunt", 2, 200, 300, 90))
+    n.add(player("Tamsin", 3, 300, 300, 31))
+    n.tick(0, 0)
+    n.frame()
+    assert.is_truthy(label("Oakhelm"))
+    assert.is_truthy(label("Brunt"))
+    assert.is_nil(label("Tamsin"))
+    assert.are.equal(2, client.points)
+    n.tick(1, 0)
+    n.frame()
+    assert.is_truthy(label("Tamsin"))
+  end)
+
+  it("shows one name a tile: a group member's, else that of someone in a chat, else who came first", function()
+    local n, client = create()
+    n.add(player("Oakhelm", 1, 400, 300, 5))
+    n.add(player("Brunt", 2, 400, 300, 5))
+    n.add(player("Tamsin", 3, 400, 300, 5))
+    n.add(player("Ysolde", 4, 600, 300, 6))
+    -- The names on the tile the first three share.
+    local function shared()
+      n.tick(0, 0)
+      n.frame()
+      assert.is_truthy(label("Ysolde"))
+      local shown = {}
+      for _, name in ipairs({ "Oakhelm", "Brunt", "Tamsin" }) do
+        shown[#shown + 1] = label(name) and name
+      end
+      return shown
+    end
+    assert.are.same({ "Oakhelm" }, shared())
+    n.setRelations({ clan = { "Brunt" } })
+    assert.are.same({ "Brunt" }, shared())
+    client.group.tamsin = true
+    assert.are.same({ "Tamsin" }, shared())
+    n.togglePlayer("Tamsin")
+    assert.are.same({ "Brunt" }, shared())
+    n.setIgnored({ "Brunt" })
+    assert.are.same({ "Oakhelm" }, shared())
+  end)
+
   it("draws each player's name centred over their head and writes nothing while nobody moves", function()
     local n = create()
     local oakhelm = player("Oakhelm", 1, 400, 300)
     n.add(oakhelm)
     n.add(player("Mirelle", 2, 600, 500))
+    n.tick(0, 0)
     n.frame()
     assert.are.same({ 160, 223 }, { label("Oakhelm").x, label("Oakhelm").y })
     assert.is_truthy(label("Mirelle"))
@@ -68,6 +121,7 @@ describe("nameplates", function()
   it("keeps a name over the same head at any HUD scale", function()
     local n, client = create()
     n.add(player("Oakhelm", 1, 400, 300))
+    n.tick(0, 0)
     for _, scale in ipairs({ 1, 0.5, 1.5 }) do
       draw.scale(client.root, scale)
       n.frame()
@@ -79,10 +133,11 @@ describe("nameplates", function()
   it("follows the game window's size, naming a player the window grew to take in", function()
     local n, client = create()
     n.add(player("Brunt", 1, 1200, 400))
+    n.tick(0, 0)
     n.frame()
     assert.is_nil(label("Brunt"))
     client.root.width, client.root.height = 1920, 1080
-    n.tick(nil)
+    n.tick(0, 0)
     n.frame()
     assert.is_truthy(label("Brunt"))
   end)
@@ -216,10 +271,11 @@ describe("nameplates", function()
 
   it("gives no name to the player, to one off screen or to one whose head cannot be placed", function()
     local n = create()
-    n.setSelf("Mirelle")
     n.add(player("Mirelle", 1, 500, 400))
     n.add(player("Brunt", 2, 1200, 400))
     n.add(player("Ysolde", 3))
+    n.tick(0, 0)
+    n.setSelf("Mirelle")
     n.frame()
     assert.is_nil(label("Mirelle"))
     assert.is_nil(label("Brunt"))
@@ -231,6 +287,7 @@ describe("nameplates", function()
     n.add(player("Oakhelm", 1, 100, 100))
     n.add(player("Brunt", 2, 200, 100))
     n.setRelations({ clan = { "Brunt" } })
+    n.tick(0, 0)
     n.frame()
     assert.are.same({ id.Font.NOTOSANS_BOLD_12, 0xffffff, true }, {
       label("Oakhelm").font,
@@ -244,7 +301,7 @@ describe("nameplates", function()
       label("Oakhelm").rgb,
       label("Oakhelm").isShadowed,
     })
-    assert.are.equal(nameplates.COLOURS.clan, label("Brunt").rgb)
+    assert.are.equal(playernames.COLOURS.clan, label("Brunt").rgb)
     fake.writes = 0
     n.frame()
     assert.are.equal(0, fake.writes)
@@ -256,9 +313,10 @@ describe("nameplates", function()
     n.add(player("Brunt", 2, 200, 100))
     n.add(player("Tamsin", 3, 300, 100))
     n.setRelations({ friend = { "oakhelm" }, clan = { "Oakhelm", "Brunt" }, friendsChat = {}, guest = {} })
+    n.tick(0, 0)
     n.frame()
-    assert.are.equal(nameplates.COLOURS.friend, label("Oakhelm").rgb)
-    assert.are.equal(nameplates.COLOURS.clan, label("Brunt").rgb)
+    assert.are.equal(playernames.COLOURS.friend, label("Oakhelm").rgb)
+    assert.are.equal(playernames.COLOURS.clan, label("Brunt").rgb)
     n.setRelations({}, { clan = 0x40e0d0 })
     n.frame()
     assert.are.equal(0x40e0d0, label("Brunt").rgb)
@@ -277,6 +335,7 @@ describe("nameplates", function()
     local brunt = player("Brunt", 2, 200, 100)
     n.add(brunt)
     n.add(player("Oakhelm", 1, 500, 300))
+    n.tick(0, 0)
     n.frame()
     assert.are.equal(260, label("Oakhelm").x)
     brunt.entity.gone = true
@@ -296,12 +355,14 @@ describe("nameplates", function()
     local n, root = create()
     n.add(player("Oakhelm", 1, 100, 100))
     n.add(player("Brunt", 2, 200, 100))
+    n.tick(0, 0)
     n.frame()
     local built = fake.live(root)
     assert.are.equal("Oakhelm", n.remove("player", 1))
     assert.is_nil(n.remove("player", 1))
     assert.is_nil(label("Oakhelm"))
     n.add(player("Tamsin", 3, 300, 100))
+    n.tick(0, 0)
     n.frame()
     assert.is_truthy(label("Tamsin"))
     assert.is_truthy(label("Brunt"))
@@ -317,13 +378,17 @@ describe("nameplates", function()
           reads = reads + 1
           return { 800, 600 }
         end
+        reads = reads + (key == "tile" and 1 or 0)
+        return key == "tile" and 1 or nil
       end,
     })
     n.add({ entity = entity, name = "Oakhelm", uid = 1 })
-    n.setShown(false, false)
+    n.setShown(false, true)
+    n.tick(0, 0)
     n.frame()
     assert.are.equal(0, reads)
     n.setShown(true, true)
+    n.tick(0, 0)
     n.frame()
     assert.are.same({ 560, 523 }, { label("Oakhelm").x, label("Oakhelm").y })
   end)
@@ -427,7 +492,7 @@ describe("nameplates", function()
     n.add(player("Oakhelm", 1, 400, 300))
     local function fontAt(tile)
       client.tile = tile
-      n.tick(nil)
+      n.tick(0, 0)
       n.frame()
       return label("Oakhelm").font
     end
@@ -466,6 +531,7 @@ describe("nameplates", function()
     n.setSelf("Me")
     n.setIgnored({ "grudge" })
     n.togglePlayer("Oakhelm")
+    n.tick(0, 0)
     n.frame()
     assert.is_nil(label("Grudge"))
     assert.is_nil(label("Oakhelm"))
@@ -473,14 +539,19 @@ describe("nameplates", function()
     assert.is_nil(n.find("player", 3))
     assert.are.same({ "Oakhelm", true }, { n.find("player", 2) })
     n.forgetLists()
+    n.tick(0, 0)
     n.frame()
     assert.is_truthy(label("Grudge"))
     assert.is_nil(label("Oakhelm"))
     n.togglePlayer("Oakhelm")
     n.setIgnored({})
+    n.tick(0, 0)
     n.frame()
     assert.is_truthy(label("Oakhelm"))
     assert.is_truthy(label("Grudge"))
+    n.togglePlayer("Oakhelm")
+    n.frame()
+    assert.is_nil(label("Oakhelm"))
   end)
 
   it("catches up with the client's lists after a missed add or removal, telling who entered and left", function()
@@ -514,6 +585,7 @@ describe("nameplates", function()
     oakhelm.entity.gone = true
     n.prune("npc")
     oakhelm.entity.gone = nil
+    n.tick(0, 0)
     n.frame()
     assert.is_truthy(label("Oakhelm"))
   end)

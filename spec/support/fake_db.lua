@@ -13,7 +13,7 @@ local function kept(value)
   return out
 end
 
--- Returns a stand-in for the client's PersistentDB, for specs of what src/game/adapter saves through it.
+-- Returns a stand-in for the client's PersistentDB, for specs of what src/game/savedata saves through it.
 return function()
   local saved = {}
   local db = {}

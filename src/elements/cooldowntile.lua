@@ -19,6 +19,7 @@ local labels = require("src/settings/labels")
 local paint = require("src/ui/paint")
 local style = require("src/settings/style")
 local swipe = require("src/elements/swipe")
+local textfit = require("src/lib/textfit")
 local tilebars = require("src/elements/tilebars")
 local tileicon = require("src/settings/tileicon")
 local util = require("src/lib/util")
@@ -347,7 +348,7 @@ local function showLight(parts, rgb, clock)
   parts.light = parts.light or { buildLight(parts, 2), buildLight(parts, 2) }
   for _, segment in ipairs(parts.light) do
     for _, piece in ipairs(segment) do
-      set(piece, "rgb", style.mix(rgb, COLOURS.highlight, LIGHT_PALE))
+      set(piece, "rgb", colour.mix(rgb, COLOURS.highlight, LIGHT_PALE))
     end
   end
   placeLight(parts, clock)
@@ -416,7 +417,7 @@ local function showLoop(parts, rgb, corner, barred)
   if not shown then
     return
   end
-  set(parts.loop, "rgb", style.tint(rgb, LOOP_RGB))
+  set(parts.loop, "rgb", colour.tint(rgb, LOOP_RGB))
   -- The arrows come to within a unit of the square's sides.
   local size = math.max(LOOP_MIN, parts.side * 3 // 8)
   local spriteSide = (size - 2) * 4 // 3
@@ -478,7 +479,7 @@ function cooldowntile.showPressed(parts, keybind, rgb)
     local x = draw.trim(canvas, (size - w) * ((place - 1) % 3) / 2)
     local y = draw.trim(canvas, (size - KEY_H) * ((place - 1) // 3) / 2)
     paint.rect(canvas, x, y, w, KEY_H, solid)
-    local dark = style.dark(rgb)
+    local dark = colour.dark(rgb)
     local textRgb = dark and COLOURS.border or COLOURS.highlight
     paint.edgedText(canvas, x, y, w, KEY_H, keybind, FONTS.small, textRgb, dark and rgb or COLOURS.border)
   end
@@ -631,7 +632,7 @@ local function showName(parts, model, styles, typed, timed, look, rgb)
       name = nil
     else
       -- A short item name may reach the tile's edges.
-      local shorten = typed and labels.cut or labels.fit
+      local shorten = typed and textfit.cut or textfit.fit
       local _, _, side = icontile.labelBox(parts, false)
       name = shorten(name, model.item and side or side - 4, r.points)
     end

@@ -5,7 +5,7 @@ group: Start here
 order: 3
 ---
 
-Right click the RuneUI button on the minimap and pick **Edit mode**, or press **Edit mode** at the bottom of the options. Every part that is on shows an outline, so you can place the familiar's bars with no familiar out. Press **Done** to finish.
+Right click the RuneUI button on the minimap and pick **Edit mode**, or press **Edit mode** at the bottom of the options. Every part that is on shows an outline, so you can place the familiar's bars with no familiar out. Press **Done** to finish, or open the options.
 
 | To | Do this |
 | --- | --- |

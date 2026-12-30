@@ -98,7 +98,7 @@ function hudparts.styleFont(label, font, look, dark, rgb, outlined)
   set(label, "font", id.Font[native or font])
   local colour = rgb or look.text
   if dark then
-    colour = style.DARK_TEXT
+    colour = colours.DARK_TEXT
   end
   set(label, "rgb", colour)
   local edgeless = outlined and not native and not draw.takesEdge(label)
@@ -171,8 +171,8 @@ function hudparts.colourHealth(parts, bar, track, left, missing, auto)
     return
   end
   parts.leftRgb, parts.missingRgb, parts.auto = left, missing, auto
-  parts.bright, parts.open = auto and style.dark(left), auto and style.dark(missing)
-  parts.across = auto and style.darkAcross(left, missing)
+  parts.bright, parts.open = auto and colours.dark(left), auto and colours.dark(missing)
+  parts.across = auto and colours.darkAcross(left, missing)
   bar.setColour(left)
   bar.setTrack(parts.clear and colours.with(missing, 0) or missing)
   set(track, "rgb", missing)

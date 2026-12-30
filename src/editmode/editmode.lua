@@ -83,13 +83,14 @@ function editmode.create(root, deps)
     return layout.rect(edit.resolved[name], elements[name].bounds)
   end
 
-  -- Reads the window's size, drawing the grid again when it changed.
+  -- Reads the window's size, drawing the grid again and fitting what takes clicks on empty space when it changed.
   function edit.fitWindow()
     local w, h = draw.window(edit.hud)
     w, h = w or 0, h or 0
     if w ~= edit.w or h ~= edit.h then
       edit.w, edit.h = w, h
       edit.grid.show()
+      edit.catchClicks()
     end
   end
 

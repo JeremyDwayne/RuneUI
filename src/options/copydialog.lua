@@ -2,9 +2,9 @@
 -- ticked beside them, and Reset, which puts them back as a new profile has them.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
-local labels = require("src/settings/labels")
 local panel = require("src/ui/panel")
 local rowlist = require("src/ui/rowlist")
+local textfit = require("src/lib/textfit")
 
 local copydialog = {}
 
@@ -58,7 +58,7 @@ function copydialog.create(parent, room)
         ticked()
       end)
     end, function(row, item)
-      draw.set(row.label, "content", labels.windowCut(item.label, row.nameW, draw.POINTS.body))
+      draw.set(row.label, "content", textfit.windowCut(item.label, row.nameW, draw.POINTS.body))
       if item == ALL then
         row.check.show(hasAll(list))
       else

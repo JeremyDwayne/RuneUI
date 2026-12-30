@@ -65,7 +65,7 @@ local function iconSections(ctx)
       tilelook.rows({
         follow = {
           background = { id = "default", label = "Default" },
-          border = { id = "default", label = "Inherit (Global)" },
+          border = rows.INHERIT_GLOBAL,
         },
         get = display.get,
         above = function(field)

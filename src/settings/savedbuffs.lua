@@ -184,9 +184,10 @@ end
 
 -- Gives s the effects the game showed each kind's icons for, saved in store. Every profile shares them.
 local function addEffects(s, store)
-  local saved, effects = util.tableOr(store.get("buffEffects")), {}
+  -- written holds the icons of each kind saved since the plugin loaded.
+  local saved, effects, written = util.tableOr(store.get("buffEffects")), {}, {}
   for kind in pairs(ORDER_KEYS) do
-    effects[kind] = readMap(saved[kind], isText)
+    effects[kind], written[kind] = readMap(saved[kind], isText), {}
   end
 
   -- The config name of the struct for the effect the game showed sprite for as kind, "buffs", "target" or "player", or
@@ -195,12 +196,16 @@ local function addEffects(s, store)
     return effects[kind][tostring(sprite)]
   end
 
-  -- Records struct as that effect, saving only a change.
+  -- Records struct as that effect, and saves only the first change since the plugin loaded, as effects that share an
+  -- icon take turns.
   function s.setBuffEffect(kind, sprite, struct)
     local key = tostring(sprite)
     if effects[kind][key] ~= struct then
       effects[kind][key] = struct
-      store.set("buffEffects", effects)
+      if not written[kind][key] then
+        written[kind][key] = true
+        store.set("buffEffects", effects)
+      end
     end
   end
 end

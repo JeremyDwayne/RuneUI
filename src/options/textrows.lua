@@ -19,11 +19,10 @@ local util = require("src/lib/util")
 
 local textrows = {}
 
-local PLACEMENTS = { { id = false, label = "Inside" }, { id = true, label = "Outside" } }
 -- The colours of a text that draws in one of its part's until it has its own.
 local DEFAULT_COLOURS = { { id = labels.COLOURS[1].id, label = "Default" }, table.unpack(labels.COLOURS, 2) }
 local OFF = { id = "off", label = "Off" }
-local BAR = { id = "bar", label = "Inherit (Bar)" }
+local BAR = rows.INHERIT_BAR
 local OWN = { BAR, { id = "on", label = "On" }, OFF }
 
 -- Makers of rows for the texts of source. Each takes a label, the text's id and last options, optional: { placed,
@@ -91,7 +90,7 @@ function textrows.over(source)
     end)
     return {
       rows.when(nil, options.placed ~= false, {
-        source.onIcon and over.pick("Placement", "outside", PLACEMENTS) or false,
+        source.onIcon and over.pick("Placement", "outside", rows.PLACEMENTS) or false,
         placeRow(id, over),
         source.onIcon
           and rows.when("Placement", labels.aligns(setting), { over.pick("Text align", "align", labels.ALIGNS) }),

@@ -144,22 +144,44 @@ describe("options page", function()
     assert.are_not.equal(first, saved.barAbilities("major", "magic")[2])
   end)
 
-  it("finds more pictures for an icon once every item the game names is read", function()
+  it("finds the game's items once they are read, on the pages that search them, until the window closes", function()
+    local reads = 0
     r = rig.create({
       readItem = function(objID)
-        return objID == 9000 and "Stormstone" or nil
+        reads = reads + 1
+        return objID == 9000 and "Stormstone" or nil, true
       end,
     })
-    r.window.open("cooldowns")
+    r.window.open("frames")
     rig.frame()
-    rig.drag(rig.icons()[1], 0, 0)
-    rig.press("Choose")
-    rig.type("Find a picture", "stormst")
-    assert.are.same({ true, false }, { rig.shows("Still reading the game's items"), rig.shows("Stormstone") })
-    for _ = 1, 400 do
+    assert.are.equal(0, reads)
+    for page, open in pairs({
+      cooldowns = function()
+        rig.drag(rig.icons()[1], 0, 0)
+        rig.press("Choose")
+        return "Find a picture"
+      end,
+      buffs = function()
+        rig.press("+")
+        return "Find by name"
+      end,
+    }) do
+      r.window.open(page)
+      rig.frame()
+      rig.type(open(), "stormst")
+      assert.are.same({ true, false }, { rig.shows("Still reading the game's items"), rig.shows("Stormstone") }, page)
+      for _ = 1, 400 do
+        rig.frame()
+      end
+      assert.is_true(rig.shows("Stormstone"), page)
+      -- Building the window again, as for another profile, keeps them.
+      reads = 0
+      r.window.open(page)
+      rig.frame()
+      assert.are.equal(0, reads)
+      rig.press("Done")
       rig.frame()
     end
-    assert.is_true(rig.shows("Stormstone"))
   end)
 
   it("applies the ticked sections to the parts ticked, and nothing while either has none", function()

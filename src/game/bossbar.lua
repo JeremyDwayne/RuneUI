@@ -5,8 +5,8 @@
 local adapter = require("src/game/adapter")
 local bossparts = require("src/game/bossparts")
 local buffbars = require("src/game/buffbars")
+local colour = require("src/lib/colour")
 local interfaces = require("src/game/interfaces")
-local style = require("src/settings/style")
 local transparency = require("src/game/transparency")
 local util = require("src/lib/util")
 
@@ -52,8 +52,8 @@ end)
 -- The colour the boss now fought has for param, a param's name, or nil.
 local ownColour = interfaces.guarded(function(param)
   local struct = var.VarPlayer.ACTIVITY_PROGRESS_BAR_ACTIVE_STRUCT.value
-  local colour = config.Param[param]
-  return struct:HasParam(colour) and struct:GetParamValue(colour) or nil
+  local field = config.Param[param]
+  return struct:HasParam(field) and struct:GetParamValue(field) or nil
 end)
 
 -- Whether the bar's second health bar is in use, with the health on it and its most. Its vars keep what they had into
@@ -66,7 +66,7 @@ end
 
 -- rgb as dark as the game draws a health bar tinted with it.
 local function shade(rgb)
-  return style.mix(rgb, 0x000000, SHADE)
+  return colour.mix(rgb, 0x000000, SHADE)
 end
 
 -- The colour a component shows, as dark as the game draws it where shaded, or nil while it is not shown.
@@ -79,10 +79,10 @@ end
 -- The colour the bar takes while name, a COLOURS key, fills it. The bar itself does not say: for the seconds it fades
 -- in, the game paints it in the health's colour on every frame, whatever fills it.
 local function fillColour(name)
-  local colour = COLOURS[name]
-  local rgb = colour.override and adapter.playerVar(colour.override)
+  local source = COLOURS[name]
+  local rgb = source.override and adapter.playerVar(source.override)
   if rgb == nil or rgb == -1 then
-    rgb = ownColour(colour.param) or colour.rgb
+    rgb = ownColour(source.param) or source.rgb
   end
   return shade(math.tointeger(rgb))
 end

@@ -337,6 +337,37 @@ describe("targeteffects.tracker", function()
     }, tracker.timers())
   end)
 
+  it("times Vulnerability on a target picked up to 5 ticks after the throw, from when its cloud clears", function()
+    -- The time left on a target picked n ticks after the throw, with none targeted until then.
+    local function leftAfter(n)
+      local tracker = timed()
+      packStep(tracker, 9, {}, -1)
+      packStep(tracker, 8, {}, -1)
+      steps(tracker, n - 1, {}, -1)
+      step(tracker, { VULNERABILITY })
+      local timer = tracker.timers()[VULNERABILITY]
+      return timer and timer.left
+    end
+    assert.are.same({ 102, 102, 100 }, { leftAfter(2), leftAfter(3), leftAfter(5) })
+    assert.is_nil(leftAfter(6))
+  end)
+
+  it("keeps the time of a bomb through the tick a debuff both targets have is hidden after a swap", function()
+    local tracker = targeteffects.tracker(varbit)
+    local bit = varbit("COMBATV2_TARGET_SIDE_PANEL_TARGET_VULNERABILITY")
+    tracker.onVar(bit.base, 0, bit.mask)
+    packStep(tracker, 9, tracker.debuffs().sprites)
+    packStep(tracker, 8, tracker.debuffs().sprites)
+    steps(tracker, 4, tracker.debuffs().sprites)
+    tracker.onVar("NPCTARGET", TARGET, OTHER)
+    tracker.observe(OTHER, tracker.debuffs().sprites)
+    for _ = 1, 2 do
+      tracker.onTick(nameOf)
+      tracker.observe(OTHER, tracker.debuffs().sprites)
+    end
+    assert.are.same({ [VULNERABILITY] = { left = 99, full = 102 } }, tracker.timers())
+  end)
+
   it("keeps a target's timers while the player targets another and comes back", function()
     local tracker = timed()
     step(tracker, { BLOATED })

@@ -278,12 +278,14 @@ function cooldownbar.create(root, tooltip, describe, artOf)
     if list ~= nil then
       list.hide()
     end
-    sized(#models)
+    local g = sized(#models)
     pool.need(looks.needs(models))
     count, moving = pool.build(#models), false
     -- The ability last marked queued.
     local queued = false
-    local g = sized(count)
+    if count < #models then
+      g = sized(count)
+    end
     layout.widen(g, looks.reach(models, count))
     for _, each in pairs(pool.layers or NONE) do
       draw.size(each, g.layerW, g.layerH)

@@ -1,8 +1,8 @@
 -- The fight on the HUD: the player, target and boss frames, the combat mode, the resource bars, the cast bar, the
--- cooldown bars and the ammo in use. All of it redraws each server tick from what the client reads. The bars also
--- redraw on the logic tick after a var they show changes, and count down between server ticks. While the guided setup
--- shows its sample fight, the client is read as ever and src/track/samplefight, which stands still, is drawn in place
--- of what it says.
+-- cooldown bars and the ammo in use. All of it redraws on the first frame after a server tick, from what the client
+-- reads then. The bars also redraw on the logic tick after a var they show changes, and count down in between. While
+-- the guided setup shows its sample fight, the client is read as ever and src/track/samplefight, which stands still, is
+-- drawn in place of what it says.
 local adapter = require("src/game/adapter")
 local ammouse = require("src/hud/ammouse")
 local bartips = require("src/hud/bartips")
@@ -67,8 +67,11 @@ function combathud.create(hud, deps)
   })
   local mode = modewatch.create({ on = on, elements = elements, tracker = tracker })
   local boss = bosswatch.create({ on = on, elements = elements, saved = saved, state = state })
-  -- Logic ticks since the last server tick, and the action bar slots and stacks read on it.
+  -- Logic ticks since the server tick last drawn, and since one that update has yet to draw, or nil. Until it does,
+  -- what is on the screen counts on from its own tick, and no change redraws it, as update covers them all.
   local logicTicks = 0
+  local undrawn = nil
+  -- The action bar slots and stacks read at the last redraw.
   local slots = {}
   local stacks = nil
   -- The debuffs on the target from the last redraw, and whether they are sure to be its own.
@@ -156,7 +159,7 @@ function combathud.create(hud, deps)
   -- buff's time and the ammo in use as last read, and the global cooldown over each ready tile and on its bar.
   -- Returns whether a bar's bounds changed.
   local barReads = { buffs = buffs.buff, slotOf = mode.slotOf, offGlobal = deps.abilities.offGlobal }
-  function s.updateCooldowns()
+  local function updateCooldowns()
     local running = globalCooldown()
     barReads.since = logicTicks * combathud.LOGIC_SECONDS
     barReads.slots, barReads.stacks, barReads.ammo = slots, stacks, ammo.model
@@ -227,14 +230,15 @@ function combathud.create(hud, deps)
     effects.onVar(name, old, new)
   end
 
-  -- Starts the server tick the countdowns run from.
+  -- Starts a server tick, which the next update draws and the countdowns then run from.
   function s.tick()
-    logicTicks = 0
+    undrawn = 0
     if wants.channel then
       cast.onTick()
     end
+    -- Debuffs run down whether or not something on shows them.
+    effects.onTick(adapter.iconStruct)
     if wants.effects then
-      effects.onTick(adapter.iconStruct)
       effects.onPack(adapter.packCount)
     end
   end
@@ -242,7 +246,13 @@ function combathud.create(hud, deps)
   -- Redraws everything here from the client. Returns the player's reads, the target's name, nil with none, and
   -- whether an element's bounds changed.
   function s.update()
-    barsChanged = false
+    if undrawn ~= nil then
+      logicTicks, undrawn = state.sample and 0 or undrawn, nil
+    end
+    -- This redraw covers any change waiting for the next logic tick.
+    barsChanged, iconsChanged = false, false
+    cast.changed()
+    tracker.changed()
     local moved, playerReads, targetReads, target = updateBars(effects.debuffs())
     moved = boss.update() or moved
     moved = mode.update() or moved
@@ -252,14 +262,11 @@ function combathud.create(hud, deps)
     end
     onTarget = wants.effects and target.debuffs or NONE
     settled = effects.settled()
-    -- This redraw covers any change waiting for the next logic tick.
-    cast.changed()
-    tracker.changed()
     if wants.channel then
       showCast()
     end
     slots = wants.slots and adapter.barSlots() or NONE
-    moved = s.updateCooldowns() or moved
+    moved = updateCooldowns() or moved
     return playerReads, state.hasTarget and target.name ~= "" and target.name or nil, moved
   end
 
@@ -267,17 +274,18 @@ function combathud.create(hud, deps)
   -- tick: the cast bar, cooling tiles, the global cooldown and the queued tile's border, and eases the health, prayer,
   -- adrenaline and familiar bars to their new fills. Makes no client call while none of it runs, but for the reads of
   -- src/hud/bosswatch while a boss or its timer shows. The sample fight stays at the start of its tick. Returns the
-  -- seconds since the server tick and whether an element's bounds changed.
+  -- seconds since the server tick last drawn and whether an element's bounds changed.
   function s.step()
     local seconds = combathud.LOGIC_SECONDS
     logicTicks = state.sample and 0 or logicTicks + 1
+    undrawn = undrawn and undrawn + 1
     if not state.sample then
-      if wants.channel and cast.changed() then
+      if undrawn == nil and wants.channel and cast.changed() then
         showCast()
       end
       elements.castbar.step(seconds)
     end
-    local moved = tracker.changed() and s.updateCooldowns()
+    local moved = undrawn == nil and tracker.changed() and updateCooldowns()
     moved = boss.step(logicTicks) or moved
     local since = logicTicks * seconds
     elements.globalbar.step(since)
@@ -296,14 +304,13 @@ function combathud.create(hud, deps)
     if s.readsBuffs() then
       barsChanged, iconsChanged = true, true
     end
-    return s.updateCooldowns()
+    return updateCooldowns()
   end
 
-  -- Redraws the bars on the logic tick after a var they show changes. A server tick's changes arrive right after its
-  -- ServerLogic, so the redraw there alone would show them a tick late. The debuff rows keep to the server tick.
-  -- Returns whether an element's bounds changed.
+  -- Redraws the bars on the logic tick after a var they show changes between server ticks, such as adrenaline spent.
+  -- The debuff rows keep to the server tick. Returns whether an element's bounds changed.
   function s.redrawChanged()
-    if not barsChanged then
+    if undrawn ~= nil or not barsChanged then
       return false
     end
     barsChanged = false
@@ -314,7 +321,7 @@ function combathud.create(hud, deps)
     iconsChanged = false
     -- The debuffs read on the server tick are not a new target's.
     settled = settled and state.hasTarget == had
-    return stale and s.updateCooldowns() or moved
+    return stale and updateCooldowns() or moved
   end
 
   -- Lights the cooldown tiles bound to label, the key held or just tapped, or nil.

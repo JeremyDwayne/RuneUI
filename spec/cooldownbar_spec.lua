@@ -1382,7 +1382,7 @@ describe("cooldownbar", function()
       if fake.under(c, g.layer) and fake.shown(c) then
         if c.rects ~= nil and c.width == 34 and c.height == 34 then
           out.border = true
-        elseif c.rgb == style.mix(BLUE, 0xffffff, 0.75) then
+        elseif c.rgb == colour.mix(BLUE, 0xffffff, 0.75) then
           out.light[#out.light + 1] = c.x .. "," .. c.y
         elseif c.rgb == BLUE and c.height == 3 then
           out.drain = c.width

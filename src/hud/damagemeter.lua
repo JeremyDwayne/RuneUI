@@ -19,7 +19,8 @@ local damagemeter = {}
 function damagemeter.create(hud, over, top, deps)
   local saved = deps.saved
   -- The character's saved boss fights, empty and saving nothing while the character is nil.
-  local log = savedfights.load(deps.store, deps.character)
+  local character = deps.character
+  local log = savedfights.load(deps.store, character)
   local tracker = fights.tracker()
   local reads = { inCombat = false, total = nil, shown = false, open = false, boss = nil, target = nil }
   -- Whether the game's Metrics window shows precise values, read again on the tick after its settings change.
@@ -95,8 +96,13 @@ function damagemeter.create(hud, over, top, deps)
 
   local s = { element = element, openHistory = history.open }
 
-  -- Lists the fights saved for character from now on.
-  function s.setCharacter(character)
+  -- Lists the fights saved for the character that entered from now on, and starts from no fight unless it is the one
+  -- that left.
+  function s.setCharacter(entered)
+    if entered ~= character then
+      tracker, drawnVersion = fights.tracker(), nil
+    end
+    character = entered
     log = savedfights.load(deps.store, character)
   end
 

@@ -4,7 +4,7 @@
 -- - A var change marks what it touches, and the next Logic tick, one of 50 a second, redraws that. Logic ticks also
 --   run the countdowns.
 -- - ServerLogic, every 0.6 s, starts a server tick: cooldowns, fights and the names over heads move on.
--- - The first Draw frame after it reads the game's buff bars and redraws the whole HUD. Other frames only follow a
+-- - The first Draw frame after it reads the game and redraws the whole HUD once, with those changes. Others follow a
 --   drag, move the names over heads and the target's nameplate, and keep hidden game interfaces hidden. A buff that
 --   fills a slot of a hidden game buff bar later in the tick shows on the next Logic tick.
 -- - PluginShutdown puts every game interface back.
@@ -56,6 +56,7 @@ local party = require("src/track/party")
 local profiles = require("src/settings/profiles")
 local ribbon = require("src/options/ribbon")
 local samplefight = require("src/track/samplefight")
+local savedata = require("src/game/savedata")
 local settings = require("src/settings/settings")
 local styling = require("src/settings/style")
 local targetdeath = require("src/hud/targetdeath")
@@ -84,7 +85,7 @@ windowskin.drawWith(windowtrim)
 
 -- Settings --------------------------------------------------------------------------------------------------
 
-local store = adapter.store()
+local store = savedata.store()
 -- The game window's height and width in UI units, each nil when it does not read.
 local function windowSize()
   return tonumber(hud.height), tonumber(hud.width)
@@ -106,13 +107,12 @@ local function readCharacter()
 end
 readCharacter()
 
--- Which src/data/modules are on in the profile in use, what the client is read for and which game interfaces are
--- held, refilled at the start of each server tick and each redraw.
+-- Which src/data/modules are on in the profile in use and what the client is read for, refilled at the start of each
+-- server tick and each redraw, and which game interfaces are held, refilled on each redraw.
 local on, wants, hides = {}, {}, {}
 local function readModules()
   modules.state(saved, on)
   modules.reads(on, wants, saved.addedBuffRowsReadTarget(), saved.cooldownBarsReadTarget())
-  modules.hides(on, saved.appearance(), hides, adapter.targetDocked(), bosstimer.stays())
 end
 readModules()
 
@@ -161,7 +161,8 @@ end)
 local bossNames = icons.index({ names = bossicons.NAMES }, iconClient)
 -- The group's roster, and which of its players are in view.
 local roster = party.tracker()
-local nearby = entities.create(bottom, { saved = saved, on = on, wants = wants, near = roster.near })
+local nearby =
+  entities.create(bottom, { saved = saved, on = on, wants = wants, near = roster.near, inGroup = roster.inGroup })
 local names = nearby.names
 local tooltip = view.tooltip(hud, true)
 -- The target's nameplate, over the names.
@@ -372,6 +373,7 @@ function refresh()
   state.sample = optionsWindow.sampling()
   readModules()
   local appearance = saved.appearance()
+  modules.hides(on, appearance, hides, adapter.targetDocked(), bosstimer.stays())
   gameui.apply(appearance, saved.windowStyles(), hides, skills.tracker.style(), adapter.windowsUnlocked())
   bookfilter.apply(on, saved.hiddenAbilities())
   local resized, restyled = saved.setWindow(windowSize()), restyle()
@@ -617,10 +619,6 @@ Event.ServerLogic.Subscribe("tick", function()
   end
   nearby.tick()
   skills.tick(character ~= nil)
-  -- The cooldown tiles count down from this tick, so they are rebuilt from it now, as the redraw waits for a frame.
-  if combat.updateCooldowns() then
-    placeAll()
-  end
   redrawn = false
 end)
 
@@ -643,21 +641,24 @@ refresh()
 
 function PluginShutdown()
   -- Closing the options puts back what is held in them, which can redraw the HUD and hide the game's interfaces again.
-  optionsWindow.shutdown()
-  gameui.restore()
-  bookMenu.close()
-  partyHud.destroy()
-  names.destroy()
-  draw.destroy(plate.layer)
-  damageMeter.destroy()
-  minimapIcon.destroy()
-  for _, element in pairs(elements) do
-    draw.destroy(element.layer)
-  end
-  draw.destroy(outside)
-  draw.destroy(barLayer)
-  draw.destroy(over)
-  tooltip.destroy()
+  interfaces.runAll({
+    optionsWindow.shutdown,
+    gameui.restore,
+    bookMenu.close,
+    partyHud.destroy,
+    names.destroy,
+    damageMeter.destroy,
+    minimapIcon.destroy,
+    tooltip.destroy,
+    function()
+      for _, element in pairs(elements) do
+        draw.destroy(element.layer)
+      end
+      for _, layer in ipairs({ plate.layer, outside, barLayer, over }) do
+        draw.destroy(layer)
+      end
+    end,
+  })
 end
 
 log("loaded")

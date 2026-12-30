@@ -9,6 +9,7 @@ local frames = require("src/track/frames")
 local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
+local textfit = require("src/lib/textfit")
 local timerbars = require("src/settings/timerbars")
 local tooltip = require("src/ui/tooltip")
 local view = require("src/elements/view")
@@ -70,10 +71,10 @@ function targetplate.create(root, deps)
   -- name as the bar shows it: a boss by its short name while the look asks, as src/hud/nameplates does, or where its
   -- own does not fit nameW, and cut where that does not either.
   local function fitted(nameW)
-    if not look.shortNames and labels.cut(name, nameW, points) == name then
+    if not look.shortNames and textfit.cut(name, nameW, points) == name then
       return name
     end
-    return labels.cut(bossnames.short(name), nameW, points)
+    return textfit.cut(bossnames.short(name), nameW, points)
   end
 
   -- Shows a src/track/frames target model, or hides the nameplate for one that is hidden.

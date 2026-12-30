@@ -64,7 +64,7 @@ end
 local edgedConfigs = {}
 
 local function edgedConfig(font, rgb)
-  local key = tostring(font) .. ":" .. draw.opaque(rgb)
+  local key = tostring(font) .. ":" .. draw.rgba(rgb)
   if edgedConfigs[key] == nil then
     edgedConfigs[key] = draw.textConfig(font, ui.AlignMode.CENTRE, rgb, true)
   end

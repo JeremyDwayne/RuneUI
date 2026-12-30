@@ -35,6 +35,12 @@ local util = require("src/lib/util")
 
 local rows = {}
 
+-- The choices that leave a setting to the bar the icon is on, and to Global settings, and those of whether a text or an
+-- edge is in its icon.
+rows.INHERIT_BAR = { id = "bar", label = "Inherit (Bar)" }
+rows.INHERIT_GLOBAL = { id = "default", label = "Inherit (Global)" }
+rows.PLACEMENTS = { { id = false, label = "Inside" }, { id = true, label = "Outside" } }
+
 -- Marks the rows of list idle unless shown, such as those for icons while a bar shows as timer bars: the page and Apply
 -- to leave them out, and Reset puts them back with the rest. on is the label of the row that brings them once changed,
 -- which the search offers for them, or nil. For a row its part never has, write `has and row` in the list instead. list

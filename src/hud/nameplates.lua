@@ -1,7 +1,6 @@
--- Nameplates: one src/elements/plate per player in view and per attackable NPC within ENEMY_RANGE tiles, moved on
--- each rendered frame to the point over its head. A boss takes the look's boss colour while the boss bar shows its
--- name. A player takes the colour the game gives a friend or clan mate in chat, or the look's name colour. Plates
--- take no clicks.
+-- Nameplates: one src/elements/plate per player src/hud/playernames names and per attackable NPC within ENEMY_RANGE
+-- tiles, moved on each rendered frame to the point over its head. A boss takes the look's boss colour while the boss
+-- bar shows its name. Plates take no clicks.
 local nameplates = {}
 
 local bossnames = require("src/track/bossnames")
@@ -9,10 +8,8 @@ local hudparts = require("src/elements/hudparts")
 local party = require("src/track/party")
 local platepool = require("src/hud/platepool")
 local plateroster = require("src/hud/plateroster")
+local playernames = require("src/hud/playernames")
 
--- The relations a name can show, first match first, and each one's colour when the game's own does not read.
-nameplates.KINDS = { "friend", "clan", "friendsChat", "guest" }
-nameplates.COLOURS = { friend = 0xffe14d, clan = 0xff8a1f, friendsChat = 0x5cc8ff, guest = 0xff9ec7 }
 -- The most players and NPCs tracked at once, so a crowd cannot fill the component ids every plugin on the layer
 -- shares.
 nameplates.MAX = 500
@@ -65,7 +62,7 @@ end
 
 -- The names on root, hidden until setShown. deps: { position = src/game/adapter's headPosition, valid = its
 -- entityValid, place = its place, tileWidth = its tileWidth, npcHidden(name) = whether the player hid that NPC's
--- plates }.
+-- plates, inGroup = a src/track/party tracker's }.
 function nameplates.create(root, deps)
   local plates = platepool.create(root)
   -- A src/settings/style look's plates.
@@ -75,13 +72,7 @@ function nameplates.create(root, deps)
   local players = plateroster.new(nameplates.MAX, deps.valid, plates.free)
   local npcs = plateroster.new(nameplates.MAX_NPCS, deps.valid, plates.free)
   local rosters = { player = players, npc = npcs }
-  -- The names last read for each relation, and the relation of each of them, by party.key.
-  local related, kinds = {}, {}
-  -- The players with no plate, by party.key: those on the game's ignore list, and those hidden this session.
-  local ignored = {}
-  local hiddenPlayers = {}
-  local colours = nameplates.COLOURS
-  local selfKey = nil
+  local who = playernames.create(deps.place, deps.inGroup)
   local showPlayers, showNpcs = false, false
   -- The NPC whose name the target's health bar stands in for, or nil.
   local target = nil
@@ -183,12 +174,15 @@ function nameplates.create(root, deps)
     end
   end
 
-  -- Runs each server tick with the player's place, or nothing while NPC names are off: follows the window's size and
-  -- the camera's zoom, marks the NPCs within ENEMY_RANGE, and counts down the dying ones' ticks.
+  -- Runs each server tick with the player's place, or nothing while no names are on: follows the window's size and
+  -- the camera's zoom, marks the players and NPCs whose names show, and counts down the dying NPCs' ticks.
   function n.tick(selfX, selfZ)
     if showPlayers or showNpcs then
       plates.fit()
       readZoom()
+    end
+    if selfX ~= nil and showPlayers then
+      who.mark(players.list, selfX, selfZ)
     end
     for _, entry in ipairs(npcs.list) do
       local x, z
@@ -221,41 +215,20 @@ function nameplates.create(root, deps)
     end
   end
 
-  -- Takes src/game/adapter's relationNames and chatColours. A relation missing from names keeps those it had, as the
-  -- colours do when they are nil. Lists that read as they did change nothing.
+  -- Takes src/game/adapter's relationNames and chatColours, as src/hud/playernames does.
   function n.setRelations(names, chatColours)
-    local changed = chatColours ~= nil
-    for kind, list in pairs(names) do
-      changed = changed or table.concat(list, "\n") ~= table.concat(related[kind] or {}, "\n")
-      related[kind] = list
-    end
-    if not changed then
-      return
-    end
-    colours = chatColours or colours
-    kinds = {}
-    for i = #nameplates.KINDS, 1, -1 do
-      local kind = nameplates.KINDS[i]
-      for _, name in ipairs(related[kind] or {}) do
-        kinds[party.key(name)] = kind
-      end
-    end
-    restyle(players)
-  end
-
-  -- Takes the names on the game's ignore list, who get no plate.
-  function n.setIgnored(names)
-    ignored = {}
-    for _, name in ipairs(names) do
-      ignored[party.key(name)] = true
+    if who.setRelations(names, chatColours) then
+      restyle(players)
     end
   end
 
   -- Forgets the names taken from the game's lists.
   function n.forgetLists()
-    related, kinds, ignored = {}, {}, {}
+    who.forgetLists()
     restyle(players)
   end
+
+  n.setSelf, n.setIgnored, n.togglePlayer = who.setSelf, who.setIgnored, who.toggle
 
   -- The name of the "npc" or "player" with uid and whether its plate is hidden, or nil for one with no plate to hide.
   function n.find(kind, uid)
@@ -270,20 +243,12 @@ function nameplates.create(root, deps)
       return nil
     end
     local entry = showPlayers and players.get(uid)
-    if entry and entry.key ~= selfKey and not ignored[entry.key] then
-      return entry.name, hiddenPlayers[entry.key] == true
+    if entry then
+      local named, hidden = who.state(entry)
+      if named then
+        return entry.name, hidden
+      end
     end
-  end
-
-  -- Hides a player's plate or shows it again. Only memory holds it, as RuneUI saves no player's name.
-  function n.togglePlayer(name)
-    local key = party.key(name)
-    hiddenPlayers[key] = not hiddenPlayers[key] or nil
-  end
-
-  -- Takes the player's own name, which gets no plate.
-  function n.setSelf(name)
-    selfKey = name and party.key(name)
   end
 
   -- Takes a src/settings/style look's plates.
@@ -344,10 +309,8 @@ function nameplates.create(root, deps)
   function n.frame()
     if showPlayers then
       for _, entry in ipairs(players.list) do
-        local kind = kinds[entry.key]
-        local wanted = entry.key ~= selfKey and not ignored[entry.key] and not hiddenPlayers[entry.key]
-        locate(entry, wanted)
-        plates.draw(entry, look.player, kind and (colours[kind] or nameplates.COLOURS[kind]) or nil)
+        locate(entry, who.shows(entry))
+        plates.draw(entry, look.player, who.colour(entry))
       end
     end
     if showNpcs then

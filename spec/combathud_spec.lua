@@ -32,7 +32,7 @@ describe("combathud", function()
 
   -- A combat HUD for saved with the modules in on, its cooldown tracker, main.lua's state and its buff tracker, for a
   -- player with what unlocked, a src/track/unlocks, says, with the action bars read, or everything. state.followed is
-  -- the target it last had followed for its death.
+  -- the target it last had followed for its death, and state.effects its src/track/targeteffects.
   local function hud(saved, on, unlocked)
     local root = fake.component()
     local elements = {
@@ -48,7 +48,7 @@ describe("combathud", function()
     end
     elements.stacks = view.stackGroup(root, saved.groupedStacks)
     local wants = { slots = unlocked ~= nil, resources = on.resourceBars, channel = on.castBar }
-    local state = {}
+    local state = { effects = targeteffects.tracker(function() end) }
     unlocked = unlocked or unlocks.create({})
     local tracker, buffs = cooldowns.tracker(none, unlocked), bufftimes.tracker()
     local combat = combathud.create(root, {
@@ -64,7 +64,7 @@ describe("combathud", function()
         offGlobal = none,
       },
       buffs = buffs,
-      effects = targeteffects.tracker(function() end),
+      effects = state.effects,
       plate = { update = none, step = none },
       followDeath = function(target)
         state.followed = target
@@ -136,6 +136,18 @@ describe("combathud", function()
     assert.are.same({ 2, false, nil }, { count, state.hasBoss, samples.label("Nex") })
   end)
 
+  it("counts the target's debuffs down while nothing on shows them, without reading the backpack", function()
+    local combat, _, state = hud(settings.load(fakeStore()), {})
+    local called = {}
+    for _, name in ipairs({ "onTick", "onPack" }) do
+      state.effects[name] = function()
+        called[name] = true
+      end
+    end
+    combat.tick()
+    assert.are.same({ onTick = true }, called)
+  end)
+
   it("has the target followed for its death each server tick", function()
     local targetReads = adapter.targetReads
     finally(function()
@@ -162,19 +174,23 @@ describe("combathud", function()
       return reads
     end
     local combat = hud(settings.load(fakeStore()), { bossFrame = true })
-    -- Whether each read of the bar in a server tick takes in its icons.
-    local function readsInTick()
+    -- Whether each read of the bar in a server tick takes in its icons, its first frame late logic ticks after it.
+    local function readsInTick(late)
       settled = {}
       combat.tick()
+      for _ = 1, late do
+        combat.step()
+      end
       combat.update()
       for _ = 1, 30 do
         combat.step()
       end
       return settled
     end
-    assert.are.same({ false }, readsInTick())
+    assert.are.same({ false }, readsInTick(1))
     reads = samplefight.BOSS
-    assert.are.same({ false, true }, readsInTick())
+    assert.are.same({ false, true }, readsInTick(1))
+    assert.are.same({ false, true }, readsInTick(12))
   end)
 
   it("draws a sample fight that stands still and saves nothing, and the client's own once it ends", function()
@@ -201,7 +217,7 @@ describe("combathud", function()
     assert.are.same({ "Player", "Rasial", "Nex", "82%", "Assault", "1.2s" }, shown())
     fake.writes = 0
     combat.tick()
-    combat.updateCooldowns()
+    combat.step()
     combat.update()
     combat.step()
     assert.are.same({ 0, writes, false }, { fake.writes, store.writes, state.hasTarget })
@@ -327,6 +343,41 @@ describe("combathud", function()
     buffs.onTick({ buffs = { { sprite = 500, label = "9" } }, debuffs = {} }, true)
     combat.buffsChanged()
     assert.is_true(combat.hidden[500])
+  end)
+
+  it("draws the changes a server tick brings once, on its first frame, and counts on until then", function()
+    local saved = settings.load(fakeStore())
+    saved.addAbility(saved.addCooldownBar(), "magic", "MAGIC_A")
+    local combat, tracker = hud(saved, { cooldownBars = true })
+    local function cooldown(from, to)
+      tracker.onVar("COMBATV2_COOLDOWN_MAGIC_A_START", 0, from)
+      tracker.onVar("COMBATV2_COOLDOWN_MAGIC_A_END", 0, to)
+    end
+    -- A server tick's vars and logic ticks before its first frame, then the time on the icon.
+    local function untilFrame(...)
+      combat.tick()
+      tracker.onTick(none)
+      cooldown(...)
+      for _ = 1, 2 do
+        combat.step()
+        combat.redrawChanged()
+      end
+      return samples.label("12"), samples.label("30")
+    end
+    tracker.seed({ MAGIC_A = { name = "A", icon = 500 } })
+    tracker.onVar("COMBATV2_MAINHAND_STYLE", 0, 1)
+    cooldown(100, 120)
+    combat.update()
+    assert.is_truthy(samples.label("12"))
+    fake.writes = 0
+    local before, after = untilFrame(101, 151)
+    assert.are.same({ true, false, 0 }, { before ~= nil, after ~= nil, fake.writes })
+    combat.update()
+    assert.is_truthy(samples.label("30"))
+    -- Between two server ticks the next logic tick shows it.
+    cooldown(101, 121)
+    combat.step()
+    assert.is_truthy(samples.label("12"))
   end)
 
   it("shows a change of ammo, spell or weapon on the ammo icon and its cooldown tile on the next logic tick", function()

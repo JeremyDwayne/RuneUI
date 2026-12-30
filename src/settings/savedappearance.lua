@@ -176,11 +176,11 @@ savedappearance.FIELDS = {
     nameplates = fields.bool(true),
     enemyNames = fields.bool(true),
     targetPlate = fields.bool(true),
-    -- Where the debuffs go on the target's: the side, for the top and bottom the end they start from, how many to a row
-    -- and how big. Six of the size they start at are as wide as the nameplate.
     hideTargetPanel = fields.bool(true),
     targetPlateHealth = fields.option(frames.PLATE_LIFEPOINTS, "percent"),
     targetPlateBorder = tileborder.field("hud"),
+    -- Where the debuffs go on the target's: the side, for the top and bottom the end they start from, how many to a row
+    -- and how big. Six of the size they start at are as wide as the nameplate.
     targetPlateSide = fields.option(savedappearance.PLATE_SIDES, "top"),
     targetPlateAlign = fields.option(labels.ALIGNS, "left"),
     targetPlatePer = fields.strict(savedappearance.PLATE_PER, 6),

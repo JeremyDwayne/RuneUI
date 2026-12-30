@@ -36,8 +36,8 @@ function cooldownbars.create(deps)
   local keysVersion, keysBook, keysStyle, keysHands = nil, nil, nil, nil
   -- The keys of the bar being drawn that the player has, refilled for each bar.
   local onBars = {}
-  -- The models built in one update, by key, so an ability on many bars builds one.
-  local models = {}
+  -- The models built in one update, by key, so an ability on many bars builds one, and those of the last to fill again.
+  local models, spare = {}, {}
   local combat = false
   -- The combat style of the last update, and whether it drew the sample fight.
   local shownStyle, sampled = nil, false
@@ -106,11 +106,11 @@ function cooldownbars.create(deps)
   local bars = { hidden = {} }
 
   -- Redraws every bar for state, a src/track/showrules state whose style picks each bar's list. reads holds since,
-  -- the seconds since the server tick, slots, stacks, queued, buffs and debuffs as src/track/cooldowns tiles takes
-  -- them, ammo, the src/track/ammo model the Ammo in use tile shows, slotOf(model), the slot revolution presses a
-  -- tile's ability from or nil, auto, whether the player is in Auto Revolution, global as src/elements/cooldownbar
-  -- takes it, and offGlobal(model), whether what a tile shows never waits for that. sample draws the
-  -- src/track/samplefight in their place, and says what the player still needs for an ability.
+  -- the seconds since the server tick last drawn, slots, stacks, queued, buffs and debuffs as src/track/cooldowns
+  -- tiles takes them, ammo, the src/track/ammo model the Ammo in use tile shows, slotOf(model), the slot revolution
+  -- presses a tile's ability from or nil, auto, whether the player is in Auto Revolution, global as
+  -- src/elements/cooldownbar takes it, and offGlobal(model), whether what a tile shows never waits for that. sample
+  -- draws the src/track/samplefight in their place, and says what the player still needs for an ability.
   --
   -- A bar its rule hides keeps its room, and one that is off, as all are with their module, has none. While
   -- configuring, one with no icon to show has the room of one, for edit mode to move it by. Returns whether bounds
@@ -119,8 +119,8 @@ function cooldownbars.create(deps)
     local moved = match()
     local swapped, ended = state.style ~= shownStyle, sampled and reads.sample == nil
     shownStyle, sampled = state.style, reads.sample ~= nil
-    for key in pairs(models) do
-      models[key] = nil
+    for key, model in pairs(models) do
+      spare[key], models[key] = model, nil
     end
     if bars.holdsAmmo(state.style, state.hands) then
       models[ammo.KEY] = ammo.tile(reads.ammo)
@@ -144,7 +144,7 @@ function cooldownbars.create(deps)
         changed = element.conceal(nil)
       elseif showrules.passes(record.rule, state) then
         local debuffs = state.hasTarget and reads.debuffs or nil
-        local tiles = tracker.tiles(list, reads.slots, reads.stacks, reads.queued, models, reads.buffs, debuffs)
+        local tiles = tracker.tiles(list, reads.slots, reads.stacks, reads.queued, models, reads.buffs, debuffs, spare)
         for _, model in ipairs(tiles) do
           model.revolution = reads.slotOf(model)
           model.offBar = reads.auto and not tracker.held(model.key, reads.slots)

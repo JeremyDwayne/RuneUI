@@ -76,18 +76,12 @@ function transparency.hold(part)
   end
 
   -- Calls fn(key, component, category, dynamic, staticID) for one static and its dynamic children, since a component's
-  -- alpha does not reach its children.
-  local function each(staticID, fn)
+  -- alpha does not reach its children, or with opaque only those children not at alpha 0.
+  local function each(staticID, fn, opaque)
     local c = staticID ~= left and component(part.id, staticID) or nil
     if c ~= nil then
       fn(tostring(staticID), c, nil, nil, staticID)
-      interfaces.eachChild(c, staticID, fn, staticID)
-    end
-  end
-
-  local function eachStatic(fn)
-    for staticID = part.first or 0, part.last do
-      each(staticID, fn)
+      interfaces.eachChild(c, staticID, fn, staticID, opaque)
     end
   end
 
@@ -105,10 +99,9 @@ function transparency.hold(part)
     end
   end
 
-  -- Holds the whole part, whose hooks went with whatever the client loaded again.
-  local function holdAll()
-    eachStatic(holdOne)
-    follow(true)
+  -- Holds one static with its children. Most are at alpha 0 already, and a hidden one can be at any.
+  local function holdStatic(staticID)
+    each(staticID, holdOne, part.hides == nil)
   end
 
   local function putBack(key, c, category, _, staticID)
@@ -124,7 +117,16 @@ function transparency.hold(part)
     local first = part.first or 0
     local size = part.last - first + 1
     for i = from, from + math.min(count, size) - 1 do
-      each(first + i % size, holdOne)
+      holdStatic(first + i % size)
+    end
+  end
+
+  -- Holds the whole part once the client shows some of it. loaded is whether it can have loaded the interface again,
+  -- which takes the hooks along.
+  local function holdAll(loaded)
+    sweep(0, math.huge)
+    if loaded then
+      follow(true)
     end
   end
 
@@ -146,9 +148,7 @@ function transparency.hold(part)
   end
 
   -- Holds one static the client has shown again.
-  function t.again(staticID)
-    each(staticID, holdOne)
-  end
+  t.again = holdStatic
 
   -- Runs each rendered frame, and reads nothing while the part is shown.
   function t.keep()
@@ -159,7 +159,8 @@ function transparency.hold(part)
       local c = component(part.id, at[1], at[2], at[3])
       if transparency.opaque(c) then
         due = i == 1 and math.huge or due
-        holdAll()
+        -- One in a static can be shown again by itself, which leaves the static with its hook as it was.
+        holdAll(at[2] == nil)
         return
       end
       if i == 1 then
@@ -177,7 +178,7 @@ function transparency.hold(part)
   function t.hide(hidden)
     if hidden and alphas == nil then
       alphas, hid = {}, {}
-      holdAll()
+      holdAll(true)
     elseif hidden then
       t.keep()
       if seen then
@@ -187,7 +188,9 @@ function transparency.hold(part)
       hovers.dropLeft(part.id, hovered)
       noteHover()
     elseif alphas ~= nil then
-      eachStatic(putBack)
+      for staticID = part.first or 0, part.last do
+        each(staticID, putBack)
+      end
       alphas, hid, seen = nil, nil, false
       follow(false)
     end

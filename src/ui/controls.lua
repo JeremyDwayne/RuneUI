@@ -2,8 +2,8 @@
 -- choice buttons and the close X, and the game's own button, check box and select list, which cost one component each.
 local draw = require("src/ui/draw")
 local id = require("src/data/gameids")
-local labels = require("src/settings/labels")
 local paint = require("src/ui/paint")
+local textfit = require("src/lib/textfit")
 local util = require("src/lib/util")
 
 local styled = draw.styled
@@ -206,7 +206,7 @@ function controls.dropdown(parent, x, y, w, h, onPick)
       local at = 0
       ids = {}
       for i, entry in ipairs(entries) do
-        names[i] = labels.windowCut(entry.name, w - ARROW_W, draw.POINTS.body)
+        names[i] = textfit.windowCut(entry.name, w - ARROW_W, draw.POINTS.body)
         ids[i] = entry.id
         if entry.id == chosen then
           at = i - 1

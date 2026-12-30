@@ -14,7 +14,6 @@ local paint = require("src/ui/paint")
 local panel = require("src/ui/panel")
 local savedappearance = require("src/settings/savedappearance")
 local shades = require("src/options/shades")
-local style = require("src/settings/style")
 
 local colourpicker = {}
 
@@ -278,7 +277,7 @@ local function build(page, setting, opener)
   local hex = controls.inputField(layer, box.hex.x, box.hex.y, box.hex.w, box.hex.h, 7)
   -- A typed colour saves on Enter.
   controls.onEdit(hex, function(_, reason, contents)
-    local rgb = style.parseHex(contents)
+    local rgb = colour.parseHex(contents)
     if reason == ui.InputFieldActionResult.SUBMIT and rgb ~= nil then
       commitColour(rgb)
     end
@@ -336,7 +335,7 @@ local function build(page, setting, opener)
     local plain = colour.plain(rgb)
     if plain ~= hexShown then
       hexShown = plain
-      set(hex, "content", style.formatHex(plain))
+      set(hex, "content", colour.formatHex(plain))
     end
     percent.show(colour.opacity(rgb))
     drawSwatches(rgb)

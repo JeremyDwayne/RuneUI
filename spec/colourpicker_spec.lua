@@ -143,7 +143,7 @@ describe("colourpicker", function()
     fake.mouse.x, fake.mouse.y = 400, 350
     grab.follow()
     local dragged = h.value
-    local _, sat, v = style.hsv(dragged)
+    local _, sat, v = colour.hsv(dragged)
     assert.are.same({ 0.5, 0.5 }, { math.floor(sat * 10 + 0.5) / 10, math.floor(v * 10 + 0.5) / 10 })
     grab.follow()
     assert.are.same({ 2, 0 }, { h.shown, h.saves })

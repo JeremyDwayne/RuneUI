@@ -19,16 +19,17 @@ local textConfig = draw.textConfig
 local MOST = savedappearance.METER_ROWS.max
 local ROW_H = 20
 meterrows.H = ROW_H
-local PAD = 8
+-- The space inside the meter's edges and between its parts, and the colours of an empty bar and of a tile's edge, which
+-- src/elements/meter draws with too.
+meterrows.PAD, meterrows.GAP = 8, 6
+meterrows.TRACK, meterrows.TILE_EDGE = 0x2a3238, 0x8a94a0
+local PAD, GAP, TRACK, TILE_EDGE = meterrows.PAD, meterrows.GAP, meterrows.TRACK, meterrows.TILE_EDGE
 local ICON = 18
 local COUNT_W = 26
-local GAP = 6
 -- The fewest rows that fit a scrollbar beside them.
 local BAR_ROWS = 3
-local TRACK = 0x2a3238
--- The bar of an ability of no combat style, such as a defensive one, and the edge of an ability's tile.
+-- The bar of an ability of no combat style, such as a defensive one.
 local FILL = 0x5c6670
-local TILE_EDGE = 0x8a94a0
 
 -- An ability's first two letters, drawn on its tile while it has no icon.
 local function initials(name)

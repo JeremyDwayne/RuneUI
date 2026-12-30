@@ -1,3 +1,4 @@
+local colour = require("src/lib/colour")
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local draw = require("src/ui/draw")
@@ -162,8 +163,8 @@ describe("unitframe", function()
       elements.target.ease(1)
       return { label("Aviansie").rgb, label("6,800 | 60%").rgb }
     end
-    assert.are.same({ style.DARK_TEXT, 0xffffff }, rgbs(false))
-    assert.are.same({ 0xffffff, style.DARK_TEXT }, rgbs(true))
+    assert.are.same({ colour.DARK_TEXT, 0xffffff }, rgbs(false))
+    assert.are.same({ 0xffffff, colour.DARK_TEXT }, rgbs(true))
   end)
 
   it("shows the prayer label over its bar once turned on, dark over a bright fill", function()
@@ -177,7 +178,7 @@ describe("unitframe", function()
     local on = samples.labels({ playerPrayer = { on = true } })
     view.setLook(elements, look({ labels = on, prayerHeight = 14, prayerColour = 0xffea00 }))
     local text = shown()
-    assert.are.same({ 23, 14, style.DARK_TEXT }, { text.y, text.height, text.rgb })
+    assert.are.same({ 23, 14, colour.DARK_TEXT }, { text.y, text.height, text.rgb })
     -- Text taller than its bar stays inside the frame.
     view.setLook(elements, look({ labels = on }))
     text = shown()
@@ -193,7 +194,7 @@ describe("unitframe", function()
       return label(content).rgb
     end
     assert.are.same(
-      { style.DARK_TEXT, style.DARK_TEXT, 0xffffff },
+      { colour.DARK_TEXT, colour.DARK_TEXT, 0xffffff },
       { rgb("Aviansie"), rgb("6,800 | 100%"), rgb("Jeremy") }
     )
     view.setLook(elements, look({ targetColour = 0xffea00, textColour = "white" }))
@@ -218,7 +219,7 @@ describe("unitframe", function()
     assert.are.same({ 0xffffff, 0xffffff }, { label("Aviansie").rgb, label("6,800 | 75%").rgb })
     elements.target.update({ hidden = false, name = "Aviansie", valueText = "6,800 | 76%", fill = 0.76 })
     elements.target.ease(1)
-    assert.are.same({ style.DARK_TEXT, 0xffffff }, { label("Aviansie").rgb, label("6,800 | 76%").rgb })
+    assert.are.same({ colour.DARK_TEXT, 0xffffff }, { label("Aviansie").rgb, label("6,800 | 76%").rgb })
   end)
 
   it("recolours a frame once as its health changes, not as the bar eases, and never on a steady tick", function()
@@ -248,20 +249,20 @@ describe("unitframe", function()
     "draws Auto text dark over bright missing health, and by the lower contrast where it crosses both parts",
     function()
       local elements = frames()
-      local function colour(left)
+      local function healthy(left)
         local value = samples.byHealth({ { 100, left } }, { { 60, "gold" } })
         view.setLook(elements, look({ targetHealthColour = value }))
       end
-      colour("black")
+      healthy("black")
       local function rgbs(fill)
         elements.target.update({ hidden = false, name = "Aviansie", valueText = "6,800", fill = fill })
         elements.target.ease(1)
         return { label("Aviansie").rgb, label("6,800").rgb }
       end
-      assert.are.same({ 0xffffff, style.DARK_TEXT }, rgbs(0.3))
-      assert.are.same({ style.DARK_TEXT, style.DARK_TEXT }, rgbs(0))
-      colour("red")
-      assert.are.same({ style.DARK_TEXT, style.DARK_TEXT }, rgbs(0.05))
+      assert.are.same({ 0xffffff, colour.DARK_TEXT }, rgbs(0.3))
+      assert.are.same({ colour.DARK_TEXT, colour.DARK_TEXT }, rgbs(0))
+      healthy("red")
+      assert.are.same({ colour.DARK_TEXT, colour.DARK_TEXT }, rgbs(0.05))
     end
   )
 

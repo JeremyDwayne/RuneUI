@@ -39,7 +39,7 @@ local function nameOf(setting, value)
   if opacity < 100 and (not choice or id ~= value) then
     return (choice and "Style " or "") .. opacity .. "%"
   end
-  return choice and choice.label or style.formatHex(value)
+  return choice and choice.label or colour.formatHex(value)
 end
 
 -- A box w by h at x, y on parent: a square of the colour and its name, or with plain a square of colour alone.

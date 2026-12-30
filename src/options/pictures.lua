@@ -1,13 +1,12 @@
 -- The Icon row of an ability's icon: a button that picks another picture for it, and behind its gear how that picture
 -- sits in the icon.
 local rows = require("src/options/rows")
+local search = require("src/options/search")
 local tileicon = require("src/settings/tileicon")
 
 local pictures = {}
 
 local GROUPS = { "Abilities", "Buffs", "Debuffs", "Items" }
--- The most items a search lists.
-local MOST_ITEMS = 200
 -- The src/settings/tileicon fields the row holds.
 local FIELDS = { "icon", "zoom", "x", "y" }
 
@@ -34,7 +33,7 @@ local function finder(ctx, own, set)
     groups = GROUPS,
     rows = listed,
     more = function(query)
-      return ctx.items.find(query, MOST_ITEMS)
+      return ctx.items.find(query, search.MOST_ITEMS)
     end,
     reading = ctx.readingItems,
     picked = function(row)

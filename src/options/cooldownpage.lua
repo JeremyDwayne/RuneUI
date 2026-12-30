@@ -15,7 +15,7 @@ local timerrows = require("src/options/timerrows")
 
 local cooldownpage = {}
 
-local GLOBAL = { id = "default", label = "Inherit (Global)" }
+local GLOBAL = rows.INHERIT_GLOBAL
 -- When the setting for abilities on no action bar counts.
 local OFF_BAR = "Only in Auto Revolution, which fills your main bar itself."
 

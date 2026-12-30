@@ -1,5 +1,5 @@
 -- Reads the game client for the rest of RuneUI: vars, the labels and slots of the game's interfaces, ability
--- and effect structs, worn gear and PersistentDB. Every read goes through pcall and comes back as a plain
+-- and effect structs and worn gear. Every read goes through pcall and comes back as a plain
 -- table or value that the pure modules take, and any read can be nil: interfaces unload, and vars are nil
 -- before login. src/game/gameui restyles the game's interfaces; this module only reads them, and adds the right click
 -- menu entries src/game/menus lists.
@@ -1096,9 +1096,9 @@ end)
 
 -- Action bars -----------------------------------------------------------------------------------------------
 
--- Each bar's slots as last read, { [bar id] = { [slot] = { sprite, icon, keybind, item } } }, icon being sprite or
--- minus the id of the item a slot holds and item what slotItem gives of that, and ticks since every keybind label was
--- read.
+-- Each bar's slots as last read, { [bar id] = { [slot] = { sprite, icon, keybind, item, shown } } }, icon being sprite
+-- or minus the id of the item a slot holds, item what slotItem gives of that and shown what barSlots gives for the
+-- slot, refilled on each read, and ticks since every keybind label was read.
 local slotCache = {}
 local keybindTicks = KEYBIND_TICKS
 
@@ -1157,6 +1157,7 @@ function adapter.barSlots()
             sprite = sprite,
             icon = slotIcon(icon, sprite),
             keybind = label(bar.id, base + interfaces.SLOT_KEYBIND),
+            shown = {},
           }
           entry.item = slotItem(entry.icon)
           cache[slot] = entry
@@ -1167,11 +1168,10 @@ function adapter.barSlots()
         end
         local first = slots[entry.icon]
         if first == nil or first.keybind == nil then
-          slots[entry.icon] = {
-            keybind = entry.keybind,
-            usable = read(icon, "rgb") ~= interfaces.SLOT_DIM,
-            main = first and first.main or bar.id == MAIN_BAR and slot + 1 or nil,
-          }
+          local shown = entry.shown
+          shown.keybind, shown.usable = entry.keybind, read(icon, "rgb") ~= interfaces.SLOT_DIM
+          shown.main = first and first.main or bar.id == MAIN_BAR and slot + 1 or nil
+          slots[entry.icon] = shown
         end
       end
     end
@@ -1548,53 +1548,6 @@ end)
 -- The config name of a sprite id, for src/data/icons, or nil.
 function adapter.spriteName(sprite)
   return text(sprites.FromID, sprite)
-end
-
--- Saved data ------------------------------------------------------------------------------------------------
-
--- PersistentDB keeps a number in 32 bits, so a whole one past EXACT loses its last digits, which turns a see-through
--- white black. Such a number is saved as text instead, MARK and its digits. No name a player types holds MARK, since
--- util.title takes it out.
-local EXACT, MARK = 2 ^ 24, "<"
-
-local function toSave(value)
-  local whole = type(value) == "number" and math.tointeger(value)
-  return whole and math.abs(whole) > EXACT and MARK .. whole or value
-end
-
-local function fromSave(value)
-  local digits = type(value) == "string" and value:match("^" .. MARK .. "(%-?%d+)$")
-  return digits and math.tointeger(tonumber(digits)) or value
-end
-
--- A copy of value, saved or about to be, with all it holds that is not a table passed through convert.
-local function converted(value, convert)
-  if type(value) ~= "table" then
-    return convert(value)
-  end
-  local out = {}
-  for key, inner in pairs(value) do
-    out[key] = converted(inner, convert)
-  end
-  return out
-end
-
--- PersistentDB as the store src/settings/settings loads from, saves to and deletes from: one structured table per
--- key.
-function adapter.store()
-  return {
-    get = function(key)
-      return converted(PersistentDB:GetStructuredData(key), fromSave)
-    end,
-    set = function(key, value)
-      if PersistentDB:SetStructuredData(key, converted(value, toSave)) == false then
-        log("could not save", key)
-      end
-    end,
-    delete = function(key)
-      PersistentDB:Delete(key)
-    end,
-  }
 end
 
 return adapter

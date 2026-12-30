@@ -3,11 +3,12 @@
 local bardefs = require("src/settings/bardefs")
 local barshell = require("src/elements/barshell")
 local boxborder = require("src/elements/boxborder")
+local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local fillbar = require("src/ui/fillbar")
 local hudparts = require("src/elements/hudparts")
-local labels = require("src/settings/labels")
 local style = require("src/settings/style")
+local textfit = require("src/lib/textfit")
 
 local resourcebar = {}
 
@@ -49,11 +50,11 @@ function resourcebar.create(root, name)
     fill.setColour(rgb)
     local right = text.x + text.w
     if text.column == 0 then
-      right = text.x + labels.width(last and last.text or "", text.points)
+      right = text.x + textfit.width(last and last.text or "", text.points)
     elseif text.column == 1 then
       right = text.x + text.w * PERCENT_ON_FILL
     end
-    local dark = text.rgb == nil and shown.auto and style.dark(rgb) and fillShown * width >= right
+    local dark = text.rgb == nil and shown.auto and colour.dark(rgb) and fillShown * width >= right
     hudparts.styleFont(label, text.font, shown, dark, text.rgb)
     for i, marker in ipairs(last and last.markers or {}) do
       hudparts.shadeMark(markers[i], fillShown >= marker.at)

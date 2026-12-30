@@ -7,7 +7,6 @@ local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
 local paint = require("src/ui/paint")
-local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
 
 local ordernumber = {}
@@ -23,7 +22,7 @@ function ordernumber.style(layer, look)
   local edge = tileborder.drawn(border)
   return {
     text = text,
-    dark = text.rgb == nil and look.auto and colour.opacity(background) > 50 and style.dark(background),
+    dark = text.rgb == nil and look.auto and colour.opacity(background) > 50 and colour.dark(background),
     background = background,
     border = border,
     edge = edge,

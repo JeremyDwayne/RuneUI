@@ -1,6 +1,7 @@
 -- The group on the HUD: the party grid, the sidebar of the game's own group buttons, the cells over the game's group
 -- window, and the picker that sets a member's roles.
 local adapter = require("src/game/adapter")
+local bossroles = require("src/data/bossroles")
 local draw = require("src/ui/draw")
 local frames = require("src/track/frames")
 local groupplaces = require("src/game/groupplaces")
@@ -40,7 +41,7 @@ function grouphud.create(hud, over, tooltip, deps)
     tags = tracker.tags,
     toggleTag = tracker.toggleTag,
     clearTags = tracker.clearTags,
-    bosses = require("src/data/bossroles"),
+    bosses = bossroles,
     refresh = deps.refresh,
   })
   -- The player's own name and lifepoints, refilled each tick, and the group window as last read.
@@ -52,8 +53,10 @@ function grouphud.create(hud, over, tooltip, deps)
   -- Redraws the party grid from the game's group window and the player's own reads, or hides it while the Party
   -- frames module is off. Returns whether its bounds changed.
   function s.update(playerReads)
-    reads = wants.group and adapter.groupReads() or CLOSED
-    tracker.read(reads)
+    local group = wants.group and adapter.groupReads() or CLOSED
+    tracker.read(group)
+    -- The names over heads read the group too, while nothing here is on.
+    reads = on.party and group or CLOSED
     own.name = playerReads.name
     own.lifepoints = playerReads.lifepoints
     own.max = frames.labelMax(playerReads.lifepointsLabel)
