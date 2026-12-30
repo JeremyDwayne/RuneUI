@@ -211,7 +211,7 @@ function partyframe.create(root, tooltip)
   -- The origin moves in as the layer makes room for tags outside the cells.
   local grid = { layer = layer, bounds = bounds, origin = { x = 0, y = 0 } }
   local cells = {}
-  local current = NO_CELLS
+  local current, cellW = NO_CELLS, nil
   local look = DEFAULT_LOOK
   -- Each tier's resolved labels in the look, by tier id with "Rows" after it over the game's group window, as first
   -- drawn.
@@ -304,6 +304,7 @@ function partyframe.create(root, tooltip)
       hover.clear()
       return false
     end
+    cellW = model.w
     for i, c in ipairs(current) do
       if cells[i] == nil then
         cells[i] = buildCell(under)
@@ -325,6 +326,19 @@ function partyframe.create(root, tooltip)
     local x, y = model.x - model.originX, model.y - model.originY
     local moved = hudparts.setBounds(grid, x, y, model.width, model.height)
     return hudparts.setOrigin(grid, model.originX, model.originY) or moved
+  end
+
+  -- Has the cells of the next model, a src/track/party one given grid.fitted, fill w, or for nil take their own width.
+  function grid.fit(w)
+    if w ~= grid.fitted then
+      grid.fitted = w
+      bounds.w = current == NO_CELLS and (w or tier.w) or bounds.w
+    end
+  end
+
+  -- How wide each cell last shown is, or nil before one is.
+  function grid.width()
+    return cellW
   end
 
   -- The name of the member whose cell the mouse is over, or nil.

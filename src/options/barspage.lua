@@ -11,13 +11,6 @@ local tilelook = require("src/options/tilelook")
 
 local barspage = {}
 
--- What a bar's width can come from, by its match setting. Adrenaline's own list leaves out Adrenaline.
-local MATCHES = {
-  { id = false, label = "Off" },
-  { id = true, label = "Adrenaline" },
-  { id = "parent", label = "Anchor" },
-}
-
 -- style.BAR_COLOURS with the first of them, Default, called label.
 local function coloursFrom(label)
   return { { id = "default", label = label }, table.unpack(style.BAR_COLOURS, 2) }
@@ -103,10 +96,8 @@ local function bar(ctx, name)
     return {
       layout = {
         stacks and own.pick("Display mode", "shape", bardefs.SHAPES),
-        own.pick("Match width", "match", adrenaline and { MATCHES[1], MATCHES[3] } or MATCHES),
-        rows.width(bardefs.WIDTH, get, set, function()
-          return ctx.widthOf(name)
-        end),
+        rows.match(ctx, name),
+        rows.fitted(ctx, name, own.number("Width", "width", bardefs.WIDTH)),
         own.number("Height", "height", bardefs.HEIGHTS[def.kind]),
         stacks and inGroup(),
       },

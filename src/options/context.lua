@@ -39,7 +39,6 @@ local context = {}
 -- From src/options/optionswindow:
 --
 -- style()                  the worn weapon's combat style, or nil
--- widthOf(name)            how wide the element called name draws, or nil for one not made yet
 -- ability(key)             an ability's { name, icon }
 -- catalog, items           src/data/catalog's rows, and a src/options/itemindex
 -- readingItems()           whether that is still being read
@@ -67,6 +66,12 @@ function context.create(saved, shared, changed)
         changed()
       end
     end
+  end
+
+  -- How wide the element called name draws, or each of its icons, while its width follows another's, else nil.
+  function ctx.fitOf(name)
+    local element = saved.matchOf(name) and ctx.elements[name]
+    return element and element.width() or nil
   end
 
   -- Why the HUD cannot show n more icons, or nil when it can.

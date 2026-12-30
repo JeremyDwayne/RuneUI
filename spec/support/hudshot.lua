@@ -241,7 +241,7 @@ function hudshot.draw(data, members, scale)
     for _, name in ipairs(saved.cooldownBarNames()) do
       elements[name].update(tiles(), 0)
     end
-    view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
+    view.arrange(elements, saved)
   end
   redraw()
   return elements, root, redraw

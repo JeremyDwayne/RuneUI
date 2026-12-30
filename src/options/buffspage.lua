@@ -40,14 +40,7 @@ local function sections(ctx, name, def)
     return saved.buffTimers(name)[field]
   end
   local set = ctx.saves("setBuffTimer", name)
-  local timer = {
-    kind = "buff",
-    get = get,
-    set = set,
-    width = function()
-      return ctx.widthOf(name) or get("width")
-    end,
-  }
+  local timer = { kind = "buff", get = get, set = set }
   local own = rows.over(get, set)
   local asIcons, debuffs = get("show") ~= "bars", def ~= nil and def.debuff
   -- The buffs to keep up can show while missing, and take the marks Global settings gives those.
@@ -76,10 +69,15 @@ local function sections(ctx, name, def)
   return {
     layout = {
       timerrows.mode(timer),
-      rows.when("Display mode", not asIcons, timerrows.layout(timer)),
+      rows.match(ctx, name),
+      rows.when("Display mode", not asIcons, timerrows.layout(ctx, name, timer)),
       rows.when("Display mode", asIcons, {
-        def and hudRows.number("Icon size", name .. "Icon", savedappearance.BUFF_ICON)
-          or addedRows(ctx, name).number("Icon size", "size", savedappearance.BUFF_ICON),
+        rows.fitted(
+          ctx,
+          name,
+          def and hudRows.number("Icon size", name .. "Icon", savedappearance.BUFF_ICON)
+            or addedRows(ctx, name).number("Icon size", "size", savedappearance.BUFF_ICON)
+        ),
         rows.grow({
           noun = "Icons",
           lines = ICON_LINES,

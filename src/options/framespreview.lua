@@ -25,6 +25,8 @@ function framespreview.pair(layer, view)
   local function show(ctx)
     local appearance = ctx.saved.appearance()
     view.setLook(both, ctx.hudLook())
+    both[1].fit(ctx.fitOf("player"))
+    both[2].fit(ctx.fitOf("target"))
     both[1].update(frames.player(samplefight.PLAYER, appearance.playerLifepoints, appearance.prayerText))
     both[2].update(frames.target(samplefight.TARGET, appearance.targetLifepoints))
   end
@@ -49,6 +51,7 @@ function framespreview.boss(layer, stage)
   return {
     show = function()
       frame.setLook(stage.ctx.hudLook())
+      frame.fit(stage.ctx.fitOf("boss"))
       frame.update(model.update(samplefight.BOSS, saved.appearance().bossLifepoints, samplefight.BOSS_TIMER))
       previewstage.line({ frame }, stage, 0, false)
     end,
@@ -65,6 +68,7 @@ function framespreview.modes(layer, stage)
     show = function()
       for i, symbols in ipairs(shown) do
         symbols.setLook(stage.ctx.hudLook())
+        symbols.fit(stage.ctx.fitOf("combatMode"))
         symbols.update(MODES[i], true)
       end
       previewstage.line(shown, stage, 3 * GAP, true)

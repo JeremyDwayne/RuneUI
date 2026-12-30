@@ -3,9 +3,9 @@
 -- src/lib/grows id from where the list is placed, in a colour, longest at the bottom or the top. A record holds every
 -- field, and saving keeps only those that differ from the defaults. Pure.
 --
--- A buff row's bars take that one colour, each buff's own, or the colour of each buff's combat style, are as wide as
--- what the row is anchored above or below while they match it, and give their icons a background and border, which a
--- cooldown bar keeps beside its record instead. Both keep the src/settings/alerts border and flash of their icons here.
+-- A buff row's bars take that one colour, each buff's own, or the colour of each buff's combat style, and give their
+-- icons a background and border, which a cooldown bar keeps beside its record instead. Both keep the
+-- src/settings/alerts border and flash of their icons here.
 local alerts = require("src/settings/alerts")
 local fields = require("src/settings/fields")
 local grows = require("src/lib/grows")
@@ -48,7 +48,6 @@ local SCHEMA = {
   name = fields.bool(true),
   style = fields.option(timerbars.STYLES, "thick"),
   width = fields.number(timerbars.WIDTH, 250),
-  match = fields.bool(false),
   height = fields.number(timerbars.HEIGHT, 20),
   grow = fields.option(grows.WAYS, "down"),
   barsPer = fields.number(timerbars.PER, 5),
@@ -61,23 +60,19 @@ local SCHEMA = {
   alertFlash = alerts.FIELDS.alertFlash,
 }
 
--- The defaults a debuff row has in place of the fields' own: bars as wide as the unit frame it hangs from.
-timerbars.DEBUFFS = { match = true }
-
 -- value as field holds it, or nil when it is not one.
 function timerbars.check(field, value)
   return SCHEMA[field] and SCHEMA[field].check(value)
 end
 
--- A record from saved, a stored table or nil, with the default for each field missing or malformed, which defaults,
--- timerbars.DEBUFFS or nil, goes before.
-function timerbars.read(saved, defaults)
-  return fields.read(SCHEMA, saved, defaults)
+-- A record from saved, a stored table or nil, with the default for each field missing or malformed.
+function timerbars.read(saved)
+  return fields.read(SCHEMA, saved)
 end
 
--- The fields of record that differ from the defaults, as timerbars.read takes them, or nil when none do.
-function timerbars.saving(record, defaults)
-  return fields.saving(SCHEMA, record, defaults)
+-- The fields of record that differ from the defaults, or nil when none do.
+function timerbars.saving(record)
+  return fields.saving(SCHEMA, record)
 end
 
 -- The background or border, by field, that a buff row's record, nil for none, gives its icons. Default reads as

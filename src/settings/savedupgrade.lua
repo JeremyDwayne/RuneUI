@@ -27,7 +27,7 @@ local savedupgrade = {}
 local tableOr = util.tableOr
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 27
+local VERSION = 28
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(sprites.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -916,6 +916,43 @@ local function styleWindows(store)
   store.set("windows", windows)
 end
 
+-- What the width of each resource bar and row of timer bars followed, saved until now with the bar's own settings, goes
+-- with the anchors. It was that of what the bar was anchored over or under, or for a resource bar beside another that
+-- of adrenaline, and now is that of what it is anchored to on any side.
+local function joinMatches(store, windowHeight, windowWidth)
+  local matches, bars = tableOr(store.get("matches")), tableOr(store.get(savedresourcebars.KEY))
+  local anchors, stacks = savedlayout.load(store, windowHeight, windowWidth).anchors(), savedstacks.load(store)
+  local function isBeside(name)
+    local side = tableOr(anchors[stacks.placedAs(name)]).side
+    return side == "left" or side == "right"
+  end
+  for _, def in ipairs(bardefs.BARS) do
+    local name, match = def.name, tableOr(bars[def.name]).match
+    if match == false or name == "resource" and isBeside(name) then
+      matches[name] = false
+    elseif match == true or isBeside(name) then
+      matches[name] = "resource"
+    end
+  end
+  local function follow(name, timers)
+    timers = tableOr(timers)
+    if DEBUFF_FRAMES[name] and (timers.match == false or isBeside(name)) then
+      matches[name] = false
+    elseif timers.show == "bars" and timers.match == true and not isBeside(name) then
+      matches[name] = "anchor"
+    end
+  end
+  local rows = tableOr(store.get("auraTimers"))
+  for _, row in ipairs(buffrows) do
+    follow(row.name, rows[row.name])
+  end
+  for _, group in ipairs(tableOr(store.get("buffGroups"))) do
+    group = tableOr(group)
+    follow("buffs" .. tostring(group.id), group.timers)
+  end
+  store.set("matches", matches)
+end
+
 -- Every upgrade in the order they run, each on a profile whose saved version is below its to. The first eight save
 -- what a profile drew at, by which src/settings/barupgrade then places its bars, so they run ahead of their numbers.
 -- The rest run in the order of theirs.
@@ -952,6 +989,7 @@ local STEPS = {
   { to = 25, run = gateParts },
   { to = 26, run = keepEdges },
   { to = 27, run = styleWindows },
+  { to = 28, run = joinMatches },
 }
 
 -- Marks the profile store writes to as having had every upgrade, as a profile written in the current layout of keys.

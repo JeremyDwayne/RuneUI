@@ -15,6 +15,7 @@ local savedbuffs = require("src/settings/savedbuffs")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
 local savedknown = require("src/settings/savedknown")
 local savedlayout = require("src/settings/savedlayout")
+local savedmatches = require("src/settings/savedmatches")
 local savednpcs = require("src/settings/savednpcs")
 local savedparty = require("src/settings/savedparty")
 local savedresourcebars = require("src/settings/savedresourcebars")
@@ -36,6 +37,7 @@ local ALONE = {
   savednpcs,
   savedbooks,
   savedammo,
+  savedmatches,
 }
 
 -- How far down the right side of the stack bars group a bar taken out of it starts, clear of those already there. s is
@@ -97,14 +99,9 @@ function settings.load(store, windowHeight, windowWidth)
     savedupgrade.run(scoped, s.window())
     layout, stacks = savedlayout.load(scoped, s.hudWindow()), savedstacks.load(scoped)
     cooldownBars, buffs = savedcooldownbars.load(scoped), savedbuffs.load(scoped)
-    local parts = {
-      layout,
-      stacks,
-      cooldownBars,
-      buffs,
-    }
+    local parts = { layout, stacks, cooldownBars, buffs }
     for _, module in ipairs(ALONE) do
-      parts[#parts + 1] = module.load(scoped)
+      parts[#parts + 1] = module.load(scoped, s)
     end
     local seen = {}
     for _, part in ipairs(parts) do
@@ -137,10 +134,17 @@ function settings.load(store, windowHeight, windowWidth)
   -- Restores the positions and anchors a new profile starts with, around the bars in use, and the stack bars group.
   function joined.resetPositions()
     layout.resetPositions()
+    s.resetMatches()
     local _, width = s.hudWindow()
     templates.place(s, width)
     s.resetStacks()
     pruneAnchors()
+  end
+
+  -- Forgets a deleted bar's place, and what is as wide as it.
+  function joined.removeElement(name)
+    layout.removeElement(name)
+    s.forgetMatch(name)
   end
 
   -- Takes the game window's height and width in UI units as they change, which move what is kept from its edges.

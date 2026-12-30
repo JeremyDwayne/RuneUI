@@ -13,6 +13,7 @@ local ids = require("src/data/ids")
 local layout = require("src/lib/layout")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
 local tilelooks = require("src/elements/tilelooks")
+local tilepool = require("src/elements/tilepool")
 local timerbars = require("src/settings/timerbars")
 local timerlist = require("src/elements/timerlist")
 local set = draw.set
@@ -119,22 +120,18 @@ end
 -- whose time or count a tile shows.
 function cooldownbar.create(root, tooltip, describe, artOf)
   local layer = draw.new(ui.Layer, root)
-  -- The cooldowntile.layers its tiles build on, nil until the client has room for them, and the tiles built so far.
-  local layers, tiles = nil, {}
   -- What the tiles draw by; see cooldowntile.show.
   local shown = { display = savedcooldownbars.bar(), look = DEFAULT_LOOK, since = 0, clock = 0 }
+  shown.size = shown.display.size
+  -- The width bar.fit gave a line of the bar, or nil, and bar.conceal's room while the bar is hidden, false for none.
+  local fitted, kept = nil, nil
   local current = NONE
   -- The tiles in use, whether step has any to move, and the keybind pressed.
   local count, moving = 0, false
   local pressed = nil
   local bar = { layer = layer, inUse = true, shownBuffs = {}, least = 0, roomy = false }
   bar.bounds, bar.origin = { x = 0, y = 0, w = 0, h = 0 }, { x = 0, y = 0 }
-  -- The number of tiles asked for when the client last refused one, so a full pool is tried again only for another.
-  local refusedFor = nil
   local looks = tilelooks.create(layer, artOf)
-  -- Whether the tiles' labels are built with edge copies, which a look among them needs, whether their icons can zoom,
-  -- which takes a layer each, from the first shown that does, and whether they can have a ring, from the first prayer.
-  local edged, clipped, ringed = false, false, false
   -- The step the light on running buffs' borders was last drawn at.
   local lightAt = 0
   -- The src/track/bufftimes upkeep state each ability's effect kept up last had, by its key; see flash.due.
@@ -143,17 +140,20 @@ function cooldownbar.create(root, tooltip, describe, artOf)
   local list = nil
   local barSettings = { text = {} }
 
+  local pool
   local function showTooltip(i)
-    local model = current[i]
-    if model == nil or not tiles[i].visible or layer.hidden then
+    local model, tile = current[i], pool.tiles[i]
+    if model == nil or not tile.visible or layer.hidden then
       tooltip.hide()
       return
     end
-    local content = tooltipOf(model, tiles[i].secondsShown, describe and describe(model), shown)
-    tooltip.show(content, layer, tiles[i].x, tiles[i].y, tiles[i].size)
+    local content = tooltipOf(model, tile.secondsShown, describe and describe(model), shown)
+    tooltip.show(content, layer, tile.x, tile.y, tile.size)
   end
-
-  local hover = tooltip.hover({}, showTooltip)
+  pool = tilepool.create(layer, tooltip, showTooltip, function()
+    return shown.display.swipe
+  end)
+  local tiles = pool.tiles
 
   local function showPressed()
     for i, parts in ipairs(tiles) do
@@ -173,7 +173,27 @@ function cooldownbar.create(root, tooltip, describe, artOf)
   local function grid(n)
     local display = shown.display
     n = bar.roomy and math.max(1, n) or n
-    return layout.grid(n, display.size, display.gap, display.perRow, display.grow, layout.BASE_TILES, bar.least)
+    local size, gap, per, grow = display.size, display.gap, display.perRow, display.grow
+    return layout.grid(n, size, gap, per, grow, layout.BASE_TILES, bar.least, fitted)
+  end
+
+  -- The grid of n tiles, with their labels sized for it.
+  local function sized(n)
+    local g = grid(n)
+    if g.w ~= shown.size then
+      shown.size = g.w
+      looks.restyle(shown)
+    end
+    return g
+  end
+
+  -- How wide each timer bar is, or while the bar shows icons each of those.
+  function bar.width()
+    local t = shown.display.timers
+    if t.show ~= "bars" then
+      return shown.size
+    end
+    return fitted and timerlist.each(t, fitted) or t.width
   end
 
   -- Hides every tile, as for a hidden bar or one that shows timer bars.
@@ -184,7 +204,7 @@ function cooldownbar.create(root, tooltip, describe, artOf)
       end
     end
     count, moving = 0, false
-    hover.clear()
+    pool.hover.clear()
   end
 
   -- Shows the current models that are cooling as timer bars, centred on the icons' axis. Returns whether the bounds or
@@ -192,14 +212,15 @@ function cooldownbar.create(root, tooltip, describe, artOf)
   local function updateList()
     hideTiles()
     list = list or timerlist.create(bar)
-    local x = (grid(0).roomW - shown.display.timers.width) // 2
+    barSettings.width = bar.width()
+    local x = (grid(0).roomW - barSettings.width) // 2
     return showList(list, barSettings, current, shown, looks, x)
   end
 
   -- Hides the bar in place of an update, keeping the room of room tiles, or for nil none, which leaves a point in the
   -- middle of its place, so what hangs from it moves up and not sideways. Returns whether bounds changed.
   function bar.conceal(room)
-    bar.inUse = room ~= nil
+    bar.inUse, kept = room ~= nil, room or false
     set(layer, "hidden", true)
     if list ~= nil then
       list.hide()
@@ -219,51 +240,18 @@ function cooldownbar.create(root, tooltip, describe, artOf)
     return hudparts.setBounds(bar, b.x, b.y, b.w, b.h)
   end
 
-  -- Builds tiles up to n, or as many as the client allows, and returns how many of the n there are.
-  local function build(n)
-    if refusedFor ~= n then
-      refusedFor = nil
-    end
-    while #tiles < n and refusedFor == nil do
-      layers = layers or cooldowntile.layers(layer)
-      local parts = layers and cooldowntile.create(layers, edged, clipped, shown.display.swipe, ringed)
-      if parts == nil then
-        refusedFor = n
-      else
-        tiles[#tiles + 1] = parts
-        hover.add(parts)
-      end
-    end
-    return math.min(n, #tiles)
-  end
-
   local function showTile(parts, model)
     local by = looks.of(model)
     cooldowntile.show(parts, model, shown, by.styles, by.art)
-  end
-
-  -- Destroys every tile, for the next update to build again with what a new text edge, a zoomed icon or a prayer needs.
-  local function dropTiles()
-    for _, parts in ipairs(tiles) do
-      cooldowntile.destroy(parts)
-    end
-    tiles = {}
-    hover.clear()
-    hover = tooltip.hover({}, showTooltip)
-    refusedFor = nil
   end
 
   -- Resolves the labels' styles for the display and look shown, building every tile again when their labels
   -- cannot take the edge the look needs, or hold copies they no longer need, and when the wipe was turned on or off.
   -- Returns whether bounds changed.
   local function restyle()
+    shown.size = grid(kept or #current).w
     looks.restyle(shown)
-    edged = looks.needs(current)
-    if #tiles > 0 and (tiles[1].edged ~= edged or (tiles[1].swipe ~= nil) ~= shown.display.swipe) then
-      dropTiles()
-      return bar.update(current, shown.since, shown.global)
-    end
-    return false
+    return pool.restyle((looks.needs(current))) and bar.update(current, shown.since, shown.global)
   end
 
   -- Takes the src/settings/savedcooldownbars record the bar shows, which it reads from then on. Call it again after a
@@ -277,7 +265,7 @@ function cooldownbar.create(root, tooltip, describe, artOf)
   -- running then, or nil: { start, remaining, length, still }, start telling one from the next and still holding its
   -- wipe in place. Returns whether bounds changed.
   function bar.update(models, since, global)
-    bar.inUse = true
+    bar.inUse, kept = true, nil
     set(layer, "hidden", false)
     current = models
     shown.since, shown.global = since or 0, global
@@ -289,16 +277,14 @@ function cooldownbar.create(root, tooltip, describe, artOf)
     if list ~= nil then
       list.hide()
     end
-    local edges, clips, rings = looks.needs(models)
-    if edges and not edged or clips and not clipped or rings and not ringed then
-      edged, clipped, ringed = edged or edges, clipped or clips, ringed or rings
-      dropTiles()
-    end
-    count, moving = build(#models), false
+    sized(#models)
+    pool.need(looks.needs(models))
+    count, moving = pool.build(#models), false
     -- The ability last marked queued.
     local queued = false
-    local g = layout.widen(grid(count), looks.reach(models, count))
-    for _, each in pairs(layers or NONE) do
+    local g = sized(count)
+    layout.widen(g, looks.reach(models, count))
+    for _, each in pairs(pool.layers or NONE) do
       draw.size(each, g.layerW, g.layerH)
     end
     local b = g.bounds
@@ -327,11 +313,24 @@ function cooldownbar.create(root, tooltip, describe, artOf)
       end
     end
     flash.forget(upkeeps, models, count, "key")
-    if hover.index ~= nil then
-      showTooltip(hover.index)
+    if pool.hover.index ~= nil then
+      showTooltip(pool.hover.index)
     end
     showPressed()
     return moved
+  end
+
+  -- Makes a line of the bar w wide by the size of its icons or timer bars, or for nil each its own size.
+  function bar.fit(w)
+    if w == fitted then
+      return
+    end
+    fitted = w
+    if kept ~= nil then
+      bar.conceal(kept or nil)
+    else
+      bar.update(current, shown.since, shown.global)
+    end
   end
 
   -- The box in the layer of the icon or timer bar of model i, { x, y, w, h }, or nil for one the client had no room
@@ -340,7 +339,7 @@ function cooldownbar.create(root, tooltip, describe, artOf)
     if shown.display.timers.show == "bars" then
       return list.box(i)
     elseif i <= count then
-      return { x = tiles[i].x, y = tiles[i].y, w = shown.display.size, h = shown.display.size }
+      return { x = tiles[i].x, y = tiles[i].y, w = shown.size, h = shown.size }
     end
   end
 
@@ -356,14 +355,12 @@ function cooldownbar.create(root, tooltip, describe, artOf)
   -- Destroys the tiles, for the next update to build only those it shows, as after one that showed more than the bar
   -- does in play.
   function bar.release()
-    dropTiles()
+    pool.drop()
     current, count, moving = NONE, 0, false
   end
 
   -- Lets the next update ask again for tiles the client refused, as once another bar has made room.
-  function bar.retry()
-    refusedFor = nil
-  end
+  bar.retry = pool.retry
 
   -- Restyles the tiles for a src/settings/style look. Returns false, as it moves no bounds.
   function bar.setLook(newLook)
@@ -399,7 +396,7 @@ function cooldownbar.create(root, tooltip, describe, artOf)
     lightAt = shown.clock // LIGHT_STEP
     moving = false
     for i = 1, count do
-      if cooldowntile.step(tiles[i], since, seconds, lightMoves and shown.clock or nil) and hover.index == i then
+      if cooldowntile.step(tiles[i], since, seconds, lightMoves and shown.clock or nil) and pool.hover.index == i then
         showTooltip(i)
       end
       moving = moving or cooldowntile.moves(tiles[i])
@@ -409,7 +406,7 @@ function cooldownbar.create(root, tooltip, describe, artOf)
   restyle()
 
   function bar.destroy()
-    hover.clear()
+    pool.hover.clear()
     draw.destroy(layer)
   end
 

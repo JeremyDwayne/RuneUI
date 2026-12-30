@@ -81,6 +81,25 @@ local NO_MODEL = {}
 -- What trails a boss's health after damage, the game's red as dark as it draws that.
 local TRAIL = 0x8e1b12
 
+-- The labels of a frame for kind on layer: the name and the value on healthBar, and with one the prayer on prayerBar.
+-- Each has its saved setting's id, its bar, its text role and its box at the HUD's size; see labels.place.
+local function labelParts(layer, kind, healthBar, prayerBar)
+  local function part(name, align, bar, role, w, padY)
+    return {
+      label = draw.edgedText(layer, FONTS[role], ui.AlignMode[align], 0, 0, 0, 0),
+      id = kind .. name,
+      bar = bar,
+      role = role,
+      spot = { w = w, padX = LABEL_PAD, padY = padY },
+    }
+  end
+  return {
+    part("Name", "TOPLEFT", healthBar, "body", 0, 1),
+    part("Value", "BOTTOMRIGHT", healthBar, "body", VALUE_WIDTH, 1),
+    prayerBar and part("Prayer", "CENTRE", prayerBar, "small", VALUE_WIDTH, 0) or nil,
+  }
+end
+
 -- A unit frame for kind, "player", "target" or "boss": a health bar with the name and value on it, the player's over a
 -- prayer bar with a label of its own. A boss's takes its colours from its model and not the look. What a look's frames
 -- holds for kind says its size, its border, a src/settings/tileborder or "game" for the game's window border, and
@@ -99,44 +118,18 @@ local function unitFrame(root, kind)
   local marks = isBoss and healthmarks.create(body) or nil
   border.cover()
   local game = gameFrame(body)
-  local name = draw.edgedText(layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, 0, 0)
-  local value = draw.edgedText(layer, FONTS.body, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
   -- The bars labels sit on, each with its top, height, the fill shown and whether that wants Auto's dark text. The
   -- health bar's last two are hudparts.colourHealth's, for the last model's fill, goal.
   local healthBar = { y = 0, h = 0, bright = false, clear = isBoss }
   local prayerBar = { y = 0, h = 0, bright = false }
-  -- Each label with its saved setting's id, its bar, its text role and its box at the HUD's size; see labels.place.
-  local namePart = {
-    label = name,
-    id = kind .. "Name",
-    bar = healthBar,
-    role = "body",
-    spot = { w = 0, padX = LABEL_PAD, padY = 1 },
-  }
-  local valuePart = {
-    label = value,
-    id = kind .. "Value",
-    bar = healthBar,
-    role = "body",
-    spot = { w = VALUE_WIDTH, padX = LABEL_PAD, padY = 1 },
-  }
-  local parts, prayerPart = { namePart, valuePart }, nil
-  if hasPrayer then
-    prayerPart = {
-      label = draw.edgedText(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0),
-      id = kind .. "Prayer",
-      bar = prayerBar,
-      role = "small",
-      spot = { w = VALUE_WIDTH, padX = LABEL_PAD, padY = 0 },
-    }
-    parts[3] = prayerPart
-  end
+  local parts = labelParts(layer, kind, healthBar, hasPrayer and prayerBar)
+  local namePart, valuePart, prayerPart = table.unpack(parts)
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
   -- How far in from the frame's sides its bars are.
   local edge = 1
   local frame = { layer = layer, bounds = bounds, origin = { x = 0, y = 0 } }
-  -- The look shown.
-  local shown = nil
+  -- The look shown, and the width frame.fit gave, or nil for the look's.
+  local shown, fitted = nil, nil
   -- Whether the frame last showed a model, and that model's id.
   local live = false
   local shownID = nil
@@ -276,7 +269,7 @@ local function unitFrame(root, kind)
 
   -- Makes room for text as the value of the model whose id this is, never less than for its last. Returns the width the
   -- name has left. update runs it, and a caller first to cut the name to fit.
-  function frame.fit(modelID, text)
+  function frame.makeRoom(modelID, text)
     local least = modelID == fittedID and valuePart.spot.w or shown.frames[kind].value or VALUE_WIDTH
     fittedID = modelID
     if share(shown, text, least) then
@@ -298,7 +291,7 @@ local function unitFrame(root, kind)
     healthBar.left = model.left
     moveHealth(model.fill, jump, model.trails)
     colourHealth()
-    frame.fit(model.id, model.valueText)
+    frame.makeRoom(model.id, model.valueText)
     showName(model.name)
     showText(valuePart, model.valueText)
     if hasPrayer then
@@ -331,22 +324,22 @@ local function unitFrame(root, kind)
     end
   end
 
-  -- Restyles the frame for a src/settings/style look, returning at once for the look it shows. Returns whether its
-  -- bounds or origin changed.
-  function frame.setLook(look)
-    if look == shown then
-      return false
-    end
+  function frame.width()
+    return fitted or shown.frames[kind].width
+  end
+
+  -- Sizes and styles the frame for look. Returns whether its bounds or origin changed.
+  local function apply(look)
     shown = look
-    local size = look.frames[kind]
-    local moved = hudparts.setBounds(frame, 0, 0, size.width, size.height)
+    local size, width = look.frames[kind], frame.width()
+    local moved = hudparts.setBounds(frame, 0, 0, width, size.height)
     local own = {}
     for i, part in ipairs(parts) do
       own[i] = look.labels[part.id]
     end
     local margin = hudparts.margin(layer, own)
     moved = hudparts.setOrigin(frame, margin, margin) or moved
-    resize(size.width, size.height, size.prayer, size.border, margin)
+    resize(width, size.height, size.prayer, size.border, margin)
     share(look, valuePart.text or "", size.value or VALUE_WIDTH)
     fittedID = NO_MODEL
     colourHealth()
@@ -369,6 +362,20 @@ local function unitFrame(root, kind)
     showName(namePart.whole)
     styleLabels()
     return moved
+  end
+
+  -- Takes a src/settings/style look, returning at once for the one it shows. Returns whether its bounds or origin
+  -- changed.
+  function frame.setLook(look)
+    return look ~= shown and apply(look)
+  end
+
+  -- Draws the frame w wide, or for nil as wide as its look says.
+  function frame.fit(w)
+    if w ~= fitted then
+      fitted = w
+      apply(shown)
+    end
   end
 
   frame.setLook(DEFAULT_LOOK)

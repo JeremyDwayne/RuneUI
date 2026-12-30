@@ -58,7 +58,7 @@ function grouphud.create(hud, over, tooltip, deps)
     own.lifepoints = playerReads.lifepoints
     own.max = frames.labelMax(playerReads.lifepointsLabel)
     grid.inUse = on.party
-    return grid.update(on.party and tracker.model(own, saved.partyTiers()) or HIDDEN)
+    return grid.update(on.party and tracker.model(own, saved.partyTiers(), grid.fitted) or HIDDEN)
   end
 
   -- Draws the cells over the group window's member rows while mode, src/elements/sidebar's, wants them.

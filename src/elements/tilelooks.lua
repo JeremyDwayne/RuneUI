@@ -17,11 +17,11 @@ function tilelooks.create(layer, artOf)
   -- What the bar draws by, as restyle takes it, and the looks of the changed icons by their records.
   local shown, changed = nil, {}
 
-  -- Starts again for new, the { display, look } cooldowntile.show takes. Runs again after a change to either or to an
+  -- Starts again for new, what cooldowntile.show takes. Runs again after a change to its display, size or look or to an
   -- icon.
   function looks.restyle(new)
     shown, changed = new, {}
-    local styles, edged = cooldowntile.styles(layer, shown.display, shown.look)
+    local styles, edged = cooldowntile.styles(layer, shown)
     looks.bar = { styles = styles, edged = edged }
   end
 
@@ -33,7 +33,7 @@ function tilelooks.create(layer, artOf)
     end
     if changed[art] == nil then
       local bar = looks.bar.styles
-      local own, edged = cooldowntile.ownStyles(layer, bar, art, shown.display, shown.look)
+      local own, edged = cooldowntile.ownStyles(layer, bar, art, shown)
       local id = model.item and "itemName" or "name"
       local name = art.labels and art.labels[id]
       local text = { name = name and own[id] or bar.name, time = own.seconds, stacks = own.count }
@@ -58,7 +58,7 @@ function tilelooks.create(layer, artOf)
     local out = 0
     for i = 1, count do
       local by = looks.of(models[i])
-      local border = icontile.reach(layer, by.styles.border, shown.display.size)
+      local border = icontile.reach(layer, by.styles.border, shown.size)
       out = math.max(out, border, by.styles.reach, cooldowntile.ringReach(layer, models[i], by.art))
     end
     return hudparts.whole(layer, out)

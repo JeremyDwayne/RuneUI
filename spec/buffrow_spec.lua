@@ -547,28 +547,44 @@ describe("buffrow", function()
     assert.are.same({ 0x3a8dde, draw.COLOURS.dimText }, { drains(0x3a8dde), drains(0x1a1a1a) })
   end)
 
-  it("makes a line of its bars as wide as asked while they match, across those side by side", function()
+  it("makes a line of its bars as wide as asked, across those side by side", function()
     local row = buffRow()
     local two = incite(12)
     two[2] = { sprite = 30093, text = "6m", left = 360, full = 360 }
-    local bars = timerbars.read({ show = "bars", width = 100, match = true })
-    assert.is_true(row.update(two, bars))
-    assert.are.same({ 100, 100 }, { row.matching(), row.width() })
+    local bars = timerbars.read({ show = "bars", width = 100 })
+    row.update(two, bars)
+    assert.are.equal(100, row.width())
     row.fit(520)
     assert.are.same({ 520, 520 }, { row.width(), row.bounds.w })
     assert.is_false(row.update(two, bars))
     -- Two to a line share the width, less the 8 between them.
     bars.grow, bars.barsPer = "rightdown", 2
     row.update(two, bars)
-    assert.are.equal(208, row.matching())
-    row.fit(520)
     assert.are.same({ 256, 520 }, { row.width(), row.bounds.w })
-    -- Turned off it takes its own width again, which moves what is anchored to it.
-    bars.match = false
-    assert.is_true(row.update(two, bars))
-    assert.are.same({ 100 }, { row.width(), row.matching() })
-    row.update(two)
-    assert.is_nil(row.matching())
+    row.fit(nil)
+    assert.are.same({ 100, 208 }, { row.width(), row.bounds.w })
+  end)
+
+  it("makes a full line of its icons as wide as asked, at one size however many show", function()
+    local row = buffRow()
+    local icons = timerbars.read({ iconGrow = "rightdown", iconsPer = 4 })
+    local function widths(count)
+      local models = {}
+      for i = 1, count do
+        models[i] = { sprite = 30000 + i, text = "9", left = 9 }
+      end
+      row.update(models, icons)
+      return { row.width(), row.bounds.w }
+    end
+    local own = widths(4)
+    row.fit(200)
+    -- Four to a line, less the space between them.
+    local size = widths(4)[1]
+    assert.are.same({ size, 200 }, widths(4))
+    assert.is_true(4 * size <= 200 and 4 * (size + 1) + 3 * 2 > 200)
+    assert.are.equal(size, widths(2)[1])
+    row.fit(nil)
+    assert.are.same(own, widths(4))
   end)
 
   it("draws its icons on the row's background in the row's border, and one the player changed on its own", function()

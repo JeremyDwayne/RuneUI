@@ -69,6 +69,11 @@ function savedstacks.load(store)
     return alone[name] == true
   end
 
+  -- The element whose place and anchor name has: the group's for a bar in it, else its own.
+  function s.placedAs(name)
+    return util.indexOf(grouped, name) ~= nil and bardefs.GROUP or name
+  end
+
   -- Puts the bars in order, a list of every name, saving it unless preview, which shows it until the next change.
   function s.setStackOrder(names, preview)
     order = savedstacks.complete(names)

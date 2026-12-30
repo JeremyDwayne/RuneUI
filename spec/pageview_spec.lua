@@ -170,7 +170,8 @@ describe("options page", function()
     rig.press("Apply to")
     rig.press("Apply")
     assert.are.same({ true, false }, { rig.shows("Apply Player to"), saved.appearance().targetReversed })
-    fake.press("Target", 2)
+    -- After the part itself and what Match width lists.
+    fake.press("Target", 3)
     fake.press("Layout", 2)
     rig.press("Apply")
     assert.are.same({ false, true, width }, {

@@ -54,6 +54,22 @@ describe("party model", function()
     assert.are.same({ 0, 0, 428, 142 }, { model.x, model.y, model.boxW, model.boxH })
   end)
 
+  it("fills a width with the cells of a line, each as tall as its group size says", function()
+    local tracker = party.tracker()
+    local function filled(tiers, ...)
+      tracker.read(reads(...))
+      local model = tracker.model(ME, tiers, 500)
+      local last = model.cells[#model.cells]
+      return { model.w, model.h, model.width, last.x + model.w }
+    end
+    -- Two cells and the 2 px between them, then four on a line of a size with 4 columns.
+    assert.are.same({ 249, 46, 500, 500 }, filled(samples.withSelf(TIERS), "Oakhelm", "Mirelle"))
+    local large = samples.withSelf(TIERS, { grow = "rightdown" })
+    assert.are.same({ 123, 38 }, { table.unpack(filled(large, "A", "B", "C", "D", "E", "F"), 1, 2) })
+    -- Down one column, each is as wide as all of it.
+    assert.are.equal(500, filled(samples.withSelf(TIERS, { grow = "down" }), "Oakhelm", "Mirelle")[1])
+  end)
+
   it("fills columns and grows left and up from the far corner of a box that fits every tier", function()
     local tracker = party.tracker()
     tracker.read(reads("Oakhelm", "Mirelle", "Brunt", "Ysolde", "Tamsin", "Corwin"))

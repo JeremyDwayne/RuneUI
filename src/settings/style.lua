@@ -424,14 +424,12 @@ local function barLooks(bars, appearance, equippedStyle)
   local looks = {}
   for _, def in ipairs(bardefs.BARS) do
     local bar = bars and bars[def.name] or bardefs.defaults(def.name)
-    local main = bars and bars.resource or bardefs.defaults("resource")
     local styleRgb = style.STYLE_COLOURS[equippedStyle] or def.rgb
     local function rgb(value, default)
       return style.colourRgb(value, default, styleRgb)
     end
     local look = {
-      width = bar.match == true and main.width or bar.width,
-      match = bar.match,
+      width = bar.width,
       height = bar.height,
       rgb = rgb(bar.colour, def.rgb),
       texture = ownOr(bar.texture, appearance.texture),

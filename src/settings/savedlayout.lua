@@ -125,7 +125,7 @@ local function addedPosition(name, windowHeight)
 end
 
 -- Whether name is an element's: one with a default place, or any added cooldown bar or buff row.
-local function isElement(name)
+function savedlayout.isElement(name)
   return savedlayout.DEFAULT_POSITIONS[name] ~= nil
     or savedcooldownbars.customNumber(name) ~= nil
     or savedbuffrows.rowNumber(name) ~= nil
@@ -158,7 +158,7 @@ end
 
 -- A saved anchor naming a known element, side and alignment, or nil.
 local function copyAnchor(anchor)
-  if type(anchor) ~= "table" or not isElement(anchor.target) then
+  if type(anchor) ~= "table" or not savedlayout.isElement(anchor.target) then
     return nil
   end
   local aligns = layout.ALIGNS[anchor.side]
@@ -181,7 +181,7 @@ end
 local function copyAnchors(saved)
   local anchors = {}
   for name, anchor in pairs(saved) do
-    if isElement(name) then
+    if savedlayout.isElement(name) then
       anchors[name] = copyAnchor(anchor)
     end
   end
@@ -266,7 +266,7 @@ end
 local function readPositions(saved)
   local positions = {}
   for name, pos in pairs(util.tableOr(saved)) do
-    if isElement(name) then
+    if savedlayout.isElement(name) then
       positions[name] = copyPosition(pos)
     end
   end

@@ -27,5 +27,15 @@ An anchored part moves with the part it is attached to.
 Click an anchored part again to change any of that, or press **Remove anchor**.
 
 ## Stack bars
+## Match the width of another part
+
+Press **Width** on a part's outline to pick what its width follows.
+
+- **Off** gives the part its own width.
+- **Anchor** follows the part it is anchored to.
+- Any other part in the list can be followed too, anchored or not.
+
+The part keeps following as the other changes size. A bar of icons sizes its icons to fit. **Match width** on each part's page in the options is the same setting.
+
 
 Stack bars move as one group. Shift click the group to reorder them, or to untick one and place it by itself. The group can sit in one place for every combat style, or have a place for each.

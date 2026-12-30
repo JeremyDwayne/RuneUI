@@ -48,10 +48,6 @@ function options.create(root, deps)
         return (window.isOpen() and 1 or 0) + (deps.typed and deps.typed() or 0)
       end,
       view = deps.view,
-      label = function(element)
-        local record = saved.cooldownBar(element) or saved.addedBuffRow(element)
-        return record and record.title
-      end,
       reset = dialogs.resetPositions,
       done = function()
         dialogs.close()
@@ -81,7 +77,7 @@ function options.create(root, deps)
     elseif editing() then
       editMode.placeAll()
     else
-      deps.view.arrange(deps.elements, saved.positions(), saved.anchors(), saved.homes())
+      deps.view.arrange(deps.elements, saved)
     end
   end
 

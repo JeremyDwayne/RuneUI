@@ -103,7 +103,7 @@ local function stripSide(store, places, spenders)
     extra = extra + (bars[name].on and FAMILIAR or 0)
   end
   local bar = bars.resource
-  local cast = bars.castbar
+  local cast, matched = bars.castbar, tableOr(tableOr(store.get(savedresourcebars.KEY)).castbar).match ~= false
   local bounds = {
     player = { x = 0, y = 0, w = look.playerWidth, h = look.playerHeight + (spenders == "player" and rows or 0) },
     target = { x = 0, y = 0, w = look.targetWidth, h = look.targetHeight },
@@ -113,7 +113,7 @@ local function stripSide(store, places, spenders)
       w = bar.width,
       h = bar.height + extra + STRIP_ROOM,
     },
-    castbar = { x = 0, y = 0, w = cast.match and bar.width or cast.width, h = cast.height },
+    castbar = { x = 0, y = 0, w = matched and bar.width or cast.width, h = cast.height },
   }
   for _, name in ipairs(cooldownBars.cooldownBarNames()) do
     local record = cooldownBars.cooldownBar(name)

@@ -364,6 +364,9 @@ local function restyle()
   return view.setLook(elements, look) or scaled
 end
 
+-- The saved.matchVersion the HUD was last placed for.
+local placedFor = nil
+
 -- Redraws the whole HUD from the client, each server tick and after a settings change.
 function refresh()
   state.sample = optionsWindow.sampling()
@@ -379,8 +382,10 @@ function refresh()
   moved = damageMeter.update(appearance, target) or moved
   minimapIcon.redraw(appearance, saved.appearanceVersion())
   showHud()
-  -- Anchored elements follow an element whose shown bounds changed, and the ones at an edge of the game window it.
-  if moved or restyled or resized then
+  -- Elements follow the place and width of one whose shown bounds changed, and the ones at an edge of the game window
+  -- that.
+  if moved or restyled or resized or placedFor ~= saved.matchVersion() then
+    placedFor = saved.matchVersion()
     placeAll()
   end
   combat.updateTips()

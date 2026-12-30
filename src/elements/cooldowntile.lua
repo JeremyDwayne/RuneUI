@@ -138,10 +138,11 @@ local function freeCorner(styles)
   return CORNERS[1]
 end
 
--- What the tiles of a bar on layer showing display, a src/settings/savedcooldownbars record, draw by in look: each
--- label's labelStyle by id, their labels.reach, its background and border, and the corner that marks revolution. Also
--- returns whether a label, or the initials, needs a copy of its text on each side for its outline.
-function cooldowntile.styles(layer, display, look)
+-- What the tiles of a bar on layer that shows by shown, as cooldowntile.show takes it, draw by: each label's labelStyle
+-- by id, their labels.reach, their background and border, and the corner that marks revolution. Also returns whether a
+-- label, or the initials, needs a copy of its text on each side for its outline.
+function cooldowntile.styles(layer, shown)
+  local display, look = shown.display, shown.look
   local out = {
     background = tileicon.forRecord(display, "background", look.hudBorder),
     border = tileicon.forRecord(display, "border", look.hudBorder),
@@ -150,25 +151,25 @@ function cooldowntile.styles(layer, display, look)
   local edged = look.outline and draw.outlineFont(layer, look.fonts.small) == nil
   for id, setting in pairs(display.labels) do
     local copied
-    out[id], copied = labelStyle(layer, id, setting, display.size, look)
+    out[id], copied = labelStyle(layer, id, setting, shown.size, look)
     edged = edged or copied
   end
   out.corner = freeCorner(out)
   return out, edged
 end
 
--- styles, the cooldowntile.styles of a bar on layer showing display in look, with the background, border and labels
+-- styles, the cooldowntile.styles of a bar on layer that draws by shown, with the background, border and labels
 -- art, a src/settings/tileicon record, has of its own, and whether one of those labels needs copies for its outline.
-function cooldowntile.ownStyles(layer, styles, art, display, look)
+function cooldowntile.ownStyles(layer, styles, art, shown)
   local out, edged = util.copy(styles), false
   out.background = art.background or out.background
   out.border = art.border or out.border
   local settings = {}
-  for id, setting in pairs(display.labels) do
+  for id, setting in pairs(shown.display.labels) do
     local own, copied = tileicon.label(art, id, setting), false
     settings[id] = own
     if own ~= setting then
-      out[id], copied = labelStyle(layer, id, own, display.size, look)
+      out[id], copied = labelStyle(layer, id, own, shown.size, shown.look)
     end
     edged = edged or copied
   end
@@ -592,7 +593,7 @@ local function showIcon(parts, model, shown, styles, art, buff, usable)
   if (not model.ready or model.empty == true) and buff == nil then
     tint, background, shade = icontile.dimmed(tint, background, 1 - shown.display.cooling / 100)
   end
-  icontile.place(parts, parts.x, parts.y, shown.display.size, background, styles.border)
+  icontile.place(parts, parts.x, parts.y, shown.size, background, styles.border)
   placeOver(parts)
   if icon == nil and parts.initials == nil then
     draw.align(icontile.label(parts, "initials", false), ui.AlignMode.TOPLEFT)
@@ -637,10 +638,10 @@ local function showName(parts, model, styles, typed, timed, look, rgb)
 end
 
 -- Shows a src/track/cooldowns tile model on a tile, at the x and y its parts hold. shown is what every tile of its bar
--- draws by: { display, look, since, global, clock }, the bar's src/settings/savedcooldownbars record, a
--- src/settings/style look, the seconds since the server tick the models were read at, the global cooldown running or
--- nil, and how far the light on running buffs' borders is. styles are the tile's cooldowntile.styles or ownStyles, and
--- art a src/settings/tileicon record of how the player changed the icon, or nil.
+-- draws by: { display, size, look, since, global, clock }, the bar's src/settings/savedcooldownbars record, the side of
+-- a tile, a src/settings/style look, the seconds since the server tick the models were read at, the global cooldown
+-- running or nil, and how far the light on running buffs' borders is. styles are the tile's cooldowntile.styles or
+-- ownStyles, and art a src/settings/tileicon record of how the player changed the icon, or nil.
 function cooldowntile.show(parts, model, shown, styles, art)
   local display, look = shown.display, shown.look
   local buff = display.buffStyle ~= "off" and model.buff or nil
@@ -652,7 +653,7 @@ function cooldowntile.show(parts, model, shown, styles, art)
   local usable = model.usable ~= false and not cooldowntile.greyed(model, shown) or buff ~= nil or on
   parts.barEdge = display.indicators
   parts.keyed = model.keybind ~= nil and styles.keybind.on and styles.keybind or nil
-  makeRoom(parts, display.size, ringed)
+  makeRoom(parts, shown.size, ringed)
   showIcon(parts, model, shown, styles, art, buff, usable)
   showRing(parts, ringed)
   showSwipe(parts, model, shown)

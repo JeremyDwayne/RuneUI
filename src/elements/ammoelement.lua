@@ -34,23 +34,29 @@ function ammoelement.create(layer, show, room)
     return hudparts.setOrigin(element, x + reach, reach) or moved
   end
 
-  function element.update(newModel, newSettings, on, shows)
-    settings = newSettings
-    model = on and shows and newModel or nil
-    element.inUse = on
-    draw.set(layer, "hidden", model == nil)
+  -- Draws by what the last update gave, nothing before it. Returns whether the bounds or origin changed.
+  function element.redraw()
     if model ~= nil then
       return resize(show(model, settings, look))
-    end
-    if not on then
+    elseif settings == nil then
+      return false
+    elseif not element.inUse then
       return resize(0, 0)
     end
     return resize(room(settings, bounds.w, bounds.h))
   end
 
+  function element.update(newModel, newSettings, on, shows)
+    settings = newSettings
+    model = on and shows and newModel or nil
+    element.inUse = on
+    draw.set(layer, "hidden", model == nil)
+    return element.redraw()
+  end
+
   function element.setLook(newLook)
     look = newLook
-    return model ~= nil and resize(show(model, settings, look))
+    return model ~= nil and element.redraw()
   end
 
   return element

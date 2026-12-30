@@ -73,10 +73,12 @@ function bossframe.create(root, tooltip, info)
   -- The boss's own bar, then the others by what they show, "second" or an extra one's number, each built as it is first
   -- needed, as the icons and the texts by id are.
   local main = unitframe.boss(layer)
+  frame.lead, frame.width = main.bounds, main.width
   local bars, tiles, lines = {}, {}, {}
-  -- The model shown, the look, and what each bar, each text by id, and an icon's stacks and order number draw by.
+  -- The model shown, the look, the width frame.fit gave its bars or nil for the look's, and what each bar, each text by
+  -- id, and an icon's stacks and order number draw by.
   local model = HIDDEN
-  local shown = nil
+  local shown, fitted = nil, nil
   local looks, texts = {}, {}
   local stacks, order = nil, nil
   -- The hudparts.margin the icons' labels need.
@@ -114,6 +116,7 @@ function bossframe.create(root, tooltip, info)
       bars[key] = bar
     end
     bar.setLook(look)
+    bar.fit(fitted)
     bar.update(barModel or HIDDEN)
     if barModel == nil then
       return y
@@ -230,13 +233,14 @@ function bossframe.create(root, tooltip, info)
   local function show()
     local boss = shown.frames.boss
     main.setLook(looks.main)
+    main.fit(fitted)
     main.update(model.main or HIDDEN)
     local foot = showBar("second", looks.second, model.second, boss.height + GAP)
     for i = 1, math.max(#model.bars, #bars) do
       foot = showBar(i, looks.extra, model.bars[i], foot)
     end
     local placed, icons = textsNow(), iconsNow()
-    local x, y, w, h = bosslayout.arrange({ w = boss.width, h = boss.height, foot = foot }, placed, icons)
+    local x, y, w, h = bosslayout.arrange({ w = main.bounds.w, h = boss.height, foot = foot }, placed, icons)
     -- On whole pixels, so the bar stays where it is as what is round it comes and goes.
     local out = math.max(margin, main.origin.x)
     local originX, originY = out + hudparts.whole(layer, -x), out + hudparts.whole(layer, -y)
@@ -266,6 +270,14 @@ function bossframe.create(root, tooltip, info)
     main.ease(seconds)
     for _, bar in pairs(bars) do
       bar.ease(seconds)
+    end
+  end
+
+  -- Draws the bars w wide, or for nil as wide as the look says.
+  function frame.fit(w)
+    if w ~= fitted then
+      fitted = w
+      show()
     end
   end
 

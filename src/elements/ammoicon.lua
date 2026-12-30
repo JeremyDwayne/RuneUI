@@ -8,6 +8,7 @@ local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
+local layout = require("src/lib/layout")
 local style = require("src/settings/style")
 local tileicon = require("src/settings/tileicon")
 local zoomicon = require("src/elements/zoomicon")
@@ -36,6 +37,8 @@ function ammoicon.create(root)
   local blocks = nil
   -- The icon size its box was last sized for.
   local boxSize = nil
+  local element
+  local fitted = nil
 
   local function build()
     parts.dim = rect(layer, COLOURS.border, 0, 0, 0, 0)
@@ -83,7 +86,7 @@ function ammoicon.create(root)
     if blocks == nil then
       build()
     end
-    local size, own = settings.size, settings.labels
+    local size, own = element.width() or settings.size, settings.labels
     local earned = model.earned ~= nil
     local buffed = look.highlights.next
     local text = hudparts.resolve(own.name, look, ROLES.name)
@@ -156,14 +159,31 @@ function ammoicon.create(root)
 
   -- Keeps the box it last showed in at this size, or else the size.
   local function room(settings, w, h)
-    if w == 0 or boxSize ~= settings.size then
-      boxSize = settings.size
+    local size = element.width() or settings.size
+    if w == 0 or boxSize ~= size then
+      boxSize = size
       return boxSize, boxSize
     end
     return w, h
   end
 
-  return ammoelement.create(layer, paint, room)
+  element = ammoelement.create(layer, paint, room)
+
+  -- The icon's size where it follows a width, else nil for its settings' own.
+  function element.width()
+    return fitted
+  end
+
+  -- Draws the icon w wide, or for nil its own size.
+  function element.fit(w)
+    local size = w and layout.fill(w, 1, 0)
+    if size ~= fitted then
+      fitted = size
+      element.redraw()
+    end
+  end
+
+  return element
 end
 
 return ammoicon

@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local bardefs = require("src/settings/bardefs")
 local fakeStore = require("spec/support/fake_store")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
 local settings = require("src/settings/settings")
@@ -6,9 +7,9 @@ local style = require("src/settings/style")
 local timerbars = require("src/settings/timerbars")
 local view = require("src/elements/view")
 
--- The default HUD's bars under a Rotation of 40 px icons. Returns { saved,
--- elements, icons(count), width(name), place() }: icons shows count icons in Rotation, place redraws after a change
--- of settings or bounds, and width is what name draws at, 0 with no room.
+-- The default HUD's bars under a Rotation of 40 px icons. Returns { saved, elements, icons(count), width(name),
+-- place() }: icons shows count icons in Rotation, place redraws after a change of settings or bounds, and width is what
+-- name draws at, 0 with no room.
 local function hud()
   local root = fake.component()
   local h = { saved = settings.load(fakeStore()), elements = view.resourceBars(root) }
@@ -20,10 +21,14 @@ local function hud()
     e[default.name].configure(savedcooldownbars.bar(default))
   end
   function h.place()
-    for _, name in ipairs({ "resource", "souls", "castbar", "globalbar" }) do
-      e[name].setLook(style.look(h.saved.appearance(), nil, h.saved.resourceBars()))
+    local look = style.look(h.saved.appearance(), nil, h.saved.resourceBars())
+    for _, def in ipairs(bardefs.BARS) do
+      e[def.name].setLook(look)
     end
-    view.arrange(e, h.saved.positions(), h.saved.anchors(), h.saved.homes())
+    if e.player ~= nil then
+      e.player.setLook(look)
+    end
+    view.arrange(e, h.saved)
   end
   function h.icons(count)
     local tiles = {}
@@ -36,13 +41,8 @@ local function hud()
   function h.width(name)
     return e[name].bounds.w
   end
-  for name, bar in pairs(e) do
-    if bar.setLook ~= nil and name ~= "major" and name ~= "rotation" then
-      bar.setLook(style.look(h.saved.appearance(), nil, h.saved.resourceBars()))
-    end
-    if bar.conceal ~= nil and name ~= "major" and name ~= "rotation" then
-      bar.conceal(false)
-    end
+  for _, def in ipairs(bardefs.BARS) do
+    e[def.name].conceal(false)
   end
   e.resource.show({ fill = 0.5, text = "50%" })
   e.souls.show({ count = 1, max = 5, gold = 0 })
@@ -52,10 +52,10 @@ local function hud()
   return h
 end
 
-describe("barfit", function()
+describe("widthfit", function()
   before_each(fake.reset)
 
-  it("draws adrenaline and the bars that match it as wide as the icons of the row it is anchored to", function()
+  it("draws adrenaline and the bars around it as wide as the icons of the row it is anchored to", function()
     local h = hud()
     local function widths()
       return { h.width("rotation"), h.width("resource"), h.width("globalbar"), h.width("souls"), h.width("castbar") }
@@ -68,19 +68,14 @@ describe("barfit", function()
     fake.writes = 0
     h.place()
     assert.are.equal(0, fake.writes)
-    h.saved.setResourceBar("resource", "match", false)
+    h.saved.setMatch("resource", false)
     h.place()
     assert.are.same({ 250, 278, 278, 278, 278 }, widths())
   end)
 
-  it("passes a parent's width down through the bars, those that take no room, and the stack bars group", function()
+  it("passes a width down through the bars, those that take no room, and the stack bars group", function()
     local h = hud()
-    for _, name in ipairs({ "castbar", "souls" }) do
-      h.saved.setResourceBar(name, "match", "parent")
-    end
-    h.place()
-    assert.are.same({ 208, 208 }, { h.width("souls"), h.width("castbar") })
-    h.saved.setResourceBar("souls", "match", false)
+    h.saved.setMatch("souls", false)
     h.saved.setResourceBar("souls", "width", 210)
     h.place()
     -- The cast bar keeps the column's width, which stays as the stack bars come and go, unless it follows them.
@@ -94,15 +89,20 @@ describe("barfit", function()
     assert.are.equal(208, h.width("castbar"))
   end)
 
-  it("matches adrenaline where a bar has no parent, and under a stack bars group moved away or free", function()
+  it("follows a part anchored to at a side, and adrenaline for a bar anchored to nothing", function()
     local h = hud()
-    local beside = { target = "major", side = "right", align = "top", gap = 0, offset = 0 }
-    h.saved.setAnchor("globalbar", beside)
-    h.saved.setStackAlone("souls", true)
+    h.saved.setAnchor("resource", { target = "rotation", side = "right", align = "top", gap = 0, offset = 0 })
+    h.saved.setAnchor("globalbar", nil)
     h.place()
-    assert.are.same({ 208, 208 }, { h.width("globalbar"), h.width("souls") })
-    h.saved.setStackAlone("souls", false)
-    h.saved.setResourceBar("souls", "match", false)
+    assert.are.same({ 208, 208 }, { h.width("resource"), h.width("globalbar") })
+    h.saved.setAnchor("resource", nil)
+    h.place()
+    assert.are.same({ 278, 278 }, { h.width("resource"), h.width("globalbar") })
+  end)
+
+  it("keeps the cast bar's width under a stack bars group moved away or free", function()
+    local h = hud()
+    h.saved.setMatch("souls", false)
     h.saved.setResourceBar("souls", "width", 150)
     h.saved.setAnchor("stacks", { target = "resource", side = "bottom", align = "center", gap = 300, offset = 0 })
     h.place()
@@ -116,24 +116,17 @@ describe("barfit", function()
     assert.are.equal(208, h.width("castbar"))
   end)
 
-  it("goes on to what an empty row is anchored to, and keeps its own width with no parent above or below", function()
+  it("goes on to what an empty row is anchored to", function()
     local h = hud()
     h.elements.major.update({ { key = "A", name = "A", initials = "A", ready = true } })
     h.icons(0)
     assert.are.equal(120, h.width("resource"))
-    h.icons(5)
-    h.saved.setAnchor("resource", { target = "rotation", side = "right", align = "top", gap = 0, offset = 0 })
-    h.place()
-    assert.are.equal(278, h.width("resource"))
-    h.saved.setAnchor("resource", nil)
-    h.place()
-    assert.are.equal(278, h.width("resource"))
   end)
 
   it("keeps an empty stack bars group as wide as its bars", function()
     local h = hud()
     for _, name in ipairs(h.saved.groupedStacks()) do
-      h.saved.setResourceBar(name, "match", false)
+      h.saved.setMatch(name, false)
       h.saved.setResourceBar(name, "width", 210)
     end
     h.elements.souls.conceal(false)
@@ -141,12 +134,38 @@ describe("barfit", function()
     assert.are.same({ 210, 0 }, { h.width("stacks"), h.elements.stacks.bounds.h })
   end)
 
-  it("reaches the row through a bar that matches adrenaline, as the global cooldown between them does", function()
+  it("fits a frame to a row it is not anchored to, and a row's icons to a frame", function()
     local h = hud()
-    h.saved.setAnchor("globalbar", { target = "rotation", side = "bottom", align = "center", gap = 0, offset = 0 })
-    h.saved.setAnchor("resource", { target = "globalbar", side = "bottom", align = "center", gap = 0, offset = 0 })
+    local e, saved = h.elements, h.saved
+    e.player = view.playerFrame(fake.component())
+    saved.setAppearance("playerWidth", 300)
+    saved.setAnchor("player", { target = "major", side = "bottom", align = "center", gap = 0, offset = 0 })
+    saved.setMatch("player", "rotation")
     h.place()
-    assert.are.same({ 208, 208 }, { h.width("resource"), h.width("globalbar") })
+    assert.are.equal(208, h.width("player"))
+    h.icons(6)
+    assert.are.equal(250, h.width("player"))
+    saved.setMatch("player", false)
+    saved.setMatch("rotation", "player")
+    h.place()
+    local own = h.width("player")
+    -- Six icons with the 2 px between each, and what is over between them.
+    local size = (own - 5 * 2) // 6
+    assert.are.same({ 300, 300, size, size }, { own, h.width("rotation"), e.rotation.width(), e.rotation.box(1).h })
+    local first, last = e.rotation.box(1), e.rotation.box(6)
+    assert.are.equal(300, last.x + last.w - first.x)
+    saved.setMatch("rotation", false)
+    h.place()
+    assert.are.equal(250, h.width("rotation"))
+  end)
+
+  it("keeps a part's own size while the one it follows is empty", function()
+    local h = hud()
+    local e = h.elements
+    e.player = view.playerFrame(fake.component())
+    h.saved.setMatch("player", "rotation")
+    h.icons(0)
+    assert.are.equal(250, h.width("player"))
   end)
 
   it("fits a debuff row's bars to the unit frame it hangs from, and to one with none keeps their own", function()
@@ -171,18 +190,15 @@ describe("barfit", function()
     assert.are.same({ 620, 620 }, widths(620))
     -- Narrower than a bar can be.
     assert.are.same({ 40, timerbars.WIDTH.min }, widths(40))
-    h.saved.setAnchor("targetDebuffs", { target = "target", side = "right", align = "top", gap = 0, offset = 0 })
-    assert.are.same({ 620, 250 }, widths(620))
     h.saved.setAnchor("targetDebuffs", nil)
     assert.are.same({ 180, 250 }, widths(180))
   end)
 
-  it("keeps its own width where bars match each other around a loop", function()
+  it("settles bars that follow each other around a loop, each at adrenaline's own width", function()
     local h = hud()
-    h.saved.setResourceBar("castbar", "match", "parent")
     h.saved.setAnchor("castbar", { target = "major", side = "bottom", align = "center", gap = 0, offset = 0 })
     h.saved.setAnchor("resource", { target = "castbar", side = "bottom", align = "center", gap = 0, offset = 0 })
-    h.saved.setResourceBar("castbar", "match", true)
+    h.saved.setMatch("castbar", "resource")
     h.place()
     assert.are.same({ 278, 278 }, { h.width("resource"), h.width("castbar") })
   end)

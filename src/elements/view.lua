@@ -1,12 +1,12 @@
 -- The HUD's elements and what is done to all of them: made to match a saved list, placed, hidden, faded and given a
 -- look. An element is { layer, bounds, setLook(look) } and what draws it, usually update(model). bounds is the box
 -- its shown parts take up, { x, y, w, h } from its origin in the layer, or from the layer's corner with none, and
--- setLook takes a src/settings/style look and returns whether the bounds changed. One with parts beside its layer has
--- placed(at) too, run as view.place places that, and areas, the hit areas among them.
+-- setLook takes a src/settings/style look and returns whether the bounds changed. One that can follow another's width
+-- has fit(w), as src/elements/widthfit takes it. One with parts beside its layer has placed(at) too, run as view.place
+-- places that, and areas, the hit areas among them.
 local ammoicon = require("src/elements/ammoicon")
 local ammotext = require("src/elements/ammotext")
 local bardefs = require("src/settings/bardefs")
-local barfit = require("src/elements/barfit")
 local bossframe = require("src/elements/bossframe")
 local buffrow = require("src/elements/buffrow")
 local castbar = require("src/elements/castbar")
@@ -23,6 +23,7 @@ local stackgroup = require("src/elements/stackgroup")
 local tooltip = require("src/ui/tooltip")
 local unitframe = require("src/elements/unitframe")
 local util = require("src/lib/util")
+local widthfit = require("src/elements/widthfit")
 
 local view = {}
 
@@ -131,11 +132,12 @@ local function stackRows(elements, resolved, against)
   return moved
 end
 
--- Fits the resource bars to their widths and places elements, by name, at positions resolved from src/lib/layout
--- anchors against their bounds. Called at load and on a tick where an element's bounds changed. Returns the resolved
--- positions and, by name, the rect each anchored element was placed against.
-function view.arrange(elements, positions, anchors, homes)
-  barfit.fit(elements, anchors, homes)
+-- Fits elements, by name, to the widths they follow and places them at positions resolved from src/lib/layout anchors
+-- against their bounds, all as saved, src/settings/settings, says. Called at load and on a tick where an element's
+-- bounds changed. Returns the resolved positions and, by name, the rect each anchored element was placed against.
+function view.arrange(elements, saved)
+  local positions, anchors, homes = saved.positions(), saved.anchors(), saved.homes()
+  widthfit.fit(elements, anchors, homes, saved.matchOf)
   local group = elements[bardefs.GROUP]
   if group ~= nil then
     group.pack(elements)

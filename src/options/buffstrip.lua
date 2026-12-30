@@ -77,7 +77,7 @@ local function drawer(layer, stage)
     local timers, models = util.copy(bar.timers()), {}
     local asBars = timers.show == "bars"
     timers.iconGrow, timers.iconsPer, timers.grow, timers.barsPer = "rightdown", per, "rightdown", per
-    timers.width, timers.height, timers.match, timers.iconBar = w, h, false, false
+    timers.width, timers.height, timers.iconBar = w, h, false
     for i, entry in ipairs(entries) do
       models[i] = sample(entry, i, asBars)
     end

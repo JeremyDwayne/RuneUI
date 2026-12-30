@@ -401,6 +401,40 @@ describe("layout", function()
     local positions = layout.resolve({ rotation = at(-100, -400) }, {
       major = { target = "rotation", side = "bottom", align = "center", gap = 10, offset = 0 },
       utility = { target = "major", side = "bottom", align = "center", gap = 4, offset = 0 },
+  it(
+    "fills a width with icons of one whole size, what is over spread between them, within what an icon can be",
+    function()
+      local cases = {
+        { { 220, 6, 2 }, { 35, 2 } },
+        { { 223, 6, 2 }, { 35, 2.6 } },
+        { { 90, 1, 2 }, { 90, 2 } },
+        { { 20, 4, 2 }, { 12, 2 } },
+        { { 2000, 3, 2 }, { 100, 2 } },
+        { { 600, 2, 8, { min = 100, max = 250 } }, { 250, 8 } },
+      }
+      for _, case in ipairs(cases) do
+        assert.are.same(case[2], { layout.fill(table.unpack(case[1])) })
+      end
+    end
+  )
+
+  it("fits a bar's longest line to a width on whole units, whichever way it grows", function()
+    for _, way in ipairs(grows.ALL) do
+      for count = 1, 9 do
+        local n = layout.across(count, 4, way.id)
+        local g = layout.grid(count, 36, 2, 4, way.id, 14, nil, 301)
+        local left, right = math.huge, -math.huge
+        for _, spot in ipairs(tiles(g)) do
+          assert.are.same({ spot[1] // 1, spot[2] // 1 }, spot)
+          left, right = math.min(left, spot[1]), math.max(right, spot[1] + g.w)
+        end
+        local about = way.id .. " " .. count
+        assert.are.same({ g.bounds.x + g.originX, g.bounds.w }, { left, right - left }, about)
+        assert.are.equal(n * 100 + (n - 1) * 2 < 301 and n * 100 + (n - 1) * 2 or 301, g.bounds.w, about)
+      end
+    end
+  end)
+
     }, {
       rotation = { x = 0, y = 0, w = 200, h = 40 },
       major = { x = 0, y = 0, w = 0, h = 0 },
@@ -497,6 +531,17 @@ describe("layout.line", function()
     local _, alone = line(1, "centre", "default")
     local x = alone[1][1]
     local expected = {
+  it("keeps the end its icons gather at where it is as they fill a width", function()
+    local size, gap = layout.fill(501, MAX, GAP)
+    for align, side in pairs({ left = 0, right = 1, centre = 0.5 }) do
+      local own = line(MAX, align, "default").bounds
+      local fit = { size = size, gap = gap }
+      local g = layout.line(MAX, MAX, SIZE, 0, GAP, MARGIN, align, "default", nil, MAX, "up", fit)
+      assert.are.equal(501, g.bounds.w)
+      assert.is_true(math.abs(own.x + own.w * side - g.bounds.x - g.bounds.w * side) < 1, align)
+    end
+  end)
+
       right = { { x, 3 }, { x + 32, 3 }, { x + 64, 3 } },
       left = { { x, 3 }, { x - 32, 3 }, { x - 64, 3 } },
       center = { { x - 32, 3 }, { x, 3 }, { x + 32, 3 } },

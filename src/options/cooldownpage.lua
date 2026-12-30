@@ -64,9 +64,10 @@ local function sections(ctx, name)
   return {
     layout = {
       timerrows.mode(timer),
-      rows.when("Display mode", not asIcons, timerrows.layout(timer)),
+      rows.match(ctx, name),
+      rows.when("Display mode", not asIcons, timerrows.layout(ctx, name, timer)),
       rows.when("Display mode", asIcons, {
-        own.number("Icon size", "size", savedcooldownbars.SIZE),
+        rows.fitted(ctx, name, own.number("Icon size", "size", savedcooldownbars.SIZE)),
         own.number("Icon spacing", "gap", savedcooldownbars.GAP),
         rows.grow({
           noun = "Icons",
@@ -110,7 +111,11 @@ local function sections(ctx, name)
       rows.when("Display mode", not asIcons, { barName }),
     },
     glows = rows.when("Display mode", asIcons, {
-      own.pick("Active buff", "buffStyle", savedcooldownbars.BUFF_STYLES),
+      own.pick("Active buff", "buffStyle", savedcooldownbars.BUFF_STYLES, {
+        gear = function()
+          return { own.tick("Also show on buff bar", "buffRow") }
+        end,
+      }),
       own.tick("Ready border", "readyBorder"),
       own.tick("Ready flash", "readyFlash"),
       own.tick("Revolution mark", "revolution"),
@@ -131,7 +136,6 @@ local function sections(ctx, name)
             }
           end,
         }),
-        own.tick("Also show on buff bar", "buffRow"),
       }),
     },
   }

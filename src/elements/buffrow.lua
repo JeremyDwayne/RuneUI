@@ -272,6 +272,17 @@ local function barsAt(align, size, w)
   return (rowW - w) // 2
 end
 
+-- The size of a row's icons and the space between them, { size, gap }, for a full line of them about gap apart to be w
+-- wide, which holds as buffs come and go, or nil for no w.
+local function fitLine(w, grow, per, gap)
+  if w == nil then
+    return nil
+  end
+  local fit = {}
+  fit.size, fit.gap = layout.fill(w, grow == "default" and LINE or layout.across(LINE, per, grow), gap)
+  return fit
+end
+
 -- A row of icons on root for def, a buffrow.ROWS entry, or for an added row one whose added is its
 -- src/settings/savedbuffrows record. It shows every buff it is given, or the first def.most. Its bounds span the shown
 -- icons, at least one, so edit mode can drag an empty row, and lineH is how tall one line of them is.
@@ -281,9 +292,10 @@ end
 --   record colours them per buff or by style. entry is what an added row holds the buff by.
 -- - art(sprite, entry) gives the src/settings/tileicon record of how the player changed an icon, or nil.
 function buffrow.create(root, def, tooltip, info, colour, art)
-  -- What the row draws by, from the last update and look: { count, over, look, size, settings, text, bars, timers,
-  -- entries, edges, background, border }, count being how many buffs it shows, over the way row.stack has lines go,
-  -- settings its labels' settings by src/settings/tileicon BUFF_LABELS id and text what resolveText makes of them.
+  -- What the row draws by, from the last update and look: { count, over, look, own, size, settings, text, bars, timers,
+  -- entries, edges, background, border }, count being how many buffs it shows, over the way row.stack has lines go, own
+  -- the icon size picked for it and size that drawn, settings its labels' settings by src/settings/tileicon BUFF_LABELS
+  -- id and text what resolveText makes of them.
   local shown = { bars = false, over = "up" }
   -- resolveText of each icon with labels of its own, by its record, which a change to it replaces.
   local ownText = nil
@@ -297,8 +309,8 @@ function buffrow.create(root, def, tooltip, info, colour, art)
   -- The timer bars, built on the first update that shows them, and the settings they draw with.
   local list = nil
   local barSettings = {}
-  -- How wide row.fit made each bar, and whether the bars last shown matched what the row is anchored to, nil for icons.
-  local fitted, matched = nil, nil
+  -- The width row.fit gave a full line, or nil.
+  local fitted = nil
 
   -- Whether model is one to keep up: every one in the upkeep row, and in an added row each that says so.
   local function isKept(model)
@@ -386,10 +398,13 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     return ownText[own]
   end
 
-  -- How wide each of the row's bars is: as fit made it while they match what the row is anchored to, else their own.
+  -- How wide each of the row's timer bars is, or while it shows icons each of those.
   function row.width()
     local t = shown.timers
-    return t.match and fitted or t.width
+    if t == nil or t.show ~= "bars" then
+      return shown.size
+    end
+    return fitted and timerlist.each(t, fitted) or t.width
   end
 
   -- Shows the current models as timer bars, lined up with where the icons gather.
@@ -421,14 +436,20 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     s.t, s.look, s.rgb = t, look, timerbars.rgb(t.colour, "buff")
     s.background, s.border, s.text = shown.background, shown.border, shown.text.bars
     local w = row.width()
-    s.x, s.y, s.width, s.capacity, s.since = barsAt(def.align, shown.size, w), MARGIN, w, LINE, 0
-    -- What matches is fitted as the HUD is placed again, so starting or stopping counts as a move.
-    local moved = list.show(n, s) or matched ~= t.match
-    matched = t.match
+    s.x, s.y, s.width, s.capacity, s.since = barsAt(def.align, shown.own, w), MARGIN, w, LINE, 0
+    local moved = list.show(n, s)
     if barHover.index ~= nil then
       showBarTooltip(barHover.index)
     end
     return moved
+  end
+
+  -- Has the icons draw size pixels square, with their labels to match.
+  local function sizeTo(size)
+    if size ~= shown.size then
+      shown.size, shown.text = size, resolveText(shown.settings, shown.look, size, def.timeRole)
+      ownText = setmetatable({}, { __mode = "k" })
+    end
   end
 
   -- Shows src/track/bufftimes models by timers, the row's src/settings/timerbars record: as icons, with a bar under
@@ -444,23 +465,24 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     if timers ~= nil and timers.show == "bars" then
       return updateList()
     end
-    matched = nil
     if list ~= nil then
       list.hide()
       barHover.clear()
     end
     local count = shown.count
-    local out = icontile.reach(layer, shown.border, shown.size, def.debuff)
+    local out = icontile.reach(layer, shown.border, shown.own, def.debuff)
+    local beside, under = buffrow.gaps(out, bars)
+    local foot, grow = under - beside, timers ~= nil and timers.iconGrow or "default"
+    local per, spread = timers ~= nil and timers.iconsPer or LINE, beside - GAP
+    local fit = fitLine(fitted, grow, per, beside)
+    sizeTo(fit and fit.size or shown.own)
     local reach = out
     for i = 1, count do
       local own = artOf(i)
       local border = icontile.reach(layer, borderOf(i, own), shown.size, isDebuff(models[i]))
       reach = math.max(reach, border, textOf(own).reach)
     end
-    local beside, under = buffrow.gaps(out, bars)
-    local foot, grow = under - beside, timers ~= nil and timers.iconGrow or "default"
-    local per, spread = timers ~= nil and timers.iconsPer or LINE, beside - GAP
-    local line = layout.line(count, LINE, shown.size, foot, GAP, MARGIN, def.align, grow, spread, per, shown.over)
+    local line = layout.line(count, LINE, shown.own, foot, GAP, MARGIN, def.align, grow, spread, per, shown.over, fit)
     layout.widen(line, hudparts.whole(layer, math.max(0, reach - MARGIN)))
     row.lineH = shown.size + foot
     local b = line.bounds
@@ -499,32 +521,24 @@ function buffrow.create(root, def, tooltip, info, colour, art)
   -- Sizes and styles the tiles for look and the row's own settings. Returns whether bounds changed.
   local function apply(look)
     shown.look = look
-    shown.size, shown.settings = rowStyle(def, added, look)
-    shown.text = resolveText(shown.settings, look, shown.size, def.timeRole)
-    ownText = setmetatable({}, { __mode = "k" })
+    shown.own, shown.settings = rowStyle(def, added, look)
+    shown.size = nil
+    sizeTo(shown.own)
     return row.update(current, shown.timers, shown.entries, shown.edges)
   end
 
   -- Refits the icons when a src/settings/style look changes their size or a text height. Returns whether bounds
   -- changed.
   function row.setLook(look)
-    if look == shown.look then
-      return false
-    end
-    return apply(look)
+    return look ~= shown.look and apply(look)
   end
 
   row.setLook(DEFAULT_LOOK)
-  -- How wide a line of the row's bars is at their own width while they match what the row is anchored to, else nil.
-  function row.matching()
-    return matched and timerlist.across(shown.timers, shown.timers.width) or nil
-  end
-  -- Makes a line of matching bars w wide.
+  -- Makes a full line of the row's icons or bars w wide, or for nil each its own size.
   function row.fit(w)
-    local each = timerlist.each(shown.timers, w)
-    if each ~= fitted then
-      fitted = each
-      updateList()
+    if w ~= fitted then
+      fitted = w
+      row.update(current, shown.timers, shown.entries, shown.edges)
     end
   end
   -- Has lines past the first go way, "up" or "down", while Grow direction is Default. Returns whether bounds changed.

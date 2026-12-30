@@ -124,7 +124,8 @@ end
 -- can leave out:
 --
 -- fights()                           run by a click on the fights button
--- resized(width, rows)               saves the size its corner was dragged to, and updates the meter with it
+-- resized(width, rows)               saves the size its corner was dragged to, width being nil for one it kept, and
+--                                    updates the meter with it
 -- move, moved, setLocked             as src/elements/meterhandles takes them
 function meter.create(root, deps)
   deps = deps or {}
@@ -177,6 +178,8 @@ function meter.create(root, deps)
   local precise = true
   -- Whether the meter is put away, as out of combat when it is set to hide then.
   local away = false
+  -- The width element.fit gave, or nil for the player's.
+  local fitted = nil
   -- A drag of the corner: { w, rows } as it began and { toW, toRows } as it stands.
   local drag = nil
   local handles
@@ -206,13 +209,17 @@ function meter.create(root, deps)
     end
   end
 
+  function element.width()
+    return fitted and math.max(WIDTHS.min, fitted) or settings.meterWidth
+  end
+
   function render()
     element.inUse = settings ~= nil and settings.meter == true
     showPanel()
     if not element.inUse then
       return false
     end
-    local w = drag and drag.toW or settings.meterWidth
+    local w = drag and drag.toW or element.width()
     local rowCount = drag and drag.toRows or settings.meterRows
     local listed = settings.meterAbilities
     local inner = w - 2 * PAD
@@ -277,6 +284,14 @@ function meter.create(root, deps)
     return render()
   end
 
+  -- Draws the panel w wide, or for nil as wide as the player has it.
+  function element.fit(w)
+    if w ~= fitted then
+      fitted = w
+      render()
+    end
+  end
+
   -- Hides the panel while isAway is true, whatever its setting, and leaves inUse alone.
   function element.setAway(isAway)
     if isAway ~= away then
@@ -312,7 +327,7 @@ function meter.create(root, deps)
     end
     drag = nil
     if d.toW ~= d.w or d.toRows ~= d.rows then
-      deps.resized(d.toW, d.toRows)
+      deps.resized(d.toW ~= d.w and d.toW or nil, d.toRows)
     end
     render()
   end

@@ -69,6 +69,7 @@ end
 -- The paths of the settings whose change a preview does not show, besides those for when a part shows: flashes, where
 -- things go on the HUD, and what the samples have no case of.
 local UNSEEN = setOf({
+  "Active buff: Also show on buff bar",
   "Expiring flash",
   "Ready flash",
   "Frames per column",
@@ -232,7 +233,6 @@ describe("options pages", function()
         "iconBar",
         "iconGrow",
         "iconsPer",
-        "match",
         "shown",
       },
       setBuffRow = { "labels", "name", "sprites", "timers", "title" },
@@ -268,10 +268,12 @@ describe("options pages", function()
       local _, out = listed(part("major").sections()[section])
       return out
     end
-    local layout = { "Display mode", "Icon size", "Icon spacing", "Grow direction", "Wrap", "Icons per row" }
-    assert.are.same(layout, names("layout"))
+    local function layout(...)
+      assert.are.same({ "Display mode", "Match width", ... }, names("layout"))
+    end
+    layout("Icon size", "Icon spacing", "Grow direction", "Wrap", "Icons per row")
     saved.setCooldownBarTimer("major", "show", "bars")
-    assert.are.same({ "Display mode", "Width", "Height", "Grow direction", "Wrap", "Sort by time" }, names("layout"))
+    layout("Width", "Height", "Grow direction", "Wrap", "Sort by time")
     assert.are.same({}, names("glows"))
   end)
 
@@ -445,7 +447,10 @@ describe("options pages", function()
       local boss, target = part("boss").sections(), part("target").sections()
       assert.are.same({ "Lifepoints colour", "Border", "Reverse fill" }, select(2, listed(target.style)))
       assert.are.same({ "Border", "Reverse fill", "Icon background", "Icon border" }, select(2, listed(boss.style)))
-      assert.are.same({ "Width", "Height", "Icon size", "Icon position" }, select(2, listed(boss.layout)))
+      assert.are.same(
+        { "Match width", "Width", "Height", "Icon size", "Icon position" },
+        select(2, listed(boss.layout))
+      )
       -- It shows out of combat too, as the game's bar does.
       assert.are.same({ "Hide game boss bar", "Hide game boss timer" }, select(2, listed(boss.visibility)))
     end

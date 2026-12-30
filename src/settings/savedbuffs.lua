@@ -140,7 +140,7 @@ local function readTimers(saved)
   saved = util.tableOr(saved)
   local out = {}
   for _, row in ipairs(buffrows) do
-    out[row.name] = timerbars.read(saved[row.name], row.debuff and timerbars.DEBUFFS)
+    out[row.name] = timerbars.read(saved[row.name])
   end
   return out
 end
@@ -471,7 +471,7 @@ function savedbuffs.load(store)
   local rowEdit = edits.new(function()
     local out = {}
     for _, row in ipairs(buffrows) do
-      out[row.name] = timerbars.saving(timers[row.name], row.debuff and timerbars.DEBUFFS)
+      out[row.name] = timerbars.saving(timers[row.name])
     end
     store.set("auraTimers", out)
   end)

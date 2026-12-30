@@ -11,6 +11,7 @@ Your frame shows your lifepoints over your prayer. The target's shows its name a
 | Setting | What it does |
 | --- | --- |
 | Width, Height | Any width from 10 to 4000 pixels and any height from 4 to 2000. |
+| Match width | Follows the width of the part it is anchored to, or of any other part you pick, such as your Rotation bar. |
 | Prayer bar height | How much of your frame the prayer bar takes. |
 | Lifepoints colour | One colour, your combat style's, or a colour that changes with health. |
 | Border | The colour, size and corners of the border, the game's own frame, or none. |

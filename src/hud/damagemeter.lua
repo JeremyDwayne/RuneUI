@@ -71,7 +71,10 @@ function damagemeter.create(hud, over, top, deps)
     move = move,
     moved = deps.placeAll,
     resized = function(width, rows)
-      saved.setAppearance("meterWidth", width)
+      if width ~= nil then
+        saved.setAppearance("meterWidth", width)
+        saved.setMatch("meter", false)
+      end
       saved.setAppearance("meterRows", rows)
       deps.refresh()
     end,

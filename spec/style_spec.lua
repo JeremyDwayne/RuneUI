@@ -156,32 +156,26 @@ describe("style.look", function()
     assert.are.same({ 0x5fd3ff, 0xc8281c }, { look.bars.souls.gold, look.bars.necrosis.gold })
   end)
 
-  it(
-    "gives each resource bar the HUD's font family until it has its own, and one that matches it adrenaline's width",
-    function()
-      local bars = {}
-      for _, def in ipairs(bardefs.BARS) do
-        bars[def.name] = bardefs.defaults(def.name)
-        bars[def.name].match = true
-      end
-      bars.resource.width = 333
-      local follows = style.look(appearance({ font = "noto", textStep = 2 }), "ranged", bars).bars
-      assert.are.same(
-        { "noto", 333, 20, bardefs.BY_NAME.castbar.rgb },
-        { follows.castbar.family, follows.castbar.width, follows.castbar.height, follows.castbar.rgb }
-      )
-      assert.are.same({ "noto", 333, "flat", bars.familiarLife.labels }, {
-        follows.familiarLife.family,
-        follows.familiarLife.width,
-        follows.familiarLife.texture,
-        follows.familiarLife.labels,
-      })
-      local cast = bars.castbar
-      cast.font, cast.colour, cast.match, cast.width = "cinzel", "purple", false, 200
-      local own = style.look(appearance({ font = "noto", textStep = 2 }), nil, bars).bars.castbar
-      assert.are.same({ "cinzel", 200, 0x6b3fa0 }, { own.family, own.width, own.rgb })
+  it("gives each resource bar the HUD's font family until it has its own", function()
+    local bars = {}
+    for _, def in ipairs(bardefs.BARS) do
+      bars[def.name] = bardefs.defaults(def.name)
     end
-  )
+    local follows = style.look(appearance({ font = "noto", textStep = 2 }), "ranged", bars).bars
+    assert.are.same(
+      { "noto", 278, 20, bardefs.BY_NAME.castbar.rgb },
+      { follows.castbar.family, follows.castbar.width, follows.castbar.height, follows.castbar.rgb }
+    )
+    assert.are.same({ "noto", "flat", bars.familiarLife.labels }, {
+      follows.familiarLife.family,
+      follows.familiarLife.texture,
+      follows.familiarLife.labels,
+    })
+    local cast = bars.castbar
+    cast.font, cast.colour, cast.width = "cinzel", "purple", 200
+    local own = style.look(appearance({ font = "noto", textStep = 2 }), nil, bars).bars.castbar
+    assert.are.same({ "cinzel", 200, 0x6b3fa0 }, { own.family, own.width, own.rgb })
+  end)
 
   it("gives what has no border of its own the HUD's, and the thin bars a square one", function()
     local function borders(changes, bars, tiers)
