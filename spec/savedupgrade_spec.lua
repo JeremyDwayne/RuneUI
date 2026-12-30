@@ -958,6 +958,9 @@ describe("savedupgrade", function()
     local styles = { magic = { anchor = beside("target") }, melee = { anchor = under("resource") } }
     local places = { perStyle = true, home = under("resource"), styles = styles }
     assert.are.equal("resource", matches({ stackPlaces = places }).souls)
+    -- What hangs from the group still changes with where each style has it.
+    places.home = beside("target")
+    assert.is_nil(matches({ stackPlaces = places, anchors = { stacks = beside("target") } }).castbar)
     -- Adrenaline under a cast bar that is beside a part had the cast bar's own width.
     local loop = { castbar = beside("target"), resource = under("castbar") }
     assert.are.same({ castbar = false }, matches({ anchors = loop }))

@@ -920,7 +920,8 @@ end
 -- What the width of each resource bar and row of timer bars followed, saved until now with the bar's own settings, goes
 -- with the anchors. It was that of what the bar was anchored over or under, or for a resource bar beside another that
 -- of adrenaline, and now is that of what it is anchored to on any side. A bar in a stack bars group with a place for
--- each combat style is beside another where the group is in any of them.
+-- each combat style is beside another where the group is in any of them. What hangs from the group still follows what
+-- the group's home is over or under, or else adrenaline.
 local function joinMatches(store, windowHeight, windowWidth)
   local matches, bars = tableOr(store.get("matches")), tableOr(store.get(savedresourcebars.KEY))
   local layout, stacks = savedlayout.load(store, windowHeight, windowWidth), savedstacks.load(store)
@@ -938,14 +939,18 @@ local function joinMatches(store, windowHeight, windowWidth)
   end
   local function isBeside(name)
     local at = stacks.placedAs(name)
-    local beside = isSide(anchorOf(at))
+    local beside = isSide(anchors[at]) and anchors[at] == anchorOf(at)
     for _, place in pairs(at == GROUP and places or {}) do
       beside = beside or isSide(tableOr(place).anchor)
     end
     return beside
   end
-  -- Whether adrenaline is over or under name, itself or through other bars. It had name's own width then.
+  -- Whether name is beside a part and adrenaline over or under it, itself or through other bars. Both had name's own
+  -- width then.
   local function holdsAdrenaline(name)
+    if not isBeside(name) and not isSide(anchorOf(stacks.placedAs(name))) then
+      return false
+    end
     local at, seen = "resource", {}
     while at ~= nil and not seen[at] and (bardefs.BY_NAME[at] or at == GROUP) do
       seen[at] = true
@@ -959,7 +964,7 @@ local function joinMatches(store, windowHeight, windowWidth)
   end
   for _, def in ipairs(bardefs.BARS) do
     local name, match = def.name, tableOr(bars[def.name]).match
-    local own = isBeside(name) and (name == "resource" or match ~= true and holdsAdrenaline(name))
+    local own = name == "resource" and isBeside(name) or match ~= true and holdsAdrenaline(name)
     if match == false or own then
       matches[name] = false
     elseif match == true or isBeside(name) then
