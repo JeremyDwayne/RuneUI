@@ -232,6 +232,21 @@ describe("extraaction", function()
     end
   end)
 
+  it("draws at the size set in the HUD's font, or in Noto Sans where that has none so large", function()
+    local client, time = create()
+    client.press(50)
+    local text = select(2, middle("30"))
+    -- The font the number draws in with the HUD's font from family, at size points.
+    local function font(family, size)
+      local labels = samples.labels({ extraAction = { size = size } })
+      time.setLook(samples.look({ labels = labels, font = family }))
+      return text.font
+    end
+    assert.are.equal("NOTOSANS_BOLD_24", font("verdana", 24))
+    assert.are.equal("VERDANA_13PT_BOLD", font("verdana", 13))
+    assert.are.equal("MUSEO_SANS_24PT_BOLD", font("museo", 24))
+  end)
+
   it("shows its look on a button in the middle of the preview", function()
     local preview = extraactionpreview.create(fake.component(), {
       w = 344,

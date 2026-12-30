@@ -3,6 +3,8 @@
 local draw = require("src/ui/draw")
 local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
+local labels = require("src/settings/labels")
+local style = require("src/settings/style")
 
 local extraactiontime = {}
 
@@ -36,9 +38,12 @@ function extraactiontime.create(root)
     highlight.show(picture, "border", run.rgb, buffed and (run.border == "light" and "solid" or run.border) or "none")
   end
 
-  -- Takes a src/settings/style look. The number is outlined whatever its edge, to read over any picture.
+  -- Takes a src/settings/style look. The number is as large as its setting says in any font, and outlined whatever the
+  -- look's edge, to read over any picture.
   function time.setLook(look)
-    text = hudparts.resolve(look.labels.extraAction, look, "seconds")
+    local setting = look.labels.extraAction
+    local family = style.familyFor(look.family, labels.points(setting, look, "seconds"))
+    text = hudparts.resolve(setting, look, "seconds", family)
     spot = { w = WIDTH, h = text.points + 3, padX = REACH + PAD, padY = 0 }
     rgb, run = text.rgb or look.text, look.highlights.run
     hudparts.styleFont(label, text.font, look, false, rgb, true)

@@ -238,6 +238,16 @@ function style.font(family, role, step)
   return available[best]
 end
 
+-- family, or Noto Sans, which has every size, where the family's fonts stop short of size points.
+function style.familyFor(family, size)
+  for largest in pairs((style.find(style.FAMILIES, family) or style.FAMILIES[1]).sizes) do
+    if largest >= size then
+      return family
+    end
+  end
+  return "noto"
+end
+
 -- The fonts of every text role in family at a text size of size points, as one string that differs where they do.
 function style.fontsAt(family, size)
   local step, fonts = size - style.ROLES.body, {}
