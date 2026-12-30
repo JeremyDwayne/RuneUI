@@ -1,6 +1,7 @@
 -- The group on the HUD: the party grid, the sidebar of the game's own group buttons, the cells over the game's group
 -- window, and the picker that sets a member's roles.
 local adapter = require("src/game/adapter")
+local bossroles = require("src/data/bossroles")
 local draw = require("src/ui/draw")
 local frames = require("src/track/frames")
 local groupplaces = require("src/game/groupplaces")
@@ -40,7 +41,7 @@ function grouphud.create(hud, over, tooltip, deps)
     tags = tracker.tags,
     toggleTag = tracker.toggleTag,
     clearTags = tracker.clearTags,
-    bosses = require("src/data/bossroles"),
+    bosses = bossroles,
     refresh = deps.refresh,
   })
   -- The player's own name and lifepoints, refilled each tick, and the group window as last read.

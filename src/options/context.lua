@@ -23,7 +23,8 @@ local context = {}
 -- cooldown(struct)         its cooldown in seconds, or nil
 --
 -- bookEntries(enum)        what one of the game's own ability books holds, as src/game/adapter gives it, or nil
--- unlocks                  needsFor(key), what the player still needs for an ability, or nil
+-- unlocks                  needsFor(key), what the player still needs for an ability, or nil, and version(), which rises
+--                          as that changes
 -- tracker, book, view      a src/track/cooldowns, a src/track/abilitybook and src/elements/view
 -- elements                 that view's elements by name, but for one not made yet
 -- history()                opens the fight history

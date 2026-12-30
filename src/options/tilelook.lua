@@ -17,7 +17,6 @@ local WHITE = { id = "white", label = "White", rgb = 0xffffff }
 -- What a frame or a bar takes while it follows Global settings, and the game's own frame, saved as those ids.
 local GLOBAL = { id = "hud", label = "Inherit (Global)" }
 local GAME = { id = "game", label = "Game frame", rgb = style.GAME_WINDOW.frame }
-local PLACEMENTS = { { id = false, label = "Inside" }, { id = true, label = "Outside" } }
 local CORNERS = { { id = true, label = "Rounded" }, { id = false, label = "Square" } }
 
 -- Makers of rows for the size, placement and corners of the src/settings/tileborder that read() gives and save(border)
@@ -38,7 +37,7 @@ local function borderRows(read, save, most)
     end
   end)
   local size = over.number("Border size", "width", { min = 0, max = most })
-  return size, over.pick("Corners", "rounded", CORNERS), over.pick("Placement", "outside", PLACEMENTS)
+  return size, over.pick("Corners", "rounded", CORNERS), over.pick("Placement", "outside", rows.PLACEMENTS)
 end
 
 local function same(rgb)

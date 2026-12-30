@@ -24,7 +24,7 @@ local util = require("src/lib/util")
 
 local bufficons = {}
 
-local INHERIT = { id = "bar", label = "Inherit (Bar)" }
+local INHERIT = rows.INHERIT_BAR
 -- The built-in bars each effectKind can be on, by name, each with home, what src/settings/savedbuffs saves for one on
 -- it: a buff's category or whether a debuff is tracked. HIDDEN has the home of one on none of them.
 local BARS = {

@@ -23,7 +23,7 @@ local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 
 local WIDTHS = savedappearance.METER_WIDTH
 local ROWS = savedappearance.METER_ROWS
-local PAD = 8
+local PAD, GAP, TRACK, TILE_EDGE = meterrows.PAD, meterrows.GAP, meterrows.TRACK, meterrows.TILE_EDGE
 local HEADER_H = 18
 local TOTALS_H = 28
 local TOTALS_Y = PAD + HEADER_H + 2
@@ -33,16 +33,12 @@ local TOTALS_END = TOTALS_Y + TOTALS_H
 local VIEW_Y = TOTALS_END + 7
 local WARNING_H = 24
 local ROW_H = meterrows.H
-local GAP = 6
 -- The widths of the time beside the name and of the total beside the rate.
 local TIME_W = 110
 local TOTAL_W = 100
 -- The fights button beside the time.
 local BUTTON_W = 24
 local BUTTON_H = 20
-local TRACK = 0x2a3238
--- The edge of the fights button.
-local TILE_EDGE = 0x8a94a0
 -- The words and dashed edge of a warning.
 local WARN = 0xffb347
 

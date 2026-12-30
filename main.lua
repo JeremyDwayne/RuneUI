@@ -56,6 +56,7 @@ local party = require("src/track/party")
 local profiles = require("src/settings/profiles")
 local ribbon = require("src/options/ribbon")
 local samplefight = require("src/track/samplefight")
+local savedata = require("src/game/savedata")
 local settings = require("src/settings/settings")
 local styling = require("src/settings/style")
 local targetdeath = require("src/hud/targetdeath")
@@ -84,7 +85,7 @@ windowskin.drawWith(windowtrim)
 
 -- Settings --------------------------------------------------------------------------------------------------
 
-local store = adapter.store()
+local store = savedata.store()
 -- The game window's height and width in UI units, each nil when it does not read.
 local function windowSize()
   return tonumber(hud.height), tonumber(hud.width)
