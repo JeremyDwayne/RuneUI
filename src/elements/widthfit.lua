@@ -39,7 +39,7 @@ function widthfit.fit(elements, anchors, homes, matchOf)
     return math.floor(widest + 0.5)
   end
 
-  -- The widest of the group's bars, shown or not, and adrenaline's width with none.
+  -- The widest of the group's bars, shown or not, adrenaline's width with none, and 0 while that waits for this.
   local function groupWidth()
     local widest = 0
     for _, name in ipairs(grouped) do
@@ -47,7 +47,7 @@ function widthfit.fit(elements, anchors, homes, matchOf)
         widest = math.max(widest, elements[name].width())
       end
     end
-    return widest > 0 and widest or elements[MAIN].width()
+    return widest > 0 and widest or not visiting[MAIN] and fit(MAIN) and elements[MAIN].width() or 0
   end
 
   -- The width of the nearest part with room that name hangs from, or nil. beside says whether name's own anchor counts
@@ -79,10 +79,7 @@ function widthfit.fit(elements, anchors, homes, matchOf)
     end
     if match ~= "anchor" and not visiting[match] then
       -- The width of a resource bar and of the group holds while they hide.
-      if match == GROUP and group ~= nil then
-        return groupWidth()
-      end
-      local width = widthOf(match)
+      local width = match == GROUP and group ~= nil and groupWidth() or widthOf(match)
       width = width == 0 and bardefs.BY_NAME[match] and elements[match] ~= nil and elements[match].width() or width
       return width > 0 and width or nil
     end

@@ -226,6 +226,18 @@ describe("widthfit", function()
     assert.are.same({ 278, 278 }, { h.width("resource"), h.width("castbar") })
   end)
 
+  it("takes adrenaline's new width at once by a stack bars group with no bars in it", function()
+    local h = hud()
+    for _, name in ipairs(h.saved.stackOrder()) do
+      h.saved.setStackAlone(name, true)
+      h.saved.setMatch(name, false)
+    end
+    h.saved.setMatch("castbar", "stacks")
+    h.place()
+    h.icons(6)
+    assert.are.same({ 250, 250 }, { h.width("resource"), h.width("castbar") })
+  end)
+
   it("settles every loop by the same one of its parts", function()
     local elements, anchors = {}, {}
     local function part(name, own, target)
