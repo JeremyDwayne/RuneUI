@@ -273,8 +273,12 @@ describe("layout", function()
   end)
 
   it("prefers element lines over closer grid lines, and snaps edges to the grid otherwise", function()
-    local snapped = layout.snap({ x = 100, y = 203, w = 30, h = 20 }, { { x = 95, y = 0, w = 100, h = 100 } }, 6, 16)
+    local box, others = { x = 100, y = 203, w = 30, h = 20 }, { { x = 95, y = 0, w = 100, h = 100 } }
+    local snapped = layout.snap(box, others, 6, { step = 16, x = 0, y = 0 })
     assert.are.same({ x = 95, y = 204, guideX = 95, guideY = 224 }, snapped)
+    -- Lines counted from another middle.
+    snapped = layout.snap(box, others, 6, { step = 16, x = 0, y = 5 })
+    assert.are.same({ x = 95, y = 197, guideX = 95, guideY = 197 }, snapped)
   end)
 
   it("leaves a rect beyond range where it is", function()
@@ -397,10 +401,6 @@ describe("layout", function()
     assert.are.same({ x = 132, y = 0, w = 0, h = 36 }, layout.grid(0, 36, 2, 7, "centerdown", 14).bounds)
   end)
 
-  it("hangs what is anchored to an element with no size from that element's own target", function()
-    local positions = layout.resolve({ rotation = at(-100, -400) }, {
-      major = { target = "rotation", side = "bottom", align = "center", gap = 10, offset = 0 },
-      utility = { target = "major", side = "bottom", align = "center", gap = 4, offset = 0 },
   it(
     "fills a width with icons of one whole size, what is over spread between them, within what an icon can be",
     function()
@@ -435,6 +435,10 @@ describe("layout", function()
     end
   end)
 
+  it("hangs what is anchored to an element with no size from that element's own target", function()
+    local positions = layout.resolve({ rotation = at(-100, -400) }, {
+      major = { target = "rotation", side = "bottom", align = "center", gap = 10, offset = 0 },
+      utility = { target = "major", side = "bottom", align = "center", gap = 4, offset = 0 },
     }, {
       rotation = { x = 0, y = 0, w = 200, h = 40 },
       major = { x = 0, y = 0, w = 0, h = 0 },
@@ -527,10 +531,6 @@ describe("layout.line", function()
     end
   end)
 
-  it("runs from where a lone icon sits, or both ways from it", function()
-    local _, alone = line(1, "centre", "default")
-    local x = alone[1][1]
-    local expected = {
   it("keeps the end its icons gather at where it is as they fill a width", function()
     local size, gap = layout.fill(501, MAX, GAP)
     for align, side in pairs({ left = 0, right = 1, centre = 0.5 }) do
@@ -542,6 +542,10 @@ describe("layout.line", function()
     end
   end)
 
+  it("runs from where a lone icon sits, or both ways from it", function()
+    local _, alone = line(1, "centre", "default")
+    local x = alone[1][1]
+    local expected = {
       right = { { x, 3 }, { x + 32, 3 }, { x + 64, 3 } },
       left = { { x, 3 }, { x - 32, 3 }, { x - 64, 3 } },
       center = { { x - 32, 3 }, { x, 3 }, { x + 32, 3 } },

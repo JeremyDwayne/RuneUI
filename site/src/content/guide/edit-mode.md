@@ -9,7 +9,8 @@ Right click the RuneUI button on the minimap and pick **Edit mode**, or press **
 
 | To | Do this |
 | --- | --- |
-| Move a part | Drag it. It snaps to the parts near it. |
+| Move a part | Drag it. It snaps to the parts near it, and to the grid. |
+| Change the grid | **Grid** in the toolbar sets how far apart its lines are, from 4 to 128 pixels. The two thicker lines cross at the middle of the screen. |
 | Move it freely | Hold Shift as you drag, or press **Snap on** in the toolbar to turn snapping off. |
 | Move it by one pixel | Shift click it, then press H, J, K or L for left, down, up or right. |
 | Put back what you are dragging | Press Esc. |
@@ -26,7 +27,6 @@ An anchored part moves with the part it is attached to.
 
 Click an anchored part again to change any of that, or press **Remove anchor**.
 
-## Stack bars
 ## Match the width of another part
 
 Press **Width** on a part's outline to pick what its width follows.
@@ -37,5 +37,6 @@ Press **Width** on a part's outline to pick what its width follows.
 
 The part keeps following as the other changes size. A bar of icons sizes its icons to fit. **Match width** on each part's page in the options is the same setting.
 
+## Stack bars
 
 Stack bars move as one group. Shift click the group to reorder them, or to untick one and place it by itself. The group can sit in one place for every combat style, or have a place for each.

@@ -673,7 +673,7 @@ describe("edit mode", function()
     local elements, saved = enterEditMode()
     click(elements.player)
     local x, y = elements.player.layer.x, elements.player.layer.y
-    fake.press("+")
+    fake.press("+", 2)
     fake.hook(field("Slide"), "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "-7")
     assert.are.same(
       { target = "rotation", side = "left", align = "center", gap = 1, offset = -7 },
@@ -728,7 +728,7 @@ describe("edit mode", function()
     local elements, saved = enterEditMode()
     click(elements.player)
     local box = popupBox("Player to Rotation")
-    fake.press("+")
+    fake.press("+", 2)
     assert.are.same(box, popupBox("Player to Rotation"))
     local middle = box.x + box.w // 2
     local tint = grab(elements.player)
@@ -754,7 +754,7 @@ describe("edit mode", function()
       window.placeAll()
       local x, y = elements.familiarLife.layer.x, elements.familiarLife.layer.y
       click(elements.familiarLife)
-      fake.press("+")
+      fake.press("+", 2)
       assert.are.same({ x, y + 1 }, { elements.familiarLife.layer.x, elements.familiarLife.layer.y })
     end
   )
@@ -955,6 +955,50 @@ describe("edit mode", function()
     fake.mouse.x = 303
     frame()
     assert.are.equal(-110, elements.major.layer.x)
+  end)
+
+  it("draws the grid out from two middle lines, spaced as the player has it, and only as that changes", function()
+    local _, saved, window = enterEditMode()
+    local canvas = fake.find(function(c)
+      return c.rects ~= nil and c.rects[1].h == c.height and #c.rects > 20
+    end)
+    local w, h = canvas.width, canvas.height
+    -- How wide the line x right of the window's middle is, or nil where there is none.
+    local function line(x)
+      for _, r in ipairs(canvas.rects) do
+        if r.h == h and r.x == w // 2 + x then
+          return r.w
+        end
+      end
+    end
+    assert.are.same({ 2, 1 }, { line(-1), line(16) })
+    local across = canvas.rects[#canvas.rects]
+    assert.are.same({ 0, h // 2 - 1, w, 2 }, { across.x, across.y, across.w, across.h })
+    local clears = canvas.clears
+    window.placeAll()
+    assert.are.equal(clears, canvas.clears)
+    fake.press("+")
+    assert.are.equal(20, saved.gridStep())
+    assert.is_nil(line(16))
+    assert.are.equal(1, line(20))
+    fake.press("Snap on")
+    assert.is_false(fake.shown(canvas))
+  end)
+
+  it("snaps a drag onto the nearest line of a tight grid, counted from the middle of the window", function()
+    local elements, saved = enterEditMode()
+    removeAnchor("Rotation, left, 0")
+    saved.setGridStep(8)
+    local tint = grab(elements.player)
+    shift(false)
+    local layer = elements.player.layer
+    local x, y = layer.x, layer.y
+    fake.mouse.x, fake.mouse.y = 300 - 241, 300 - 243
+    frame()
+    -- Its left edge goes 1 px further to a line, and its bottom edge to one of those counted from halfway up.
+    local bottom = layer.y + elements.player.bounds.h
+    assert.are.same({ -242, -244, 0 }, { layer.x - x, layer.y - y, (bottom + rig.H // 2) % 8 })
+    fake.hook(tint, "ONRELEASE")
   end)
 
   it("builds edit mode on entering it and destroys it with its handlers on leaving", function()
@@ -1529,12 +1573,12 @@ describe("edit mode", function()
       end
       return out
     end
-    local buttons = { "box 454", "Reset positions 454", "box 581", "Done 581" }
-    assert.are.same(buttons, from(420))
+    local buttons = { "box 574", "Reset positions 574", "box 701", "Done 701" }
+    assert.are.same(buttons, from(540))
     pickSmall(elements.major)
-    assert.are.same({ "box 569", "Cancel 569" }, from(420))
+    assert.are.same({ "box 689", "Cancel 689" }, from(540))
     fake.press("Cancel")
-    assert.are.same(buttons, from(420))
+    assert.are.same(buttons, from(540))
   end)
 
   it("shows a one line hint under the toolbar, hidden while picking", function()

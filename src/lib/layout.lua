@@ -439,7 +439,8 @@ function layout.canAnchor(anchors, name, target)
 end
 
 -- The shift along one axis that brings a span's start, center or end onto another rect's, the nearest within
--- range, or else one of its ends onto a multiple of grid. Returns the shift and the line it lands on, or 0.
+-- range, or else one of its ends onto a line of grid, as layout.snap takes it. Returns the shift and the line it lands
+-- on, or 0.
 local function snapAxis(start, length, others, pos, size, range, grid)
   local best = nil
   local line = nil
@@ -461,15 +462,15 @@ local function snapAxis(start, length, others, pos, size, range, grid)
   end
   if best == nil and grid ~= nil then
     for _, from in ipairs({ start, start + length }) do
-      try(from, math.floor(from / grid + 0.5) * grid)
+      try(from, grid[pos] + math.floor((from - grid[pos]) / grid.step + 0.5) * grid.step)
     end
   end
   return best or 0, line
 end
 
--- Snaps a dragged rect onto the lines of others, a list of rects, or onto a grid of that spacing when no
--- element line is within range. Returns { x, y, guideX, guideY }, each guide being the line an axis snapped
--- to, or nil.
+-- Snaps a dragged rect onto the lines of others, a list of rects, or when none is within range onto those of grid, step
+-- apart from its middle, x and y. Returns { x, y, guideX, guideY }, each guide being the line an axis snapped to, or
+-- nil.
 function layout.snap(rect, others, range, grid)
   local dx, guideX = snapAxis(rect.x, rect.w, others, "x", "w", range, grid)
   local dy, guideY = snapAxis(rect.y, rect.h, others, "y", "h", range, grid)

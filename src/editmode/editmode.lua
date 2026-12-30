@@ -1,5 +1,5 @@
 -- Edit mode: moves, anchors and resizes each HUD element from an outline over it. This module locks onto one and places
--- them all, and wires its parts: src/editmode/editoverlays the outlines,
+-- them all, and wires its parts: src/editmode/editgrid the grid, src/editmode/editoverlays the outlines,
 -- src/editmode/editdrag their drags, src/editmode/anchorpick their anchors, src/editmode/widthlist what their widths
 -- follow, src/editmode/overlappanel the list of overlapping displays, src/editmode/stackpanel the stack bars,
 -- src/editmode/popups where the popups of those and of an anchor sit, and src/editmode/edittoolbar the toolbar.
@@ -8,11 +8,11 @@ local anchorpick = require("src/editmode/anchorpick")
 local bardefs = require("src/settings/bardefs")
 local draw = require("src/ui/draw")
 local editdrag = require("src/editmode/editdrag")
+local editgrid = require("src/editmode/editgrid")
 local editoverlays = require("src/editmode/editoverlays")
 local edittoolbar = require("src/editmode/edittoolbar")
 local layout = require("src/lib/layout")
 local overlappanel = require("src/editmode/overlappanel")
-local paint = require("src/ui/paint")
 local parts = require("src/editmode/parts")
 local popups = require("src/editmode/popups")
 local showrules = require("src/track/showrules")
@@ -24,29 +24,6 @@ local editmode = {}
 
 local set = draw.set
 local COLOURS = draw.COLOURS
-
--- The grid that src/editmode/editdrag snaps to, with brighter lines every GRID_MAJOR and a teal line up the window's
--- center. Canvas colours are 0xRRGGBBAA.
-local GRID = editdrag.GRID
-local GRID_MAJOR = 64
-local GRID_RGBA = 0xFFFFFF12
-local GRID_MAJOR_RGBA = 0xFFFFFF24
-local GRID_CENTER_RGBA = (COLOURS.accent << 8) | 0x73
-
-local function drawGrid(grid, w, h)
-  draw.size(grid, w, h)
-  grid:Clear()
-  local cx, line = w // 2, draw.px(grid, 1)
-  for dx = GRID, cx, GRID do
-    local rgba = dx % GRID_MAJOR == 0 and GRID_MAJOR_RGBA or GRID_RGBA
-    paint.rect(grid, cx - dx, 0, line, h, rgba)
-    paint.rect(grid, cx + dx, 0, line, h, rgba)
-  end
-  for dy = GRID, h, GRID do
-    paint.rect(grid, 0, h - dy, w, line, dy % GRID_MAJOR == 0 and GRID_MAJOR_RGBA or GRID_RGBA)
-  end
-  paint.rect(grid, cx, 0, line, h, GRID_CENTER_RGBA)
-end
 
 -- Whether name is the stack bars group or one of its bars out of it.
 local function isStack(name)
@@ -112,7 +89,7 @@ function editmode.create(root, deps)
     w, h = w or 0, h or 0
     if w ~= edit.w or h ~= edit.h then
       edit.w, edit.h = w, h
-      drawGrid(edit.grid, w, h)
+      edit.grid.show()
     end
   end
 
@@ -223,7 +200,7 @@ function editmode.create(root, deps)
   -- the outlines of hidden displays, a clear hit area over the window for edit.catchClicks, and the shade over the HUD
   -- while picking.
   edit.popups = popups.create(edit)
-  edit.grid = draw.new(ui.Canvas, edit.hud)
+  edit.grid = editgrid.create(edit)
   edit.panel = overlappanel.create(edit)
   edit.blank = draw.hitArea(draw.rect(edit.hud, COLOURS.accent, 0, 0, 0, 0))
   set(edit.blank, "alpha", 0)
