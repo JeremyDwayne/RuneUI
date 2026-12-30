@@ -33,7 +33,7 @@ local function onHud(store)
   elements.meter = meter.element
   meter.update(saved.appearance())
   placeAll()
-  return meter, saved, placeAll
+  return meter, saved, placeAll, elements.player
 end
 
 describe("damagemeter", function()
@@ -172,10 +172,11 @@ describe("damagemeter", function()
   end)
 
   it("has a width of its own again once a drag of its corner changes it", function()
-    local store = fakeStore({ appearance = { meter = true, playerWidth = 300 } })
-    local meter, saved, placeAll = onHud(store)
+    local store = fakeStore({ appearance = { meter = true, meterAbilities = true } })
+    local meter, saved, placeAll, player = onHud(store)
     local element = meter.element
     saved.setMatch("meter", "player")
+    player.bounds.w = 560
     placeAll()
     local followed = element.bounds.w
     local function drag(dx, dy)
@@ -185,8 +186,8 @@ describe("damagemeter", function()
       placeAll()
       return { saved.matchOf("meter"), element.bounds.w }
     end
-    assert.are.same({ "player", followed }, drag(0, 60))
-    assert.are.same({ false, followed + 40 }, drag(40, 0))
+    assert.are.same({ "player", 560 }, { drag(0, 60)[1], followed })
+    assert.are.same({ false, 440 }, drag(-120, 0))
   end)
 
   it("gives what is as wide as it no width once it is turned off", function()

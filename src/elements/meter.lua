@@ -309,7 +309,8 @@ function meter.create(root, deps)
   end
 
   function element.resize.by(dx, dy)
-    local w = math.floor(clamp(drag.w + dx + 0.5, WIDTHS.min, WIDTHS.max))
+    -- A drag straight down keeps a width it follows, which can be past the limits of its own.
+    local w = math.floor(dx + 0.5) == 0 and drag.w or math.floor(clamp(drag.w + dx + 0.5, WIDTHS.min, WIDTHS.max))
     local rowCount = drag.rows
     if settings.meterAbilities then
       rowCount = math.floor(clamp(drag.rows + dy / ROW_H + 0.5, ROWS.min, ROWS.max))
