@@ -238,6 +238,24 @@ describe("widthfit", function()
     assert.are.same({ 250, 250 }, { h.width("resource"), h.width("castbar") })
   end)
 
+  it("settles a loop through an empty stack bars group alike whatever else follows adrenaline", function()
+    local h = hud()
+    for _, name in ipairs(h.saved.stackOrder()) do
+      h.saved.setStackAlone(name, true)
+      h.saved.setMatch(name, false)
+    end
+    h.saved.setResourceBar("resource", "width", 200)
+    h.saved.setResourceBar("castbar", "width", 300)
+    h.saved.setAnchor("castbar", nil)
+    h.saved.setAnchor("resource", { target = "castbar", side = "bottom", align = "center", gap = 0, offset = 0 })
+    h.saved.setMatch("castbar", "stacks")
+    h.place()
+    local before = { h.width("resource"), h.width("castbar") }
+    h.saved.setMatch("bow", "resource")
+    h.place()
+    assert.are.same(before, { h.width("resource"), h.width("castbar") })
+  end)
+
   it("settles every loop by the same one of its parts", function()
     local elements, anchors = {}, {}
     local function part(name, own, target)

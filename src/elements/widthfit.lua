@@ -79,7 +79,11 @@ function widthfit.fit(elements, anchors, homes, matchOf)
     end
     if match ~= "anchor" and not visiting[match] then
       -- The width of a resource bar and of the group holds while they hide.
-      local width = match == GROUP and group ~= nil and groupWidth() or widthOf(match)
+      local ofGroup = match == GROUP and group ~= nil
+      local width = ofGroup and groupWidth() or widthOf(match)
+      if width == 0 and ofGroup and name ~= MAIN then
+        return false
+      end
       width = width == 0 and bardefs.BY_NAME[match] and elements[match] ~= nil and elements[match].width() or width
       return width > 0 and width or nil
     end
