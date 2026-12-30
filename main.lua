@@ -106,13 +106,12 @@ local function readCharacter()
 end
 readCharacter()
 
--- Which src/data/modules are on in the profile in use, what the client is read for and which game interfaces are
--- held, refilled at the start of each server tick and each redraw.
+-- Which src/data/modules are on in the profile in use and what the client is read for, refilled at the start of each
+-- server tick and each redraw, and which game interfaces are held, refilled on each redraw.
 local on, wants, hides = {}, {}, {}
 local function readModules()
   modules.state(saved, on)
   modules.reads(on, wants, saved.addedBuffRowsReadTarget(), saved.cooldownBarsReadTarget())
-  modules.hides(on, saved.appearance(), hides, adapter.targetDocked(), bosstimer.stays())
 end
 readModules()
 
@@ -372,6 +371,7 @@ function refresh()
   state.sample = optionsWindow.sampling()
   readModules()
   local appearance = saved.appearance()
+  modules.hides(on, appearance, hides, adapter.targetDocked(), bosstimer.stays())
   gameui.apply(appearance, saved.windowStyles(), hides, skills.tracker.style(), adapter.windowsUnlocked())
   bookfilter.apply(on, saved.hiddenAbilities())
   local resized, restyled = saved.setWindow(windowSize()), restyle()
@@ -617,10 +617,6 @@ Event.ServerLogic.Subscribe("tick", function()
   end
   nearby.tick()
   skills.tick(character ~= nil)
-  -- The cooldown tiles count down from this tick, so they are rebuilt from it now, as the redraw waits for a frame.
-  if combat.updateCooldowns() then
-    placeAll()
-  end
   redrawn = false
 end)
 

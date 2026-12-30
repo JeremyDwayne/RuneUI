@@ -201,7 +201,6 @@ describe("combathud", function()
     assert.are.same({ "Player", "Rasial", "Nex", "82%", "Assault", "1.2s" }, shown())
     fake.writes = 0
     combat.tick()
-    combat.updateCooldowns()
     combat.update()
     combat.step()
     assert.are.same({ 0, writes, false }, { fake.writes, store.writes, state.hasTarget })
@@ -327,6 +326,41 @@ describe("combathud", function()
     buffs.onTick({ buffs = { { sprite = 500, label = "9" } }, debuffs = {} }, true)
     combat.buffsChanged()
     assert.is_true(combat.hidden[500])
+  end)
+
+  it("draws the changes a server tick brings once, on its first frame, and counts on until then", function()
+    local saved = settings.load(fakeStore())
+    saved.addAbility(saved.addCooldownBar(), "magic", "MAGIC_A")
+    local combat, tracker = hud(saved, { cooldownBars = true })
+    local function cooldown(from, to)
+      tracker.onVar("COMBATV2_COOLDOWN_MAGIC_A_START", 0, from)
+      tracker.onVar("COMBATV2_COOLDOWN_MAGIC_A_END", 0, to)
+    end
+    -- A server tick's vars and logic ticks before its first frame, then the time on the icon.
+    local function untilFrame(...)
+      combat.tick()
+      tracker.onTick(none)
+      cooldown(...)
+      for _ = 1, 2 do
+        combat.step()
+        combat.redrawChanged()
+      end
+      return samples.label("12"), samples.label("30")
+    end
+    tracker.seed({ MAGIC_A = { name = "A", icon = 500 } })
+    tracker.onVar("COMBATV2_MAINHAND_STYLE", 0, 1)
+    cooldown(100, 120)
+    combat.update()
+    assert.is_truthy(samples.label("12"))
+    fake.writes = 0
+    local before, after = untilFrame(101, 151)
+    assert.are.same({ true, false, 0 }, { before ~= nil, after ~= nil, fake.writes })
+    combat.update()
+    assert.is_truthy(samples.label("30"))
+    -- Between two server ticks the next logic tick shows it.
+    cooldown(101, 121)
+    combat.step()
+    assert.is_truthy(samples.label("12"))
   end)
 
   it("shows a change of ammo, spell or weapon on the ammo icon and its cooldown tile on the next logic tick", function()
