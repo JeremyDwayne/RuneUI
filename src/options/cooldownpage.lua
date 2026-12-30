@@ -1,9 +1,10 @@
--- The Cooldown manager page: a tab with a part for each cooldown bar, whose icons src/options/cooldownicons lists, and
--- a tab for the ammo in use.
+-- The Cooldown manager page: a tab with a part for each cooldown bar, whose icons src/options/cooldownicons lists, one
+-- for the ammo in use, and one for the time on the game's extra action button.
 local alerts = require("src/settings/alerts")
 local ammoparts = require("src/options/ammoparts")
 local cooldownicons = require("src/options/cooldownicons")
 local cooldownstrip = require("src/options/cooldownstrip")
+local extraactionpreview = require("src/options/extraactionpreview")
 local grows = require("src/lib/grows")
 local rows = require("src/options/rows")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
@@ -188,6 +189,20 @@ local function bar(ctx, name, listShown)
   }
 end
 
+-- The part for the time on the game's extra action button.
+local function extraAction(ctx)
+  return {
+    id = "extraAction",
+    label = "Extra action button",
+    enable = ctx.switch("Enable timer", "extraAction"),
+    preview = extraactionpreview.create,
+    sections = function()
+      local text = textrows.element(ctx, { extraAction = "seconds" })
+      return { text = { text.alwaysShown("Cooldown text", "extraAction") } }
+    end,
+  }
+end
+
 function cooldownpage.create(ctx)
   local saved = ctx.saved
   local listShown = { style = ctx.state().style or "magic", hands = "any", variantHands = "two" }
@@ -220,6 +235,7 @@ function cooldownpage.create(ctx)
         },
       },
       { id = "ammo", label = "Ammo", parts = ammoparts.create(ctx) },
+      { id = "extraAction", label = "Extra action button", parts = { extraAction(ctx) } },
     },
   }
 end

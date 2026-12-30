@@ -37,6 +37,16 @@ modules.LIST = {
     end,
   },
   appearance("cooldownBars"),
+  {
+    id = "extraAction",
+    under = "cooldownBars",
+    get = function(saved)
+      return saved.appearance().labels.extraAction.on
+    end,
+    set = function(saved, on)
+      saved.setElementLabel("extraAction", "on", on)
+    end,
+  },
   appearance("resourceBars"),
   {
     id = "castBar",

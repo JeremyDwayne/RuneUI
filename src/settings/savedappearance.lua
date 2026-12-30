@@ -1,6 +1,6 @@
--- Saved appearance: the HUD's look and what of it shows, each field in FIELDS, with the unit frames', buff rows' and
--- damage meter's labels, the adrenaline bar's marker percents and the recent custom colours. Pure: reads and writes
--- go through a store with get(key) and set(key, table), so specs use a fake.
+-- Saved appearance: the HUD's look and what of it shows, each field in FIELDS, with the labels in LABELS, the
+-- adrenaline bar's marker percents and the recent custom colours. Pure: reads and writes go through a store with
+-- get(key) and set(key, table), so specs use a fake.
 local abilitybooks = require("src/data/abilitybooks")
 local alerts = require("src/settings/alerts")
 local autohide = require("src/settings/autohide")
@@ -267,9 +267,10 @@ for _, group in pairs(savedappearance.FIELDS) do
   end
 end
 
--- The labels saved with the appearance, by module as FIELDS is: the unit frames', the damage meter's header and those
--- of each row of buffs or debuffs, whose ids start with its name.
+-- The labels saved with the appearance, by module as FIELDS is: the time on the game's extra action button, the unit
+-- frames', the damage meter's header and those of each row of buffs or debuffs, whose ids start with its name.
 savedappearance.LABELS = {
+  cooldowns = { labeldefs.sized("extraAction", 5, 24) },
   frames = {
     labeldefs.new("playerName", 4),
     labeldefs.new("playerValue", 6),

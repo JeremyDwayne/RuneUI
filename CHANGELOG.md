@@ -24,6 +24,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - Settings for each icon. Click one in the preview of its bar to change its picture, name, zoom, background and border, and the place, size and colour of each of its texts. A text can sit outside the icon.
 - Running effects on cooldown icons. An icon shows the time and stacks of its buff, or the time its debuff has left on your target. The global cooldown runs over it as it does on the game's action bars, and the icon lights as you press its key.
 - Revolution on cooldown icons. A small mark shows each ability Revolution uses for you. In Auto Revolution, an icon goes dark while none of your action bars holds its ability.
+- Extra action button timer. The button boss fights such as Kerapac and Vorkath give you shows the seconds until you can use it again, large and in its middle, over the game's swipe. Move, size and colour the number on its own tab of the Cooldown manager.
 - Resource bars. Adrenaline, the global cooldown, the cast bar, each stack bar and the familiar's bars move, size and turn off alone. There are new stack bars for Death Spark, Soul Reave, Primordial Ice, Bow of the Last Guardian, Essence Corruption, and Deathspore and Wen arrows.
 
 ### Frames and nameplates
@@ -56,7 +57,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 
 - Your settings and places stay, and the guided setup does not open by itself for the character you play first. Reset HUD takes the new look and the new ability lists, for the parts you tick.
 - Profiles that show the unit frames get the boss frame, the kill timer and the combat mode symbols. Each turns off on the Unit frames page. Those that show names over players get them over enemies too.
-- Target nameplates, Revolution marks and the minimap button also start on. So does Hide tooltips of hidden bars, on the Global settings page.
+- Target nameplates, Revolution marks, the minimap button and, where the Cooldown manager is on, the extra action button's timer also start on. So does Hide tooltips of hidden bars, on the Global settings page.
 - Player debuffs shows more bleeds, boss debuffs and potion cooldowns than before. Hide any you do not want.
 - Buffs that run out have a gold border of 1 pixel, where it was white and 2. The time left is large in the middle of an icon, and Duration text moves it.
 - Adrenaline markers you never moved go to 25% and 60%. They were at 50% and 100%.
@@ -120,6 +121,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - The target nameplate shows what the game's target panel shows, only while RuneUI hides that panel. The time on a debuff is worked out from the player's own cast or throw and how long the debuff lasts.
 - The combat mode symbols and Revolution marks show the game's own settings, and the action bar slots the game highlights for Revolution. Every ability it uses has the same mark, and nothing says which comes next.
 - Buffs and debuffs show only while the game's own bar has them, or as a missing tile for one the player chose to keep up. src/data/catalog.lua has the combat ones and src/data/skilling.lua the skilling ones, which only the Skilling preset starts with. The name of each comes from the effect the game gives its slot.
+- The extra action button's timer is the cooldown of the player's own button, from the two vars the game keeps for it. It shows only while the game shows its own swipe there, on every boss alike, and says nothing about the boss or when to press. RuneUI draws the number over the button and leaves the button and its click alone. See src/hud/extraaction.lua.
 - Names over heads leave out an NPC the game keeps off its right click menu, and all of them hide while the player is opted in to Wilderness PvP.
 - The guided setup's sample fight is fixed values, and its window says so. It opens by itself only out of combat, and the player's own values are back within a tick of a fight.
 

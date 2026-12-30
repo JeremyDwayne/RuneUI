@@ -64,6 +64,9 @@ interfaces.TOOLTIPS = gameids.Component.TOPLEVEL_V2__TOOLTIPS_LAYER
 interfaces.DROPDOWN = gameids.Component.TOPLEVEL_V2__DROPDOWN_PANEL
 interfaces.DROPDOWN_ROWS = gameids.Component.TOPLEVEL_V2__DROPDOWN_LIST
 interfaces.DROPDOWN_LIGHT = gameids.Component.TOPLEVEL_V2__DROPDOWN_HIGHLIGHT
+-- The swipe over the extra action button, the one boss fights such as Kerapac's bring up, or nil when the client lacks
+-- it. It is as big as the button's picture, and hidden but while the button cools down.
+interfaces.EXTRA_ACTION_SWIPE = gameids.Component.TOPLEVEL_V2_EXTRA_ACTION_BUTTON__BUTTON_GRAPHIC_COOLDOWN
 
 -- The client's ids, for the rest of this file, which note in interfaces.missing each name the client lacks.
 local id = {

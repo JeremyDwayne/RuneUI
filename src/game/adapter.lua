@@ -523,6 +523,13 @@ function adapter.box(c)
   end
 end
 
+-- The screen box of the picture on the game's extra action button, as adapter.box gives it, or nil while the game shows
+-- no such button or it is not cooling down.
+function adapter.extraActionBox()
+  local swipe = interfaces.EXTRA_ACTION_SWIPE
+  return adapter.box(swipe and interfaces.shown(swipe >> 16, swipe & 0xFFFF))
+end
+
 -- The interface and the static id of the component whose button opened the game's drop-down menu, or nil while no menu
 -- is open.
 function adapter.openMenu()

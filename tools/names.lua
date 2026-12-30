@@ -32,6 +32,7 @@ local DATA = {
   "options/partypreview",
   "options/platespreview",
   "options/meterpreview",
+  "options/extraactionpreview",
 }
 
 local wanted = { Sprite = {}, Interface = {}, Component = {}, Inv = {}, Obj = {} }
