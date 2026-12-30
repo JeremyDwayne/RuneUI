@@ -945,14 +945,17 @@ local function joinMatches(store, windowHeight, windowWidth)
     end
     return beside
   end
-  -- Whether name is beside a part and adrenaline over or under it, itself or through other bars. Both had name's own
-  -- width then.
+  -- Whether name is beside a part and adrenaline over or under it, itself or through other bars, none with a width of
+  -- its own. Both had name's own width then.
   local function holdsAdrenaline(name)
     if not isBeside(name) and not isSide(anchorOf(stacks.placedAs(name))) then
       return false
     end
     local at, seen = "resource", {}
     while at ~= nil and not seen[at] and (bardefs.BY_NAME[at] or at == GROUP) do
+      if tableOr(bars[at]).match == false then
+        return false
+      end
       seen[at] = true
       local anchor = anchorOf(at)
       at = anchor and not isSide(anchor) and stacks.placedAs(anchor.target) or nil

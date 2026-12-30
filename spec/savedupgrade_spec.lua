@@ -964,6 +964,9 @@ describe("savedupgrade", function()
     -- Adrenaline under a cast bar that is beside a part had the cast bar's own width.
     local loop = { castbar = beside("target"), resource = under("castbar") }
     assert.are.same({ castbar = false }, matches({ anchors = loop }))
+    -- With a width of its own, adrenaline gave that to the cast bar.
+    local own = { resource = { match = false } }
+    assert.are.same({ castbar = "resource", resource = false }, matches({ anchors = loop, resourceBars = own }))
     -- A row beside the group had the width of what the group's home is under.
     local bars = { playerDebuffs = { show = "bars" } }
     assert.are.same({}, matches({ auraTimers = bars, anchors = { playerDebuffs = beside("stacks") } }))
