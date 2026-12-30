@@ -359,8 +359,8 @@ function cooldowntile.greyed(model, shown)
 end
 
 -- Runs the wipe of the global cooldown shown holds over a tile of model, once for each global cooldown, or hides it.
--- A cooling tile shows its own time instead, a passive one, such as Ammo in use, or a greyed one casts nothing, and a
--- prayer has no global cooldown.
+-- A cooling tile shows its own time instead, a passive one, such as Ammo in use, or a greyed one casts nothing, and one
+-- off the global cooldown, such as a prayer's, never waits for it.
 local function showSwipe(parts, model, shown)
   local global = shown.global
   if
@@ -368,7 +368,7 @@ local function showSwipe(parts, model, shown)
     or parts.swipe == nil
     or model.ready ~= true
     or model.passive
-    or ids.isPrayer(model.key)
+    or model.offGlobal
     or cooldowntile.greyed(model, shown)
   then
     if parts.swipeStart ~= nil then

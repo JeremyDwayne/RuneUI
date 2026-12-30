@@ -27,4 +27,4 @@ Lining up your health bar with your rotation bar no longer takes trial and error
 
 ### Fixed
 
-- The global cooldown no longer sweeps over the icons of prayers and curses, which have none
+- The global cooldown no longer sweeps over icons that never wait for it, such as prayers, food, potions and Surge

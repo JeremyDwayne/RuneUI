@@ -69,7 +69,10 @@ local function setup()
   h.state = { style = "magic", hands = "two", inCombat = false, hasTarget = false }
   function h.update(buffs, inUse, debuffs)
     local reads = { since = 0, slots = h.slots or {}, buffs = buffs, ammo = inUse, debuffs = debuffs }
-    reads.sample, reads.auto = h.sample, h.auto
+    reads.sample, reads.auto, reads.global = h.sample, h.auto, h.global
+    function reads.offGlobal(model)
+      return h.offGlobal == model.key
+    end
     function reads.slotOf(model)
       return h.pressed and h.pressed[model.key]
     end
@@ -227,6 +230,25 @@ describe("cooldownbars", function()
     h.saved.setCooldownBar(name, "buffRow", true)
     h.update(function() end)
     assert.is_nil(h.bars.hidden[spirits.ARMY])
+  end)
+
+  it("runs the global cooldown over the abilities that wait for it", function()
+    local h = setup()
+    local name = h.saved.addCooldownBar()
+    h.saved.addAbility(name, "magic", "MAGIC_A")
+    h.saved.addAbility(name, "magic", "MAGIC_B")
+    h.global = { start = 1000, remaining = 1.8, length = 1.8 }
+    local function wipes()
+      h.update()
+      local count = 0
+      for _, c in ipairs(fake.created) do
+        count = count + (c.runs ~= nil and fake.shown(c) and 1 or 0)
+      end
+      return count
+    end
+    assert.are.equal(2, wipes())
+    h.offGlobal = "MAGIC_B"
+    assert.are.equal(1, wipes())
   end)
 
   it("marks a debuff missing only while the player has a target", function()

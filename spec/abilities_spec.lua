@@ -119,4 +119,34 @@ describe("abilities", function()
     local tiles = abilities.create(saved).tracker.tiles({ "CURSE_SOULSPLIT", "MAGIC_VARROCK_TELEPORT" }, {})
     assert.are.same({ "large COMBATV2_CURSE_SOULSPLIT", nil }, { tiles[1].large, tiles[2].large })
   end)
+
+  it("says what can be used while the global cooldown runs, and Bone Shield only while it is up", function()
+    stub("offGlobal", function(struct)
+      return struct == "MAGIC_SURGE"
+    end)
+    local shield = nil
+    stub("playerVar", function(name)
+      return name == "COMBATV2_BUFF_NECROMANCY_BONE_SHIELD_ABILITY_STRUCT" and shield or nil
+    end)
+    local s = abilities.create(settings.load(fakeStore()))
+    local free, waits =
+      {
+        "PRAYER_PIETY",
+        "CURSE_SOULSPLIT",
+        "PRAYER_QUICKPRAYERS_PRESET_1",
+        "ITEM_SHARK",
+        "SUMMONING_BUTTON_CALL",
+        "MAGIC_SURGE",
+      }, { "MAGIC_WRACK", "WEAPON_BALANCE_BY_FORCE", "NECROMANCY_LESSER_BONE_SHIELD" }
+    for _, key in ipairs(free) do
+      assert.is_true(s.offGlobal({ key = key }), key)
+    end
+    for _, key in ipairs(waits) do
+      assert.is_false(s.offGlobal({ key = key }), key)
+    end
+    shield = 48326
+    assert.is_true(s.offGlobal({ key = "NECROMANCY_LESSER_BONE_SHIELD" }))
+    shield = -1
+    assert.is_false(s.offGlobal({ key = "NECROMANCY_LESSER_BONE_SHIELD" }))
+  end)
 end)

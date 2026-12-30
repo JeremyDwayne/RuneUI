@@ -657,19 +657,20 @@ describe("cooldownbar", function()
     assert.are.equal(0, #wipes(g))
   end)
 
-  it("runs no global cooldown over prayers, curses and quick prayers, on, off or in the sample fight", function()
+  it("runs no global cooldown over a tile that is off it, nor in the sample fight", function()
     local g = cooldownBar()
-    local tiles = readyTiles(5)
-    for i, key in ipairs({ "PRAYER_PIETY", "CURSE_SOULSPLIT", "PRAYER_QUICKPRAYERS_DUMMY_STRUCT" }) do
-      tiles[i + 1].key = key
-    end
-    tiles[5].key = "PRAYER_QUICKPRAYERS_PRESET_1"
-    -- The client has not said whether the first is on.
-    tiles[3].on, tiles[4].on, tiles[5].on = true, false, true
+    local tiles = readyTiles(3)
+    tiles[2].offGlobal = true
     g.update(tiles, 0, { start = 1000, remaining = 1.8, length = 1.8 })
-    assert.are.equal(1, #wipes(g))
-    g.update(samplefight.tiles(tiles, function() end), 0, samplefight.GLOBAL)
-    assert.are.equal(0, #wipes(g))
+    assert.are.equal(2, #wipes(g))
+    -- The sample fight runs it over the second of every three.
+    local function sampled()
+      g.update(samplefight.tiles(tiles, function() end), 0, samplefight.GLOBAL)
+      return #wipes(g)
+    end
+    assert.are.equal(0, sampled())
+    tiles[2].offGlobal = false
+    assert.are.equal(1, sampled())
   end)
 
   it("greys out a ready ability on no action bar, with no border, wipe or flash, until its buff runs", function()
