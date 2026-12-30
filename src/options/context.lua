@@ -40,7 +40,7 @@ local context = {}
 --
 -- style()                  the worn weapon's combat style, or nil
 -- ability(key)             an ability's { name, icon }
--- catalog, items           src/data/catalog's rows, and a src/options/itemindex
+-- catalog, items           src/data/catalog's rows, and a src/options/itemindex, forgotten as the window closes
 -- readingItems()           whether that is still being read
 -- open(page, tab, part)    shows another page
 -- find(what)               opens src/options/finder

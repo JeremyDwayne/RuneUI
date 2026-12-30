@@ -166,7 +166,7 @@ function finder.create(parent, room, closed)
   local function find()
     local found = search.find(what.rows, query)
     if what.more ~= nil and #query >= search.FIND_ONLY then
-      for _, row in ipairs(what.more(search.meaning(query))) do
+      for _, row in ipairs(what.more(query)) do
         found[#found + 1] = row
       end
     end

@@ -31,8 +31,8 @@ local WIDTH, HEIGHT = W + 2 * popupwindow.BORDER, H + popupwindow.TITLE_H + popu
 -- The slider for the window's size in its title bar, between its name and its percent, all SIZE_H high.
 local SIZE_NAME_W, SIZE_W, SIZE_PERCENT_W, SIZE_GAP, SIZE_H = 84, 120, 34, 6, 20
 local ASIDE_W = SIZE_NAME_W + SIZE_W + SIZE_PERCENT_W + 2 * SIZE_GAP
--- The highest item id the searches read, and how many they read a frame while the window is open.
-local ITEM_LAST, ITEM_BATCH = 100000, 300
+-- The highest item id the searches read, how many they read a frame, and the pages that search them.
+local ITEM_LAST, ITEM_BATCH, ITEM_PAGES = 100000, 300, { buffs = true, cooldowns = true }
 -- The action bar slots an ability is drawn with where only its name and icon show.
 local NO_SLOTS = {}
 
@@ -66,7 +66,6 @@ function optionswindow.create(root, deps)
   -- while the plugin runs, so that it opens as it closed.
   local showing = { page = "global", tabs = {}, parts = {}, lit = false }
   local position = nil
-  local items = itemindex.create(deps.readItem, ITEM_LAST)
   -- The window and what is on it, all nil while it is closed.
   local window = nil -- the src/ui/popupwindow
   local markSidebar = nil -- marks the page shown in the src/options/modulelist
@@ -85,12 +84,12 @@ function optionswindow.create(root, deps)
   local w = {}
 
   -- What every page is given, whichever profile it is made over.
-  local shared = setmetatable({
+  local shared
+  shared = setmetatable({
     catalog = catalog.rows,
-    items = items,
     style = deps.tracker.style,
     readingItems = function()
-      return not items.done()
+      return not shared.items.done()
     end,
     ability = function(key)
       return deps.tracker.tiles({ key }, NO_SLOTS)[1]
@@ -146,6 +145,7 @@ function optionswindow.create(root, deps)
       end
     end
     window, markSidebar, page, popups, dropList, dialogs, sizer = nil, nil, nil, nil, nil, nil, nil
+    shared.items = nil
   end
 
   -- Runs as the window closes, before it is destroyed.
@@ -201,6 +201,7 @@ function optionswindow.create(root, deps)
 
   local function build()
     percent = optionswindow.percent(root, saved)
+    shared.items = itemindex.create(deps.readItem, ITEM_LAST)
     local options = { position = position, scale = percent / 100, aside = ASIDE_W }
     window = popupwindow.create(root, "RuneUI", WIDTH, HEIGHT, closing, options)
     addSizer(window.aside)
@@ -313,6 +314,7 @@ function optionswindow.create(root, deps)
     end
     if resizedTo ~= nil then
       resize()
+      return
     end
     page.frame()
     popups.frame()
@@ -325,8 +327,8 @@ function optionswindow.create(root, deps)
     if stale then
       redraw()
     end
-    if not items.done() then
-      items.step(ITEM_BATCH)
+    if ITEM_PAGES[showing.page] and shared.readingItems() then
+      shared.items.step(ITEM_BATCH)
     end
   end
 

@@ -137,26 +137,34 @@ function bufficons.texts(ctx, name)
   }
 end
 
--- Every buff or debuff of effectKind: what the game lists, what the player has met, and for buffs what can be worn, as
--- a pocket item shows on the buff bar as itself.
+-- Every buff or debuff of effectKind: what the game lists and what the player has met.
 local function everyOf(ctx, effectKind)
-  local saved, seen, listed = ctx.saved, {}, {}
+  local saved, seen = ctx.saved, {}
   for key in pairs(effectKind == "buffs" and saved.buffCategories() or saved.tracked(effectKind)) do
     seen[#seen + 1] = tonumber(key)
   end
   table.sort(seen)
-  local found = search.withSeen(ctx.catalog, CATALOG[effectKind], seen, function(sprite)
+  return search.withSeen(ctx.catalog, CATALOG[effectKind], seen, function(sprite)
     return ctx.buffInfo(sprite, effectKind)
   end)
-  for _, row in ipairs(found) do
-    listed[row.sprite] = true
+end
+
+-- What src/options/finder's more takes to add each item that can be worn and that listed lacks, as a pocket item shows
+-- on the buff bar as itself.
+local function wearables(ctx, listed)
+  local has = {}
+  for _, row in ipairs(listed) do
+    has[row.sprite] = true
   end
-  for _, row in ipairs(effectKind == "buffs" and ctx.items.rows() or {}) do
-    if not listed[row.sprite] then
-      found[#found + 1] = row
+  return function(query)
+    local found = {}
+    for _, row in ipairs(ctx.items.find(query, search.MOST_ITEMS, true)) do
+      if not has[row.sprite] then
+        found[#found + 1] = row
+      end
     end
+    return found
   end
-  return found
 end
 
 -- What an added bar that holds entries can also hold: abilities by key, whose buff shows under whatever icon the game
@@ -273,11 +281,15 @@ function bufficons.create(ctx, name, def)
         end
       end
     end
+    local listed = holds and everyOf(ctx, holds) or everything(ctx, icons.list())
+    local buffs = holds == nil or holds == "buffs"
     return {
       title = holds == nil and "Add a buff or debuff" or holds == "buffs" and "Add a buff" or "Add a debuff",
       empty = "Find by name",
       groups = search.GROUPS,
-      rows = holds and everyOf(ctx, holds) or everything(ctx, icons.list()),
+      rows = listed,
+      more = buffs and wearables(ctx, listed) or nil,
+      reading = buffs and ctx.readingItems or nil,
       about = function(found)
         local cause = found.cause and "From " .. found.cause
           or found.info

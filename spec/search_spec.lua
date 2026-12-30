@@ -74,9 +74,9 @@ describe("search", function()
     assert.are.same({}, names("gdive", book))
   end)
 
-  it("lists a wearable item only once the query has three characters", function()
-    local items = { { sprite = -51814, name = "Scripture of Jas", source = "Items", findOnly = true } }
-    assert.are.same({ {}, {}, { "Scripture of Jas" } }, { names("", items), names("ja", items), names("jas", items) })
+  it("lists a row that is only to be found once the query has three characters", function()
+    local rows = { { key = "FURY", name = "Greater Fury", source = "Melee", findOnly = true } }
+    assert.are.same({ {}, {}, { "Greater Fury" } }, { names("", rows), names("fu", rows), names("fur", rows) })
   end)
 
   it("adds effects the player has met that the catalog lacks, leaving out one with no name", function()
