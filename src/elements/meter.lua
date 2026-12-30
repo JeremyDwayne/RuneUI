@@ -217,7 +217,8 @@ function meter.create(root, deps)
     element.inUse = settings ~= nil and settings.meter == true
     showPanel()
     if not element.inUse then
-      return false
+      -- What follows its width goes back to its own.
+      return hudparts.setBounds(element, 0, 0, 0, 0)
     end
     local w = drag and drag.toW or element.width()
     local rowCount = drag and drag.toRows or settings.meterRows
