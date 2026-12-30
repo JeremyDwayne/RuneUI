@@ -59,10 +59,10 @@ return function(...)
       getmetatable(bar[layout.hidden]).__index.hidden = true
     end
     for _, staticID in ipairs(layout.parents) do
-      bar[staticID] = component({ children = { component({ categoryID = 0, dynamicID = 8 }) } })
+      bar[staticID] = component({ children = { (component({ categoryID = 0, dynamicID = 8 })) } })
     end
     for _, staticID in ipairs({ layout.content - 2, layout.content - 1, layout.content + 1 }) do
-      stub.window[staticID] = component({ children = { component({ categoryID = 0, dynamicID = 0 }) } })
+      stub.window[staticID] = component({ children = { (component({ categoryID = 0, dynamicID = 0 })) } })
     end
     stub.bars[interfaceID] = bar
     return bar

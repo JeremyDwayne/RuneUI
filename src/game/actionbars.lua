@@ -147,7 +147,7 @@ local function fadeBar(bar, fade, check)
   fade.watch = {}
   fade.away = fade.away or component(bar.id, 0) == nil
   for staticID = 0, bar.last do
-    fadeStatic(fade, bar, staticID, check, bar.id == MAIN_BAR and IS_STAT_BAR[staticID])
+    fadeStatic(fade, bar, staticID, check, bar.id == MAIN_BAR and IS_STAT_BAR[staticID] and 1 or nil)
   end
   fade.window = windowStatics(bar, fade)
   fader.window(fade, check, true)

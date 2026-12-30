@@ -65,28 +65,28 @@ function fader.component(fade, key, c, hides, scale, check)
   end
 end
 
--- Fades a static of interfaceID and its dynamic children to the record's level. watched has fader.changed watch the
--- first of those. check passes to fader.component.
+-- Fades a static of interfaceID and its dynamic children to the record's level. fader.changed watches the first watched
+-- of those, or for nil none. check passes to fader.component.
 function fader.static(fade, interfaceID, staticID, check, watched)
   local c = component(interfaceID, staticID)
   if c == nil then
     return
   end
-  local key, scale = interfaceID .. ":" .. staticID, fade.level / 100
+  local key, scale, left = interfaceID .. ":" .. staticID, fade.level / 100, watched or 0
   fader.component(fade, key, c, false, scale, check)
   interfaces.eachChild(c, key, function(childKey, child, category, dynamic)
     fader.component(fade, childKey, child, false, scale, check)
-    if watched then
+    if left > 0 then
       fade.watch[#fade.watch + 1] = { interfaceID, staticID, category, dynamic, childKey }
-      watched = false
+      left = left - 1
     end
   end)
 end
 
--- Fades the record's window. watched has fader.changed watch its first static, the background.
+-- Fades the record's window. watched has fader.changed watch the background, its first static.
 function fader.window(fade, check, watched)
   for i, staticID in ipairs(fade.window or {}) do
-    fader.static(fade, WINDOWS, staticID, check, watched and i == 1)
+    fader.static(fade, WINDOWS, staticID, check, watched and i == 1 and 1 or nil)
   end
 end
 

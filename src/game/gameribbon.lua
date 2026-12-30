@@ -40,17 +40,18 @@ local function follow(on)
   end
 end
 
--- Fades the ribbon and its window to the record's level. check is as src/game/fader takes it.
+-- Fades the ribbon and its window to the record's level. check is as src/game/fader takes it. The client draws a
+-- button's icon again on its own, opaque, as that button's window opens or closes, so each of those is watched.
 local function draw(check)
   fade.watch = {}
   for staticID = 0, RIBBON.last do
-    fader.static(fade, RIBBON.id, staticID, check, true)
+    fader.static(fade, RIBBON.id, staticID, check, staticID == RIBBON.icons and math.huge or 1)
   end
   fader.window(fade, check, true)
 end
 
 -- Runs each server tick with the appearance settings and whether the player can move the game's windows. A fading
--- ribbon has every part of it checked, since the client can show one that keep does not watch.
+-- ribbon has every part of it checked, since the client can add a button on its own, which keep does not watch yet.
 function gameribbon.fade(appearance, unlocked)
   rest = (unlocked or RIBBON == nil) and 100 or restOf(appearance)
   if rest == 100 then

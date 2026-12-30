@@ -53,6 +53,16 @@ describe("gameribbon", function()
     assert.are.same({ 3, 0 }, { stub.lookups, stub.writes })
   end)
 
+  it("hides a button again on the next frame when the client draws it for a window that opens or closes", function()
+    local stub = loadInterfaces(RIBBON)
+    local icons = stub.bars[RIBBON][9].children
+    icons[2] = { categoryID = 0, dynamicID = 9, alpha = 1 }
+    tick(HIDE)
+    icons[2].alpha = 1
+    gameribbon.keep()
+    assert.are.equal(0, icons[2].alpha)
+  end)
+
   it("shows in full while the mouse is on it, a click on a button included", function()
     local stub = loadInterfaces(RIBBON)
     tick(HIDE)
