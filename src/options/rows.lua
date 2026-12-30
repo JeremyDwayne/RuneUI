@@ -181,8 +181,8 @@ function rows.match(ctx, name)
 end
 
 -- The number row size, for how wide the element called name is or each of its icons, which shows the width it draws at
--- while that follows another's, unless apart, set where the HUD now shows it by other settings. One typed there becomes
--- its own.
+-- while that follows another's. One typed there becomes its own. With apart, set where the HUD now shows the element by
+-- other settings, the row has nothing to do with that width.
 function rows.fitted(ctx, name, size, apart)
   local get, set = size.get, size.set
   size.raw = { get = get, set = set }
@@ -190,7 +190,9 @@ function rows.fitted(ctx, name, size, apart)
     return not apart and ctx.fitOf(name) or get()
   end
   size.set = function(value, unsaved)
-    ctx.saved.setMatch(name, false)
+    if not apart and ctx.saved.matchOf(name) ~= false then
+      ctx.saved.setMatch(name, false)
+    end
     set(value, unsaved)
   end
   return size
