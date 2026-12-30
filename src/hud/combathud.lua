@@ -247,7 +247,7 @@ function combathud.create(hud, deps)
   -- whether an element's bounds changed.
   function s.update()
     if undrawn ~= nil then
-      logicTicks, undrawn = undrawn, nil
+      logicTicks, undrawn = state.sample and 0 or undrawn, nil
     end
     -- This redraw covers any change waiting for the next logic tick.
     barsChanged, iconsChanged = false, false

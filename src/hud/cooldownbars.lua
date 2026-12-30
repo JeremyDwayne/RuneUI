@@ -106,11 +106,11 @@ function cooldownbars.create(deps)
   local bars = { hidden = {} }
 
   -- Redraws every bar for state, a src/track/showrules state whose style picks each bar's list. reads holds since,
-  -- the seconds since the server tick, slots, stacks, queued, buffs and debuffs as src/track/cooldowns tiles takes
-  -- them, ammo, the src/track/ammo model the Ammo in use tile shows, slotOf(model), the slot revolution presses a
-  -- tile's ability from or nil, auto, whether the player is in Auto Revolution, global as src/elements/cooldownbar
-  -- takes it, and offGlobal(model), whether what a tile shows never waits for that. sample draws the
-  -- src/track/samplefight in their place, and says what the player still needs for an ability.
+  -- the seconds since the server tick last drawn, slots, stacks, queued, buffs and debuffs as src/track/cooldowns
+  -- tiles takes them, ammo, the src/track/ammo model the Ammo in use tile shows, slotOf(model), the slot revolution
+  -- presses a tile's ability from or nil, auto, whether the player is in Auto Revolution, global as
+  -- src/elements/cooldownbar takes it, and offGlobal(model), whether what a tile shows never waits for that. sample
+  -- draws the src/track/samplefight in their place, and says what the player still needs for an ability.
   --
   -- A bar its rule hides keeps its room, and one that is off, as all are with their module, has none. While
   -- configuring, one with no icon to show has the room of one, for edit mode to move it by. Returns whether bounds

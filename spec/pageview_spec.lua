@@ -174,6 +174,13 @@ describe("options page", function()
         rig.frame()
       end
       assert.is_true(rig.shows("Stormstone"), page)
+      -- Building the window again, as for another profile, keeps them.
+      reads = 0
+      r.window.open(page)
+      rig.frame()
+      assert.are.equal(0, reads)
+      rig.press("Done")
+      rig.frame()
     end
   end)
 

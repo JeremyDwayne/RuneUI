@@ -174,19 +174,23 @@ describe("combathud", function()
       return reads
     end
     local combat = hud(settings.load(fakeStore()), { bossFrame = true })
-    -- Whether each read of the bar in a server tick takes in its icons.
-    local function readsInTick()
+    -- Whether each read of the bar in a server tick takes in its icons, its first frame late logic ticks after it.
+    local function readsInTick(late)
       settled = {}
       combat.tick()
+      for _ = 1, late do
+        combat.step()
+      end
       combat.update()
       for _ = 1, 30 do
         combat.step()
       end
       return settled
     end
-    assert.are.same({ false }, readsInTick())
+    assert.are.same({ false }, readsInTick(1))
     reads = samplefight.BOSS
-    assert.are.same({ false, true }, readsInTick())
+    assert.are.same({ false, true }, readsInTick(1))
+    assert.are.same({ false, true }, readsInTick(12))
   end)
 
   it("draws a sample fight that stands still and saves nothing, and the client's own once it ends", function()
@@ -213,6 +217,7 @@ describe("combathud", function()
     assert.are.same({ "Player", "Rasial", "Nex", "82%", "Assault", "1.2s" }, shown())
     fake.writes = 0
     combat.tick()
+    combat.step()
     combat.update()
     combat.step()
     assert.are.same({ 0, writes, false }, { fake.writes, store.writes, state.hasTarget })

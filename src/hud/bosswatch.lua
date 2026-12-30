@@ -17,8 +17,8 @@ local STEP = 10
 function bosswatch.create(deps)
   local saved, on, state, frame = deps.saved, deps.on, deps.state, deps.elements.boss
   local bosses = bossmodel.create()
-  -- What bosses last gave, and whether the game's bar showed for it.
-  local shown, hasBar = { hidden = true }, false
+  -- What bosses last gave, and whether the game's bar showed for it without its icons read.
+  local shown, unfilled = { hidden = true }, false
   -- model is that of the boss's own bar, which its tooltip reads.
   local b = { model = nil }
 
@@ -40,7 +40,7 @@ function bosswatch.create(deps)
   function b.update(filled)
     local reads = on.bossFrame and (state.sample and samplefight.BOSS or bossbar.read(filled)) or nil
     shown = bosses.update(reads, saved.appearance().bossLifepoints, timerNow())
-    hasBar, frame.inUse = reads ~= nil, on.bossFrame
+    unfilled, frame.inUse = reads ~= nil and not filled, on.bossFrame
     return draw()
   end
 
@@ -54,10 +54,10 @@ function bosswatch.create(deps)
     return draw()
   end
 
-  -- Runs each logic tick with how many there were since the server tick, and reads nothing while there is no boss and
-  -- no timer. Returns as update does.
+  -- Runs each logic tick with how many there were since the server tick last drawn, whose first frame may come late,
+  -- and reads nothing while there is no boss and no timer. Returns as update does.
   function b.step(ticks)
-    if ticks == STEP and hasBar then
+    if ticks >= STEP and unfilled then
       return b.update(true)
     end
     return ticks > 0 and ticks % STEP == 0 and shown.timer ~= nil and retime()

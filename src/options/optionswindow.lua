@@ -145,7 +145,6 @@ function optionswindow.create(root, deps)
       end
     end
     window, markSidebar, page, popups, dropList, dialogs, sizer = nil, nil, nil, nil, nil, nil, nil
-    shared.items = nil
   end
 
   -- Runs as the window closes, before it is destroyed.
@@ -201,7 +200,7 @@ function optionswindow.create(root, deps)
 
   local function build()
     percent = optionswindow.percent(root, saved)
-    shared.items = itemindex.create(deps.readItem, ITEM_LAST)
+    shared.items = shared.items or itemindex.create(deps.readItem, ITEM_LAST)
     local options = { position = position, scale = percent / 100, aside = ASIDE_W }
     window = popupwindow.create(root, "RuneUI", WIDTH, HEIGHT, closing, options)
     addSizer(window.aside)
@@ -307,9 +306,11 @@ function optionswindow.create(root, deps)
     w.open()
   end
 
-  -- Runs every frame. A change is drawn here, however many settings it was made of.
+  -- Runs every frame. A change is drawn here, however many settings it was made of. The items read so far go once the
+  -- window is closed, but not as it is built again, which takes no frame.
   function w.frame()
     if window == nil then
+      shared.items = nil
       return
     end
     if resizedTo ~= nil then

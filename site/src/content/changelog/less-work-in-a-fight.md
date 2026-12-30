@@ -5,14 +5,14 @@ stage: main
 version: 1.1.0
 ---
 
-When a lot happened at once, RuneUI drew its bars several times over and threw a lot away between ticks. It now draws them once a tick and reuses what it has, which leaves more of each frame to the game.
+When a lot changed on one game tick, RuneUI drew its bars several times over, and threw a lot away each time. It now draws all of that once and reuses what it has, which leaves more of each frame to the game.
 
 ### New
 
 **Less work, less memory**
-- Bars, buffs and frames are drawn once a game tick, however many things changed in it
+- Everything that arrives with a game tick is drawn together, once
 - The options let go of the list of the game's items as you close them, and read it only on the pages that search it
-- Nothing looks different, and your settings stay as they are
+- Your HUD looks the same, and your settings stay as they are
 
 **Edit mode and the options**
 - Opening the options now ends edit mode, so the two are never on top of each other
