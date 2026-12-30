@@ -176,8 +176,9 @@ local plate = targetplate.create(bottom, {
   standIn = names.standIn,
 })
 
--- The time on the game's extra action button.
-local extraAction = extraaction.create(over, on)
+-- What runs on the game's buff bars, and the time on its extra action button.
+local buffs = bufftimes.tracker()
+local extraAction = extraaction.create(over, on, buffs)
 
 -- Every element edit mode places, by name.
 local elements = {
@@ -304,7 +305,7 @@ local shared = {
   tooltip = tooltip,
   info = iconNames.info,
   abilities = skills,
-  buffs = bufftimes.tracker(),
+  buffs = buffs,
   effects = targeteffects.tracker(adapter.varbit),
   plate = plate,
   followDeath = targetdeath.create(names, inCombat),

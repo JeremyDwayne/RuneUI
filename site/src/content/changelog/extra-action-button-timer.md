@@ -11,6 +11,7 @@ The swipe over the button at bosses such as Kerapac and Vorkath is hard to see, 
 
 **Extra action button timer**
 - Large, bold seconds in the middle of the button while it cools down, and nothing once it is ready
-- Works at every boss whose button has a cooldown, and your clicks still reach the button
+- At Kerapac it first counts down Warp Time, the buff the button gives you, in the colour of running buffs and with a border
+- Your clicks still reach the button
 - Move, size and colour the number, or turn it off, on the Extra action button tab of the Cooldown manager page
 - It is on for every profile that uses the Cooldown manager

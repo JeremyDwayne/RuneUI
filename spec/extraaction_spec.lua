@@ -1,55 +1,55 @@
 local fake = require("spec/support/fake_ui")
+local bufftimes = require("src/track/bufftimes")
 local draw = require("src/ui/draw")
 local extraaction = require("src/hud/extraaction")
 local extraactionpreview = require("src/options/extraactionpreview")
 local gamepart = require("spec/support/gamepart")
 local samples = require("spec/support/samples")
 
--- The first of the 139 pictures of the game's swipe, and the row of the game's table that Kerapac's button has.
+-- The first of the 139 pictures of the game's swipe, the pictures of buttons by their cooldown in server ticks, and
+-- the icon of the buff Kerapac's gives.
 local SWIPE = id.Sprite.COMBATV2_COOLDOWN_ANIMATION_0
-local ROW = 4382
+local BUTTONS = {
+  [50] = id.Sprite.ELDER_DUNGEON_BUTTON_ACTION_JAS_ACTIVE,
+  [100] = id.Sprite.EXTRA_ACTION_BUTTON_ELIDINIS,
+  [200] = id.Sprite.ELDER_DUNGEON_BUTTON_ACTION_NEX_ACTIVE,
+  [300] = id.Sprite.ELDER_DUNGEON_BUTTON_ACTION_HELWYR_HOVER,
+}
+local WARP_TIME = id.Sprite.ELDER_DUNGEON_ICON_BUFF_ACTION_JAS
 
 -- A client with the extra action button on, and the time on it. All it gives of a cooldown is the swipe, one picture
 -- after the other: no var changes as one starts. client.press(ticks) uses a button whose cooldown is that long, and
--- client.tick(n) runs n server ticks. client.part is the swipe, client.on the modules, client.row what the var for the
--- button's row holds and client.looks the looks at the game so far. scale is the HUD's, 100% for nil.
+-- client.tick(n) runs n server ticks. client.box, client.picture and client.swipe are its parts, client.on the modules,
+-- client.buff the label of Warp Time on the game's buff bar and client.looks the looks at the game so far. scale is the
+-- HUD's, 100% for nil.
 local function create(scale)
-  local part = gamepart.create({ xyGlobal = { x = 500, y = 300 }, width = 38, height = 38, spriteID = -1 })
-  part.byGame(true)
-  local client = { part = part, on = { extraAction = true }, row = { value = ROW }, looks = 0 }
+  local box = gamepart.create({ xyGlobal = { x = 500, y = 300 }, width = 38, height = 38 })
+  local picture = gamepart.create({ spriteID = BUTTONS[50] }, box)
+  local swipe = gamepart.create({ spriteID = -1 }, box)
+  swipe.byGame(true)
+  local client = { box = box, picture = picture, swipe = swipe, on = { extraAction = true }, looks = 0 }
   local length, gone = 50, 50
   _G.ui.Interfaces = {
     GetComponent = function(_, interfaceID, staticID)
       client.looks = client.looks + 1
-      return interfaceID == 743 and staticID == 9 and part or nil
+      return interfaceID == 743 and ({ [7] = box, [8] = picture, [9] = swipe })[staticID] or nil
     end,
-  }
-  _G.var.VarClient = { TOPLEVEL_V2_EXTRA_ACTION_BUTTON_ID_CLIENT = client.row }
-  local button = {
-    GetColumnValues = function(_, column)
-      return column == 7 and { length } or {}
-    end,
-  }
-  client.button = button
-  _G.config = {
-    DBRow = {
-      FromID = function(row)
-        return row == ROW and button or nil
-      end,
-    },
   }
   local over = fake.component()
   draw.scale(over, scale or 1)
-  local time = extraaction.create(over, client.on)
+  local buffs = bufftimes.tracker()
+  local time = extraaction.create(over, client.on, buffs)
   time.setLook(samples.look())
   local function redraw()
-    part.byGame(gone >= length)
-    part.spriteID = SWIPE + 138 * gone // length
+    swipe.byGame(gone >= length)
+    swipe.spriteID = SWIPE + 138 * gone // length
+    local running = client.buff and { { sprite = WARP_TIME, label = client.buff, slot = 1 } }
+    buffs.onTick({ buffs = running or {}, debuffs = {} })
     time.update()
     time.step(0)
   end
   function client.press(ticks)
-    length, gone = ticks, 0
+    length, gone, picture.spriteID = ticks, 0, BUTTONS[ticks]
     redraw()
   end
   function client.tick(n)
@@ -103,7 +103,7 @@ describe("extraaction", function()
   end)
 
   it("never counts up, although each picture of a long swipe stays for more than a tick", function()
-    for _, length in ipairs({ 40, 50, 200, 300 }) do
+    for _, length in ipairs({ 50, 100, 200, 300 }) do
       local client, time = create()
       client.press(length)
       local last = shown()
@@ -134,34 +134,74 @@ describe("extraaction", function()
     assert.are.equal(30, shown())
   end)
 
-  it("shows no time while the game hides the button, or once it closes it", function()
+  it("shows the seconds of the buff the button gave, marked as a running buff, then those of the cooldown", function()
     local client, time = create()
-    client.press(50)
-    client.part.byGame(true)
-    time.update()
-    time.step(0)
-    assert.is_nil(shown())
+    local labels = samples.labels({ extraAction = { colour = 0xffcc00 } })
+    time.setLook(samples.look({ labels = labels, runColour = 0x00ccff }))
+    -- The colour of the number content, and the box of the border round the button's picture under it, or none.
+    local function marks(content)
+      local border = fake.find(function(_, d)
+        return d.rects ~= nil
+      end)
+      local at = border and fake.place(border)
+      for _, made in ipairs(border and fake.created or {}) do
+        assert.is_true(made == border or made.content ~= content)
+        if made == border then
+          break
+        end
+      end
+      return { select(2, middle(content)).rgb, at and { at.x, at.y, border.width, border.height } or "none" }
+    end
+    client.buff = "10"
     client.tick(1)
+    assert.are.equal(10, shown())
+    assert.are.same({ 0x00ccff, { 500, 300, 38, 38 } }, marks("10"))
+    client.buff = "9"
+    client.tick(1)
+    assert.are.equal(9, shown())
+    time.setLook(samples.look({ labels = labels, runColour = 0xff00ff }))
+    assert.are.equal(0xff00ff, marks("9")[1])
+    client.buff = nil
+    client.press(50)
     assert.are.equal(30, shown())
-    client.part.close()
+    assert.are.same({ 0xffcc00, "none" }, marks("30"))
+  end)
+
+  it("shows no time while the game hides the button, or once it closes it, also with its buff running", function()
+    local client = create()
+    client.buff = "10"
+    client.tick(1)
+    client.box.byGame(true)
+    client.tick(1)
+    assert.is_nil(shown())
+    client.box.byGame(false)
+    client.buff = nil
+    client.press(50)
+    client.box.byGame(true)
+    client.tick(1)
+    assert.is_nil(shown())
+    client.box.byGame(false)
+    client.tick(1)
+    assert.are.equal(29, shown())
+    client.box.close()
     client.tick(1)
     assert.is_nil(shown())
   end)
 
-  it("shows no time where the client gives no cooldown or the swipe is over, and reads the row as one too", function()
+  it("shows no time for a button it does not know, or once the swipe is over", function()
     local client, time = create()
-    client.row.value = -1
     client.press(50)
-    assert.is_nil(shown())
-    client.row.value = client.button
-    client.tick(1)
-    assert.are.equal(30, shown())
-    for _, picture in ipairs({ -1, SWIPE + 138 }) do
-      client.part.spriteID = picture
+    -- What the client gives of the button's picture and swipe, and the seconds shown.
+    local function read(picture, swipe)
+      client.picture.spriteID, client.swipe.spriteID = picture, swipe
       time.update()
       time.step(0)
-      assert.is_nil(shown())
+      return shown()
     end
+    assert.is_nil(read(id.Sprite.EXTRA_ACTION_BUTTON_ELIDINIS + 1, SWIPE))
+    assert.are.equal(30, read(id.Sprite.ELDER_DUNGEON_BUTTON_ACTION_JAS_HOVER, SWIPE))
+    assert.is_nil(read(BUTTONS[50], -1))
+    assert.is_nil(read(BUTTONS[50], SWIPE + 138))
   end)
 
   it("looks at the game once a tick with no cooldown, and writes nothing while its seconds stay", function()

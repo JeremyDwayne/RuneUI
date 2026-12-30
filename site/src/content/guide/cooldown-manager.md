@@ -69,6 +69,6 @@ The **Ammo** tab shows the ammo or magic spell in use as an icon, a line of text
 
 ## Extra action button
 
-The button the game gives you at bosses such as Kerapac and Vorkath shows the seconds until you can use it again, large and in its middle. The number shows only while the game's own swipe runs over the button, and clicks go through it.
+The button the game gives you at bosses such as Kerapac and Vorkath shows the seconds until you can use it again, large and in its middle. The number shows only while the game's own swipe runs over the button, and clicks go through it. When using the button gives you a buff, such as Kerapac's Warp Time, the button first shows the buff's seconds, in the colour of running buffs and with a border.
 
 On the **Extra action button** tab, untick **Enable timer** to turn it off. The gear beside **Cooldown text** moves it and changes its size and colour.

@@ -523,27 +523,24 @@ function adapter.box(c)
   end
 end
 
--- The column of the game's table of extra action buttons that holds each one's cooldown, in server ticks.
-local BUTTON_COOLDOWN = 7
+-- The part of the extra action button with a combined id, nil for one the client lacks, or nil while the game hides it.
+local function shownPart(combinedID)
+  return combinedID and interfaces.shown(combinedID >> 16, combinedID & 0xFFFF)
+end
 
--- The whole cooldown of the extra action button the game shows, in server ticks. A row var can read as the row itself.
-local extraActionLength = guarded(function()
-  local row = varValue("VarClient", "TOPLEVEL_V2_EXTRA_ACTION_BUTTON_ID_CLIENT")
-  row = type(row) == "number" and config.DBRow.FromID(row) or row
-  return row:GetColumnValues(BUTTON_COOLDOWN)[1]
-end)
+-- The screen box of the picture on the game's extra action button, as adapter.box gives it, or nil while none shows.
+function adapter.extraActionBox()
+  return adapter.box(shownPart(interfaces.EXTRA_ACTION_BOX))
+end
 
--- The server ticks left on the game's extra action button by how far the swipe over it is, and the screen box of its
--- picture as adapter.box gives it. nil while the game shows no such button or it is not cooling down.
+-- How much of the cooldown of the game's extra action button is left by how far the swipe over it is, from 1 down to 0,
+-- and the sprite of the button's picture, or nil while the game shows no such button or it is not cooling down.
 function adapter.extraActionCooldown()
-  local swipe, first, last = interfaces.EXTRA_ACTION_SWIPE, interfaces.SWIPE_FIRST, interfaces.SWIPE_LAST
-  swipe = swipe and interfaces.shown(swipe >> 16, swipe & 0xFFFF)
-  local picture = swipe and first and last and read(swipe, "spriteID")
-  if picture and picture >= first and picture < last then
-    local length = extraActionLength()
-    if type(length) == "number" then
-      return length * (last - picture) / (last - first), adapter.box(swipe)
-    end
+  local first, last = interfaces.SWIPE_FIRST, interfaces.SWIPE_LAST
+  local swipe = shownPart(interfaces.EXTRA_ACTION_SWIPE)
+  local step = swipe and first and last and read(swipe, "spriteID")
+  if step and step >= first and step < last then
+    return (last - step) / (last - first), read(shownPart(interfaces.EXTRA_ACTION_PICTURE), "spriteID")
   end
 end
 
