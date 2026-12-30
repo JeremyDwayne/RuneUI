@@ -170,16 +170,17 @@ function cooldownbar.create(root, tooltip, describe, artOf)
     end
   end
 
-  local function grid(n)
+  -- The grid of n tiles filling w, or for nil at their own size.
+  local function grid(n, w)
     local display = shown.display
     n = bar.roomy and math.max(1, n) or n
     local size, gap, per, grow = display.size, display.gap, display.perRow, display.grow
-    return layout.grid(n, size, gap, per, grow, layout.BASE_TILES, bar.least, fitted)
+    return layout.grid(n, size, gap, per, grow, layout.BASE_TILES, bar.least, w)
   end
 
   -- The grid of n tiles, with their labels sized for it.
   local function sized(n)
-    local g = grid(n)
+    local g = grid(n, fitted)
     if g.w ~= shown.size then
       shown.size = g.w
       looks.restyle(shown)
@@ -207,8 +208,8 @@ function cooldownbar.create(root, tooltip, describe, artOf)
     pool.hover.clear()
   end
 
-  -- Shows the current models that are cooling as timer bars, centred on the icons' axis. Returns whether the bounds or
-  -- origin moved.
+  -- Shows the current models that are cooling as timer bars, centred on the icons' axis at any width. Returns whether
+  -- the bounds or origin moved.
   local function updateList()
     hideTiles()
     list = list or timerlist.create(bar)
@@ -233,7 +234,7 @@ function cooldownbar.create(root, tooltip, describe, artOf)
     if shown.display.timers.show == "bars" and room ~= nil then
       return updateList()
     end
-    local b = grid(room or 0).bounds
+    local b = grid(room or 0, fitted).bounds
     if room == nil then
       return hudparts.setBounds(bar, b.x + b.w // 2, b.y, 0, 0)
     end
@@ -249,7 +250,7 @@ function cooldownbar.create(root, tooltip, describe, artOf)
   -- cannot take the edge the look needs, or hold copies they no longer need, and when the wipe was turned on or off.
   -- Returns whether bounds changed.
   local function restyle()
-    shown.size = grid(kept or #current).w
+    shown.size = grid(kept or #current, fitted).w
     looks.restyle(shown)
     return pool.restyle((looks.needs(current))) and bar.update(current, shown.since, shown.global)
   end

@@ -1873,6 +1873,17 @@ describe("cooldownbar", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("keeps the middle of its timer bars where it is as they take another's width", function()
+    local g = view.cooldownBar(fake.component(), view.tooltip(fake.component()))
+    g.configure(savedcooldownbars.bar({ size = 36, perRow = 7, timers = { show = "bars" } }))
+    g.update({ { key = "SUN", name = "Sunshine", icon = 20183, remaining = 48, cooldown = 60 } }, 0)
+    local x = g.bounds.x
+    g.fit(250)
+    assert.are.same({ x = x, w = 250 }, { x = g.bounds.x, w = g.bounds.w })
+    g.fit(300)
+    assert.are.same({ x = x - 25, w = 300 }, { x = g.bounds.x, w = g.bounds.w })
+  end)
+
   it("goes back to its icons when shown as icons again", function()
     local g = view.cooldownBar(fake.component(), view.tooltip(fake.component()))
     g.configure(savedcooldownbars.bar({ size = 36, perRow = 7, timers = { show = "bars" } }))
