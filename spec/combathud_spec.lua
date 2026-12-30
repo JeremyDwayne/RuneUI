@@ -32,7 +32,7 @@ describe("combathud", function()
 
   -- A combat HUD for saved with the modules in on, its cooldown tracker, main.lua's state and its buff tracker, for a
   -- player with what unlocked, a src/track/unlocks, says, with the action bars read, or everything. state.followed is
-  -- the target it last had followed for its death.
+  -- the target it last had followed for its death, and state.effects its src/track/targeteffects.
   local function hud(saved, on, unlocked)
     local root = fake.component()
     local elements = {
@@ -48,7 +48,7 @@ describe("combathud", function()
     end
     elements.stacks = view.stackGroup(root, saved.groupedStacks)
     local wants = { slots = unlocked ~= nil, resources = on.resourceBars, channel = on.castBar }
-    local state = {}
+    local state = { effects = targeteffects.tracker(function() end) }
     unlocked = unlocked or unlocks.create({})
     local tracker, buffs = cooldowns.tracker(none, unlocked), bufftimes.tracker()
     local combat = combathud.create(root, {
@@ -64,7 +64,7 @@ describe("combathud", function()
         offGlobal = none,
       },
       buffs = buffs,
-      effects = targeteffects.tracker(function() end),
+      effects = state.effects,
       plate = { update = none, step = none },
       followDeath = function(target)
         state.followed = target
@@ -134,6 +134,18 @@ describe("combathud", function()
     on.bossFrame = false
     combat.update()
     assert.are.same({ 2, false, nil }, { count, state.hasBoss, samples.label("Nex") })
+  end)
+
+  it("counts the target's debuffs down while nothing on shows them, without reading the backpack", function()
+    local combat, _, state = hud(settings.load(fakeStore()), {})
+    local called = {}
+    for _, name in ipairs({ "onTick", "onPack" }) do
+      state.effects[name] = function()
+        called[name] = true
+      end
+    end
+    combat.tick()
+    assert.are.same({ onTick = true }, called)
   end)
 
   it("has the target followed for its death each server tick", function()

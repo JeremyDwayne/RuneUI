@@ -28,7 +28,7 @@ end
 name(id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_7, "Mania", "COMBATV2_BOSS_BUFF_SLISKE_MANIA")
 name(id.Sprite.DEBUFF_ICON_POISONED, "Delirium", "COMBATV2_BOSS_BUFF_SLISKE_DELIRIUM")
 name(id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_9, "Rage", "COMBATV2_BOSS_BUFF_SLISKE_RAGE")
--- Nex: Angel of Death.
+-- Nex: Angel of Death. The game's own icon for this is a Zaros symbol it first had for an event.
 effect(id.Sprite.EASTER2015_DISTRACTION_ZAROS_SYMBOL, "COMBATV2_BOSS_BUFF_NEX2_DAMAGE_BUFF")
 -- Araxxor and Araxxi.
 effect(id.Sprite.AIF_CLAN_AVATAR_BUFF_ICONS_17, "COMBATV2_BOSS_BUFF_SB_ADDS")

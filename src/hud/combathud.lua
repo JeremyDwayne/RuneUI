@@ -236,8 +236,9 @@ function combathud.create(hud, deps)
     if wants.channel then
       cast.onTick()
     end
+    -- Debuffs run down whether or not something on shows them.
+    effects.onTick(adapter.iconStruct)
     if wants.effects then
-      effects.onTick(adapter.iconStruct)
       effects.onPack(adapter.packCount)
     end
   end
