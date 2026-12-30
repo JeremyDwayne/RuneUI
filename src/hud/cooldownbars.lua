@@ -36,8 +36,8 @@ function cooldownbars.create(deps)
   local keysVersion, keysBook, keysStyle, keysHands = nil, nil, nil, nil
   -- The keys of the bar being drawn that the player has, refilled for each bar.
   local onBars = {}
-  -- The models built in one update, by key, so an ability on many bars builds one.
-  local models = {}
+  -- The models built in one update, by key, so an ability on many bars builds one, and those of the last to fill again.
+  local models, spare = {}, {}
   local combat = false
   -- The combat style of the last update, and whether it drew the sample fight.
   local shownStyle, sampled = nil, false
@@ -119,8 +119,8 @@ function cooldownbars.create(deps)
     local moved = match()
     local swapped, ended = state.style ~= shownStyle, sampled and reads.sample == nil
     shownStyle, sampled = state.style, reads.sample ~= nil
-    for key in pairs(models) do
-      models[key] = nil
+    for key, model in pairs(models) do
+      spare[key], models[key] = model, nil
     end
     if bars.holdsAmmo(state.style, state.hands) then
       models[ammo.KEY] = ammo.tile(reads.ammo)
@@ -144,7 +144,7 @@ function cooldownbars.create(deps)
         changed = element.conceal(nil)
       elseif showrules.passes(record.rule, state) then
         local debuffs = state.hasTarget and reads.debuffs or nil
-        local tiles = tracker.tiles(list, reads.slots, reads.stacks, reads.queued, models, reads.buffs, debuffs)
+        local tiles = tracker.tiles(list, reads.slots, reads.stacks, reads.queued, models, reads.buffs, debuffs, spare)
         for _, model in ipairs(tiles) do
           model.revolution = reads.slotOf(model)
           model.offBar = reads.auto and not tracker.held(model.key, reads.slots)

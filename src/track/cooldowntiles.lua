@@ -205,8 +205,8 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
     return slot ~= nil and slot ~= false
   end
 
-  -- The tile model of the ability with key. The rest are as tracker.tiles takes them.
-  local function tile(key, slots, stacks, queuedIcon, buffs, debuffs)
+  -- Fills into with the tile model of the ability with key and returns it. The rest are as tracker.tiles takes them.
+  local function tile(into, key, slots, stacks, queuedIcon, buffs, debuffs)
     local acting = standsFor(key, slots, buffs)
     local a = abilities[acting] or {}
     local name = a.name or nameFromKey(key)
@@ -271,36 +271,25 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
         on = true
       end
     end
-    return {
-      key = key,
-      -- The key of the ability the tile casts now, its own but for a conjure and its command.
-      acting = acting,
-      name = name,
-      initials = initials(name),
-      item = key == SPECIAL or ids.isWeapon(key) or ids.isItem(key),
-      short = SHORT[key],
-      buff = buff,
-      debuff = debuff,
-      upkeep = upkeep,
-      -- Whether a prayer or a curse is on, and true for an item that is, else nil.
-      on = on,
-      -- Whether the ability is cast in stages.
-      recast = ids.STAGES[key] ~= nil,
-      icon = icon,
-      -- The larger picture of icon, to draw in its place, or nil.
-      large = icon == a.icon and a.large or nil,
-      keybind = slot and slot.keybind or nil,
-      usable = not slot or slot.usable,
-      ready = left <= 0,
-      remaining = left > 0 and left * 6 / 10 or nil,
-      cooldown = took and math.ceil(took * 6 / 10),
-      count = count,
-      charges = charges,
-      stacks = spender,
-      queued = waiting ~= nil and slot == waiting,
-      -- Its slot on the main action bar, which revolution counts by.
-      main = slot and slot.main or nil,
-    }
+    into.key, into.name, into.initials, into.short = key, name, initials(name), SHORT[key]
+    -- The key of the ability the tile casts now, its own but for a conjure and its command.
+    into.acting = acting
+    into.item = key == SPECIAL or ids.isWeapon(key) or ids.isItem(key)
+    into.buff, into.debuff, into.upkeep = buff, debuff, upkeep
+    -- Whether a prayer or a curse is on, and true for an item that is, else nil.
+    into.on = on
+    -- Whether the ability is cast in stages.
+    into.recast = ids.STAGES[key] ~= nil
+    -- The icon, and its larger picture to draw in its place, or nil.
+    into.icon, into.large = icon, icon == a.icon and a.large or nil
+    into.keybind, into.usable = slot and slot.keybind or nil, not slot or slot.usable
+    into.ready, into.remaining = left <= 0, left > 0 and left * 6 / 10 or nil
+    into.cooldown = took and math.ceil(took * 6 / 10)
+    into.count, into.charges, into.stacks = count, charges, spender
+    into.queued = waiting ~= nil and slot == waiting
+    -- Its slot on the main action bar, which revolution counts by.
+    into.main = slot and slot.main or nil
+    return into
   end
 
   -- The name of the struct that describes the ability with key while its tile shows icon, or key with none known.
@@ -328,13 +317,14 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
   -- The tile model of each of keys, in order. slots is what src/game/adapter barSlots gives of the native bars, stacks
   -- a src/track/frames model's byAbility, queuedIcon the icon of the queued ability's slot, and built the
   -- models this update has made by key, which bars share. buffs(sprite) gives the src/track/bufftimes model of a
-  -- running buff or nil, and debuffs(sprite) of a debuff on the target, left out with no target.
-  function tracker.tiles(keys, slots, stacks, queuedIcon, built, buffs, debuffs)
+  -- running buff or nil, and debuffs(sprite) of a debuff on the target, left out with no target. spare, optional, holds
+  -- models by key that are filled again.
+  function tracker.tiles(keys, slots, stacks, queuedIcon, built, buffs, debuffs, spare)
     built = built or {}
     local tiles = {}
     for i, key in ipairs(keys) do
       if built[key] == nil then
-        built[key] = tile(key, slots, stacks or NONE, queuedIcon, buffs, debuffs)
+        built[key] = tile(spare and spare[key] or {}, key, slots, stacks or NONE, queuedIcon, buffs, debuffs)
       end
       tiles[i] = built[key]
     end
