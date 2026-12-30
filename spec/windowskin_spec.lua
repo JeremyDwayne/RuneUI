@@ -1,5 +1,6 @@
 -- src/game reads the client's ids at load, before the fake client puts names in their place.
 local actionbars = require("src/game/actionbars")
+local gameribbon = require("src/game/gameribbon")
 require("src/data/windowframes")
 require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
@@ -8,14 +9,14 @@ local savedwindows = require("src/settings/savedwindows")
 local style = require("src/settings/style")
 local windowtrim = require("src/ui/windowtrim")
 
--- The game's interfaces as the client builds them for eight windows from src/data/windowframes. Two are open: the
+-- The game's interfaces as the client builds them for nine windows from src/data/windowframes. Two are open: the
 -- backpack, with sprites under its background :104, border :108 and tab strip :110 plus a label under the border, and
 -- its tabs :111, a selected and an unselected tab's background with an icon between them, and the main action bar's
 -- window, whose frame is other sprites. show(window) opens the rest: the loot window, which open() shows too, the
--- Metrics window, the Minigame one, Combat options, the minimap, and the Slayer counter, whose frame is in an interface
--- of its own, its statics counted from OWN. Every write and component lookup counts. A rectangle built on a static or
--- on a window joins its children until it is destroyed. Building one on a window's tabs raises, since the game takes
--- whatever is there for part of a tab, which leaves its tabs unable to switch.
+-- Metrics window, the Minigame one, Combat options, the minimap, the ribbon, and the Slayer counter, whose frame is in
+-- an interface of its own, its statics counted from OWN. Every write and component lookup counts. A rectangle built on
+-- a static or on a window joins its children until it is destroyed. Building one on a window's tabs raises, since the
+-- game takes whatever is there for part of a tab, which leaves its tabs unable to switch.
 -- The screen place of every window is stub.at. Its tabs start 2 across and 3 down from it, are 160 wide and scrolled
 -- by stub.scrolled.
 -- A border's line over what the window holds is one sprite with tabs and another without, and an action bar's frame
@@ -30,6 +31,7 @@ local FRAMES = {
   { window = 290, background = 291, border = 294, strip = 295, tabs = 297 },
   { window = 556, background = 557, border = 561, strip = 563, tabs = 564 },
   { window = 94, background = 95, border = 100 },
+  { window = 63, background = 64, border = 65, skin = "small" },
   { window = OWN + 5, background = OWN + 7, border = OWN + 9, skin = "small" },
 }
 -- Each static's sprites as { sprite, y, x } each, x 0 when nil.
@@ -588,6 +590,24 @@ describe("windowskin", function()
     windowskin.apply(SKIN, nil, nil, { INVENTORY_WINDOW = false })
     assert.are.same({ {}, {}, {}, {} }, held)
     assert.are.same({ { GREY, 0.15 } }, stub.drawn(104, "rgb", "alpha"))
+  end)
+
+  it("draws the ribbon's window at the ribbon's fade over the window's opacity, and once", function()
+    local stub, windowskin = loadWindows()
+    stub.show(63)
+    local function tick()
+      gameribbon.fade({ ribbon = "fade", ribbonOpacity = 40 })
+      windowskin.apply(look({ windowFrameColour = "blue", windowBackgroundColour = "game", windowOpacity = 50 }))
+      gameribbon.keep()
+      windowskin.onFrame()
+    end
+    tick()
+    assert.are.same({ 0.2, 0.4 }, { stub.rgbs(64, "alpha")[1], stub.drawn(65, "alpha")[1][1] })
+    stub.writes = 0
+    tick()
+    assert.are.equal(0, stub.writes)
+    gameribbon.restore()
+    assert.are.same({ 0.5, 1 }, { stub.rgbs(64, "alpha")[1], stub.drawn(65, "alpha")[1][1] })
   end)
 
   it("draws an action bar's window at the bar's fade over the window's opacity, whatever changes either", function()

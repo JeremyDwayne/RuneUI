@@ -16,6 +16,7 @@
 -- Each window looks as all of them do unless it has a style of its own, from src/settings/savedwindows. Game for both
 -- colours of every window with all at 100, or restore on shutdown, writes the game's look back.
 local actionbars = require("src/game/actionbars")
+local gameribbon = require("src/game/gameribbon")
 local interfaces = require("src/game/interfaces")
 local style = require("src/settings/style")
 local windowframes = require("src/data/windowframes")
@@ -68,6 +69,12 @@ local watch = nil
 -- reads. Reused, so a tick allocates nothing.
 local tabbed = {}
 local tabbedCount = 0
+
+-- Runs change(frame) with its window as if RuneUI faded nothing of it, and returns what it does.
+local function redraw(change, frame)
+  local fades = frame.name == "BUTTONS_WINDOW" and gameribbon or actionbars
+  return fades.redraw(change, frame)
+end
 
 local function lookOf(frame)
   return ownLooks[frame.name] or sharedLook
@@ -219,8 +226,8 @@ end
 
 -- Restyles every sprite of frame, draws the colours over them and returns its probe: a background sprite while the
 -- background is coloured or faded, a border sprite while only the frame is coloured or the background has no sprite
--- yet, and false for one whose sprites are left in the game's look, which read the same before and after a lock. An
--- action bar's probe leaves out its alpha, which changes as the bar fades. Runs through actionbars.redraw, as drawFrame
+-- yet, and false for one whose sprites are left in the game's look, which read the same before and after a lock. The
+-- probe of a window RuneUI can fade leaves out its alpha, which changes as it does. Runs through redraw, as drawFrame
 -- does.
 local function paint(frame)
   local look, percent = lookOf(frame), opacityOf(frame)
@@ -240,7 +247,7 @@ local function paint(frame)
   drawFrame(frame, true)
   painted[frame.name] = frame
   local behind = coloured or alpha ~= nil
-  local probe = behind and windowsprites.probe(frame.background, backgroundTint, alpha ~= nil and not frame.bar)
+  local probe = behind and windowsprites.probe(frame.background, backgroundTint, alpha ~= nil and not frame.fades)
   if probe or look.line == nil then
     return probe
   end
@@ -263,7 +270,7 @@ local function refresh(frame)
     if not interfaces.isOpen(window) then
       return false
     end
-    probes[frame.name] = actionbars.redraw(paint, frame)
+    probes[frame.name] = redraw(paint, frame)
   end
   return true
 end
@@ -338,7 +345,7 @@ local function noteHeld(held)
   for name, on in pairs(held) do
     if on ~= (heldNow[name] == true) then
       heldNow[name] = on
-      probes[name] = painted[name] and actionbars.redraw(paint, painted[name])
+      probes[name] = painted[name] and redraw(paint, painted[name])
     end
   end
 end
@@ -359,13 +366,13 @@ function windowskin.apply(appearance, styles, equippedStyle, held)
     idle = allGames()
     if idle then
       for _, frame in pairs(painted) do
-        actionbars.redraw(paint, frame)
+        redraw(paint, frame)
       end
       painted, drawn = {}, {}
     end
   elseif recolour then
     for _, frame in pairs(painted) do
-      actionbars.redraw(drawFrame, frame)
+      redraw(drawFrame, frame)
     end
   end
   if not idle then

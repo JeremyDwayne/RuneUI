@@ -11,6 +11,7 @@ Click the RuneUI button on the minimap to open the options. Global settings hold
 | --- | --- |
 | HUD scale | Makes everything RuneUI draws over the game larger or smaller together, from 50% to 200%. |
 | Out of combat | Show, Fade or Hide the HUD when you are not fighting. **Show with a target** brings it back as soon as you have one. The boss frame shows either way. |
+| Ribbon | Show, Fade or Hide the game's ribbon while your mouse is off it. It always shows in full under the mouse, and while the game's interface is unlocked. |
 | Minimap button | Shows the RuneUI button on the minimap. |
 | Hide tooltips of hidden bars | Keeps the game's tooltips away while your mouse is over an action bar at 0%, or over a buff bar, debuff bar, target panel, boss bar or boss timer that RuneUI hides. |
 | Bar texture | Flat, or shaded from top to bottom or side to side. |

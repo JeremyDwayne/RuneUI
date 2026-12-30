@@ -83,6 +83,9 @@ savedappearance.FIELDS = {
     -- Keeps the HUD at full while the player has a target.
     showWithTarget = fields.bool(true),
     minimapButton = fields.bool(true),
+    -- The game's ribbon while the mouse is off it, and its opacity while that is Fade.
+    ribbon = fields.option(autohide.MODES, "show"),
+    ribbonOpacity = fields.strict(savedappearance.HUD_OPACITY, 30),
     -- Hides the game's hover tooltips over its action bars at 0% and over the buff bars and target panel RuneUI hides.
     hideTooltips = fields.bool(true),
     -- The colour and border of each highlight: a running buff, a buffed next hit or cast, a ready ability, and a queued

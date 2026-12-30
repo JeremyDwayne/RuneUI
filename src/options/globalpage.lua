@@ -80,6 +80,10 @@ function globalpage.create(ctx)
           hudRows.number("Out of combat opacity", "outOfCombatOpacity", savedappearance.HUD_OPACITY),
         }),
         rows.when("Out of combat", mode ~= "show", { hudRows.tick("Show with a target", "showWithTarget") }),
+        hudRows.pick("Ribbon", "ribbon", autohide.MODES),
+        rows.when("Ribbon", appearance.ribbon == "fade", {
+          hudRows.number("Ribbon opacity", "ribbonOpacity", savedappearance.HUD_OPACITY),
+        }),
         hudRows.tick("Minimap button", "minimapButton"),
         hudRows.tick("Hide tooltips of hidden bars", "hideTooltips"),
       },
