@@ -575,6 +575,7 @@ Event.Logic.Subscribe("fills", function()
     return
   end
   buffRows.read(true)
+  extraAction.update()
   local moved = combat.buffsChanged()
   if buffRows.update() or moved then
     placeAll()

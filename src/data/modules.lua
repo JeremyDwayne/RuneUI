@@ -137,8 +137,9 @@ function modules.reads(on, into, rowTarget, barTarget)
   into.channel = on.castBar
   -- The game's group window, whose members' names show over their heads at any distance.
   into.group = on.party or on.nameplates
-  -- The game's buff bars, which a cooldown icon shows a buff's time from.
-  into.buffs = on.combatBuffs or on.upkeepBuffs or on.playerDebuffs or on.anyAddedRow or on.anyCooldownBar
+  -- The game's buff bars, which a cooldown icon and the extra action button show a buff's time from.
+  into.buffs = on.combatBuffs or on.upkeepBuffs or on.playerDebuffs or on.anyAddedRow
+  into.buffs = into.buffs or on.anyCooldownBar or on.extraAction
   -- The players in view, whom the party grid dims members out of.
   into.players = on.party or on.nameplates
   -- The NPCs in view, whose names show over their heads and one of which the target's nameplate stands over.
