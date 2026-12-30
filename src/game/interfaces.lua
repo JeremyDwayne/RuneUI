@@ -67,6 +67,9 @@ interfaces.DROPDOWN_LIGHT = gameids.Component.TOPLEVEL_V2__DROPDOWN_HIGHLIGHT
 -- The swipe over the extra action button, the one boss fights such as Kerapac's bring up, or nil when the client lacks
 -- it. It is as big as the button's picture, and hidden but while the button cools down.
 interfaces.EXTRA_ACTION_SWIPE = gameids.Component.TOPLEVEL_V2_EXTRA_ACTION_BUTTON__BUTTON_GRAPHIC_COOLDOWN
+-- The first and the last of the pictures the game draws any cooldown's swipe with, one after the other at an even pace.
+interfaces.SWIPE_FIRST = gameids.Sprite.COMBATV2_COOLDOWN_ANIMATION_0
+interfaces.SWIPE_LAST = gameids.Sprite.COMBATV2_COOLDOWN_ANIMATION_138
 
 -- The client's ids, for the rest of this file, which note in interfaces.missing each name the client lacks.
 local id = {

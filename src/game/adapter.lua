@@ -523,11 +523,28 @@ function adapter.box(c)
   end
 end
 
--- The screen box of the picture on the game's extra action button, as adapter.box gives it, or nil while the game shows
--- no such button or it is not cooling down.
-function adapter.extraActionBox()
-  local swipe = interfaces.EXTRA_ACTION_SWIPE
-  return adapter.box(swipe and interfaces.shown(swipe >> 16, swipe & 0xFFFF))
+-- The column of the game's table of extra action buttons that holds each one's cooldown, in server ticks.
+local BUTTON_COOLDOWN = 7
+
+-- The whole cooldown of the extra action button the game shows, in server ticks. A row var can read as the row itself.
+local extraActionLength = guarded(function()
+  local row = varValue("VarClient", "TOPLEVEL_V2_EXTRA_ACTION_BUTTON_ID_CLIENT")
+  row = type(row) == "number" and config.DBRow.FromID(row) or row
+  return row:GetColumnValues(BUTTON_COOLDOWN)[1]
+end)
+
+-- The server ticks left on the game's extra action button by how far the swipe over it is, and the screen box of its
+-- picture as adapter.box gives it. nil while the game shows no such button or it is not cooling down.
+function adapter.extraActionCooldown()
+  local swipe, first, last = interfaces.EXTRA_ACTION_SWIPE, interfaces.SWIPE_FIRST, interfaces.SWIPE_LAST
+  swipe = swipe and interfaces.shown(swipe >> 16, swipe & 0xFFFF)
+  local picture = swipe and first and last and read(swipe, "spriteID")
+  if picture and picture >= first and picture < last then
+    local length = extraActionLength()
+    if type(length) == "number" then
+      return length * (last - picture) / (last - first), adapter.box(swipe)
+    end
+  end
 end
 
 -- The interface and the static id of the component whose button opened the game's drop-down menu, or nil while no menu

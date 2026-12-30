@@ -530,7 +530,6 @@ Event.VarTransmit.Subscribe("vars", function(e)
   combat.onVar(name, old, new)
   skills.onVar(name, old, new)
   damageMeter.onVar(name)
-  extraAction.onVar(name, old, new)
 end)
 
 Event.KeyDown.Subscribe("gameui", gameui.pressed)

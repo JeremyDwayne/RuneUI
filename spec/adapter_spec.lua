@@ -198,25 +198,6 @@ describe("adapter.openMenu", function()
   end)
 end)
 
-describe("adapter.extraActionBox", function()
-  it("gives the box of the button's swipe, only while the game shows it in an open window", function()
-    local swipe = { interfaceID = 743, visibleGlobal = true, xyGlobal = { x = 500, y = 300 }, width = 38, height = 38 }
-    swipe.parent = { interfaceID = 1477 }
-    _G.ui = {
-      Interfaces = {
-        GetComponent = function(_, interfaceID, staticID)
-          return interfaceID == 743 and staticID == 9 and swipe or nil
-        end,
-      },
-    }
-    assert.are.same({ 500, 300, 38, 38 }, { adapter.extraActionBox() })
-    swipe.visibleGlobal = false
-    assert.is_nil(adapter.extraActionBox())
-    swipe.visibleGlobal, swipe.parent = true, nil
-    assert.is_nil(adapter.extraActionBox())
-  end)
-end)
-
 describe("adapter.windowsUnlocked", function()
   it("tells windows the player can move from locked ones, as the game does, and says no before login", function()
     local player, client = {}, {}
