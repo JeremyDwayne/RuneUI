@@ -4,7 +4,7 @@
 -- - A var change marks what it touches, and the next Logic tick, one of 50 a second, redraws that. Logic ticks also
 --   run the countdowns.
 -- - ServerLogic, every 0.6 s, starts a server tick: cooldowns, fights and the names over heads move on.
--- - The first Draw frame after it reads the game's buff bars and redraws the whole HUD. Other frames only follow a
+-- - The first Draw frame after it reads the game and redraws the whole HUD once, with those changes. Others follow a
 --   drag, move the names over heads and the target's nameplate, and keep hidden game interfaces hidden. A buff that
 --   fills a slot of a hidden game buff bar later in the tick shows on the next Logic tick.
 -- - PluginShutdown puts every game interface back.

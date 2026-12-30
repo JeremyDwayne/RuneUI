@@ -6,7 +6,7 @@ order: 5
 picture: upkeep
 ---
 
-RuneUI starts with four bars: **Combat buffs**, **Upkeep buffs**, **Player debuffs** and **Target debuffs**. Add bars of your own with **New bar**, and press **+** to search for any combat or skilling buff, debuff or wearable item.
+RuneUI starts with five bars: **Combat buffs**, **Upkeep buffs**, **Defensives**, **Player debuffs** and **Target debuffs**. Add bars of your own with **New bar**, and press **+** to search for any combat or skilling buff, debuff or wearable item.
 
 ## Where buffs start
 
@@ -14,6 +14,7 @@ RuneUI starts with four bars: **Combat buffs**, **Upkeep buffs**, **Player debuf
 | --- | --- |
 | Upkeep buffs | Overloads, antifire, weapon poison, aggression, books, incense sticks, powders, a bonfire and long spells such as Darkness. In Leveling also the boosts of super and extreme potions, prayer renewal and antipoison. |
 | Combat buffs | Short effects of gear, weapon specials and abilities, adrenaline renewal and powerbursts. |
+| Defensives | The buffs of defensive abilities, such as Devotion and Barricade. |
 | Player debuffs | Stuns, bleeds, poison, boss debuffs, and cooldowns such as an adrenaline potion's. |
 | Target debuffs | What you put on your target, such as Vulnerability and Bloat. |
 
@@ -21,7 +22,7 @@ A buff shows only while you have it. What a cooldown icon or resource bar alread
 
 ## Skilling buffs
 
-The Skilling preset works for any skill and level, and for Croesus and the Gate of Elidinis. It has no target debuffs, and a fourth bar of its own.
+The Skilling preset works for any skill and level, and for Croesus and the Gate of Elidinis. It has no target debuffs, and a bar of its own, Skilling.
 
 | Bar | What a new Skilling profile has on it |
 | --- | --- |

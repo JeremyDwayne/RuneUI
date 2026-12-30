@@ -44,7 +44,7 @@ A bug fix starts with a spec that fails without it. `spec/rules_spec.lua` checks
 - `data`: game facts kept by hand, such as the combat buffs, one row per line. Data names every sprite, interface, component and varbit through the client's `var` table and its `id` tables as `gameids` reads them, never a bare number, and `tools/names.lua` regenerates the names specs resolve them with.
 - `track`: turns var changes and tick reads into what the HUD shows, with no drawing.
 - `settings`: everything RuneUI saves, with its defaults, checks and upgrades from earlier versions.
-- `game`: the only code that reads the game's state, writes to its interfaces or adds to its right click menu. It returns plain tables, so the rest runs in specs without the game.
+- `game`: the only code that reads the game's state, writes to its interfaces, adds to its right click menu or saves to disk. It returns plain tables, so the rest runs in specs without the game.
 - `ui`: drawing and controls. Every component is written through one set of primitives that skip unchanged values.
 - `elements`: what the HUD is made of, such as a unit frame, a cooldown bar or a row of buffs, each drawing what it is given.
 - `hud`: joins the elements to what they show, and moves them on with the game's events.
@@ -53,13 +53,34 @@ A bug fix starts with a spec that fails without it. `spec/rules_spec.lua` checks
 
 Each module's first comment says what it does and how it is used.
 
-A page of the options is data. A module such as `src/options/framespage` gives its tabs, the parts under each, and each part's rows in the sections Layout, Visibility, Style, Glows and Text. A row says what kind of control it is, its name, its choices or limits, and how to read and save its setting, made with `src/options/rows`. `src/options/pageview` and `src/ui/form` draw them, and Apply to, Reset and the settings search read the same rows, so a new setting is one row in one place. `spec/pages_spec.lua` changes every row of every page and checks that it saves and shows, and `spec/partcopy_spec.lua` checks Apply to and Reset.
+A page of the options is data. A module such as `src/options/framespage` gives its tabs, the parts under each, and each part's rows in the sections Layout, Visibility, Style, Glows and Text. A row says what kind of control it is, its name, its choices or limits, and how to read and save its setting, made with `src/options/rows`. `src/options/pageview` and `src/ui/form` draw them, and Apply to, Reset and the settings search read the same rows, so a new setting's control is one row in one place. `spec/pages_spec.lua` changes every row of every page and checks that it saves and shows, and `spec/partcopy_spec.lua` checks Apply to and Reset.
+
+`src/options` is the largest folder. To find your way in it:
+
+- The window: `options` opens everything, `optionswindow` is the window with its sidebar `modulelist` and its page `pageview`, and `ribbon` is the panel on the plugin ribbon.
+- The pages: `pages` lists them, `context` is what each is made from, and each is a file named for it that ends in `page`. The Ammo and Hidden tabs are `ammoparts` and `hiddenlists`.
+- Around a page: `tabstrip`, `partheader`, `partlists`, `status` and `sections`, with columns from `grid`.
+- The previews: `previewstage` holds a file that ends in `preview` or `strip`. `iconstrip` is the one whose icons the player drags, for which `cooldownicons` and `bufficons` say what a bar holds.
+- The rows: `rows` makes any, and `textrows`, `timerrows`, `tilelook` and `pictures` the ones several pages share.
+- The popups: `rowpopups`, `colourpicker` with its `shades` and `healthstrip`, `copydialog` and `partcopy`, `namedialog`, `optionsdialogs` and `resetwindow`.
+- Searching: `finder` is the popup, `search` the matching, and `slotrows`, `itemindex` and `settingsearch` what it lists. `searchbox` is the field that searches the settings.
+- The guided setup: `setup` and `setupwindow`.
+
+## Saved settings
+
+`src/settings/settings` loads and saves everything through `src/game/savedata`. A setting is a field with its default and its check, most of them in `src/settings/savedappearance`. A value that is missing or broken reads as the default, so a profile saved before the setting existed loads as it is. To add one:
+
+1. Add the field, under the id of its module in `src/settings/resetmodules`, which Reset HUD puts back. A setting saved under a key of its own goes in that module's `keys`, which is also how a profile and an export know of it.
+2. Add its row to a page of the options.
+
+A change to how something already saved is kept also takes one numbered step in `src/settings/savedupgrade`, with a spec. An imported text goes through the same steps, so an old backup still loads.
 
 ## Performance
 
 The plugin runs inside the game's frame, so its cost is the player's frame rate.
 
-- Redraw on the server tick or on the event that changed the data, not every frame.
+- Redraw on the first frame after a server tick, or on the event that changed the data, not every frame.
+- Leave no garbage on the way: fill a table again rather than build one each tick, and pass a function its arguments rather than build a closure. What Lua throws away comes back as a pause when it is collected.
 - Build a component once and hide it when unused: the HUD at load, a cooldown bar as it is added, and a bar or row's tiles and their rarer parts as they are first needed.
 - Every plugin on a root layer shares its 4096 component ids, so the options window, the guided setup and edit mode build as they open and are destroyed as they close. The options window builds only the page that shows, and builds its settings again only as one comes, goes or changes kind.
 - Use the game's own button, select list and check box, one component each, where they fit. Draw a row of similar parts that they cannot, such as colour swatches, on one canvas rather than a component each.
