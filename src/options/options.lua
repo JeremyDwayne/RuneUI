@@ -43,10 +43,7 @@ function options.create(root, deps)
     editMode = editmode.create(root, {
       saved = saved,
       elements = deps.elements,
-      -- The window's own fields take typed keys too, so nudging waits while it is open.
-      typed = function()
-        return (window.isOpen() and 1 or 0) + (deps.typed and deps.typed() or 0)
-      end,
+      typed = deps.typed,
       view = deps.view,
       reset = dialogs.resetPositions,
       done = function()
@@ -67,6 +64,14 @@ function options.create(root, deps)
       refresh = deps.refresh,
     })
     editMode.open(name)
+  end
+
+  local function leaveEditMode()
+    if editMode ~= nil then
+      dialogs.close()
+      editMode.destroy()
+      editMode = nil
+    end
   end
 
   -- Places the HUD from the saved positions and anchors, through edit mode while it is open so its overlays
@@ -103,6 +108,10 @@ function options.create(root, deps)
       guided.close()
       saved.useProfile(id)
       reloadAll()
+      if editing() then
+        dialogs.close()
+        openEditMode()
+      end
     end
   end
   -- The profile picked in the window, put in use on the next frame, as that destroys the list being clicked.
@@ -134,10 +143,7 @@ function options.create(root, deps)
       end,
       guidedSetup = function()
         window.close()
-        if editMode ~= nil then
-          editMode.destroy()
-          editMode = nil
-        end
+        leaveEditMode()
         guided.open()
       end,
       closing = dialogs.close,
@@ -158,9 +164,11 @@ function options.create(root, deps)
     end
   end
 
-  -- Opens the window on page pageID, or the one it last showed, and on its tab tabID when given.
+  -- Opens the window on page pageID, or the one it last showed, and on its tab tabID when given. It covers the HUD, so
+  -- edit mode closes for it.
   local function open(...)
     guided.close()
+    leaveEditMode()
     window.open(...)
   end
 

@@ -67,6 +67,27 @@ describe("options", function()
     assert.are.same({ false, false }, { r.window.editing(), r.window.configuring() })
   end)
 
+  it("leaves edit mode as the window opens, since that covers the HUD", function()
+    local r = rig.create()
+    r.window.edit()
+    r.window.open("party")
+    assert.are.same({ false, true }, { r.window.editing(), rig.shows("Reset HUD") })
+    rig.escape()
+    assert.is_false(r.window.configuring())
+  end)
+
+  it("shows another profile's grid in edit mode once the ribbon puts it in use, dropping an open question", function()
+    local r = rig.create()
+    r.saved.newProfile()
+    r.saved.setSnap(false)
+    panel()
+    r.window.edit()
+    fake.press("Reset positions")
+    assert.is_true(rig.shows("Snap off"))
+    fake.press("Default")
+    assert.are.same({ true, false }, { rig.shows("Snap on"), rig.shows("Reset positions?") })
+  end)
+
   it("closes what is on top on Esc, and the window last", function()
     local tooltip = true
     local r = rig.create({

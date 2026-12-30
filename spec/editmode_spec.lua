@@ -275,6 +275,20 @@ describe("edit mode", function()
     assert.are.same({ 2400, 1300 }, { tint.width, tint.height })
   end)
 
+  it("unlocks by a click on empty space that a larger window has more of", function()
+    local elements, _, window, root = enterEditMode()
+    shiftClick(elements.player)
+    root:SetSize(2400, 1300)
+    window.placeAll()
+    fake.hook(
+      fake.find(function(c)
+        return fake.hasHook(c, "ONCLICK") and c.width == 2400 and c.height == 1300 and not c.hidden
+      end),
+      "ONCLICK"
+    )
+    assert.is_false(shows("Player locked"))
+  end)
+
   it("puts a moved element back on Esc", function()
     local elements = enterEditMode()
     local layer = elements.player.layer
@@ -1504,15 +1518,6 @@ describe("edit mode", function()
       { target = "rotation", side = "left", align = "center", gap = 1, offset = 1 },
       saved.anchors().player
     )
-  end)
-
-  it("nudges nothing while the options window is open over edit mode, where the keys may be typed", function()
-    local elements, saved = enterEditMode()
-    local major = saved.positions().major
-    shiftClick(elements.major)
-    fake.press("Options")
-    fake.fire("KeyDown", { gameKey = GameKey.L })
-    assert.are.same(major, saved.positions().major)
   end)
 
   it("nudges an element hanging from a bar turned off, or an empty buff group, by 1 and back", function()
