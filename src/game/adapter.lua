@@ -1096,9 +1096,9 @@ end)
 
 -- Action bars -----------------------------------------------------------------------------------------------
 
--- Each bar's slots as last read, { [bar id] = { [slot] = { sprite, icon, keybind, item } } }, icon being sprite or
--- minus the id of the item a slot holds and item what slotItem gives of that, and ticks since every keybind label was
--- read.
+-- Each bar's slots as last read, { [bar id] = { [slot] = { sprite, icon, keybind, item, shown } } }, icon being sprite
+-- or minus the id of the item a slot holds, item what slotItem gives of that and shown what barSlots gives for the
+-- slot, refilled on each read, and ticks since every keybind label was read.
 local slotCache = {}
 local keybindTicks = KEYBIND_TICKS
 
@@ -1157,6 +1157,7 @@ function adapter.barSlots()
             sprite = sprite,
             icon = slotIcon(icon, sprite),
             keybind = label(bar.id, base + interfaces.SLOT_KEYBIND),
+            shown = {},
           }
           entry.item = slotItem(entry.icon)
           cache[slot] = entry
@@ -1167,11 +1168,10 @@ function adapter.barSlots()
         end
         local first = slots[entry.icon]
         if first == nil or first.keybind == nil then
-          slots[entry.icon] = {
-            keybind = entry.keybind,
-            usable = read(icon, "rgb") ~= interfaces.SLOT_DIM,
-            main = first and first.main or bar.id == MAIN_BAR and slot + 1 or nil,
-          }
+          local shown = entry.shown
+          shown.keybind, shown.usable = entry.keybind, read(icon, "rgb") ~= interfaces.SLOT_DIM
+          shown.main = first and first.main or bar.id == MAIN_BAR and slot + 1 or nil
+          slots[entry.icon] = shown
         end
       end
     end
