@@ -33,27 +33,38 @@ local SHAPES = {
   remove = { lines = { { 2, 2, 12, 12, 2 }, { 12, 2, 2, 12, 2 } } },
   down = { boxes = { { 2, 4, 10, 2 }, { 4, 6, 6, 2 }, { 6, 8, 2, 2 } } },
   right = { boxes = { { 4, 2, 2, 10 }, { 6, 4, 2, 6 }, { 8, 6, 2, 2 } } },
-  gripRight = { lines = { { 1, 13, 13, 1, 2 }, { 5, 13, 13, 5, 2 }, { 9, 13, 13, 9, 2 } } },
-  gripLeft = { lines = { { 1, 1, 13, 13, 2 }, { 1, 5, 9, 13, 2 }, { 1, 9, 5, 13, 2 } } },
+  -- Steps of dots up to a corner by which the mouse sizes what they are on, the bottom right one and the bottom left.
+  gripRight = {
+    boxes = { { 8, 0, 2, 2 }, { 4, 4, 2, 2 }, { 8, 4, 2, 2 }, { 0, 8, 2, 2 }, { 4, 8, 2, 2 }, { 8, 8, 2, 2 } },
+  },
+  gripLeft = {
+    boxes = { { 4, 0, 2, 2 }, { 4, 4, 2, 2 }, { 8, 4, 2, 2 }, { 4, 8, 2, 2 }, { 8, 8, 2, 2 }, { 12, 8, 2, 2 } },
+  },
 }
 
--- Draws the mark called name in rgb, or a draw.WINDOW colour, on a canvas at x, y on parent, and returns it.
-function marks.draw(parent, name, x, y, rgb)
-  local canvas, shape = draw.new(ui.Canvas, parent), SHAPES[name]
-  draw.pos(canvas, x, y)
-  draw.size(canvas, marks.SIZE, marks.SIZE)
+-- Paints the mark called name in rgb on canvas, which is marks.SIZE wide and tall, in place of what is on it.
+function marks.paint(canvas, name, rgb)
   -- In whole pixels, so that a mark's sides are as wide as each other at every scale.
   local function whole(units)
     return draw.px(canvas, math.max(1, draw.pixels(canvas, units)))
   end
+  local shape = SHAPES[name]
+  canvas:Clear()
+  for _, box in ipairs(shape.boxes or {}) do
+    paint.rect(canvas, box[1], box[2], whole(box[3]), whole(box[4]), draw.opaque(rgb))
+  end
+  for _, line in ipairs(shape.lines or {}) do
+    paint.line(canvas, line[1], line[2], line[3], line[4], line[5], draw.opaque(rgb))
+  end
+end
+
+-- Draws the mark called name in rgb, or a draw.WINDOW colour, on a canvas at x, y on parent, and returns it.
+function marks.draw(parent, name, x, y, rgb)
+  local canvas = draw.new(ui.Canvas, parent)
+  draw.pos(canvas, x, y)
+  draw.size(canvas, marks.SIZE, marks.SIZE)
   local function redraw()
-    canvas:Clear()
-    for _, box in ipairs(shape.boxes or {}) do
-      paint.rect(canvas, box[1], box[2], whole(box[3]), whole(box[4]), draw.opaque(rgb))
-    end
-    for _, line in ipairs(shape.lines or {}) do
-      paint.line(canvas, line[1], line[2], line[3], line[4], line[5], draw.opaque(rgb))
-    end
+    marks.paint(canvas, name, rgb)
   end
   redraw()
   draw.onRecolour(canvas, redraw)

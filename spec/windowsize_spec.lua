@@ -1,6 +1,7 @@
 -- The size of the options window: what its bottom corners do, and the lists that a window of one column folds into.
 local fake = require("spec/support/fake_ui")
 local mouse = require("spec/support/mouse")
+local popupwindow = require("src/ui/popupwindow")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
 
@@ -47,6 +48,43 @@ describe("the size of the options window", function()
     assert.are.same({ second.x + second.w, second.y, 376 }, { third.x + third.w, third.y, third.w })
     assert.are.same({ 1, 15 }, { r.saved.windowSize() })
     assert.is_true(rig.shows("Party frames", "Enable party frames"))
+  end)
+
+  it("marks its bottom corners with dots inside its frame, clear of the buttons beside them", function()
+    for columns, first in pairs({ [1] = "Setup", [3] = "Guided setup" }) do
+      r.saved.setWindowSize(columns, 13)
+      r.window.open()
+      local at, border, dots = frame(), popupwindow.BORDER, {}
+      local layer = fake.parentOf(samples.label("RuneUI"))
+      -- A box of w by h at x, y clear of the buttons at both ends of the footer.
+      local function isClear(x, y, w, h)
+        for _, label in ipairs({ first, "Done" }) do
+          local button = samples.label(label)
+          local b = fake.place(button)
+          if x < b.x + button.width and x + w > b.x and y < b.y + button.height and y + h > b.y then
+            return false
+          end
+        end
+        return true
+      end
+      for _, c in ipairs(fake.created) do
+        local place = fake.place(c)
+        for _, dot in ipairs(fake.shown(c) and fake.parentOf(c) == layer and c.rects or {}) do
+          local x, y = place.x + dot.x, place.y + dot.y
+          assert.is_true(x >= at.x + border and x + dot.w <= at.x + at.w - border)
+          assert.is_true(y + dot.h <= at.y + at.h - border and isClear(x, y, dot.w, dot.h))
+          for _, other in ipairs(dots) do
+            assert.is_true(math.max(math.abs(x - other.x), math.abs(y - other.y)) >= 2 * dot.w)
+          end
+          dots[#dots + 1] = { x = x, y = y }
+        end
+        -- What takes the press of a corner is on the layer that the window is on.
+        if fake.shown(c) and c.clickthrough == false and fake.parentOf(c) == fake.parentOf(layer) then
+          assert.is_true(isClear(place.x, place.y, c.width, c.height))
+        end
+      end
+      assert.are.equal(12, #dots)
+    end
   end)
 
   it("stays as it was when the drag of a corner is put back", function()

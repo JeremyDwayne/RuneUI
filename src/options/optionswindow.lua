@@ -55,7 +55,9 @@ local function footer(content, size, close, deps)
     controls.buttonLine(content, right, y, buttons)
     return
   end
-  local x, w = modulelist.PAD, modulelist.ROW_W
+  -- As far from the window's left as Done is from its right, clear of the mark in that corner.
+  local x = grid.RIGHT
+  local w = modulelist.PAD + modulelist.ROW_W - x
   controls.button(content, "Guided setup", x, y, w, controls.H, "dark", deps.guidedSetup)
   controls.buttonLine(content, right, y, buttons)
 end

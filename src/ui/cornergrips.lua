@@ -9,8 +9,10 @@ local popup = require("src/ui/popup")
 local cornergrips = {}
 
 local W = draw.WINDOW
--- How far a corner's grab area goes inside the window, which is as far as its mark does, and past it.
-local INSIDE, PAST = marks.SIZE + 1, 6
+-- How far a corner's mark is from the window's edges, clear of its frame, and how far its grab area goes inside the
+-- window, which is as far as the mark does, and past it.
+local EDGE = 6
+local INSIDE, PAST = EDGE + marks.SIZE, 6
 local GRIP = INSIDE + PAST
 -- The width of the dashes, and the box in the outline's bottom right that says what the size holds.
 local DASH_W, LABEL_W, LABEL_H, LABEL_IN = 2, 110, 28, 18
@@ -45,8 +47,8 @@ end
 -- to x, y, and cancel lets go of one that is held.
 function cornergrips.create(over, root, w, h, bounds, resize)
   local markY = h - INSIDE
-  marks.draw(root, "gripLeft", 1, markY, W.accent)
-  marks.draw(root, "gripRight", w - INSIDE, markY, W.accent)
+  marks.draw(root, "gripLeft", EDGE, markY, W.text)
+  marks.draw(root, "gripRight", w - INSIDE, markY, W.text)
   -- Where the window's top left is, and what letting go would leave: the size and where its top left goes.
   local x, y, size, to = 0, 0, nil, nil
   local show, hide
