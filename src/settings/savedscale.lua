@@ -2,6 +2,7 @@
 -- window shows. They are one for every profile, as they are for the player's screen. Pure: reads and writes go through
 -- a store with get(key) and set(key, table), so specs use a fake.
 local fields = require("src/settings/fields")
+local layout = require("src/lib/layout")
 
 local savedscale = {}
 
@@ -22,8 +23,9 @@ local SCHEMA = {
 local LAID_OUT_FOR = { w = 1710, h = 1041 }
 
 -- Loads them from store, with the default for one missing or malformed. windowHeight and windowWidth are the size of
--- the game window in UI units, nil when unknown.
-function savedscale.load(store, windowHeight, windowWidth)
+-- the game window in UI units, nil when unknown, and openWindows() gives the boxes of the game's windows open in it, as
+-- src/settings/fit takes them, or is nil.
+function savedscale.load(store, windowHeight, windowWidth, openWindows)
   local scales = fields.read(SCHEMA, store.get(KEY))
   -- The HUD scale tried in place of the one saved, or nil.
   local tried = nil
@@ -78,6 +80,17 @@ function savedscale.load(store, windowHeight, windowWidth)
     return windowHeight and windowHeight / scale, windowWidth and windowWidth / scale
   end
 
+  -- The boxes of the game's windows open now, in UI units.
+  function s.openWindows()
+    return openWindows and openWindows() or {}
+  end
+
+  -- What a profile starts in, in the units the HUD draws in: s.hudWindow, and the boxes of the windows open.
+  function s.hudRoom()
+    local height, width = s.hudWindow()
+    return height, width, layout.scaled(s.openWindows(), 100 / s.hudScale())
+  end
+
   function s.windowScale()
     return scales.window
   end
@@ -99,15 +112,19 @@ function savedscale.load(store, windowHeight, windowWidth)
   return s
 end
 
--- Saves the HUD scale a new install starts at, by which the default HUD takes as much of the game window as of the one
--- it is laid out for. Returns the window's height and width as s.hudWindow does.
+-- The HUD scale at which the default HUD takes as much of the game window as of the one it is laid out for.
+function savedscale.forWindow(windowHeight, windowWidth)
+  local fits = math.min(windowWidth / LAID_OUT_FOR.w, windowHeight / LAID_OUT_FOR.h)
+  local limits = savedscale.HUD
+  local step = math.floor(100 * fits / limits.step + 0.5) * limits.step
+  return clamp(step, limits.min, limits.max)
+end
+
+-- Saves the HUD scale a new install starts at. Returns the window's height and width as s.hudWindow does.
 function savedscale.start(store, windowHeight, windowWidth)
   local s = savedscale.load(store, windowHeight, windowWidth)
   if windowHeight ~= nil and windowWidth ~= nil then
-    local fits = math.min(windowWidth / LAID_OUT_FOR.w, windowHeight / LAID_OUT_FOR.h)
-    local limits = savedscale.HUD
-    local step = math.floor(100 * fits / limits.step + 0.5) * limits.step
-    s.setHudScale(clamp(step, limits.min, limits.max))
+    s.setHudScale(savedscale.forWindow(windowHeight, windowWidth))
   end
   return s.hudWindow()
 end

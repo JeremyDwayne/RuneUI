@@ -11,6 +11,16 @@ describe("savedlayout", function()
     assert.are.same(savedlayout.DEFAULT_POSITIONS.player, s.positions().player)
   end)
 
+  it("starts the major bar at its default height or the one saved, whatever the window's", function()
+    local store = fakeStore()
+    local s = savedlayout.load(store, 825 / 1.05, 1100 / 1.05)
+    assert.are.equal(-248, s.positions().major.y)
+    s.startAt(330)
+    assert.are.equal(-420, savedlayout.load(store, 1000, 1600).positions().major.y)
+    s.resetPositions()
+    assert.are.equal(-315, savedlayout.load(store, 1000, 1600).positions().major.y)
+  end)
+
   it("places an element added since the layout was saved at its default", function()
     local player = { x = 1, y = 2, anchorX = 0, anchorY = 0 }
     local s = savedlayout.load(fakeStore({ layout = { player = player } }))

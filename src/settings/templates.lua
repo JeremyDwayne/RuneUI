@@ -7,6 +7,7 @@ local alerts = require("src/settings/alerts")
 local buffhomes = require("src/data/buffhomes")
 local buffmatch = require("src/track/buffmatch")
 local buffrows = require("src/data/buffrows")
+local fit = require("src/settings/fit")
 local id = require("src/data/gameids")
 local ids = require("src/data/ids")
 local labels = require("src/settings/labels")
@@ -247,22 +248,71 @@ local function cooldownBars(s)
   end
 end
 
--- How far the player and target frames sit from Rotation and Defensives from Utility, by element, and where the damage
--- meter sits, right of the target frame, in a window wide enough to show it all there.
-local GAPS = { player = 2, target = 2, custom1 = 2 }
-local METER = { x = 729, y = -476, anchorX = 0.5, anchorY = 1 }
+-- What every template anchors away from its default place, so that little sits under the cast bar: Utility over the
+-- target frame, as the upkeep buffs are over the player's, with Defensives beside it and the ammo in use over it, and
+-- the familiar's bars under the cast bar.
+local ANCHORS = {
+  player = { target = "rotation", side = "left", align = "center", gap = 2, offset = 0 },
+  target = { target = "rotation", side = "right", align = "center", gap = 2, offset = 0 },
+  utility = { target = "target", side = "top", align = "left", gap = 4, offset = 0 },
+  custom1 = { target = "utility", side = "right", align = "bottom", gap = 6, offset = 0 },
+  ammoIcon = { target = "utility", side = "top", align = "left", gap = 4, offset = 0 },
+  ammoText = { target = "ammoIcon", side = "right", align = "bottom", gap = 4, offset = 0 },
+  familiarLife = { target = "castbar", side = "bottom", align = "center", gap = 3, offset = 0 },
+}
+-- How many icons of Defensives fit in a row beside Utility.
+local DEFENSIVES_ROW = 5
+-- The most that each part with a place of its own takes, but for the meter.
+local FREE = {
+  { name = "sidebar", w = 80, h = 260 },
+  { name = "boss", w = 300, h = 64 },
+  { name = "party", w = 120, h = 292 },
+}
+-- The damage meter's height, and where it sits, right of the target frame, in a window with room for it there.
+local METER_H = 172
+local METER = { x = 729, y = -476 }
 
--- Moves what every template has away from its default place, by GAPS and METER, for a game window windowWidth wide, or
--- nil when unknown. Reset positions puts it there again.
-function templates.place(s, windowWidth)
-  for name, gap in pairs(GAPS) do
-    local anchor = util.copy(s.anchors()[name])
-    anchor.gap = gap
+-- Puts what every template has away from its default place there, by ANCHORS, and in a game window windowHeight by
+-- windowWidth, nil when unknown, clear of windows, a list of rects as src/settings/fit takes them or nil: what hangs
+-- from the Major bar higher, each part of FREE as near to its default place as there is room, and the meter at the
+-- right edge where METER has none. Defensives gets rows of DEFENSIVES_ROW where it has longer ones. Reset positions
+-- does the same.
+function templates.place(s, windowHeight, windowWidth, windows)
+  for name, anchor in pairs(ANCHORS) do
     s.setAnchor(name, anchor)
   end
-  if windowWidth == nil or METER.x + s.appearance().meterWidth <= windowWidth / 2 then
-    s.setPosition("meter", METER)
+  -- Once Defensives is deleted, a bar the player adds can have its name.
+  local bar = s.cooldownBar("custom1")
+  if bar ~= nil and bar.title == "Defensives" and bar.perRow > DEFENSIVES_ROW then
+    s.setCooldownBar("custom1", "perRow", DEFENSIVES_ROW)
   end
+  if windowHeight == nil or windowWidth == nil then
+    return
+  end
+  windows = windows or {}
+  local up = fit.major(windowHeight, windows)
+  s.startAt(up)
+  local taken = fit.around(up)
+  table.move(windows, 1, #windows, #taken + 1, taken)
+  -- Puts name where box is, or else near toward, and saves that unless it is the default place.
+  local function put(name, box, toward)
+    local x, y = fit.free(box, toward, taken, windowHeight, windowWidth)
+    local default = s.positions()[name]
+    if x == nil then
+      return
+    end
+    taken[#taken + 1] = { x = x, y = y, w = box.w, h = box.h }
+    if x ~= default.x or y ~= default.y then
+      s.setPosition(name, { x = math.floor(x), y = math.floor(y), anchorX = 0.5, anchorY = 1 })
+    end
+  end
+  for _, part in ipairs(FREE) do
+    local at = s.positions()[part.name]
+    local box = { x = at.x, y = at.y, w = part.w, h = part.h }
+    put(part.name, box, { x = at.x + part.w / 2, y = at.y + part.h / 2 })
+  end
+  local meter = { x = METER.x, y = METER.y, w = s.appearance().meterWidth, h = METER_H }
+  put("meter", meter, { x = windowWidth / 2, y = -windowHeight / 2 })
 end
 
 -- What every template starts from before its own changes: LOOK, the cooldown bars, the familiar's bars shaded as the
@@ -335,9 +385,9 @@ end
 -- The template a new character starts from, and the one with nothing on.
 templates.START, templates.BLANK = templates.named("Leveling"), templates.named("Blank")
 
--- What a profile started from template saves in a game window windowHeight by windowWidth, in the HUD's units, or nil
--- when unknown: a store holding it, and its table of values by key.
-function templates.made(template, windowHeight, windowWidth)
+-- What a profile started from template saves in a game window windowHeight by windowWidth, or nil when unknown, with
+-- windows open, as templates.place takes them, in the HUD's units: a store holding it, and its table of values by key.
+function templates.made(template, windowHeight, windowWidth, windows)
   local memory, data = profiles.memory()
   local s = {}
   local parts =
@@ -348,15 +398,15 @@ function templates.made(template, windowHeight, windowWidth)
     end
   end
   base(s)
-  templates.place(s, windowWidth)
+  templates.place(s, windowHeight, windowWidth, windows)
   template.build(s)
   return memory, data
 end
 
 -- Writes template's settings, as templates.made has them, to store, a profile's src/settings/profiles store, marked as
 -- needing no upgrade so it keeps the current default sizes.
-function templates.write(store, template, windowHeight, windowWidth)
-  local _, data = templates.made(template, windowHeight, windowWidth)
+function templates.write(store, template, windowHeight, windowWidth, windows)
+  local _, data = templates.made(template, windowHeight, windowWidth, windows)
   for key, value in pairs(data) do
     store.set(key, value)
   end
@@ -376,6 +426,17 @@ function templates.install(store, windowHeight, windowWidth)
   list.rename(profiles.DEFAULT, templates.START.name)
   templates.write(list.store(profiles.DEFAULT), templates.START, savedscale.start(store, windowHeight, windowWidth))
   return true
+end
+
+-- On an install no character has played on, puts the HUD at the scale at which it clears the game windows open and its
+-- parts around them. There were none to read as the plugin loaded, before the player was in the game. s is
+-- src/settings/settings.
+function templates.fitInstall(s)
+  local height, width = s.window()
+  if height ~= nil and width ~= nil and s.profiles().untouched() then
+    s.setHudScale(fit.scale(height, width, s.openWindows()))
+    s.resetPositions()
+  end
 end
 
 return templates

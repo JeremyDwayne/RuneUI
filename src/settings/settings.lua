@@ -61,12 +61,12 @@ local function gone(s, name)
 end
 
 -- Loads saved settings from store, dropping unknown keys and malformed values. windowHeight and windowWidth,
--- the game window's size in UI units, place the default HUD; specs leave them out. Returns every part's
--- functions in one table, with the profile functions below.
-function settings.load(store, windowHeight, windowWidth)
+-- the game window's size in UI units, and openWindows, as src/settings/savedscale takes it, place the default HUD, and
+-- specs leave them out. Returns every part's functions in one table, with the profile functions below.
+function settings.load(store, windowHeight, windowWidth, openWindows)
   local list = profiles.load(store)
   -- Everything saved, starting with the scales, which every profile shares.
-  local s = savedscale.load(store, windowHeight, windowWidth)
+  local s = savedscale.load(store, windowHeight, windowWidth, openWindows)
   local setScale, setWindow = s.setHudScale, s.setWindow
   -- The store of the settings tried in place of the profile in use, or nil.
   local trial = nil
@@ -135,8 +135,7 @@ function settings.load(store, windowHeight, windowWidth)
   function joined.resetPositions()
     layout.resetPositions()
     s.resetMatches()
-    local _, width = s.hudWindow()
-    templates.place(s, width)
+    templates.place(s, s.hudRoom())
     s.resetStacks()
     pruneAnchors()
   end
@@ -230,7 +229,7 @@ function settings.load(store, windowHeight, windowWidth)
   -- Every holder of a part's table takes the new one after this, as after useProfile.
   function s.resetDefaults(template, chosen)
     local bars, rows, had = s.cooldownBarNames(), s.addedBuffRowNames(), {}
-    local own, made = list.store(list.active()), templates.made(template, s.hudWindow())
+    local own, made = list.store(list.active()), templates.made(template, s.hudRoom())
     local look = savedappearance.load(made).appearance()
     for _, module in ipairs(resetmodules.LIST) do
       if chosen == nil or chosen[module.id] then
@@ -249,7 +248,7 @@ function settings.load(store, windowHeight, windowWidth)
     end
     for _, name in ipairs(s.cooldownBarNames()) do
       if not had[name] then
-        s.returnElement(name)
+        s.setAnchor(name, savedlayout.load(made).anchors()[name])
       end
     end
     -- By the sizes the profile now has, which the template's own may not be.
@@ -277,7 +276,7 @@ function settings.load(store, windowHeight, windowWidth)
   -- takes the new one after this, as after useProfile.
   function s.tryTemplate(template)
     trial = list.trial()
-    templates.write(trial, template, s.hudWindow())
+    templates.write(trial, template, s.hudRoom())
     reload()
   end
 
@@ -317,7 +316,7 @@ function settings.load(store, windowHeight, windowWidth)
       return
     end
     local id = list.add(name or template.name)
-    templates.write(list.store(id), template, s.hudWindow())
+    templates.write(list.store(id), template, s.hudRoom())
     s.useProfile(id)
   end
 

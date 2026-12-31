@@ -41,7 +41,12 @@ local SAMPLE = "The HUD below shows a sample fight. A padlock marks what this ch
   .. "off your HUD until it is."
 local FIGHTING = "You are in a fight, so the HUD below shows your own. A sample fight takes its place once it ends."
 local NOTHING = "Blank shows nothing until you turn on what you want in the options."
-local TOO_BIG = "Part of the HUD is off your screen"
+-- What the HUD scale does to the HUD, by what deps.fits() gives.
+local FITS = {
+  off = "Part of the HUD is off your screen",
+  covers = "Covers an open window, try a smaller size",
+  clear = "Fits around your open windows",
+}
 local EASIEST = "Blue and orange are the easiest to tell apart with red-green colour blindness."
 -- What to do, then what it opens or shows.
 local TIPS = {
@@ -127,7 +132,7 @@ STEPS[1] = function(content, deps)
   local inset, sizeY = (CHOICE_H - controls.H) // 2, 341
   local controlX = RIGHT - inset - slider.W
   text(content, "HUD scale", PAD, sizeY, 80, slider.H, COLOURS.accent)
-  local tooBig = text(content, TOO_BIG, PAD + 86, sizeY, controlX - PAD - 86, slider.H)
+  local fits = text(content, "", PAD + 86, sizeY, controlX - PAD - 86, slider.H)
   local size = slider.withBox(content, controlX, sizeY, savedscale.HUD, deps.pickScale)
   local forward = controls.gameButton(content, "Next", RIGHT - 120, BUTTON_Y, 120, BUTTON_H, function()
     if picks.profile ~= nil then
@@ -149,7 +154,7 @@ STEPS[1] = function(content, deps)
     end
     local blank = picks.profile == nil and picks.template == templates.BLANK
     draw.set(about, "content", blank and NOTHING or deps.sampling() and SAMPLE or FIGHTING)
-    draw.set(tooBig, "hidden", deps.fits())
+    draw.set(fits, "content", FITS[deps.fits()] or "")
     size.show(saved.hudScale())
     draw.set(forward, "label", picks.profile ~= nil and "Use profile" or "Next")
   end,
@@ -296,7 +301,7 @@ end
 --
 -- saved                          src/settings/settings
 -- picks                          what src/options/setup holds as picked
--- fits()                         whether the whole HUD is on the screen
+-- fits()                         how the HUD sits on the screen, "off", "covers", "clear" or nil
 -- sampling()                     whether the HUD shows the sample fight
 -- closed()                       run as Not now or the X closes the window
 -- go(step)                       opens another step

@@ -63,8 +63,8 @@ resetmodules.LIST = {
   {
     id = "positions",
     label = "Positions",
-    covers = "Places, anchors, matched widths, the minimap button",
-    keys = { "layout", "anchors", "matches", "stackPlaces", "stackGroup", "editMode" },
+    covers = "Places, anchors, widths, Defensives' rows, minimap button",
+    keys = { "layout", "start", "anchors", "matches", "stackPlaces", "stackGroup", "editMode" },
   },
 }
 

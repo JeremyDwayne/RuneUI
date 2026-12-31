@@ -6,6 +6,7 @@
 -- the options or edit mode, put the settings back as they were and count the character as set up. Leaving the game does
 -- not, so the setup opens again at the next login.
 local draw = require("src/ui/draw")
+local layout = require("src/lib/layout")
 local profiles = require("src/settings/profiles")
 local setuplooks = require("src/settings/setuplooks")
 local setupwindow = require("src/options/setupwindow")
@@ -50,21 +51,25 @@ function setup.create(root, deps)
   -- the setup's window, which draws at 100%.
   local function shown()
     local resolved = deps.view.resolve(deps.elements, saved.positions(), saved.anchors(), saved.homes())
-    local boxes, scale = deps.view.shown(deps.elements, resolved), saved.hudScale() / 100
-    for _, b in ipairs(boxes) do
-      b.x, b.y, b.w, b.h = b.x * scale, b.y * scale, b.w * scale, b.h * scale
-    end
+    local boxes = layout.scaled(deps.view.shown(deps.elements, resolved), saved.hudScale() / 100)
     return boxes, tonumber(root.width) or setupwindow.W, tonumber(root.height) or setupwindow.H
   end
 
+  -- How the HUD sits on the screen, a src/options/setupwindow note's name: "off" where part of it is outside, "covers"
+  -- over a window the game has open, "clear" beside them, and nil with no window open or nothing shown.
   local function fits()
     local boxes, w, h = shown()
+    local windows = saved.openWindows()
+    local covers = false
     for _, b in ipairs(boxes) do
       if b.x < -w / 2 or b.x + b.w > w / 2 or b.y < -h or b.y + b.h > 0 then
-        return false
+        return "off"
+      end
+      for _, r in ipairs(windows) do
+        covers = covers or layout.touches(b.x, b.y, b.w, b.h, r, 0)
       end
     end
-    return true
+    return covers and "covers" or #windows > 0 and #boxes > 0 and "clear" or nil
   end
 
   -- The middle of the screen, or higher to clear the parts of the HUD under the window.
@@ -198,6 +203,7 @@ function setup.create(root, deps)
       return
     end
     open, fighting = true, deps.inCombat()
+    templates.fitInstall(saved)
     load()
     position = position or place()
     build()

@@ -1,7 +1,9 @@
 local alerts = require("src/settings/alerts")
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
+local fit = require("src/settings/fit")
 local labels = require("src/settings/labels")
+local layout = require("src/lib/layout")
 local modules = require("src/data/modules")
 local profiles = require("src/settings/profiles")
 local profilestring = require("src/settings/profilestring")
@@ -14,6 +16,7 @@ local style = require("src/settings/style")
 local templates = require("src/settings/templates")
 local tileborder = require("src/settings/tileborder")
 local view = require("src/elements/view")
+local windows = require("spec/support/gamewindows")
 
 -- The settings of a profile written from the template named name, loaded as the game loads them.
 local function loaded(name)
@@ -80,14 +83,17 @@ describe("templates", function()
     assert.are.same(look, s.appearance())
   end)
 
-  it("puts the damage meter right of the target frame where the game window is wide enough for it", function()
-    local function meterX(windowWidth)
-      local store = fakeStore()
-      templates.write(store, templates.named("Endgame"), 1041, windowWidth)
-      return settings.load(store, 1041, windowWidth).positions().meter.x
+  it(
+    "puts the damage meter right of the target frame where the game window is wide enough, else at its edge",
+    function()
+      local function meterX(windowWidth)
+        local store = fakeStore()
+        templates.write(store, templates.named("Endgame"), 1041, windowWidth)
+        return settings.load(store, 1041, windowWidth).positions().meter.x
+      end
+      assert.are.same({ 583, 728, 729 }, { meterX(1710), meterX(2001), meterX(2002) })
     end
-    assert.are.same({ 414, 414, 729 }, { meterX(1710), meterX(2001), meterX(2002) })
-  end)
+  )
 
   it("starts every part where Reset positions puts it", function()
     local function new()
@@ -101,6 +107,49 @@ describe("templates", function()
     s.resetPositions()
     assert.are.same(untouched.positions(), s.positions())
     assert.are.same(untouched.anchors(), s.anchors())
+  end)
+
+  it("puts the boss frame, party frames, sidebar and damage meter clear of the windows and the HUD", function()
+    for _, screen in ipairs({ { 1080, 1920, 1 }, { 1041, 1709, 1 }, { 1041, 1709, 1.15 } }) do
+      local h, w, scale = table.unpack(screen)
+      local open, store = layout.scaled(windows.boxes(windows.DEFAULT, h, w), 1 / scale), fakeStore()
+      h, w = h / scale, w / scale
+      templates.write(store, templates.named("Endgame"), h, w, open)
+      local at = settings.load(store, h, w).positions()
+      local parts = { sidebar = { 64, 260 }, boss = { 300, 40 }, party = { 120, 292 }, meter = { 272, 172 } }
+      for name, box in pairs(parts) do
+        local x, y = at[name].x, at[name].y
+        assert.is_true(x >= -w / 2 and x + box[1] <= w / 2 and y >= -h and y + box[2] <= 0, name)
+        for i, window in ipairs(table.move(open, 1, #open, 4, fit.around(-at.major.y))) do
+          assert.is_false(layout.touches(x, y, box[1], box[2], window, 0), name .. " " .. i)
+        end
+      end
+    end
+  end)
+
+  it("puts Defensives in rows that fit beside Utility as an earlier profile's positions are reset", function()
+    local s = settings.load(fakeStore(), 1080, 1920)
+    assert.are.equal(10, s.cooldownBar("custom1").perRow)
+    s.resetPositions()
+    assert.are.equal(5, s.cooldownBar("custom1").perRow)
+    s.setCooldownBar("custom1", "perRow", 3)
+    s.resetPositions()
+    assert.are.equal(3, s.cooldownBar("custom1").perRow)
+    -- The first bar a player adds to a Blank profile takes the name Defensives had, and keeps its rows.
+    s.resetDefaults(templates.BLANK)
+    local own = s.addCooldownBar()
+    s.setCooldownBar(own, "perRow", 12)
+    s.resetPositions()
+    assert.are.same({ "custom1", 12 }, { own, s.cooldownBar(own).perRow })
+  end)
+
+  it("keeps where it clears the windows as the HUD's scale changes", function()
+    local store = fakeStore()
+    templates.write(store, templates.named("Leveling"), 1000, 2000, windows.boxes({ "bars5" }, 1000, 2000))
+    local s = settings.load(store, 1000, 2000)
+    local up = -s.positions().major.y
+    s.setHudScale(50)
+    assert.are.same({ 406, 812 }, { up, -s.positions().major.y })
   end)
 
   it("draws a black line round every icon of the cooldown bars and the ammo in use", function()
@@ -124,11 +173,12 @@ describe("templates", function()
     end
   end)
 
-  it("holds each cooldown bar's list in one row, with debuff bars under both frames", function()
+  it("holds each cooldown bar's list in one row, Defensives in two, with debuff bars under both frames", function()
     local s = loaded("Endgame")
     for _, name in ipairs(s.cooldownBarNames()) do
       for _, combat in ipairs({ "magic", "ranged", "melee", "necromancy" }) do
-        assert.is_true(#s.barAbilities(name, combat) <= s.cooldownBar(name).perRow, name)
+        local rows = name == "custom1" and 2 or 1
+        assert.is_true(#s.barAbilities(name, combat) <= rows * s.cooldownBar(name).perRow, name)
       end
     end
     for row, frame in pairs({ playerDebuffs = "player", targetDebuffs = "target" }) do

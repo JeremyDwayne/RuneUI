@@ -7,7 +7,7 @@ order: 2
 
 The first time you play a character with RuneUI, a small window sets it up in three steps. Each choice changes the HUD behind the window at once, and nothing is saved until the last step.
 
-1. **Choose a preset.** Or pick a profile you already have. **HUD scale**, under the presets, makes the whole HUD larger or smaller.
+1. **Choose a preset.** Or pick a profile you already have. **HUD scale**, under the presets, makes the whole HUD larger or smaller. The line beside it says whether the HUD fits around the game windows you have open or covers one.
 2. **Choose a style.** Colours, a font and a text size.
 3. **Save the profile.** Name it, then press Save, or Save and move parts to go straight to [edit mode](/guide/edit-mode/).
 
@@ -22,6 +22,10 @@ The first time you play a character with RuneUI, a small window sets it up in th
 | Endgame | Leveling plus the damage meter, names over heads, and a reminder while you have no overload. |
 | Skilling | Skilling buffs with their charges and percents, upkeep buffs, player debuffs, names over heads, and a reminder while you have no familiar out. The combat parts are hidden. |
 | Blank | Nothing. The minimap button stays, so you can open the options and turn on what you want. |
+
+A preset starts clear of the game windows you have open, so set those up first if you want them somewhere else. More action bars lift the HUD higher. The boss frame, party frames, conjures and damage meter go to the nearest free spot. If you move your windows later, **Reset positions** in [edit mode](/guide/edit-mode/) places everything around them again.
+
+On a new install the HUD also starts smaller when your windows leave it little room, such as on a 1080p laptop, down to 70%.
 
 ## Colours
 

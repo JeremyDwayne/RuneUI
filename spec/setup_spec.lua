@@ -9,6 +9,7 @@ local setuplooks = require("src/settings/setuplooks")
 local setupwindow = require("src/options/setupwindow")
 local templates = require("src/settings/templates")
 local view = require("src/elements/view")
+local windows = require("spec/support/gamewindows")
 
 local SCREEN = { w = 1710, h = 1041 }
 
@@ -52,13 +53,16 @@ end
 -- The options over a player and target frame and a Major bar on a screen of size, SCREEN when nil, with data saved, a
 -- new install's when nil. login(name) has a character enter the game, and tick() runs a server tick, both as main.lua
 -- does. drawn holds what the HUD was last drawn with, combat whether the player is in a fight, and marked whether the
--- minimap button is ringed.
-local function start(data, size)
+-- minimap button is ringed. open holds the boxes of the game's windows, none when nil.
+local function start(data, size, open)
   local h = { store = fakeStore(data), combat = false, redraws = 0 }
   local root = fake.component()
   root.width, root.height = (size or SCREEN).w, (size or SCREEN).h
   templates.install(h.store, root.height, root.width)
-  local saved = settings.load(h.store, root.height, root.width)
+  h.windows = open or {}
+  local saved = settings.load(h.store, root.height, root.width, function()
+    return h.windows
+  end)
   local elements = view.resourceBars(root)
   elements.player, elements.target = view.playerFrame(root), view.targetFrame(root)
   elements.boss = view.bossFrame(root, view.tooltip(root))
@@ -449,6 +453,24 @@ describe("setup", function()
     assert.is_false(says("off your screen"))
     scale(200)
     assert.is_true(says("off your screen"))
+  end)
+
+  it("starts a new install at the scale that clears the game's windows, and says so until one is covered", function()
+    local size = { w = 1536, h = 864 }
+    local h = start(nil, size, windows.boxes(windows.DEFAULT, size.h, size.w))
+    assert.are.equal(85, h.saved.hudScale())
+    h.login("Main")
+    h.tick()
+    assert.are.same({ 70, true, false }, { h.drawn.scale, says("Fits around"), says("Covers an open window") })
+    h.windows = windows.boxes({ "tall" }, size.h, size.w)
+    fake.press("Endgame")
+    assert.are.same({ false, true }, { says("Fits around"), says("Covers an open window") })
+    -- Not now keeps the size it started at, and a later character's setup leaves it as it is.
+    fake.press("Not now")
+    h.saved.setHudScale(90)
+    h.login("Alt")
+    h.tick()
+    assert.are.same({ true, 90 }, { shows(title(1)), h.saved.hudScale() })
   end)
 
   it("draws the sample fight at the scale picked, which Save and Use profile keep and Not now puts back", function()

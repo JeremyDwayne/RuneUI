@@ -42,7 +42,7 @@ To give one part a border of its own, pick it in the **Border** list on that par
 
 ## Size the HUD
 
-A new install starts at the **HUD scale** that fits its game window, such as 135% on a 4K screen. It works on top of the game's own Interface scaling. Parts keep their distance from the middle of the screen in proportion, and borders keep the width you set.
+A new install starts at the **HUD scale** that fits its game window, such as 135% on a 4K screen, or smaller where the HUD would cover the game windows you have open. It works on top of the game's own Interface scaling. Parts keep their distance from the middle of the screen in proportion, and borders keep the width you set.
 
 It is one setting for every profile, so a profile someone shares with you comes in at your own scale.
 

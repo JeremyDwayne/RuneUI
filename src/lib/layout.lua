@@ -22,6 +22,15 @@ function layout.rect(pos, bounds)
   return { x = pos.x + bounds.x, y = pos.y + bounds.y, w = bounds.w, h = bounds.h }
 end
 
+-- rects, a list, each scale times as large and as far away.
+function layout.scaled(rects, scale)
+  local out = {}
+  for i, r in ipairs(rects) do
+    out[i] = { x = r.x * scale, y = r.y * scale, w = r.w * scale, h = r.h * scale }
+  end
+  return out
+end
+
 -- The part of an element's bounds that its position or anchor places: first, the box of its first icon or line, for one
 -- that grows from there, else the whole.
 function layout.placedPart(bounds)

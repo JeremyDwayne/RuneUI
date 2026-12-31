@@ -52,6 +52,7 @@ local keys = require("src/hud/keys")
 local menus = require("src/game/menus")
 local minimapicon = require("src/elements/minimapicon")
 local modules = require("src/data/modules")
+local openwindows = require("src/game/openwindows")
 local options = require("src/options/options")
 local party = require("src/track/party")
 local profiles = require("src/settings/profiles")
@@ -92,7 +93,10 @@ local function windowSize()
   return tonumber(hud.height), tonumber(hud.width)
 end
 templates.install(store, windowSize())
-local saved = settings.load(store, windowSize())
+local windowHeight, windowWidth = windowSize()
+local saved = settings.load(store, windowHeight, windowWidth, function()
+  return openwindows.boxes(windowSize())
+end)
 -- The character playing as src/settings/profiles knows it, nil until its name reads: at load, and again after each
 -- login.
 local character = nil
