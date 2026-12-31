@@ -119,8 +119,8 @@ function targetplate.create(root, deps)
     gap = ICON_GAP + border + icons.past(FACING[spot.side])
   end
 
-  -- Takes a src/settings/style look: the target frame's colours in the nameplate's own font, with the labels at their
-  -- own places on this bar.
+  -- Takes a src/settings/style look, whose settings for the nameplate stand in for the target frame's, with the labels
+  -- at their own places on this bar.
   function p.setLook(newLook)
     if newLook.plates == look then
       return
@@ -139,6 +139,7 @@ function targetplate.create(root, deps)
     local frame = { width = targetplate.W, height = height, value = percentW, border = text.border }
     frame.texture, frame.textureStrength = text.texture, text.textureStrength
     own.frames, own.outers = { target = frame }, { target = {} }
+    own.target, own.health = newLook.targetPlate, { target = newLook.health.targetPlate }
     bar.setLook(own)
     local outer = newLook.outers.targetPlate.outer
     reach = outer and outerborder.reach(outer).side or 0

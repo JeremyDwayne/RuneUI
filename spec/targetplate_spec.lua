@@ -85,6 +85,25 @@ describe("targetplate", function()
     assert.is_not_nil(canvas)
   end)
 
+  it("fills in colours of its own, which can change with the health left, and not in the target frame's", function()
+    local plate = create()
+    local changes = { texture = "flat", targetColour = "gold", targetPlateColour = "blue" }
+    changes.targetHealthColour = samples.byHealth({ { 100, "gold" } })
+    -- Whether the bar is filled in rgb.
+    local function filled(rgb)
+      plate.setLook(samples.look(changes))
+      plate.update(target())
+      plate.follow()
+      return fake.find(function(c, d)
+        return d.fill and d.rgb == rgb and fake.shown(c)
+      end) ~= nil
+    end
+    local gold, blue, red = 0xf2c66d, 0x3a8dde, 0xc8281c
+    assert.are.same({ true, false }, { filled(blue), filled(gold) })
+    changes.targetPlateHealthColour = samples.byHealth({ { 100, "blue" }, { 62, "red" } })
+    assert.are.same({ true, false }, { filled(red), filled(blue) })
+  end)
+
   it("comes down to where the target's name goes when the panel is over that, and stays in the game window", function()
     local plate, client = create()
     plate.update(target())

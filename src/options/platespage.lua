@@ -56,6 +56,14 @@ local function nameColour(ctx, label, field)
   end)
 end
 
+-- The row for the colour of the target's nameplate.
+local function barColour(ctx)
+  local colour, health = "targetPlateColour", "targetPlateHealthColour"
+  return ctx.hudRows.healthColour("Lifepoints colour", colour, health, style.BAR_COLOURS, function(value)
+    return style.barRgb(colour, value, ctx.style())
+  end)
+end
+
 -- The row for where the target's debuffs go.
 local function iconPosition(ctx)
   local set = ctx.saves("setAppearance")
@@ -161,6 +169,7 @@ local function target(ctx)
           hudRows.number("Icon spacing", "targetPlateIconGap", timerbars.GAP),
         },
         style = {
+          barColour(ctx),
           tilelook.texture(hudRows, style.OWN_TEXTURES, "targetPlate"),
           tilelook.box(hudRows, "targetPlateBorder", appearance.hudBorder, { side = side }),
           tilelook.rows(icons),
