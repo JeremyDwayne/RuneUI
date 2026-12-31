@@ -2,7 +2,7 @@
 title: Themed borders fit the bars you can see
 date: 2026-12-31
 stage: main
-version: 1.1.1
+version: 1.1.0
 ---
 
 Picked a theme, and your cast bar left an empty box on your bars between casts? The border now shrinks to the bars that are on the screen, and grows as one comes back.
