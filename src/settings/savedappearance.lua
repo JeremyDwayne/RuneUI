@@ -11,6 +11,7 @@ local fields = require("src/settings/fields")
 local frames = require("src/track/frames")
 local labeldefs = require("src/lib/labeldefs")
 local labels = require("src/settings/labels")
+local outerborder = require("src/settings/outerborder")
 local styling = require("src/settings/style")
 local tagplaces = require("src/lib/tagplaces")
 local tileborder = require("src/settings/tileborder")
@@ -72,6 +73,8 @@ savedappearance.FIELDS = {
   style = {
     texture = fields.option(styling.TEXTURES, "vertical"),
     hudBorder = tileborder.field(tileborder.HUD.rounded),
+    -- Which parts have their name on a title bar, in a src/settings/outerborder.
+    titles = fields.option(outerborder.TITLES, "none"),
     font = fields.option(styling.FAMILIES, "museo"),
     textStep = fields.strict(TEXT_STEP, 0),
     edge = fields.option(styling.EDGES, "shadow"),
@@ -380,6 +383,19 @@ function savedappearance.load(store)
       appearance.outOfCombatPick = value
     end
     return edit.put("appearance", appearance, field, value, preview)
+  end
+
+  -- Puts theme id of src/settings/outerborder's in use. What the last one set and this one does not goes back to its
+  -- default, unless the player has changed it since.
+  function s.setTheme(id)
+    for field, value in pairs(outerborder.theme(appearance).sets) do
+      if appearance[field] == value then
+        s.setAppearance(field, nil)
+      end
+    end
+    for field, value in pairs(styling.find(outerborder.THEMES, id).sets) do
+      s.setAppearance(field, value)
+    end
   end
 
   -- Saves one field of label id, or with preview shows it, and returns whether it changed, as edits.put.

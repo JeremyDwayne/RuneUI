@@ -315,6 +315,27 @@ describe("targetplate", function()
     assert.are.equal(0xffffff, border("targetPlateBorder", tileborder.new(0xffffff, 4, false, true)))
   end)
 
+  it("keeps its icons clear of an outer border, which goes round the bar", function()
+    local plate, client = create()
+    client.saved.setAppearance("targetPlateSide", "bottom")
+    -- How far under the bar its icons start, and how far its border goes past it on the left, nil for none.
+    local function past(border)
+      client.saved.setAppearance("targetPlateBorder", border)
+      plate.setLook(style.look(client.saved.appearance()))
+      plate.update(target())
+      plate.debuffs({ { sprite = 30098, text = "12", left = 12, fill = 1 } }, client.saved.buffTimers("targetDebuffs"))
+      plate.follow()
+      local bar, icons = label("Aviansie").parent, label("12").parent
+      local corner = fake.find(function(c, d)
+        return d.sprite == id.Sprite.RS3_LEGACY_MAIN_MODAL_TOP_CORNER and fake.shown(c)
+      end)
+      return fake.place(icons).y - bar.y - bar.height, corner and bar.x - fake.place(corner).x
+    end
+    local plain = past(tileborder.HUD.square)
+    assert.are.same({ plain + 10, 10 }, { past(tileborder.OUTER.stone) })
+    assert.are.same({ plain }, { past(tileborder.HUD.square) })
+  end)
+
   it("writes nothing on a steady tick and frame", function()
     local plate, client = create()
     local models = { { sprite = 30098, text = "12", left = 12, fill = 1 } }

@@ -16,6 +16,7 @@ local globalbar = require("src/elements/globalbar")
 local layout = require("src/lib/layout")
 local meter = require("src/elements/meter")
 local modesymbols = require("src/elements/modesymbols")
+local outerborders = require("src/elements/outerborders")
 local partyframe = require("src/elements/partyframe")
 local resourcebar = require("src/elements/resourcebar")
 local stackbar = require("src/elements/stackbar")
@@ -40,6 +41,7 @@ view.ammoText = ammotext.create
 view.combatMode = modesymbols.create
 view.stackGroup = stackgroup.create
 view.BUFF_ROWS = buffrow.ROWS
+view.bordersChanged = outerborders.changed
 
 local RESOURCE_BARS = {
   global = globalbar.create,
@@ -79,18 +81,21 @@ local NO_ORIGIN = { x = 0, y = 0 }
 function view.place(element, at)
   local origin = element.origin or NO_ORIGIN
   draw.place(element.layer, at.x - origin.x, at.y - origin.y, at.anchorX, at.anchorY)
+  if element.frame ~= nil then
+    element.frame.place(at)
+  end
   if element.placed ~= nil then
     element.placed(at)
   end
 end
 
 -- src/lib/layout's resolve for elements, by name, with each bar in the stack bars group where the group puts it.
--- bounds are the elements' own when nil.
+-- bounds are the elements' boxes when nil.
 function view.resolve(elements, positions, anchors, homes, bounds)
   if bounds == nil then
     bounds = {}
     for name, element in pairs(elements) do
-      bounds[name] = element.bounds
+      bounds[name] = layout.boxOf(element)
     end
   end
   local resolved, against = layout.resolve(positions, anchors, bounds, homes)
@@ -108,7 +113,7 @@ function view.shown(elements, resolved)
   local boxes = {}
   for name, element in pairs(elements) do
     if element.inUse ~= false and not element.layer.hidden and element.bounds.w > 0 then
-      boxes[#boxes + 1] = layout.rect(resolved[name], element.bounds)
+      boxes[#boxes + 1] = layout.rect(resolved[name], layout.boxOf(element))
     end
   end
   return boxes
@@ -125,7 +130,7 @@ local function stackRows(elements, resolved, against)
   for name, element in pairs(elements) do
     if element.stack ~= nil then
       local _, h = draw.window(element.layer)
-      local line = layout.rect(resolved[name], layout.placedPart(element.bounds))
+      local line = layout.rect(resolved[name], layout.placedPart(layout.boxOf(element)))
       moved = h ~= nil and element.stack(layout.clearWay(line, against[name], h)) or moved
     end
   end
@@ -133,8 +138,9 @@ local function stackRows(elements, resolved, against)
 end
 
 -- Fits elements, by name, to the widths they follow and places them at positions resolved from src/lib/layout anchors
--- against their bounds, all as saved, src/settings/settings, says. Called at load and on a tick where an element's
--- bounds changed. Returns the resolved positions and, by name, the rect each anchored element was placed against.
+-- against their boxes, with the borders round them, all as saved, src/settings/settings, says. Called at load and on a
+-- tick where an element's bounds or border changed. Returns the resolved positions and, by name, the rect each anchored
+-- element was placed against.
 function view.arrange(elements, saved)
   local positions, anchors, homes = saved.positions(), saved.anchors(), saved.homes()
   widthfit.fit(elements, anchors, homes, saved.matchOf)
@@ -142,13 +148,15 @@ function view.arrange(elements, saved)
   if group ~= nil then
     group.pack(elements)
   end
-  local resolved, against = view.resolve(elements, positions, anchors, homes)
-  for _ = 1, TURNS do
-    if not stackRows(elements, resolved, against) then
+  local resolved, against
+  for turn = 0, TURNS do
+    outerborders.fit(elements, anchors, homes, saved)
+    resolved, against = view.resolve(elements, positions, anchors, homes)
+    if turn == TURNS or not stackRows(elements, resolved, against) then
       break
     end
-    resolved, against = view.resolve(elements, positions, anchors, homes)
   end
+  outerborders.draw(elements, resolved)
   for name, element in pairs(elements) do
     view.place(element, resolved[name])
   end

@@ -1,8 +1,10 @@
 -- The preview of the Party frames page: a group of the size of its tab, with tags, a member low on lifepoints and one
 -- out of view, wrapped so that as many of them show as there is room for.
-local draw = require("src/ui/draw")
 local id = require("src/data/gameids")
+local layout = require("src/lib/layout")
+local outerborder = require("src/settings/outerborder")
 local party = require("src/track/party")
+local previewstage = require("src/options/previewstage")
 local tooltip = require("src/ui/tooltip")
 
 local partypreview = {}
@@ -49,14 +51,19 @@ function partypreview.create(layer, stage)
   local grid, members = ctx.view.partyGrid(layer, tooltip.NONE), group(SIZES[size])
   return {
     show = function()
-      local tiers, w, h = ctx.saved.partyTiers(), stage.w - 2 * EDGE, stage.h - 2 * EDGE
+      local tiers, outer = ctx.saved.partyTiers(), outerborder.ofElement(ctx.saved, "party", size)
+      local edge = EDGE + (outer and outerborder.reach(outer).side or 0)
+      local w, h = stage.w - 2 * edge, stage.h - 2 * edge
       local rows = math.max(1, (h + party.GAP) // (tiers[size].h + party.GAP))
       local wrapped = setmetatable({ grow = "downright", rows = rows }, { __index = tiers[size] })
       local model = members.model(OWN, setmetatable({ [size] = wrapped }, { __index = tiers }))
       local box = party.fitCells(model, wrapped, w, h)
       grid.setLook(ctx.hudLook())
       grid.update(model)
-      draw.pos(grid.layer, (stage.w - box.w) // 2 - box.x, (stage.h - box.h) // 2 - box.y)
+      previewstage.borders({ grid }, { "party" }, ctx.saved)
+      local around = layout.boxOf(grid)
+      local x, y = (stage.w - box.w) // 2 - box.x, (stage.h - box.h) // 2 - box.y
+      previewstage.put({ grid }, { { x = x + around.x, y = y + around.y } })
     end,
   }
 end

@@ -472,6 +472,19 @@ describe("view.meter", function()
     assert.are.equal("none", drawn(tileborder.new(0xffffff, 0, false)))
   end)
 
+  it("starts under the title bar of an outer border, whose own background and edge show in place of its own", function()
+    local meter = placedMeter()
+    local h = meter.bounds.h
+    meter.setLook(look({ meterBorder = tileborder.OUTER.gilded, titles = "boss" }))
+    local framed = meter.framed
+    assert.is_true(framed.y > 0)
+    assert.are.same({ h, h }, { meter.bounds.h, framed.y + framed.h })
+    assert.is_nil(fake.find(function(c, d)
+      local panel = d.rects and d.rects[1] and d.rects[1].w == 272 or d.fill and d.width == 272 and d.alpha ~= 0
+      return d.parent == meter.layer and panel and fake.shown(c)
+    end))
+  end)
+
   it("shows the game through a see-through background, with no black under it", function()
     local meter = placedMeter()
     -- The colour and alpha of what shows behind the meter's middle.

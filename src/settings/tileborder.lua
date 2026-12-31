@@ -28,6 +28,11 @@ tileborder.HUD = {
   rounded = tileborder.new(0xa6a6a6, 1, false, true),
   square = tileborder.new(0x000000, 1, false, false),
 }
+-- The HUD's square border inside a src/settings/outerborder, whose id is its outer.
+tileborder.OUTER = {}
+for _, outer in ipairs({ "window", "gilded", "stone", "silver" }) do
+  tileborder.OUTER[outer] = { colour = 0x000000, width = 1, outside = false, rounded = false, outer = outer }
+end
 -- What a debuff's icon has until the player picks another. A debuff's border always has the dark line outside it.
 tileborder.DEBUFF = tileborder.new(0xff8a1f, 1, false, false)
 -- What the damage meter has until the player picks another.
@@ -66,6 +71,9 @@ function tileborder.check(value)
     return WORDS[value]
   end
   value = util.tableOr(value)
+  if tileborder.OUTER[value.outer] ~= nil then
+    return tileborder.OUTER[value.outer]
+  end
   local colour, w = fields.rgb(value.colour), width(value.width)
   return colour and w and tileborder.new(colour, w, value.outside == true, value.rounded == true) or nil
 end

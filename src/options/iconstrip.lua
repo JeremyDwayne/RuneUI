@@ -13,6 +13,7 @@ local dragdrop = require("src/ui/dragdrop")
 local draw = require("src/ui/draw")
 local editor = require("src/lib/editor")
 local labels = require("src/settings/labels")
+local layout = require("src/lib/layout")
 local previewstage = require("src/options/previewstage")
 local tileicon = require("src/settings/tileicon")
 local timerlist = require("src/elements/timerlist")
@@ -256,7 +257,11 @@ function iconstrip.create(layer, stage, bar)
       tall = b.h + under + h
     end
     local x, y = SIDE + (boxW - long) // 2, TOP + (BOX_H - tall) // 2
-    previewstage.put(bar.element, x, y)
+    -- Its outer border goes round the "+" too.
+    bar.element.framed = { x = b.x, y = b.y, w = long, h = tall }
+    previewstage.borders({ bar.element }, { stage.part.id }, ctx.saved)
+    local around = layout.boxOf(bar.element)
+    previewstage.put({ bar.element }, { { x = x + around.x - b.x, y = y + around.y - b.y } })
     count, boxes = 0, {}
     for i, key in ipairs(keys) do
       local box = bar.element.box(i)

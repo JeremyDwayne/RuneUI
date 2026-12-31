@@ -120,6 +120,7 @@ describe("savedappearance", function()
       playerHealthColour = false,
       targetHealthColour = false,
       hudBorder = tileborder.HUD.rounded,
+      titles = "none",
       playerBorder = "hud",
       targetBorder = "hud",
       bossBorder = "hud",

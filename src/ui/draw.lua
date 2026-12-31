@@ -93,6 +93,12 @@ end
 -- The draw.float layer of each layer with one, and the layer those of each root go on.
 local floats = setmetatable({}, { __mode = "k" })
 local fronts = setmetatable({}, { __mode = "k" })
+-- The same for draw.behind.
+local behinds = setmetatable({}, { __mode = "k" })
+local backs = setmetatable({}, { __mode = "k" })
+-- The layers each component given to draw.showWith shows with, and for each such layer those components.
+local shownWith = setmetatable({}, { __mode = "k" })
+local showing = setmetatable({}, { __mode = "k" })
 -- How far a float reaches past each side of its layer: room for the widest and tallest label outside an icon.
 draw.FLOAT = { x = 450, y = 90 }
 
@@ -178,9 +184,20 @@ local function ownLevel(obj)
   return 1
 end
 
+local write
+
+-- Hides c, given to draw.showWith, while every layer it shows with is hidden.
+local function follow(c)
+  local hidden = true
+  for _, layer in ipairs(shownWith[c]) do
+    hidden = hidden and writtenFor(layer).hidden == true
+  end
+  write(c, "hidden", hidden)
+end
+
 -- Writes value unless obj already holds it. A draw.edgedText label's edge copies take raw, the value as the
 -- element set it, through draw.set.
-local function write(obj, field, value, raw)
+function write(obj, field, value, raw)
   local fields = writtenFor(obj)
   if fields[field] == value then
     return
@@ -199,8 +216,10 @@ local function write(obj, field, value, raw)
         draw.set(copy, field, raw)
       end
     end
-    if field == "hidden" and floats[obj] ~= nil then
-      write(floats[obj], field, value)
+    if field == "hidden" and showing[obj] ~= nil then
+      for c in pairs(showing[obj]) do
+        follow(c)
+      end
     end
   else
     fields[field] = last
@@ -344,6 +363,40 @@ function draw.span(root)
   return layer
 end
 
+-- Has c, a component, show while any of layers does, a list that may be empty, in place of those it was given last.
+function draw.showWith(c, layers)
+  for _, layer in ipairs(shownWith[c] or {}) do
+    showing[layer][c] = nil
+  end
+  shownWith[c] = layers
+  for _, layer in ipairs(layers) do
+    showing[layer] = showing[layer] or {}
+    showing[layer][c] = true
+  end
+  follow(c)
+end
+
+-- Has every draw.behind under root go on back, a draw.span of it built before what it is behind.
+function draw.setBack(root, back)
+  backs[root] = back
+end
+
+-- A layer for what is drawn behind the element on layer and past its box, built on the first call. It fades and goes
+-- with layer, on the draw.setBack layer of the nearest component over it that has one, or with none beside layer. Its
+-- place, its size and when it shows are the caller's.
+function draw.behind(layer)
+  if behinds[layer] == nil then
+    local root = parents[layer]
+    while parents[root] ~= nil and backs[root] == nil do
+      root = parents[root]
+    end
+    local behind = draw.new(ui.Layer, backs[root] or parents[layer])
+    behinds[layer], parents[behind] = behind, layer
+    scaling.inherit(behind, layer, true)
+  end
+  return behinds[layer]
+end
+
 -- Has every draw.float under root go on front, a draw.span of it.
 function draw.setFront(root, front)
   fronts[root] = front
@@ -361,7 +414,7 @@ function draw.float(layer)
   floats[layer], parents[float] = float, layer
   scaling.inherit(float, layer, true)
   local fields = writtenFor(layer)
-  write(float, "hidden", fields.hidden == true)
+  draw.showWith(float, { layer })
   if fields["place.x"] ~= nil then
     local x, y = fields["place.x"] - draw.FLOAT.x, fields["place.y"] - draw.FLOAT.y
     draw.place(float, x, y, fields["place.anchorX"], fields["place.anchorY"])
@@ -466,9 +519,11 @@ function draw.destroy(layer)
   draw.forget(layer)
   hudLayers[layer], steady[layer] = nil, nil
   roots = setmetatable({}, { __mode = "k" })
-  if floats[layer] ~= nil then
-    floats[layer]:Destroy()
-    floats[layer] = nil
+  for _, beside in ipairs({ floats, behinds }) do
+    if beside[layer] ~= nil then
+      beside[layer]:Destroy()
+      beside[layer] = nil
+    end
   end
   layer:Destroy()
 end

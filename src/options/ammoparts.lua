@@ -63,6 +63,7 @@ local function iconSections(ctx)
         end,
       }),
       tilelook.rows({
+        row = true,
         follow = {
           background = { id = "default", label = "Default" },
           border = rows.INHERIT_GLOBAL,

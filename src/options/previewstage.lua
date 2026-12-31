@@ -8,7 +8,10 @@
 -- what is over the mouse, and close frees what is not on the layers.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local layout = require("src/lib/layout")
+local outerborders = require("src/elements/outerborders")
 local status = require("src/options/status")
+local view = require("src/elements/view")
 
 local previewstage = {}
 
@@ -22,6 +25,8 @@ local LINE_H, PAD = 16, controls.ROW_PAD
 previewstage.EDGE, previewstage.CONTROL_H = 8, 22
 -- The width of Dark and of Light, which start where the button over them does.
 local BUTTON_W = 48
+-- How much of the strip's right side Dark and Light take.
+previewstage.BUTTONS_W = previewstage.EDGE + 2 * BUTTON_W
 -- The ring round the element a page sets, and the space between them.
 local RING, RING_GAP = 2, 2
 
@@ -32,19 +37,38 @@ function previewstage.ring(layer)
   return draw.outline(layer, W.ring, RING)
 end
 
--- Moves element, a src/elements/view one, so that what it shows starts at x, y on its preview.
-function previewstage.put(element, x, y)
-  local b, o = element.bounds, element.origin or { x = 0, y = 0 }
-  draw.pos(element.layer, x - b.x - o.x, y - b.y - o.y)
+-- Gives elements, a list of src/elements/view ones, the outer borders of the parts called names, one for each or one
+-- for all, as saved says. Those a previewstage.line puts gap apart under one another share one as they do on the HUD,
+-- and with no gap each has its own.
+function previewstage.borders(elements, names, saved, gap)
+  local anchors, named = {}, {}
+  for i in ipairs(elements) do
+    named[i] = names[i] or names[1]
+    anchors[i] = gap and i > 1 and { target = i - 1, side = "bottom", gap = gap, offset = 0 } or nil
+  end
+  outerborders.fit(elements, anchors, nil, saved, named)
+end
+
+-- Moves elements so that what each shows, with its border, starts at the { x, y } of the same place in at.
+function previewstage.put(elements, at)
+  local places = {}
+  for i, element in ipairs(elements) do
+    local box = layout.boxOf(element)
+    places[i] = { x = at[i].x - box.x, y = at[i].y - box.y }
+  end
+  outerborders.draw(elements, places)
+  for i, element in ipairs(elements) do
+    view.place(element, places[i])
+  end
 end
 
 -- Puts elements in a line gap apart in the middle of stage, side by side when across is true or else one under another,
 -- with ring, a previewstage.ring, round the one at chosen, or both nil. A line too long for stage fills it, with that
 -- one, or else the first, as near its middle as that allows.
 function previewstage.line(elements, stage, gap, across, ring, chosen)
-  local room, long, middle = across and stage.w or stage.h, -gap, 0
+  local room, long, middle, at = across and stage.w or stage.h, -gap, 0, {}
   for i, element in ipairs(elements) do
-    local b = element.bounds
+    local b = layout.boxOf(element)
     if i == (chosen or 1) then
       -- The one its anchor places, where it shows more than that.
       local first = b.first or b
@@ -59,19 +83,20 @@ function previewstage.line(elements, stage, gap, across, ring, chosen)
     along = clamp(room // 2 - middle, room - long - around, around)
   end
   for i, element in ipairs(elements) do
-    local b = element.bounds
+    local b = layout.boxOf(element)
     local x, y = (stage.w - b.w) // 2, (stage.h - b.h) // 2
     if across then
       x = along
     else
       y = along
     end
-    previewstage.put(element, x, y)
+    at[i] = { x = x, y = y }
     if i == chosen then
       draw.placeOutline(ring, x - RING_GAP, y - RING_GAP, b.w + 2 * RING_GAP, b.h + 2 * RING_GAP)
     end
     along = along + gap + (across and b.w or b.h)
   end
+  previewstage.put(elements, at)
 end
 
 -- Draws the strip on parent, w wide, for shown: { ctx, page, part, lit, light(lit) }, the context, the page and part
@@ -89,6 +114,8 @@ function previewstage.create(parent, w, shown)
     return layer
   end
   local layer = inside()
+  -- The outer borders go behind every element.
+  draw.setBack(layer, draw.span(layer))
   local function line(align)
     local words = draw.windowText(parent, draw.FONTS.small, align, PAD, h - LINE_H - 4, w - 2 * PAD, LINE_H)
     draw.set(words, "isShadowed", false)

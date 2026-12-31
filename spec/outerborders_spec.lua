@@ -1,0 +1,131 @@
+local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
+local draw = require("src/ui/draw")
+local gameframe = require("src/elements/gameframe")
+local outerborder = require("src/settings/outerborder")
+local samples = require("spec/support/samples")
+local settings = require("src/settings/settings")
+local style = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
+local view = require("src/elements/view")
+
+local GAP = 6
+
+describe("the outer borders of the HUD", function()
+  local root, saved, elements
+
+  -- The bars of a small HUD: Rotation, adrenaline under it with the global cooldown over that, and the cast bar.
+  before_each(function()
+    fake.reset()
+    root = fake.component()
+    root.width, root.height = 1920, 1080
+    draw.setBack(root, draw.span(root))
+    saved = settings.load(fakeStore(), 1080, 1920)
+    elements = { rotation = samples.cooldownBar(40, 9, nil, root), player = view.playerFrame(root) }
+    for _, name in ipairs({ "resource", "globalbar", "castbar" }) do
+      elements[name] = view.resourceBar(root, name)
+    end
+    elements.rotation.update(samples.readyTiles(9))
+    saved.setAnchor("rotation", nil)
+    for _, each in ipairs({ { "resource", "rotation", "bottom", GAP }, { "globalbar", "resource", "top", 0 } }) do
+      saved.setAnchor(each[1], { target = each[2], side = each[3], align = "center", gap = each[4], offset = 0 })
+    end
+    saved.setAnchor("castbar", { target = "resource", side = "bottom", align = "center", gap = 1, offset = 0 })
+    saved.setAnchor("player", { target = "castbar", side = "bottom", align = "center", gap = GAP, offset = 0 })
+  end)
+
+  local function arrange(outer)
+    saved.setAppearance("hudBorder", outer and tileborder.OUTER[outer])
+    view.setLook(elements, style.look(saved.appearance(), nil, saved.resourceBars()))
+    view.arrange(elements, saved)
+  end
+
+  -- The box name's element shows in, from the top left of the screen.
+  local function boxOf(name)
+    local element = elements[name]
+    local at, b, origin = fake.place(element.layer), element.bounds, element.origin or { x = 0, y = 0 }
+    return { x = at.x + b.x + origin.x, y = at.y + b.y + origin.y, w = b.w, h = b.h }
+  end
+
+  -- The space between the foot of upper and the top of lower.
+  local function between(upper, lower)
+    local a, b = boxOf(upper), boxOf(lower)
+    return b.y - a.y - a.h
+  end
+
+  local function shownBorders()
+    local out = {}
+    for name, element in pairs(elements) do
+      out[#out + 1] = element.frame and fake.shown(element.frame.layer) and name or nil
+    end
+    table.sort(out)
+    return out
+  end
+
+  it("go behind bars stacked at one width as one, with what hangs from them clear of it", function()
+    local function spaces()
+      return { between("rotation", "globalbar"), between("globalbar", "resource"), between("resource", "castbar") }
+    end
+    arrange()
+    local before, under = spaces(), between("castbar", "player")
+    assert.are.same({}, shownBorders())
+    arrange("gilded")
+    local reach = outerborder.reach("gilded").side
+    assert.are.same({ "player", "rotation" }, shownBorders())
+    assert.are.same(before, spaces())
+    assert.are.equal(under + 2 * reach, between("castbar", "player"))
+    -- The border goes from over the first bar to under the last.
+    local layer = elements.rotation.frame.layer
+    local at, first, last = fake.place(layer), boxOf("rotation"), boxOf("castbar")
+    assert.are.equal(first.y - reach, at.y)
+    assert.is_true(at.y + layer.height >= last.y + last.h + reach)
+    arrange()
+    assert.are.same({}, shownBorders())
+    assert.are.equal(under, between("castbar", "player"))
+  end)
+
+  it("clear what bars of another width hang from, by the bar between the two as well", function()
+    for _, name in ipairs({ "resource", "globalbar", "castbar" }) do
+      saved.setMatch(name, false)
+      elements[name].fit(240)
+    end
+    arrange("gilded")
+    assert.are.same({ "player", "resource", "rotation" }, shownBorders())
+    assert.are.equal(GAP + 2 * outerborder.reach("gilded").side, between("rotation", "globalbar"))
+  end)
+
+  it("hide once all they go round is hidden, and write nothing while nothing changes", function()
+    arrange("silver")
+    draw.set(elements.rotation.layer, "hidden", true)
+    assert.are.same({ "player", "rotation" }, shownBorders())
+    for _, name in ipairs({ "resource", "globalbar", "castbar" }) do
+      draw.set(elements[name].layer, "hidden", true)
+    end
+    assert.are.same({ "player" }, shownBorders())
+    fake.writes = 0
+    assert.is_false(view.bordersChanged(elements, saved))
+    view.arrange(elements, saved)
+    assert.are.equal(0, fake.writes)
+    saved.setAppearance("playerBorder", "game")
+    assert.is_true(view.bordersChanged(elements, saved))
+  end)
+
+  it("reach every edge of their box, with a title bar and without", function()
+    for _, border in ipairs(outerborder.LIST) do
+      for _, titled in ipairs({ false, true }) do
+        local layer = draw.new(ui.Layer, root)
+        gameframe.create(layer).fit({ x = 0, y = 0, w = 200, h = 60 }, border.id, titled)
+        local left, top, right, foot = 200, 60, 0, 0
+        for _, c in ipairs(fake.created) do
+          if fake.parentOf(c) == layer then
+            assert.is_true(c.rgb ~= nil or c.sprite ~= nil or c.width > 0, border.id)
+            left, top = math.min(left, c.x), math.min(top, c.y)
+            right, foot = math.max(right, c.x + c.width), math.max(foot, c.y + c.height)
+          end
+        end
+        assert.are.same({ 0, 0, layer.width, layer.height }, { left, top, right, foot }, border.id)
+        assert.is_true(layer.height >= 60 + outerborder.reach(border.id, titled).top)
+      end
+    end
+  end)
+end)

@@ -6,9 +6,11 @@
 local bossnames = require("src/track/bossnames")
 local draw = require("src/ui/draw")
 local frames = require("src/track/frames")
+local gameframe = require("src/elements/gameframe")
 local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
+local outerborder = require("src/settings/outerborder")
 local textfit = require("src/lib/textfit")
 local timerbars = require("src/settings/timerbars")
 local tooltip = require("src/ui/tooltip")
@@ -48,6 +50,7 @@ function targetplate.create(root, deps)
   local saved, on, hides = deps.saved, deps.on, deps.hides
   local layer = draw.span(root)
   set(layer, "hidden", true)
+  local outerFrame = gameframe.create(draw.new(ui.Layer, layer))
   local bar = view.targetFrame(layer)
   -- They show no tooltip, as the cursor is on the target through a fight and Shift is part of many keybinds.
   local icons = view.buffRow(layer, view.BUFF_ROWS.targetDebuffs, tooltip.NONE, deps.info, nil, function(sprite)
@@ -65,6 +68,8 @@ function targetplate.create(root, deps)
   -- Where the icons go, as the look's target.debuffs says, and how far from the bar, clear of a border outside them.
   local spot
   local gap = ICON_GAP
+  -- How far the outer border goes past the bar, 0 without one, and where the bar is.
+  local reach, at = 0, { x = 0, y = 0 }
   -- The game window's size, in units.
   local windowW, windowH
 
@@ -127,8 +132,15 @@ function targetplate.create(root, deps)
     points = labels.points(own.labels.targetName, own, "body")
     height = points + targetplate.TEXT_ROOM
     local percentW = math.ceil(points * PERCENT_SHARE)
+    own.outers = { target = {} }
     own.frames = { target = { width = targetplate.W, height = height, value = percentW, border = text.border } }
     bar.setLook(own)
+    local outer = newLook.outers.targetPlate.outer
+    reach = outer and outerborder.reach(outer).side or 0
+    set(outerFrame.layer, "hidden", outer == nil)
+    if outer ~= nil then
+      outerFrame.fit({ x = 0, y = 0, w = targetplate.W, h = height }, outer)
+    end
     icons.setLook(iconLook)
   end
 
@@ -139,19 +151,19 @@ function targetplate.create(root, deps)
     icons.step(since, seconds)
   end
 
-  -- Puts the icons where the look says round a bar whose top left is at left, top. Those beside it start at its end, or
-  -- past lead before its left one, with their first row level with it.
+  -- Puts the icons where the look says round a bar whose top left is at left, top, and its outer border. Those beside
+  -- it start at its end, or past lead before its left one, with their first row level with it.
   local function placeIcons(left, top, lead)
-    local b, o = icons.bounds, icons.origin
-    local x, y = left + targetplate.W // 2 - b.w // 2, top + height + gap
+    local b, o, clear = icons.bounds, icons.origin, reach + gap
+    local x, y = left + targetplate.W // 2 - b.w // 2, top + height + clear
     if BESIDE[spot.side] then
-      x = spot.side == "left" and left - lead - gap - b.w or left + targetplate.W + gap
+      x = spot.side == "left" and left - lead - clear - b.w or left + targetplate.W + clear
       y = top + (height + icons.lineH) // 2 - b.h
     elseif spot.align ~= "center" then
       x = spot.align == "left" and left or left + targetplate.W - b.w
     end
     if spot.side == "top" then
-      y = top - gap - b.h
+      y = top - clear - b.h
     end
     draw.pos(icons.layer, x - b.x - o.x, y - b.y - o.y)
   end
@@ -178,7 +190,8 @@ function targetplate.create(root, deps)
     end
     -- The game's places are in pixels, as the bar's are here until it is put there.
     local across, down = draw.pixels(layer, targetplate.W), draw.pixels(layer, height)
-    local left, top = math.floor(x) + targetplate.LOCK + LOCK_GAP, math.floor(y) + (targetplate.LOCK - down) // 2
+    local lead = targetplate.LOCK + LOCK_GAP + draw.pixels(layer, reach)
+    local left, top = math.floor(x) + lead, math.floor(y) + (targetplate.LOCK - down) // 2
     if docked then
       if headY ~= nil and headY > foot then
         middle, foot = headX, headY
@@ -190,6 +203,10 @@ function targetplate.create(root, deps)
       left, top = within(left, targetplate.W, windowW), within(top, height, windowH)
     end
     draw.pos(bar.layer, left, top)
+    if reach > 0 then
+      at.x, at.y = left, top
+      outerFrame.place(at)
+    end
     placeIcons(left, top, docked and 0 or draw.px(layer, targetplate.LOCK + LOCK_GAP))
   end
 

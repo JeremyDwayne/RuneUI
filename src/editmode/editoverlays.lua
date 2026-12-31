@@ -1,8 +1,9 @@
--- Edit mode's overlays: a tinted outline over each HUD element's shown bounds, with a header that names the element
+-- Edit mode's overlays: a tinted outline over each HUD element's box, with a header that names the element
 -- and holds its Anchor button. The element under the mouse, or the locked one, has a shared header instead, over every
 -- overlay so no other element covers it, with a Width button too. That one sits above an element too small for a header
 -- and above the locked one. The outlines go by the HUD's scale, and the headers and handles keep their size.
 local draw = require("src/ui/draw")
+local layout = require("src/lib/layout")
 local paint = require("src/ui/paint")
 
 local editoverlays = {}
@@ -167,7 +168,7 @@ local function sharedHeader(edit)
     if not shown then
       return
     end
-    local b = o.element.bounds
+    local b = layout.boxOf(o.element)
     draw.place(front, o.at.x + b.x, o.at.y + b.y, o.at.anchorX, o.at.anchorY)
     draw.size(front, b.w, b.h)
     outlineInside(front, frontEdge, b.w, b.h)
@@ -222,9 +223,9 @@ function editoverlays.create(edit, names)
   end
   local shared = sharedHeader(edit)
 
-  -- Places o over its element at position, sized to the element's shown bounds.
+  -- Places o over its element at position, sized to the element's box.
   function overlays.place(o, position)
-    local b = o.element.bounds
+    local b = layout.boxOf(o.element)
     local x, y = position.x + b.x, position.y + b.y
     o.at = position
     o.small = b.h < edit.px(HEADER_INSIDE_H) or b.w < edit.px(o.headerW + 2 * INSET)

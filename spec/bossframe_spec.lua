@@ -244,6 +244,21 @@ describe("bossframe", function()
     assert.is_false(fake.shown(timer))
   end)
 
+  it("puts the name and the kill timer on the title bar of its outer border, and what is round it past that", function()
+    local frame, show = boss()
+    local titled = look({ hudBorder = tileborder.OUTER.window, titles = "boss" })
+    local title = titled.outers.boss.title
+    show(500, { phase = "Phase: 3" }, nil, { text = "01:24", rgb = 0xffffff })
+    local under = label("Phase: 3").y - frame.origin.y
+    frame.setLook(titled)
+    for _, text in ipairs({ "Zamorak", "01:24" }) do
+      local shown = label(text)
+      assert.are.equal(title.h / 2 - title.up, shown.y - frame.origin.y + shown.height / 2, text)
+    end
+    assert.is_true(label("01:24").x + label("01:24").width < frame.origin.x + 300)
+    assert.are.equal(under + 7, label("Phase: 3").y - frame.origin.y)
+  end)
+
   it("draws the icons as the game does, with nothing round or behind them, until they have a look", function()
     local _, show = boss()
     show(500, { icons = { { sprite = POISON } } })

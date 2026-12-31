@@ -7,6 +7,7 @@ local sections = {}
 
 -- The names of the sections, in the order the dialogs list them.
 sections.LIST = {
+  { id = "theme", label = "Theme" },
   { id = "layout", label = "Layout" },
   { id = "visibility", label = "Visibility" },
   { id = "style", label = "Style" },
@@ -18,7 +19,7 @@ for _, section in ipairs(sections.LIST) do
   BY_ID[section.id] = section
 end
 -- The sections in each column of the page.
-local COLUMNS = { { "layout", "visibility" }, { "style", "glows" }, { "text" } }
+local COLUMNS = { { "theme", "layout", "visibility" }, { "style", "glows" }, { "text" } }
 
 -- The rows of each column, a heading over those of each section with any. bySection is what a part's sections gives,
 -- rows by section id.

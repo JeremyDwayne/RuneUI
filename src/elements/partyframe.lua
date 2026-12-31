@@ -295,6 +295,8 @@ function partyframe.create(root, tooltip)
   -- or origin changed.
   function grid.update(model)
     set(layer, "hidden", model.hidden)
+    -- Over the game's own window, which has a border, it takes none.
+    grid.tier = not model.overRows and model.tier or nil
     current = model.cells or NO_CELLS
     -- The client sends no leave for a cell that hides under the mouse, as when a member leaves or the world map
     -- opens.

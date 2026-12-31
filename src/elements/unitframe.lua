@@ -124,6 +124,8 @@ local function unitFrame(root, kind)
   -- health bar's last two are hudparts.colourHealth's, for the last model's fill, goal.
   local healthBar = { y = 0, h = 0, bright = false, clear = isBoss }
   local prayerBar = { y = 0, h = 0, bright = false }
+  -- The title bar of the frame's outer border, for the name to sit on, and the look's title for it, nil without one.
+  local titleBar, title = { y = 0, h = 0 }, nil
   local parts = labelParts(layer, kind, healthBar, hasPrayer and prayerBar)
   local namePart, valuePart, prayerPart = table.unpack(parts)
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
@@ -147,7 +149,7 @@ local function unitFrame(root, kind)
       local points = labels.points(look.labels[valuePart.id], look, valuePart.role)
       w = math.max(w, textfit.numberWidth(text, points, look.family) + 1)
     end
-    local nameW = math.max(0, bounds.w - w - VALUE_GAP)
+    local nameW = math.max(0, bounds.w - (title and 0 or w) - VALUE_GAP)
     local moved = namePart.spot.w ~= nameW or valuePart.spot.w ~= w
     namePart.spot.w, valuePart.spot.w = nameW, w
     return moved
@@ -186,7 +188,9 @@ local function unitFrame(root, kind)
   -- text, up from the frame's foot.
   local function placeLabels()
     for _, part in ipairs(parts) do
-      local text = hudparts.resolve(shown.labels[part.id], shown, part.role)
+      local onTitle = part == namePart and title or nil
+      local text = hudparts.resolve(shown.labels[part.id], shown, part.role, onTitle and onTitle.family)
+      text.rgb = text.rgb or onTitle and onTitle.rgb
       part.style = text
       part.spot.h = text.points + 4
       local h = math.max(part.bar.h, part.spot.h)
@@ -339,7 +343,12 @@ local function unitFrame(root, kind)
     for i, part in ipairs(parts) do
       own[i] = look.labels[part.id]
     end
-    local margin = hudparts.margin(layer, own)
+    title = hudparts.titleOf(look, kind, namePart.id)
+    namePart.bar = title and titleBar or healthBar
+    if title then
+      titleBar.y, titleBar.h = -title.up, title.h
+    end
+    local margin = hudparts.margin(layer, own, title and title.up)
     moved = hudparts.setOrigin(frame, margin, margin) or moved
     resize(width, size.height, size.prayer, size.border, margin)
     share(look, valuePart.text or "", size.value or VALUE_WIDTH)

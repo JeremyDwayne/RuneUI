@@ -180,6 +180,10 @@ local plate = targetplate.create(bottom, {
 local buffs = bufftimes.tracker()
 local extraAction = extraaction.create(over, on, buffs)
 
+-- The outer borders go behind every element.
+local behind = draw.span(hud)
+draw.setBack(hud, behind)
+
 -- Every element edit mode places, by name.
 local elements = {
   player = view.playerFrame(hud),
@@ -394,9 +398,10 @@ function refresh()
   minimapIcon.redraw(appearance, saved.appearanceVersion())
   extraAction.update()
   showHud()
-  -- Elements follow the place and width of one whose shown bounds changed, and the ones at an edge of the game window
-  -- that.
-  if moved or restyled or resized or placedFor ~= saved.matchVersion() then
+  -- Elements follow the place and width of one whose shown bounds or border changed, and the ones at an edge of the
+  -- game window that.
+  local replaced = placedFor ~= saved.matchVersion() or view.bordersChanged(elements, saved)
+  if moved or restyled or resized or replaced then
     placedFor = saved.matchVersion()
     placeAll()
   end
@@ -667,7 +672,7 @@ function PluginShutdown()
       for _, element in pairs(elements) do
         draw.destroy(element.layer)
       end
-      for _, layer in ipairs({ plate.layer, outside, barLayer, over }) do
+      for _, layer in ipairs({ plate.layer, outside, barLayer, over, behind }) do
         draw.destroy(layer)
       end
     end,

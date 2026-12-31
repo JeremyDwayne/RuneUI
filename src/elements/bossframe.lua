@@ -9,6 +9,7 @@ local icontile = require("src/elements/icontile")
 local labeldefs = require("src/lib/labeldefs")
 local labels = require("src/settings/labels")
 local ordernumber = require("src/elements/ordernumber")
+local outerborder = require("src/settings/outerborder")
 local style = require("src/settings/style")
 local textfit = require("src/lib/textfit")
 local unitframe = require("src/elements/unitframe")
@@ -23,6 +24,8 @@ local GAP = bosslayout.GAP
 -- How tall a second boss's bar and an extra one are beside the boss's own, and the least they take past their text.
 local SECOND, EXTRA = 0.45, 0.35
 local TEXT_ROOM = 5
+-- How far in from the end of the title bar the timer on it is.
+local TITLE_PAD = 6
 -- How far under the size of the text on the boss's own bar the text of the rest is.
 local SMALLER = style.ROLES.body - style.ROLES.small
 -- The texts of the frame by the id of each one's setting, from the top where they share a place, with its text role.
@@ -50,6 +53,7 @@ local function barLook(look, share, name, value)
   local height = math.max(name.size + TEXT_ROOM, math.floor(boss.height * share))
   own.frames = { boss = { width = boss.width, height = height, border = boss.border, reversed = boss.reversed } }
   own.labels = { bossName = name, bossValue = value }
+  own.outers = { boss = {} }
   return own
 end
 
@@ -72,8 +76,9 @@ function bossframe.create(root, tooltip, info)
   -- The origin moves in as the layer makes room for what is left of the bar and over it.
   local frame = { layer = layer, bounds = { x = 0, y = 0, w = 0, h = 0 }, origin = { x = 0, y = 0 } }
   -- The boss's own bar, then the others by what they show, "second" or an extra one's number, each built as it is first
-  -- needed, as the icons and the texts by id are.
+  -- needed, as the icons and the texts by id are. The outer border goes round the bars alone.
   local main = unitframe.boss(layer)
+  frame.framed = { x = 0, y = 0, w = 0, h = 0 }
   frame.lead, frame.width = main.bounds, main.width
   local bars, tiles, lines = {}, {}, {}
   -- The model shown, the look, the width frame.fit gave its bars or nil for the look's, and what each bar, each text by
@@ -230,6 +235,21 @@ function bossframe.create(root, tooltip, info)
     end
   end
 
+  -- Puts the timer among all, textsNow's, on the title bar of the outer border, at its right. Returns it for
+  -- showTexts, and the rest of texts, or nil and all of them while it has no place there.
+  local function takeTimer(all)
+    local title, rest, timer = hudparts.titleOf(shown, "boss", "bossTimer"), {}, nil
+    for _, text in ipairs(all) do
+      if title ~= nil and text.id == "bossTimer" then
+        timer, text.column = text, 2
+        text.x, text.y, text.h = main.bounds.w - TITLE_PAD - text.w + text.dx, text.dy - title.up, title.h
+      else
+        rest[#rest + 1] = text
+      end
+    end
+    return timer, rest
+  end
+
   -- Draws the model in the look. Returns whether the bounds or origin changed.
   local function show()
     local boss = shown.frames.boss
@@ -240,8 +260,14 @@ function bossframe.create(root, tooltip, info)
     for i = 1, math.max(#model.bars, #bars) do
       foot = showBar(i, looks.extra, model.bars[i], foot)
     end
-    local placed, icons = textsNow(), iconsNow()
-    local x, y, w, h = bosslayout.arrange({ w = main.bounds.w, h = boss.height, foot = foot }, placed, icons)
+    local framed, outer = frame.framed, shown.outers.boss.outer
+    framed.w, framed.h = main.bounds.w, foot - GAP
+    local timer, placed = takeTimer(textsNow())
+    local icons = iconsNow()
+    local size = { w = main.bounds.w, h = boss.height, foot = foot }
+    size.reach = outer and outerborder.reach(outer, shown.outers.boss.title ~= nil)
+    local x, y, w, h = bosslayout.arrange(size, placed, icons)
+    placed[#placed + 1] = timer
     -- On whole pixels, so the bar stays where it is as what is round it comes and goes.
     local out = math.max(margin, main.origin.x)
     local originX, originY = out + hudparts.whole(layer, -x), out + hudparts.whole(layer, -y)

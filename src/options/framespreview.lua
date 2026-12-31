@@ -18,6 +18,9 @@ local MODES = {
   { mode = nil, retaliates = false },
 }
 
+-- The names of the elements framespreview.pair makes.
+framespreview.PAIR = { "player", "target" }
+
 -- Both frames on layer, for view, src/elements/view. Returns { player, target } and show(ctx), which draws them by the
 -- settings of ctx, a src/options/context.
 function framespreview.pair(layer, view)
@@ -39,6 +42,7 @@ function framespreview.create(layer, stage)
   return {
     show = function()
       showBoth(stage.ctx)
+      previewstage.borders(both, framespreview.PAIR, stage.ctx.saved)
       previewstage.line(both, stage, GAP, true, ring, stage.part.id == "player" and 1 or 2)
     end,
   }
@@ -53,6 +57,7 @@ function framespreview.boss(layer, stage)
       frame.setLook(stage.ctx.hudLook())
       frame.fit(stage.ctx.fitOf("boss"))
       frame.update(model.update(samplefight.BOSS, saved.appearance().bossLifepoints, samplefight.BOSS_TIMER))
+      previewstage.borders({ frame }, { "boss" }, saved)
       previewstage.line({ frame }, stage, 0, false)
     end,
   }

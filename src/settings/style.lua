@@ -5,6 +5,7 @@ local alerts = require("src/settings/alerts")
 local bardefs = require("src/settings/bardefs")
 local buffrows = require("src/data/buffrows")
 local colour = require("src/lib/colour")
+local outerborder = require("src/settings/outerborder")
 local party = require("src/track/party")
 local tileborder = require("src/settings/tileborder")
 
@@ -560,17 +561,28 @@ end
 
 -- What the damage meter's panel draws in: the rgb of its background and of the line over its abilities, and the
 -- src/settings/tileborder round it. One that matches the game's windows has an edge as wide as theirs, with its corners
--- cut.
-local function meterLook(appearance, equippedStyle)
+-- cut. In an outer border it has no other one, and that border's own background until the player picks one.
+local function meterLook(appearance, equippedStyle, bordered)
   if appearance.meterMatchWindows then
     local frame, background = style.windowPanel(appearance, equippedStyle)
     return { background = background, line = frame, border = tileborder.new(frame, 2, false, true) }
   end
+  local clear = bordered and appearance.meterBackground == "default"
   return {
-    background = style.barRgb("meterBackground", appearance.meterBackground),
+    background = clear and colour.with(0, 0) or style.barRgb("meterBackground", appearance.meterBackground),
     line = tileborder.METER.colour,
-    border = appearance.meterBorder,
+    border = bordered and tileborder.NONE or appearance.meterBorder,
   }
+end
+
+-- The outerborder.ofFrame of each part it knows, as { outer, title } by name.
+local function outerLooks(appearance)
+  local out = {}
+  for _, name in ipairs({ "player", "target", "boss", "meter", "targetPlate" }) do
+    local outer, title = outerborder.ofFrame(appearance, name)
+    out[name] = { outer = outer, title = title }
+  end
+  return out
 end
 
 -- The look every element's setLook takes, from src/settings/settings appearance, the worn weapon's combat style,
@@ -589,6 +601,7 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     end)
   end
   local text, auto = style.textRgb(appearance.textColour)
+  local outers = outerLooks(appearance)
   return {
     -- By text role.
     fonts = roleFonts(appearance.font, appearance.textStep),
@@ -637,6 +650,8 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
         reversed = appearance.bossReversed,
       },
     },
+    -- The outer border and title bar of each frame, the target's nameplate and the damage meter.
+    outers = outers,
     -- What src/elements/modesymbols shows: the combat mode's symbol, and auto retaliate's "always", "on" or "never".
     modes = {
       size = appearance.combatModeIcon,
@@ -654,7 +669,7 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     -- By kind of nameplate, with whether a boss has its short name.
     plates = plateLooks(appearance),
     -- { background, line, border }.
-    meter = meterLook(appearance, equippedStyle),
+    meter = meterLook(appearance, equippedStyle, outers.meter.outer ~= nil),
     tooltip = tooltipLook(appearance, equippedStyle),
   }
 end

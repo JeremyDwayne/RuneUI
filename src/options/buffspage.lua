@@ -46,6 +46,7 @@ local function sections(ctx, name, def)
   -- The buffs to keep up can show while missing, and take the marks Global settings gives those.
   local keeps = def == nil or def.kept
   local background, border = table.unpack(tilelook.rows({
+    row = true,
     follow = { background = DEFAULT, border = DEFAULT },
     onBar = not asIcons,
     get = get,

@@ -1,6 +1,8 @@
 -- Every setting of src/options/pages, found by walking the rows its parts give.
 local fake = require("spec/support/fake_ui")
 local form = require("src/ui/form")
+local outerborder = require("src/settings/outerborder")
+local looks = require("src/settings/style")
 local pages = require("src/options/pages")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
@@ -399,8 +401,8 @@ describe("options pages", function()
       return out
     end
     assert.are.same({ "Inherit (Global)", "None", "Game frame" }, offers("player"))
-    assert.are.same({ "Inherit (Global)", "None", "White" }, offers("souls"))
-    assert.are.same({ "None", "Default", "White" }, offers("meter"))
+    assert.are.same({ "Inherit (Global)", "None", "Game window" }, offers("souls"))
+    assert.are.same({ "None", "Default", "Game window" }, offers("meter"))
     local row, size, corners = border("player")
     assert.are.same({ 8, true }, room("player"))
     row.set("red")
@@ -429,6 +431,45 @@ describe("options pages", function()
     -- A thin bar has room for a thin square line alone.
     saved.setResourceBar("souls", "height", 5)
     assert.are.same({ 1, false }, room("souls"))
+  end)
+
+  it("offers the borders of the game's art wherever a border goes round a part, and none for a single icon", function()
+    -- Whether part's Border, as label names it, lists each of them and sets it whole, with no size or corners.
+    local function takes(each, label)
+      local taken = 0
+      for _, choice in ipairs(outerborder.LIST) do
+        local row = listed(each.sections().style)[label]
+        local listedAs = looks.find(row.choices, choice.id)
+        if listedAs ~= nil then
+          assert.are.equal(choice, listedAs)
+          row.set(choice.id)
+          row = listed(each.sections().style)[label]
+          local size, corners = table.unpack(util.flat(row.gear()))
+          assert.are.same({ choice.id, true, true }, { row.get(), size.idle ~= nil, corners.idle ~= nil }, each.id)
+          taken = taken + 1
+        end
+      end
+      return taken
+    end
+    for _, at in ipairs(parts) do
+      local rows = listed(at.part.sections and at.part.sections().style or {})
+      if rows.Border ~= nil then
+        assert.are.equal(#outerborder.LIST, takes(at.part, "Border"), at.part.id)
+      end
+      if rows["Icon border"] ~= nil then
+        assert.are.equal(0, takes(at.part, "Icon border"), at.part.id)
+      end
+    end
+  end)
+
+  it("sets a theme in one pick, with title bars offered once a border can hold them", function()
+    local function theme()
+      return listed(part("global").sections().theme)
+    end
+    assert.are.same({ "Theme" }, select(2, theme()))
+    theme().Theme.set("gilded")
+    assert.are.same({ "gilded", "all" }, { theme().Theme.get(), theme()["Title bars"].get() })
+    assert.are.equal("gilded", listed(part("global").sections().style).Border.get())
   end)
 
   it("leaves out the damage meter's own background and border while it matches the windows", function()

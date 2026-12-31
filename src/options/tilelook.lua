@@ -4,6 +4,7 @@
 local alerts = require("src/settings/alerts")
 local boxborder = require("src/elements/boxborder")
 local colour = require("src/lib/colour")
+local outerborder = require("src/settings/outerborder")
 local rows = require("src/options/rows")
 local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
@@ -14,9 +15,10 @@ local tilelook = {}
 local CLEAR = colour.with(0, 0)
 local NONE = { id = "none", label = "None", rgb = CLEAR }
 local WHITE = { id = "white", label = "White", rgb = 0xffffff }
--- What a frame or a bar takes while it follows Global settings, and the game's own frame, saved as those ids.
+-- What a frame or a bar takes while it follows Global settings, saved as that id.
 local GLOBAL = { id = "hud", label = "Inherit (Global)" }
-local GAME = { id = "game", label = "Game frame", rgb = style.GAME_WINDOW.frame }
+-- The game's own frame, whose value is what is saved for it.
+local GAME = { id = "game", label = "Game frame", rgb = style.GAME_WINDOW.frame, value = "game" }
 local CORNERS = { { id = true, label = "Rounded" }, { id = false, label = "Square" } }
 
 -- Makers of rows for the size, placement and corners of the src/settings/tileborder that read() gives and save(border)
@@ -45,6 +47,9 @@ local function same(rgb)
 end
 
 local function borderRgb(border)
+  if border.outer ~= nil then
+    return style.find(outerborder.LIST, border.outer).rgb
+  end
   return border.width > 0 and border.colour or CLEAR
 end
 
@@ -74,7 +79,7 @@ local FIELDS = {
     off = borderOff,
     gear = function(read, save, source)
       local size, corners, placement = borderRows(read, save)
-      return { size, rows.when(nil, not source.onBar, { placement }), corners }
+      return rows.when("Border", not read().outer, { size, rows.when(nil, not source.onBar, { placement }), corners })
     end,
   },
   alertBorder = {
@@ -96,7 +101,8 @@ local FIELDS = {
   },
 }
 
--- A colour row for field of source, as tilelook.rows takes it, by def, FIELDS' when nil. more is one more choice.
+-- A colour row for field of source, as tilelook.rows takes it, by def, FIELDS' when nil. more lists more choices, whose
+-- value, when they have one, is saved in place of a border in their colour.
 local function colourRow(source, label, field, def, more)
   local follow = source.follow[field]
   def = def or FIELDS[field]
@@ -109,7 +115,7 @@ local function colourRow(source, label, field, def, more)
   -- What it draws by, or would without the game's own frame.
   local function read()
     local value = own()
-    return value ~= GAME.id and value or source.above(field)
+    return value ~= GAME.value and value or source.above(field)
   end
   local function save(value, unsaved)
     if value == nil then
@@ -130,24 +136,28 @@ local function colourRow(source, label, field, def, more)
     choices = choices,
     rgbOf = rgbOf,
     get = function()
-      if follow and own() == nil then
+      local value, rgb = own(), def.rgbOf(read())
+      if follow and value == nil then
         return follow.id
-      elseif own() == GAME.id then
-        return GAME.id
       end
-      local rgb = def.rgbOf(read())
       for _, choice in ipairs(choices) do
-        if choice.rgb == rgb and choice ~= GAME then
+        if choice.value == value and value ~= nil then
+          return choice.id
+        end
+      end
+      for _, choice in ipairs(choices) do
+        if choice.rgb == rgb and choice.value == nil then
           return choice.id
         end
       end
       return rgb
     end,
     set = function(value, unsaved)
+      local choice = style.find(choices, value)
       if follow and value == follow.id then
         save(nil, unsaved)
-      elseif value == GAME.id then
-        save(value, unsaved)
+      elseif choice ~= nil and choice.value ~= nil then
+        save(choice.value, unsaved)
       elseif value == NONE.id then
         save(def.off(read()), unsaved)
       else
@@ -178,11 +188,12 @@ end
 -- unset                         what is saved for them to follow again, "default" for a bar and nil for an icon
 -- follow                        by field, the choice that has them follow, { id, label }, nil with nothing to follow
 -- onBar                         true for what has its border always inside, such as the icons of timer bars
+-- row                           true for a row of icons, which an outer border can go round
 -- named                         true to say in each label that it is the icons', in a part with a border of its own
 function tilelook.rows(source)
   return {
     colourRow(source, source.named and "Icon background" or "Background", "background"),
-    colourRow(source, source.named and "Icon border" or "Border", "border"),
+    colourRow(source, source.named and "Icon border" or "Border", "border", nil, source.row and outerborder.LIST),
   }
 end
 
@@ -191,7 +202,7 @@ function tilelook.alerts(source)
   return { colourRow(source, "Expiring border", "alertBorder"), colourRow(source, "Expiring flash", "alertFlash") }
 end
 
--- The row for the border of a frame or a bar, which is always inside its edge, saved as field of over, src/options/rows
+-- The row for the border of a frame or a bar, inside its edge or an outer one, saved as field of over, src/options/rows
 -- makers. It follows hudBorder, Global settings', until it has its own. more has one of the first two:
 --
 -- start    the border it starts with, for one that follows nothing, whose hudBorder is nil
@@ -207,28 +218,35 @@ function tilelook.box(over, field, hudBorder, more)
       return hudBorder or more.start
     end,
   }
-  local def = { rgbOf = borderRgb, with = borderIn, off = borderOff }
+  local def = { rgbOf = borderRgb, off = borderOff }
+  -- An outer border has no shape of its own to keep.
+  local function shapeOf(border)
+    return border.outer and more.start or border
+  end
+  function def.with(rgb, border)
+    return borderIn(rgb, shapeOf(border))
+  end
   function def.gear(read, save)
     local rounded, side = read().rounded, more.side
     local size, corners = borderRows(read, save, side and boxborder.widest(side, rounded))
-    return rows.when("Border", over.get(field) ~= GAME.id, {
+    return rows.when("Border", over.get(field) ~= GAME.value and not read().outer, {
       size,
       rows.when(nil, side == nil or side >= boxborder.MIN, { corners }),
     })
   end
   if not more.start then
-    return colourRow(source, "Border", field, def, more.game and GAME)
+    return colourRow(source, "Border", field, def, { more.game and GAME, outerborder.LIST })
   end
   -- The colour the border starts with in the shape it has now.
   local function startRgb()
-    return tileborder.shaped(more.start, over.get(field).rounded).colour
+    return tileborder.shaped(more.start, shapeOf(over.get(field)).rounded).colour
   end
   local start = { id = "default", label = "Default", rgb = startRgb() }
   function source.set(...)
     over.set(...)
     start.rgb = startRgb()
   end
-  return colourRow(source, "Border", field, def, start)
+  return colourRow(source, "Border", field, def, { start, outerborder.LIST })
 end
 
 return tilelook

@@ -19,15 +19,19 @@ local function column(place)
   return place.side == "left" and 2 or place.side == "right" and 0 or place.col
 end
 
+local NO_REACH = { side = 0, top = 0, foot = 0 }
+
 -- The top left corner of a box w by h at place, past pixels further out than what is next to the bar.
 local function corner(bar, place, w, h, past)
-  local side = place.side
+  local side, reach = place.side, bar.reach or NO_REACH
   if side == nil then
     return INSET_X + (bar.w - 2 * INSET_X - w) * place.col // 2, INSET_Y + (bar.h - 2 * INSET_Y - h) * place.row // 2
   elseif side == "top" or side == "bottom" then
-    return (bar.w - w) * place.col // 2, side == "top" and -bosslayout.GAP - past - h or bar.foot + past
+    local over, under = -bosslayout.GAP - reach.top - past - h, bar.foot + reach.foot + past
+    return (bar.w - w) * place.col // 2, side == "top" and over or under
   end
-  return side == "left" and -SIDE_GAP - past - w or bar.w + SIDE_GAP + past, (bar.h - h) * place.row // 2
+  local out = SIDE_GAP + reach.side + past
+  return side == "left" and -out - w or bar.w + out, (bar.h - h) * place.row // 2
 end
 
 -- Gives each of texts its box and column, those at one place down from the first in the width of the widest. Returns
@@ -112,8 +116,8 @@ local function iconBox(bar, stacks, icons)
   return { x = x, y = y, w = w, h = h, per = per, column = column(place) }
 end
 
--- Lays texts and icons round bar, { w, h, foot }, foot being where what is under it starts. Returns the box round it
--- all as x, y, w, h.
+-- Lays texts and icons round bar, { w, h, foot, reach }, foot being where what is under it starts and reach how far a
+-- border round it goes, as src/settings/outerborder gives it, nil for none. Returns the box round it all as x, y, w, h.
 --
 -- Each of texts is { place, w, h, dx, dy }: a place's id, the room it takes and a nudge. It gets x, y, w and column, 0
 -- left, 1 middle and 2 right. icons, nil for none, is { place, count, per, size, step, reach }: how many there are and

@@ -28,6 +28,11 @@ function layout.placedPart(bounds)
   return bounds.first or bounds
 end
 
+-- The box an element, one of src/elements/view's, takes up: its bounds, or with a border round those, what that is in.
+function layout.boxOf(element)
+  return element.outerBox or element.bounds
+end
+
 -- Where the point anchorX across and anchorY down a window w by h, each a fraction of it, is from its bottom middle.
 local function pointOf(anchorX, anchorY, w, h)
   return math.floor((anchorX - 0.5) * w), math.floor((anchorY - 1) * h)

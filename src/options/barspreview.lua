@@ -49,6 +49,7 @@ local function ammoBar(layer, stage, states)
         bar.fit(math.min(widest, ctx.fitOf(name) or bar.width()))
         bar.show(states[i])
       end
+      previewstage.borders(bars, { name }, ctx.saved)
       previewstage.line(bars, stage, ACROSS_GAP, true)
     end,
   }
@@ -72,13 +73,15 @@ function barspreview.create(layer, stage)
       for _, bar in pairs(bars) do
         bar.conceal(false)
       end
-      local shown, chosen = {}, nil
+      local shown, parts, chosen = {}, {}, nil
       for i, each in ipairs(names) do
+        parts[i] = ctx.saved.placedAs(each)
         shown[i], chosen = bars[each], each == name and i or chosen
         shown[i].fit(ctx.fitOf(each))
         shown[i].show(models[each])
       end
       bars.globalbar.step(0)
+      previewstage.borders(shown, parts, ctx.saved, not across and GAP or nil)
       previewstage.line(shown, stage, across and ACROSS_GAP or GAP, across, ring, chosen)
     end,
   }
