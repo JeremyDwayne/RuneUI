@@ -16,6 +16,7 @@ Your frame shows your lifepoints over your prayer. The target's shows its name a
 | Lifepoints colour | One colour, your combat style's, or a colour that changes with health. |
 | Bar texture | A picture from the game over the bar's colour, and how strongly it shows. |
 | Border | Rounded, Square, the border of a [theme](/guide/global-settings/#pick-a-theme), the game's own frame, or None. The gear sets its colour and size. |
+| Title bar | Whether the name is on a title bar over the frame, while the border is that of a theme. Off puts it back on the lifepoints. |
 | Reverse fill | Empties the bar from the left, so the target's can mirror yours. |
 | Name text, Lifepoints text, Prayer text | Turns each on or off, and sets its place, size and format, such as 12.2K / 15.6K or a percent. |
 
@@ -56,6 +57,8 @@ The game's timer window is hidden meanwhile, with its hourglass button. Untick *
 ### Move its texts and icons
 
 The name, lifepoints, phase, enrage and timer texts each have a gear on the **Boss** tab. **Position** there has 21 squares, nine on the bar and twelve round it. Texts put on the same square round the bar stack. On the bar, give the phase and enrage a square that the name and lifepoints leave free, as they would cover each other.
+
+With a theme's border the name and the timer go on a title bar over the health. Set **Title bar** to Off to have the name on the health and the timer at its right.
 
 | Setting | What it does |
 | --- | --- |

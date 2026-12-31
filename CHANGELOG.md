@@ -43,7 +43,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 ### Look
 
 - Blue and orange. One of the setup's colour choices, easier to tell apart than red and green with colour blindness.
-- Themes. Pick Game windows, Stone and gold, Old school or 2012 combat bar on the Global settings page, and the game's own window frames go around the HUD. Names can go on a title bar. Default is the plain look.
+- Themes. Pick Game windows, Stone and gold, Old school or 2012 combat bar on the Global settings page, and the game's own window frames go around the HUD. Names can go on a title bar, set for all frames or for one. Default is the plain look.
 - Borders. Every frame, bar and icon can have a border of its own colour, up to 8 pixels, with square or rounded corners. A frame or a bar can have the border of one of the themes too, picked from the same list, in its own colour and size.
 - Bar textures. Lay weathered stone, chainmail or one of 13 other pictures from the game over the colour of your bars, as strongly as you pick. Bars have none until you pick one, and each frame, nameplate and bar that takes one can have its own.
 - Opacity on every colour. An icon's background at 0% leaves the bare icon.

@@ -19,4 +19,4 @@ Want RuneUI to look more like RuneScape? Pick a theme, and the game's own window
 - Border is now one list on every page: None, Rounded, Square, or the border of a theme, so one part can have it alone
 - The gear beside it sets the colour and size of any of them
 - A part whose border you gave a colour keeps it in any theme
-- Title bars, under Theme, sets which frames have one, or turns them off
+- Title bars, under Theme, sets which frames have one. Title bar on the page of a frame turns off just that one, so the boss can have its name on its health

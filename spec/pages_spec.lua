@@ -516,8 +516,11 @@ describe("options pages", function()
           colour.set("red")
           behind["Border size"].set(6)
           assert.are.same({ choice.id, "red", 6 }, { row.get(), colour.get(), behind["Border size"].get() }, each.id)
-          colour.set("default")
-          assert.are.equal("default", colour.get(), each.id)
+          -- The colour its art reads as is one over the art too, which Default takes off again.
+          for _, value in ipairs({ choice.rgb, "default" }) do
+            colour.set(value)
+            assert.are.equal(value, colour.get(), each.id)
+          end
           taken = taken + 1
         end
       end
@@ -532,6 +535,29 @@ describe("options pages", function()
         assert.are.equal(0, takes(at.part, "Icon border"), at.part.id)
       end
     end
+    -- One that inherits it from its bar has nothing of it to change.
+    saved.setTheme("stone")
+    local major = part("major")
+    local icon = listed(major.sections(major.icons.list()[1]).style).Border
+    assert.are.same({ "bar", {} }, { icon.get(), (listed(icon.gear())) })
+  end)
+
+  it("lets each frame have its title bar or not, while its border and its name leave room for one", function()
+    local function title(id)
+      return listed(part(id).sections().style)["Title bar"]
+    end
+    assert.is_nil(title("boss"))
+    saved.setTheme("stone")
+    for _, id in ipairs({ "player", "target", "boss", "meter" }) do
+      local row = title(id)
+      assert.are.equal("hud", row.get(), id)
+      for _, choice in ipairs({ "on", "off" }) do
+        row.set(choice)
+        assert.are.equal(choice == "on", select(2, outerborder.ofFrame(saved.appearance(), id)) ~= nil, id)
+      end
+    end
+    saved.setElementLabel("bossName", "on", false)
+    assert.is_nil(title("boss"))
   end)
 
   it(

@@ -24,6 +24,8 @@ local DEFAULT = { id = "default", label = "Default" }
 -- and a plain line in each shape.
 local GAME = { id = "game", label = "Game frame" }
 local ROUNDED, SQUARE = { id = "rounded", label = "Rounded" }, { id = "square", label = "Square" }
+-- Whether a frame has its name on a title bar.
+local TITLES = { GLOBAL, { id = "on", label = "On" }, { id = "off", label = "Off" } }
 -- What the colour of a border reads as while the border is not the part's own.
 local INHERITED = "inherited"
 
@@ -253,7 +255,9 @@ local function borderRow(source, field, more)
     local colourIn = art and "tint" or "colour"
     local plainRgb = art and art.rgb or start and tileborder.shaped(start, line().rounded).colour
     local default = plainRgb and { id = DEFAULT.id, label = DEFAULT.label, rgb = plainRgb }
-    local choices = util.flat({ default or false, WHITE, style.COLOURS })
+    -- The colours to pick, and those with the one it starts with. Art has that while no colour is saved, however alike.
+    local picks = util.flat({ WHITE, style.COLOURS })
+    local choices = util.flat({ default or false, picks })
     local function follows()
       return follow and take.own() == nil
     end
@@ -264,11 +268,14 @@ local function borderRow(source, field, more)
       local choice = style.find(choices, value)
       return choice and choice.rgb or value
     end
-    return rows.when(pick.label, drawn ~= NONE.id and drawn ~= GAME.id, {
+    -- Art that a part cannot have itself is not its to change.
+    local own = drawn ~= NONE.id and drawn ~= GAME.id and (more.outers or not art)
+    return rows.when(pick.label, own, {
       over.colour("Border colour", colourIn, choices, rgbOf, {
         summary = follows() and follow.label or nil,
         get = function()
-          return follows() and INHERITED or choiceIn(choices, over.get(colourIn) or plainRgb)
+          local rgb = over.get(colourIn)
+          return follows() and INHERITED or rgb == nil and DEFAULT.id or choiceIn(art and picks or choices, rgb)
         end,
         set = function(value, unsaved)
           -- What a drag that is cancelled puts back.
@@ -346,6 +353,14 @@ function tilelook.texture(over, choices, prefix)
       over.number("Texture strength", field .. "Strength", textures.STRENGTH, { kind = "slider" }),
     }),
   }
+end
+
+-- The row for whether the frame called name, such as "boss", has its name on a title bar, for one that can have it. over
+-- is src/options/rows makers.
+function tilelook.title(over, name, appearance)
+  return rows.when("Border", outerborder.canTitle(appearance, name), {
+    over.pick("Title bar", name .. "Title", TITLES),
+  })
 end
 
 -- The row for the border of a frame or a bar, inside its edge or an outer one, saved as field of over, src/options/rows

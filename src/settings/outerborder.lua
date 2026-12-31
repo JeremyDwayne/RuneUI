@@ -27,7 +27,7 @@ local BORDERS = {
   targetPlate = "targetPlateBorder",
 }
 
--- Which parts have their name on a title bar.
+-- Which parts have their name on a title bar, for those whose own setting, such as bossTitle, follows that.
 outerborder.TITLES = {
   { id = "none", label = "None" },
   { id = "boss", label = "Boss and meter" },
@@ -80,31 +80,43 @@ function outerborder.of(own, hud, plain)
   return own ~= nil and own ~= "game" and own.outer and own or nil
 end
 
--- Whether the part called name has a title bar once its border can hold one: not with its name off or somewhere else.
-local function isTitled(appearance, name)
-  local titled, titles = TITLED[name], appearance.titles
-  if titled == nil or titles ~= "all" and titles ~= titled.by then
+-- The border of the part called name, as outerborder.ofFrame gives it.
+local function borderOf(appearance, name)
+  if name == "meter" and appearance.meterMatchWindows then
+    return nil
+  end
+  local plain = name == "meter" and tileborder.METER or nil
+  return outerborder.of(appearance[BORDERS[name]], appearance.hudBorder, plain)
+end
+
+-- Whether the part called name can have a title bar: with a border that holds one, and its name on and where it starts.
+function outerborder.canTitle(appearance, name)
+  local titled = TITLED[name]
+  if titled == nil or borderOf(appearance, name) == nil then
     return false
   end
   local label = appearance.labels[titled.label]
   return label.on and not label.outside and label.place == titled.place
 end
 
+-- Whether that part is to have it, by its own setting or Global settings'.
+local function wantsTitle(appearance, name)
+  local own, titles = appearance[name .. "Title"], appearance.titles
+  return own == "on" or own == "hud" and (titles == "all" or titles == TITLED[name].by)
+end
+
 -- The border of the part called name, such as "player" or "targetPlate", in a src/settings/savedappearance, nil for
 -- none, and its TITLE, nil while the name has no title bar. A meter that matches the game's windows has theirs alone.
 function outerborder.ofFrame(appearance, name)
-  if name == "meter" and appearance.meterMatchWindows then
-    return nil
-  end
-  local plain = name == "meter" and tileborder.METER or nil
-  local own = outerborder.of(appearance[BORDERS[name]], appearance.hudBorder, plain)
-  return own, own and isTitled(appearance, name) and TITLE[own.outer] or nil
+  local border = borderOf(appearance, name)
+  local titled = outerborder.canTitle(appearance, name) and wantsTitle(appearance, name)
+  return border, titled and TITLE[border.outer] or nil
 end
 
 -- Whether any part has a border that can hold a title bar.
 function outerborder.titles(appearance)
   for name in pairs(TITLED) do
-    if outerborder.ofFrame(appearance, name) ~= nil then
+    if borderOf(appearance, name) ~= nil then
       return true
     end
   end

@@ -71,6 +71,18 @@ describe("outerborder", function()
     end
   end)
 
+  it("has a title bar or not by a frame's own setting before Global settings'", function()
+    saved.setTheme("window")
+    saved.setAppearance("bossTitle", "off")
+    saved.setAppearance("playerTitle", "on")
+    saved = settings.load(store)
+    local found = {}
+    for _, name in ipairs({ "boss", "meter", "player", "target" }) do
+      found[#found + 1] = select(2, outerborder.ofFrame(saved.appearance(), name)) and name
+    end
+    assert.are.same({ "meter", "player" }, found)
+  end)
+
   it("leaves out the title bar of a frame whose name is off or somewhere else", function()
     saved.setTheme("gilded")
     local function titled()

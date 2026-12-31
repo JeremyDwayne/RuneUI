@@ -276,6 +276,10 @@ for frame, part in pairs({ player = "frames", target = "frames", boss = "frames"
   savedappearance.FIELDS[part][frame .. "BarTexture"] = fields.option(styling.OWN_TEXTURES, "hud")
   savedappearance.FIELDS[part][frame .. "BarTextureStrength"] = fields.strict(textures.STRENGTH, textures.START)
 end
+-- Whether each of these has its name on a title bar, such as bossTitle, over what titles says.
+for name, part in pairs({ player = "frames", target = "frames", boss = "frames", meter = "meter" }) do
+  savedappearance.FIELDS[part][name .. "Title"] = fields.option({ "hud", "on", "off" }, "hud")
+end
 -- Whether each buff row shows, such as combatBuffs, and its icon size, such as combatBuffsIcon.
 for _, row in ipairs(buffrows) do
   savedappearance.FIELDS.buffs[row.name] = fields.bool(true)

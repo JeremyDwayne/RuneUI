@@ -90,6 +90,7 @@ local function unit(ctx, name, label)
         isPlayer and hudRows.colour("Prayer colour", "prayerColour", style.BAR_COLOURS, rgbOf("prayerColour")),
         tilelook.texture(hudRows, style.OWN_TEXTURES, name),
         tilelook.box(hudRows, name .. "Border", appearance.hudBorder, { side = side, game = true }),
+        tilelook.title(hudRows, name, appearance),
         hudRows.tick("Reverse fill", name .. "Reversed"),
         isBoss and tilelook.rows(tilelook.prefixed(hudRows, "bossIcon", NAMED)),
       },
