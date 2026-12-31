@@ -152,23 +152,40 @@ describe("the outer borders of the HUD", function()
     assert.is_true(view.bordersChanged(elements, saved))
   end)
 
-  it("reach every edge of their box, with a title bar and without", function()
+  it("fill their box with no gap between two pieces at any HUD scale, with a title bar and without", function()
+    -- Whether a piece is at x, y, both from the top left of the layer they are on.
+    local function covered(pieces, x, y)
+      for _, c in ipairs(pieces) do
+        if x >= c.x and x < c.x + c.width and y >= c.y and y < c.y + c.height then
+          return true
+        end
+      end
+      return false
+    end
     for _, border in ipairs(outerborder.LIST) do
-      for _, titled in ipairs({ false, true }) do
-        local layer = draw.new(ui.Layer, root)
-        gameframe.create(layer).fit({ x = 0, y = 0, w = 200, h = 60 }, border.id, titled)
-        local left, top, right, foot = 200, 60, 0, 0
-        for _, c in ipairs(fake.created) do
-          if fake.parentOf(c) == layer then
-            assert.is_true(c.rgb ~= nil or c.sprite ~= nil or c.width > 0, border.id)
-            -- The layer cuts off what is outside it.
-            left, top = math.min(left, math.max(0, c.x)), math.min(top, math.max(0, c.y))
-            right = math.max(right, math.min(layer.width, c.x + c.width))
-            foot = math.max(foot, math.min(layer.height, c.y + c.height))
+      for _, scale in ipairs({ 0.85, 1, 1.35, 1.95 }) do
+        for _, titled in ipairs({ false, true }) do
+          local layer = draw.new(ui.Layer, root)
+          draw.scale(layer, scale)
+          gameframe.create(layer).fit({ x = 0, y = 0, w = 203, h = 61 }, border.id, titled)
+          local pieces, xs, ys = {}, { 0, layer.width - 1 }, { 0, layer.height - 1 }
+          for _, c in ipairs(fake.created) do
+            if fake.parentOf(c) == layer then
+              pieces[#pieces + 1] = c
+              for _, x in ipairs({ c.x - 1, c.x + c.width }) do
+                xs[#xs + 1] = x >= 0 and x < layer.width and x or nil
+              end
+              for _, y in ipairs({ c.y - 1, c.y + c.height }) do
+                ys[#ys + 1] = y >= 0 and y < layer.height and y or nil
+              end
+            end
+          end
+          for _, x in ipairs(xs) do
+            for _, y in ipairs(ys) do
+              assert.is_true(covered(pieces, x, y), table.concat({ border.id, scale, x, y }, " "))
+            end
           end
         end
-        assert.are.same({ 0, 0, layer.width, layer.height }, { left, top, right, foot }, border.id)
-        assert.is_true(layer.height >= 60 + outerborder.reach(border.id, titled).top)
       end
     end
   end)

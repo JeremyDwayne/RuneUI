@@ -88,7 +88,10 @@ local function build(layer, piece, mirrored)
   local function fit(w, h)
     local across = piece.w or math.max(0, w - left - right)
     local down = piece.h or math.max(0, h - piece.top - piece.bottom)
-    draw.pos(whole, left or w - right - across, piece.top or h - piece.bottom - down)
+    local x, y = left or w - right - across, piece.top or h - piece.bottom - down
+    -- A layer rounds its size on its own, which would leave a gap beside it.
+    x, y, across, down = draw.snap(layer, x, y, across, down)
+    draw.pos(whole, x, y)
     draw.size(whole, across, down)
     if clip ~= nil then
       draw.pos(c, 0, -(piece.from or piece.band * down))

@@ -185,7 +185,7 @@ local function unitFrame(root, kind)
 
   -- Places each label where its setting says on its bar, in its font, and notes where it ends, its middle when its text
   -- is centred and its start when its text is at the left. A bar shorter than its text gives it a box as tall as the
-  -- text, up from the frame's foot.
+  -- text, up from the frame's foot, or over the middle of the title bar.
   local function placeLabels()
     for _, part in ipairs(parts) do
       local onTitle = part == namePart and title or nil
@@ -194,7 +194,7 @@ local function unitFrame(root, kind)
       part.style = text
       part.spot.h = text.points + 4
       local h = math.max(part.bar.h, part.spot.h)
-      local y = math.min(part.bar.y, bounds.h - 1 - h)
+      local y = onTitle and part.bar.y - (h - part.bar.h) // 2 or math.min(part.bar.y, bounds.h - 1 - h)
       local margin = frame.origin.x
       local x, w, column = hudparts.placeLabel(part.label, text.setting, part.spot, margin, margin + y, bounds.w, h)
       x = x - margin

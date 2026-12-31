@@ -482,7 +482,8 @@ describe("bossframe", function()
   it("makes room for a timer nudged off its title bar", function()
     local timer = { text = "01:24", rgb = 0xffffff }
     for _, nudge in ipairs({ { 0, 0 }, { 60, 0 }, { 0, -70 } }) do
-      local labels = labelled({ bossTimer = { dx = nudge[1], dy = nudge[2] } })
+      fake.reset()
+      local labels = labelled({ bossTimer = { x = nudge[1], y = nudge[2] } })
       local frame, show = boss({ hudBorder = tileborder.OUTER.gilded, titles = "boss", labels = labels })
       show(500, nil, nil, timer)
       local text = label("01:24")

@@ -234,6 +234,9 @@ describe("unitframe", function()
     end
     local title = look(titled).outers.player.title
     assert.are.same({ title.h / 2 - title.up, title.rgb }, { name() })
+    -- One larger than the title bar stays in the middle of it, to within half a pixel.
+    local large = name(samples.labels({ playerName = { size = 27 } }))
+    assert.is_true(math.abs(large - (title.h / 2 - title.up)) <= 0.5)
     assert.is_true(name(samples.labels({ playerName = { place = 6 } })) > 0)
     titled.titles = "boss"
     assert.is_true(name() > 0)
