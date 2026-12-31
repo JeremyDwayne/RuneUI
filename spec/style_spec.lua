@@ -257,11 +257,16 @@ describe("style.look", function()
         targetPlateAlign = "left",
         targetPlatePer = 4,
         targetPlateIcon = 24,
+        targetPlateIconGap = 5,
+        targetPlateIconBar = true,
       }),
       nil
-    ).plates.target
+    )
+    local debuffs = target.buffRows.targetPlate
+    target = target.plates.target
     assert.are.same({ "noto", 16, "NOTOSANS_BOLD_16" }, { target.family, target.size, target.fonts.body })
-    assert.are.same({ side = "bottom", align = "left", per = 4, size = 24 }, target.debuffs)
+    assert.are.same({ 24, "bottom", "left" }, { debuffs.size, target.debuffs.side, target.debuffs.align })
+    assert.are.same({ show = "icons", iconsPer = 4, iconGap = 5, iconBar = true }, target.debuffs.icons)
   end)
 
   it("picks a nameplate's font nearest its text size times its scale", function()

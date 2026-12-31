@@ -35,17 +35,20 @@ local LINE_REACH, LINE_W = 4, 2
 local EMPTY = "Nothing on this bar yet. Click the + to add to it."
 local PICKED = "Changes show on every bar with this icon."
 
--- How big count icons and the "+" after them can be in a box w wide, up to size, with gaps(side) between those side
--- pixels square, and how many go in a line.
-local function fit(count, size, gaps, w)
+-- How big count icons and the "+" after them can be in a box w wide, up to size, how many go in a line, and the icon
+-- spacing they take, up to gap, less only where the smallest do not fit. gaps is the bar's.
+local function fit(count, size, gap, gaps, w)
   local side = math.min(size, LARGEST)
   while true do
-    local beside, under = gaps(side)
+    local beside, under = gaps(side, gap)
     local per = (w + beside) // (side + beside)
-    if side <= SMALLEST or per * ((BOX_H + under) // (side + under)) > count then
-      return side, per
+    if side <= SMALLEST and gap <= 0 or per * ((BOX_H + under) // (side + under)) > count then
+      return side, per, gap
+    elseif side > SMALLEST then
+      side = side - 1
+    else
+      gap = gap - 1
     end
-    side = side - 1
   end
 end
 
@@ -134,10 +137,11 @@ end
 -- element                        the src/elements/view element, whose box(i) is where the ith icon was drawn
 -- timers()                       its src/settings/timerbars record, which says whether it shows timer bars
 -- size()                         the bar's own icon size
--- gaps(size)                     the space between two icons beside each other and between two lines of them, each size
---                                pixels square
--- show(keys, w, h, per)          draws keys as icons w pixels square or as timer bars w by h, per to a line, the lines
---                                running right and then down
+-- gap()                          its Icon spacing
+-- gaps(size, gap)                the space between two icons beside each other and between two lines of them, each size
+--                                pixels square, with gap for Icon spacing
+-- show(keys, w, h, per, gap)     draws keys as icons w pixels square, gap their Icon spacing, or as timer bars w by h,
+--                                per to a line, the lines running right and then down
 function iconstrip.create(layer, stage, bar)
   local ctx, icons = stage.ctx, stage.part.icons
   local boxW = stage.w - 2 * SIDE
@@ -231,6 +235,7 @@ function iconstrip.create(layer, stage, bar)
     local keys, timers = all, bar.timers()
     -- The size of each, the space beside it and under it, and how many go in a line.
     local w, h, beside, under, per
+    local gap = bar.gap()
     skipped = 0
     if timers.show == "bars" then
       beside, under = timerlist.BESIDE, timerlist.GAP
@@ -241,10 +246,10 @@ function iconstrip.create(layer, stage, bar)
       skipped = math.max(0, (util.indexOf(all, icon) or 0) - most)
       keys = { table.unpack(all, skipped + 1, skipped + most) }
     else
-      w, per = fit(#keys, bar.size(), bar.gaps, boxW)
-      h, beside, under = w, bar.gaps(w)
+      w, per, gap = fit(#keys, bar.size(), gap, bar.gaps, boxW)
+      h, beside, under = w, bar.gaps(w, gap)
     end
-    bar.show(keys, w, h, per)
+    bar.show(keys, w, h, per, gap)
     local b, o = bar.element.bounds, bar.element.origin
     -- The "+" goes on the end of the only line, or starts another under a full one.
     local long, tall = b.w, b.h

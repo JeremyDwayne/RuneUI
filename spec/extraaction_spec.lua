@@ -232,6 +232,25 @@ describe("extraaction", function()
     end
   end)
 
+  it("puts the number beside the button on the side picked, its border staying round the button", function()
+    local client, time = create()
+    client.buff = "8"
+    client.press(50)
+    -- By place, how far the middle of the number's box is from that of the button, across and down.
+    for place, away in pairs({ [2] = { 0, -1 }, [8] = { 0, 1 }, [4] = { -1, 0 }, [6] = { 1, 0 } }) do
+      local labels = samples.labels({ extraAction = { outside = true, place = place, size = 14 } })
+      time.setLook(samples.look({ labels = labels }))
+      local at, text = middle("8")
+      local gap = away[1] ~= 0 and math.abs(at[1] - 519) - text.width / 2 or math.abs(at[2] - 319) - text.height / 2
+      assert.are.same({ away[1] * (at[1] - 519) >= 0, away[2] * (at[2] - 319) >= 0 }, { true, true })
+      assert.are.equal(19 + 2, gap, "place " .. place)
+    end
+    local border = fake.find(function(_, d)
+      return d.rects ~= nil
+    end)
+    assert.are.same({ x = 500, y = 300 }, fake.place(border))
+  end)
+
   it("draws at the size set in the HUD's font, or in Noto Sans where that has none so large", function()
     local client, time = create()
     client.press(50)

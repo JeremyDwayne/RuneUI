@@ -1,5 +1,7 @@
 -- The Nameplates page: a tab for the player's target, whose nameplate stands in for the game's target panel, one for
 -- other players and one for enemies.
+local alerts = require("src/settings/alerts")
+local bufficons = require("src/options/bufficons")
 local frames = require("src/track/frames")
 local labels = require("src/settings/labels")
 local platespreview = require("src/options/platespreview")
@@ -7,7 +9,9 @@ local rows = require("src/options/rows")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
 local targetplate = require("src/hud/targetplate")
+local textrows = require("src/options/textrows")
 local tilelook = require("src/options/tilelook")
+local timerbars = require("src/settings/timerbars")
 
 local platespage = {}
 
@@ -52,11 +56,12 @@ local function nameColour(ctx, label, field)
   end)
 end
 
-local function debuffPosition(ctx)
+-- The row for where the target's debuffs go.
+local function iconPosition(ctx)
   local set = ctx.saves("setAppearance")
   return {
     kind = "pick",
-    label = "Debuff position",
+    label = "Icon position",
     choices = POSITIONS,
     get = function()
       local appearance = ctx.saved.appearance()
@@ -75,8 +80,61 @@ local function debuffPosition(ctx)
   }
 end
 
+-- What the target's debuffs draw by, as src/options/tilelook takes it: the settings a bar of debuffs has for its icons,
+-- saved as the nameplate's own.
+local DEFAULT = { id = "default", label = "Default" }
+local ICONS = {
+  named = true,
+  follow = { background = DEFAULT, border = DEFAULT },
+  unset = DEFAULT.id,
+  above = function(field)
+    return alerts.OFF[field] or timerbars.tile(nil, field, true)
+  end,
+}
+
+-- Returns a function giving the rows that name one of the debuffs the Target debuffs bar tracks, which the nameplate
+-- shows, on that bar too: a list to pick it from, which saves nothing, and the field for its name.
+local function debuffNames(ctx)
+  local saved = ctx.saved
+  local picked = nil
+  return function()
+    local choices, entry = {}, nil
+    for i, each in ipairs(bufficons.lists(saved).target.tracked) do
+      choices[i] = { id = each, label = bufficons.name(ctx, "target", each) }
+      entry = each == picked and each or entry
+    end
+    if #choices == 0 then
+      return false
+    end
+    table.sort(choices, function(a, b)
+      return a.label < b.label
+    end)
+    entry = entry or choices[1].id
+    local name = bufficons.nameRow(ctx, "targetDebuffs", entry, bufficons.name(ctx, "target", entry), true)
+    -- It is the debuff's, not the nameplate's, so Apply to and Reset leave it.
+    name.raw = false
+    return {
+      {
+        kind = "pick",
+        label = "Rename debuff",
+        choices = choices,
+        get = function()
+          return entry
+        end,
+        set = function(each)
+          picked, entry = each, each
+          ctx.changed()
+        end,
+        raw = false,
+      },
+      name,
+    }
+  end
+end
+
 local function target(ctx)
   local saved, hudRows = ctx.saved, ctx.hudRows
+  local nameRows = debuffNames(ctx)
   return {
     id = "target",
     label = "Target",
@@ -93,19 +151,29 @@ local function target(ctx)
     sections = function()
       local docked, appearance = ctx.targetDocked(), saved.appearance()
       local side = appearance.targetPlateTextSize + targetplate.TEXT_ROOM
+      local icons = tilelook.prefixed(hudRows, "targetPlateIcon", ICONS)
+      local iconText = textrows.over(bufficons.texts(ctx, "targetPlate"))
       return {
         layout = {
-          debuffPosition(ctx),
-          hudRows.number("Debuffs per row", "targetPlatePer", savedappearance.PLATE_PER),
-          hudRows.number("Debuff icon size", "targetPlateIcon", savedappearance.BUFF_ICON),
+          iconPosition(ctx),
+          hudRows.number("Icons per row", "targetPlatePer", savedappearance.PLATE_PER),
+          hudRows.number("Icon size", "targetPlateIcon", savedappearance.BUFF_ICON),
+          hudRows.number("Icon spacing", "targetPlateIconGap", timerbars.GAP),
         },
         style = {
           tilelook.texture(hudRows, style.OWN_TEXTURES, "targetPlate"),
           tilelook.box(hudRows, "targetPlateBorder", appearance.hudBorder, { side = side }),
+          tilelook.rows(icons),
+          hudRows.tick("Icon duration bar", "targetPlateIconBar"),
         },
+        glows = tilelook.alerts(icons),
         text = {
           textRows(ctx, "target"),
           hudRows.pick("Lifepoints text", "targetPlateHealth", frames.PLATE_LIFEPOINTS),
+          iconText.tick("Icon duration", "Time"),
+          iconText.tick("Icon stacks", "Stacks"),
+          iconText.tick("Icon name", "Name", { named = true }),
+          rows.when("Icon name", appearance.labels.targetPlateName.on, { nameRows() }),
         },
         visibility = {
           hudRows.tick("Hide game target panel", "hideTargetPanel"),

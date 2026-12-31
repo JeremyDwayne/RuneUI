@@ -44,7 +44,6 @@ savedcooldownbars.OFF_BAR = {
 -- cooldown wipe's, both in percent, and the longest title.
 savedcooldownbars.SIZE = { min = 24, max = 56 }
 savedcooldownbars.PER_ROW = { min = 1, max = 40 }
-savedcooldownbars.GAP = { min = 0, max = 20 }
 savedcooldownbars.COOLING = { min = 0, max = 100, step = 2 }
 savedcooldownbars.SWIPE_OPACITY = { min = 10, max = 100, step = 5 }
 savedcooldownbars.TITLE_MAX = 20
@@ -106,7 +105,7 @@ local SETTINGS = {
   },
   size = fields.number(savedcooldownbars.SIZE),
   perRow = fields.number(savedcooldownbars.PER_ROW),
-  gap = fields.number(savedcooldownbars.GAP, 2),
+  gap = fields.number(timerbars.GAP, 2),
   grow = fields.option(grows.ALL),
   shared = fields.bool(),
   cooling = fields.number(savedcooldownbars.COOLING, 38),

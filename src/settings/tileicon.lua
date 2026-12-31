@@ -2,8 +2,8 @@
 -- or minus the item id, shown in place of its own, zoom a percent of the tile, x and y a nudge in percent of the tile,
 -- background a src/lib/colour and border a src/settings/tileborder in place of its bar's, text the name its tile shows,
 -- and labels = { [id] = setting }, a src/settings/labels setting for each label that no longer follows its bar's. All
--- but zoom, x and y are nil until set. A buff's or debuff's icon has one for its background, border, text and labels,
--- and for its alertBorder and alertFlash, which src/settings/alerts describes. Pure.
+-- but zoom, x and y are nil until set. A buff's or debuff's icon has one too, and what can run out also an alertBorder
+-- and alertFlash, as src/settings/alerts has them. Pure.
 --
 -- The on of such a label is true, false, or "bar" to show or not as its bar's does.
 local alerts = require("src/settings/alerts")

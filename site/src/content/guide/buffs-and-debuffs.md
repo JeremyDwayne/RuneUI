@@ -47,12 +47,15 @@ While that buff is missing, its icon stays on the bar with a dashed gold border.
 | --- | --- |
 | Display mode | Icons, or timer bars. |
 | Buffs | Shows all the buffs on the bar, only the active ones, or only the missing ones. |
+| Icon size, Icon spacing | How big the icons are and how far apart. Borders outside the icons can need more space than you set. |
 | Grow direction, Wrap | The way icons fill, and how many go in a line. On **Default**, another line starts after ten. |
 | Sort by time | Timer bars with the longest or the shortest first. |
 | Bar texture | A picture from the game over the colour of timer bars. |
 | Hide game buff bars, Hide game debuff bars | Hides the game's own, which RuneUI stands in for. |
 
-Click any icon in the preview to give it its own picture, border, name and text. The preview leaves out times, stacks and names, so that you can tell the icons apart. Those show on your HUD.
+Click any icon in the preview to give it its own picture, zoom, background, border, name and texts, and its own expiring border and flash. The preview leaves out times, stacks and names, so that you can tell the icons apart. Those show on your HUD.
+
+A name over or under its icon is cut to leave room for one beside it, also while its icon is alone. To show it whole, press the gear beside **Name text** and untick **Shorten to fit**. To give a buff or debuff a shorter name, click its icon and type one in **Custom name**. A debuff on your target takes that name on its [nameplate](/guide/nameplates/) too.
 
 ## Move a buff to another bar
 

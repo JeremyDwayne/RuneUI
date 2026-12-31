@@ -51,8 +51,11 @@ local function drawer(layer, stage)
     return saved.cooldownBar(name).timers
   end
 
-  function bar.gaps()
-    local gap = saved.cooldownBar(name).gap
+  function bar.gap()
+    return saved.cooldownBar(name).gap
+  end
+
+  function bar.gaps(_, gap)
     return gap, gap
   end
 
@@ -60,12 +63,12 @@ local function drawer(layer, stage)
     return saved.cooldownBar(name).size
   end
 
-  function bar.show(keys, w, h, per)
+  function bar.show(keys, w, h, per, gap)
     -- A new record of the bar's settings, so that nothing the preview sets here is saved.
     local record = savedcooldownbars.bar(saved.cooldownBar(name))
     local timers, asBars = record.timers, record.timers.show == "bars"
     timers.grow, timers.barsPer, timers.width, timers.height = "rightdown", per, w, h
-    record.size, record.perRow, record.grow = asBars and record.size or w, per, "rightdown"
+    record.size, record.gap, record.perRow, record.grow = asBars and record.size or w, gap, per, "rightdown"
     record.abilities, record.readyFlash = "all", false
     record.labels = iconstrip.labels(record.labels, asBars)
     bar.element.setLook(ctx.hudLook(icons.style()))

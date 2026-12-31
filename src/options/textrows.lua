@@ -25,8 +25,8 @@ local BAR = rows.INHERIT_BAR
 local OWN = { BAR, { id = "on", label = "On" }, OFF }
 
 -- Makers of rows for the texts of source. Each takes a label, the text's id and last options, optional: { placed,
--- styled, more }, the first two false for a text whose place, or whose size and colour, the player cannot set, and more
--- the rows that go under those.
+-- styled, named, more }, the first two false for a text whose place, or whose size and colour, the player cannot set,
+-- named true for the name of an icon beside others, and more the rows that go under those.
 function textrows.over(source)
   local appearance = source.appearance
   local family = style.ownOr(source.font or "hud", appearance.font)
@@ -91,8 +91,17 @@ function textrows.over(source)
       rows.when(nil, options.placed ~= false, {
         source.onIcon and over.pick("Placement", "outside", rows.PLACEMENTS) or false,
         placeRow(id, over),
-        source.onIcon
-          and rows.when("Placement", labels.aligns(setting), { over.pick("Text align", "align", labels.ALIGNS) }),
+        source.onIcon and rows.when("Placement", labels.aligns(setting), {
+          over.pick("Text align", "align", labels.ALIGNS),
+          options.named and over.tick("Shorten to fit", "full", {
+            get = function()
+              return not source.get(id).full
+            end,
+            set = function(shorten)
+              source.set(id, "full", not shorten)
+            end,
+          }),
+        }),
         over.number("X offset", "x", labels.NUDGE, { raw = false }),
         over.number("Y offset", "y", labels.NUDGE, { raw = false }),
       }),
@@ -254,9 +263,10 @@ function textrows.icon(bar, record, put)
   end
 
   -- The field for a name to show in place of the icon's own, named. read() gives the one set or nil, and save(name)
-  -- saves one, nil for none. id is the text it draws in. Typing a name turns that on where the bar's is off, and
-  -- clearing it has the text show as the bar's does again.
-  function icon.name(id, named, read, save)
+  -- saves one, nil for none. id is the text it draws in. Typing a name turns that on where the bar's is off, unless
+  -- elsewhere says that the field is for the name in another place, and clearing it has the text show as the bar's does
+  -- again.
+  function icon.name(id, named, read, save, elsewhere)
     return {
       kind = "field",
       label = "Custom name",
@@ -268,7 +278,7 @@ function textrows.icon(bar, record, put)
       set = function(typed)
         local name, setting = tileicon.check("text", typed), own(id)
         save(name)
-        if name ~= nil and not get(id).on then
+        if name ~= nil and not get(id).on and not elsewhere then
           put(id, labels.with(get(id), "on", true))
         elseif name == nil and setting ~= nil and setting.on == true and not bar.get(id).on then
           change(id, labels.with(setting, "on", BAR.id))

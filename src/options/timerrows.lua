@@ -62,11 +62,11 @@ function timerrows.style(ctx, source)
 end
 
 -- What the texts of a bar may set, as src/options/textrows' makers take it, from the bar's src/settings/timerbars
--- record: that of any text, then that of its stacks. A timer bar draws each text in a fixed place, so none can be
--- moved. With no icon it draws the stacks in the line of the name, in that line's size and colour.
+-- record: that of any text, that of its stacks, then that of its names. A timer bar draws each text in a fixed place,
+-- so none can be moved. With no icon it draws the stacks in the line of the name, in that line's size and colour.
 function timerrows.textOptions(timers)
   local asIcons = timers.show ~= "bars"
-  return { placed = asIcons }, { placed = asIcons, styled = asIcons or timers.icon }
+  return { placed = asIcons }, { placed = asIcons, styled = asIcons or timers.icon }, { placed = asIcons, named = true }
 end
 
 -- Returns texts, the src/options/textrows source that one icon's texts follow, once it gives the icon's name, text id,

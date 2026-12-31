@@ -16,6 +16,7 @@ local tagplaces = require("src/lib/tagplaces")
 local textures = require("src/data/textures")
 local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
+local timerbars = require("src/settings/timerbars")
 local util = require("src/lib/util")
 
 local savedappearance = {}
@@ -134,11 +135,12 @@ savedappearance.FIELDS = {
     targetHeight = fields.strict(savedappearance.FRAME_HEIGHT, 38),
     bossWidth = fields.strict(savedappearance.FRAME_WIDTH, 300),
     bossHeight = fields.strict(savedappearance.FRAME_HEIGHT, 40),
-    -- The icons with the boss frame that say what the boss is doing: their size, where they go, how many to a line, and
-    -- their background and border, which start as none, as the game draws those icons.
+    -- The icons with the boss frame that say what the boss is doing: their size, where they go, how many to a line, the
+    -- space between them, and their background and border, which start as none, as the game draws those icons.
     bossIcon = fields.strict(savedappearance.BUFF_ICON, 27),
     bossIconPlace = fields.option(tagplaces.PLACES, "bottom1"),
     bossIconPer = fields.strict(savedappearance.PLATE_PER, 10),
+    bossIconGap = fields.strict(timerbars.GAP, 2),
     bossIconBackground = fields.colour({}, colour.with(0x000000, 0)),
     bossIconBorder = tileborder.field(tileborder.NONE),
     -- The box of the number that says in what order an icon came, white round black so it reads over any art.
@@ -152,9 +154,15 @@ savedappearance.FIELDS = {
     prayerHeight = fields.strict(savedappearance.PRAYER_HEIGHT, 6),
     prayerColour = fields.colour(styling.BAR_COLOURS, "default"),
     prayerText = fields.option(frames.PRAYER, "points"),
-    -- Draws the combat mode and auto retaliate as symbols this big, and when each does.
+    -- Draws the combat mode and auto retaliate as symbols this big and this far apart, on a background in a border,
+    -- which start as none, and when each does. Then the box of Auto Revolution's letter.
     combatMode = fields.bool(true),
     combatModeIcon = fields.strict(savedappearance.BUFF_ICON, 24),
+    combatModeGap = fields.strict(timerbars.GAP, 1),
+    combatModeBackground = fields.colour({}, colour.with(0x000000, 0)),
+    combatModeBorder = tileborder.field(tileborder.NONE),
+    combatModeLetterBackground = fields.colour({}, 0x000000),
+    combatModeLetterBorder = tileborder.field(tileborder.NONE),
     combatModeSymbol = fields.bool(true),
     retaliateSymbol = fields.option(savedappearance.RETALIATE, "always"),
   },
@@ -183,12 +191,19 @@ savedappearance.FIELDS = {
     hideTargetPanel = fields.bool(true),
     targetPlateHealth = fields.option(frames.PLATE_LIFEPOINTS, "percent"),
     targetPlateBorder = tileborder.field("hud"),
-    -- Where the debuffs go on the target's: the side, for the top and bottom the end they start from, how many to a row
-    -- and how big. Six of the size they start at are as wide as the nameplate.
+    -- Where the debuffs go on the target's: the side, for the top and bottom the end they start from, how many to a
+    -- row, how big and how far apart. Six of the size they start at are as wide as the nameplate. The rest is what the
+    -- src/settings/timerbars record of a bar of debuffs holds for its icons.
     targetPlateSide = fields.option(savedappearance.PLATE_SIDES, "top"),
     targetPlateAlign = fields.option(labels.ALIGNS, "left"),
     targetPlatePer = fields.strict(savedappearance.PLATE_PER, 6),
     targetPlateIcon = fields.strict(savedappearance.BUFF_ICON, 30),
+    targetPlateIconGap = fields.strict(timerbars.GAP, 2),
+    targetPlateIconBackground = fields.colour({ "default" }, "default"),
+    targetPlateIconBorder = tileborder.field("default"),
+    targetPlateIconBar = fields.bool(false),
+    targetPlateIconAlertBorder = alerts.FIELDS.alertBorder,
+    targetPlateIconAlertFlash = alerts.FIELDS.alertFlash,
     -- Names a boss by the short name players use, such as Kerapac for Kerapac, the bound.
     shortBossNames = fields.bool(true),
     plateNameColour = fields.colour(styling.PLATE_COLOURS, "default"),
@@ -278,7 +293,8 @@ for _, group in pairs(savedappearance.FIELDS) do
 end
 
 -- The labels saved with the appearance, by module as FIELDS is: the time on the game's extra action button, the unit
--- frames', the damage meter's header and those of each row of buffs or debuffs, whose ids start with its name.
+-- frames' and the combat mode's letter, the damage meter's header, and those of the icons of each row of buffs or
+-- debuffs, whose ids start with its name, and of the debuffs on the target's nameplate, whose start with targetPlate.
 savedappearance.LABELS = {
   cooldowns = { labeldefs.sized("extraAction", 5, 24) },
   frames = {
@@ -294,6 +310,7 @@ savedappearance.LABELS = {
     labeldefs.outside("bossTimer", 6, "center"),
     labeldefs.new("bossStacks", 9),
     labeldefs.sized("bossOrder", 1, 9),
+    labeldefs.sized("combatModeLetter", 9, 10),
   },
   meter = {
     labeldefs.new("meterName", 1),
@@ -302,11 +319,13 @@ savedappearance.LABELS = {
     labeldefs.new("meterTotal", 9),
   },
   buffs = {},
+  nameplates = {},
 }
-for _, row in ipairs(buffrows) do
-  for _, def in ipairs(tileicon.BUFF_LABELS) do
+for _, def in ipairs(tileicon.BUFF_LABELS) do
+  for _, row in ipairs(buffrows) do
     table.insert(savedappearance.LABELS.buffs, { id = row.name .. def.id, default = def.default })
   end
+  table.insert(savedappearance.LABELS.nameplates, { id = "targetPlate" .. def.id, default = def.default })
 end
 local LABEL_DEFAULTS = {}
 for _, group in pairs(savedappearance.LABELS) do

@@ -4,7 +4,8 @@ local labels = require("src/settings/labels")
 local samples = require("spec/support/samples")
 local tagplaces = require("src/lib/tagplaces")
 
-local DEFAULT = { on = true, place = 3, outside = false, align = "center", x = 0, y = 0, size = "hud", colour = "hud" }
+local DEFAULT =
+  { on = true, place = 3, outside = false, align = "center", full = false, x = 0, y = 0, size = "hud", colour = "hud" }
 -- The keybind's box on a tile: 21 by 12, 3 px in from the right and 2 down from the top.
 local KEYBIND = { w = 21, h = 12, padX = 3, padY = 2 }
 
@@ -27,14 +28,28 @@ end
 describe("labels", function()
   it("reads a saved setting, taking the default for each field missing or malformed and clamping numbers", function()
     assert.are.same({ keybind = DEFAULT }, labels.read(nil, { keybind = DEFAULT }))
-    assert.are.same(
-      { on = true, place = 9, outside = false, align = "center", x = -40, y = 5, size = 27, colour = "hud" },
-      read({ on = "yes", place = 12, outside = 1, align = "top", x = -99, y = 4.6, size = 99, colour = "pink" })
-    )
-    assert.are.same(
-      { on = false, place = 1, outside = true, align = "left", x = 0, y = 0, size = 15, colour = 0x9fd3ee },
-      read({ on = false, place = 1, outside = true, align = "left", size = 15, colour = 0x9fd3ee })
-    )
+    assert.are.same({
+      on = true,
+      place = 9,
+      outside = false,
+      align = "center",
+      full = false,
+      x = -40,
+      y = 5,
+      size = 27,
+      colour = "hud",
+    }, read({ on = "yes", place = 12, outside = 1, align = "top", x = -99, y = 4.6, size = 99, colour = "pink" }))
+    assert.are.same({
+      on = false,
+      place = 1,
+      outside = true,
+      align = "left",
+      full = false,
+      x = 0,
+      y = 0,
+      size = 15,
+      colour = 0x9fd3ee,
+    }, read({ on = false, place = 1, outside = true, align = "left", size = 15, colour = 0x9fd3ee }))
     assert.are.equal("yellow", read({ colour = "yellow" }).colour)
   end)
 
@@ -76,6 +91,22 @@ describe("labels", function()
       below,
       { 100 + 36 + 2 + 1, 50 + 24 - 1, 400, 12, 0 },
     }, spots)
+  end)
+
+  it("says how far a label reaches out from each side of its icon, none for one off, on it or elsewhere", function()
+    local function past(fields)
+      local own, out = setting(fields), {}
+      for i, side in ipairs({ "top", "bottom", "left", "right" }) do
+        out[i] = labels.past(own, 12, side)
+      end
+      return out
+    end
+    assert.are.same({ 18, 0, 0, 0 }, past({ outside = true, place = 2 }))
+    assert.are.same({ 0, 21, 0, 0 }, past({ outside = true, place = 8, y = 3 }))
+    assert.are.same({ 0, 0, 26, 0 }, past({ outside = true, place = 4 }))
+    assert.are.same({ 0, 0, 0, 22 }, past({ outside = true, place = 6, x = -4 }))
+    assert.are.same({ 0, 0, 0, 0 }, past({ outside = false, place = 6 }))
+    assert.are.same({ 0, 0, 0, 0 }, past({ outside = true, place = 2, on = false }))
   end)
 
   it("lines an outside label above or below the icon up with an edge of it, and no other", function()

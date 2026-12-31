@@ -23,7 +23,8 @@ describe("tileicon", function()
   end)
 
   it("reads a background, a name and each label with settings of its own, and drops labels no tile has", function()
-    local keybind = { on = true, place = 1, outside = true, align = "right", x = 0, y = 0, size = 11, colour = "hud" }
+    local keybind =
+      { on = true, place = 1, outside = true, align = "right", full = false, x = 0, y = 0, size = 11, colour = "hud" }
     local art = tileicon.read({
       background = 0xffffff,
       text = " <b>Staff ",
@@ -48,7 +49,17 @@ describe("tileicon", function()
   end)
 
   it("gives an icon a label's own settings and takes them back, leaving the record it had", function()
-    local own = { on = false, place = 5, outside = false, align = "center", x = 0, y = 0, size = "hud", colour = "hud" }
+    local own = {
+      on = false,
+      place = 5,
+      outside = false,
+      align = "center",
+      full = false,
+      x = 0,
+      y = 0,
+      size = "hud",
+      colour = "hud",
+    }
     local first = tileicon.withLabel(nil, "seconds", own)
     local second = tileicon.withLabel(first, "buff", own)
     assert.are.same({ { seconds = own }, { seconds = own, buff = own } }, { first.labels, second.labels })

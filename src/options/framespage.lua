@@ -8,6 +8,7 @@ local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
 local textrows = require("src/options/textrows")
 local tilelook = require("src/options/tilelook")
+local timerbars = require("src/settings/timerbars")
 
 local framespage = {}
 
@@ -22,13 +23,16 @@ local WAITS = {
 }
 
 -- The text role of each text that is smaller than the frame's name.
-local SMALL =
-  { playerPrayer = "small", bossPhase = "small", bossEnrage = "small", bossStacks = "small", bossOrder = "small" }
+local SMALL = {}
+for _, id in ipairs({ "playerPrayer", "bossPhase", "bossEnrage", "bossStacks", "bossOrder", "combatModeLetter" }) do
+  SMALL[id] = "small"
+end
 
 -- The rows for where the boss's icons go.
 local function iconPlaces(hudRows)
   return {
     hudRows.number("Icon size", "bossIcon", savedappearance.BUFF_ICON),
+    hudRows.number("Icon spacing", "bossIconGap", timerbars.GAP),
     {
       kind = "gear",
       label = "Icon position",
@@ -42,22 +46,9 @@ local function iconPlaces(hudRows)
   }
 end
 
--- The rows for the background and border saved in the fields that start with prefix: those of the boss's icons, which
--- say so in their labels, or while isNumber is true of their order numbers, whose border stays inside the box.
-local function boxLook(saved, hudRows, prefix, isNumber)
-  local fields = { background = prefix .. "Background", border = prefix .. "Border" }
-  return tilelook.rows({
-    named = not isNumber,
-    onBar = isNumber,
-    follow = {},
-    get = function(field)
-      return saved.appearance()[fields[field]]
-    end,
-    set = function(field, value, unsaved)
-      hudRows.set(fields[field], value, unsaved)
-    end,
-  })
-end
+-- The src/options/tilelook sources of icons, whose labels say so, as a border here is otherwise a frame's, and of the
+-- box of a badge on an icon, whose border stays inside it.
+local NAMED, BOXED = { named = true, follow = {} }, { onBar = true, follow = {} }
 
 -- A frame's part. name, "player", "target" or "boss", starts the names of its fields. A boss's health keeps the game's
 -- colours, so its part has none to set.
@@ -100,20 +91,21 @@ local function unit(ctx, name, label)
         tilelook.texture(hudRows, style.OWN_TEXTURES, name),
         tilelook.box(hudRows, name .. "Border", appearance.hudBorder, { side = side, game = true }),
         hudRows.tick("Reverse fill", name .. "Reversed"),
-        isBoss and boxLook(saved, hudRows, "bossIcon", false),
+        isBoss and tilelook.rows(tilelook.prefixed(hudRows, "bossIcon", NAMED)),
       },
       text = {
         texts.tick("Name text", name .. "Name"),
         format("Lifepoints text", name .. "Value", name .. "Lifepoints", frames.LIFEPOINTS),
         isPlayer and format("Prayer text", "playerPrayer", "prayerText", frames.PRAYER),
-        isBoss
-          and {
-            texts.tick("Phase text", "bossPhase"),
-            texts.tick("Enrage text", "bossEnrage"),
-            texts.tick("Timer text", "bossTimer"),
-            iconTexts.tick("Icon stacks", "bossStacks"),
-            iconTexts.tick("Icon order number", "bossOrder", { more = boxLook(saved, hudRows, "bossOrder", true) }),
-          },
+        isBoss and {
+          texts.tick("Phase text", "bossPhase"),
+          texts.tick("Enrage text", "bossEnrage"),
+          texts.tick("Timer text", "bossTimer"),
+          iconTexts.tick("Icon stacks", "bossStacks"),
+          iconTexts.tick("Icon order number", "bossOrder", {
+            more = tilelook.rows(tilelook.prefixed(hudRows, "bossOrder", BOXED)),
+          }),
+        },
       },
       -- The boss's shows whenever the game's boss bar would, so the Out of combat setting leaves it.
       visibility = {
@@ -150,12 +142,23 @@ local function modes(ctx)
     fades = true,
     preview = framespreview.modes,
     sections = function()
+      local revolution = style.highlightRgb(ctx.saved.appearance(), "revolutionColour")
+      local text = textrows.element(ctx, SMALL, { combatModeLetter = revolution }, { onIcon = true })
       return {
         layout = {
           rows.match(ctx, "combatMode"),
           rows.fitted(ctx, "combatMode", hudRows.number("Icon size", "combatModeIcon", savedappearance.BUFF_ICON)),
+          hudRows.number("Icon spacing", "combatModeGap", timerbars.GAP),
         },
-        style = { rows.onGlobal(ctx, "Revolution colour") },
+        style = {
+          tilelook.rows(tilelook.prefixed(hudRows, "combatMode", NAMED)),
+          rows.onGlobal(ctx, "Revolution colour"),
+        },
+        text = {
+          text.tick("Auto Revolution letter", "combatModeLetter", {
+            more = tilelook.rows(tilelook.prefixed(hudRows, "combatModeLetter", BOXED)),
+          }),
+        },
         visibility = {
           hudRows.tick("Combat mode", "combatModeSymbol"),
           hudRows.pick("Auto retaliate", "retaliateSymbol", savedappearance.RETALIATE),

@@ -185,6 +185,23 @@ describe("bossframe", function()
     assert.is_nil(label("Phase: 3"))
   end)
 
+  it("spaces the icons as set, fewer going in a line as they spread", function()
+    local eight = {}
+    for i = 1, 8 do
+      eight[i] = { sprite = POISON }
+    end
+    local function placed(gap)
+      fake.reset()
+      local _, show = boss({ bossIconGap = gap })
+      show(500, { icons = eight })
+      local all = icons()
+      return all[2].x - all[1].x, all[8].y > all[1].y
+    end
+    local step = placed(2)
+    assert.are.same({ step - 2, false }, { placed(0) })
+    assert.are.same({ step + 18, true }, { placed(20) })
+  end)
+
   it("numbers the icons that came in an order, and writes stacks on those with some", function()
     local _, show = boss()
     local mage = next(bossicons.MAGES)

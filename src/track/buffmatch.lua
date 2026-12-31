@@ -83,6 +83,12 @@ for _, debuff in ipairs(debuffs) do
   end
 end
 
+-- Whether the tile of the ability under key, which shows icon, warns as what it keeps up runs out: a debuff on the
+-- target, or the spirits.
+function buffmatch.keepsUp(key, icon)
+  return buffmatch.DEBUFFS[key] ~= nil or icon == spirits.ARMY
+end
+
 -- The first running buff buffs(sprite) gives for the ability with cooldown key: under its listed sprite, then icon,
 -- then each of forms' icons, a list of { name, icon }. Returns nil when none runs.
 function buffmatch.find(buffs, key, icon, forms)

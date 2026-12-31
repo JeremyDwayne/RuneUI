@@ -1,6 +1,7 @@
 -- The boss frame, which shows all that the game's boss bar does: the boss's health on a src/elements/unitframe bar with
 -- phase marks, a second boss's bar and any extra ones under it, then its name, health, phase and enrage and the kill
 -- timer as text and the icons of what it is doing, on the bar or round it where src/lib/bosslayout puts them.
+local badge = require("src/elements/badge")
 local bosslayout = require("src/lib/bosslayout")
 local buffrow = require("src/elements/buffrow")
 local draw = require("src/ui/draw")
@@ -8,7 +9,6 @@ local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labeldefs = require("src/lib/labeldefs")
 local labels = require("src/settings/labels")
-local ordernumber = require("src/elements/ordernumber")
 local style = require("src/settings/style")
 local textfit = require("src/lib/textfit")
 local unitframe = require("src/elements/unitframe")
@@ -205,7 +205,7 @@ function bossframe.create(root, tooltip, info)
       count = #model.icons,
       per = boss.iconPer,
       size = boss.icon,
-      step = boss.icon + buffrow.gaps(reach),
+      step = boss.icon + buffrow.gaps(boss.iconGap, reach),
       reach = reach,
     }
   end
@@ -219,7 +219,7 @@ function bossframe.create(root, tooltip, info)
       icontile.place(tile, x, y, boss.icon, boss.iconBackground, boss.iconBorder)
       draw.icon(tile.icon, icon.sprite)
       set(tile.icon, "hidden", false)
-      ordernumber.show(tile, icon.order, order, shown)
+      badge.show(tile, "order", icon.order, order, shown)
       countIcon(tile, icon)
     end
     for i = #model.icons + 1, #tiles do
@@ -301,15 +301,14 @@ function bossframe.create(root, tooltip, info)
     end
     local boss = look.frames.boss
     stacks = hudparts.resolve(look.labels.bossStacks, look, "small")
-    order = ordernumber.style(layer, look)
+    order = badge.style(layer, look, look.labels.bossOrder, boss.order)
     stacks.spot = { w = boss.icon - 3, h = math.max(12, stacks.points + 2), padX = 2, padY = 1 }
-    -- How far past an icon a label on it reaches that is tall high, as the icon's border takes it in from the edge.
-    local border = icontile.borderWidth(layer, boss.iconBorder, boss.icon)
-    local function spill(text, tall)
-      return text.on and not text.outside and math.max(0, tall + border - boss.icon) or 0
-    end
-    local most = math.max(spill(stacks, stacks.spot.h + stacks.spot.padY), spill(order.text, order.side))
-    margin = hudparts.margin(layer, { stacks.setting, order.text.setting }, most)
+    local room = boss.icon - icontile.borderWidth(layer, boss.iconBorder, boss.icon)
+    local spill = math.max(
+      hudparts.spill(stacks, stacks.spot.h + stacks.spot.padY, room),
+      hudparts.spill(order.text, order.side, room)
+    )
+    margin = hudparts.margin(layer, { stacks.setting, order.text.setting }, spill)
     return show()
   end
 

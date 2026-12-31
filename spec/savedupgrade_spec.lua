@@ -702,6 +702,36 @@ describe("savedupgrade", function()
     })
   end)
 
+  it("gives the debuffs on an earlier profile's nameplate what they drew by of the Target debuffs bar's", function()
+    local red, blue = tileborder.new(0xc8281c, 3, true), tileborder.new(0x5fd3ff, 2, false)
+    local function load(appearance, bar)
+      return settings
+        .load(fakeStore({ upgraded = { version = 28 }, appearance = appearance, auraTimers = { targetDebuffs = bar } }))
+        .appearance()
+    end
+    local bar = { show = "bars", background = 0x3a3a3a, border = red, iconBar = true, alertBorder = blue }
+    bar.alertFlash = 0xffffff
+    local texts = { targetDebuffsTime = { place = 8, size = 12 }, targetDebuffsStacks = { on = false } }
+    local look = load({ labels = texts }, bar)
+    assert.are.same({ 0x3a3a3a, red, true, blue, 0xffffff }, {
+      look.targetPlateIconBackground,
+      look.targetPlateIconBorder,
+      look.targetPlateIconBar,
+      look.targetPlateIconAlertBorder,
+      look.targetPlateIconAlertFlash,
+    })
+    for _, text in ipairs({ "Time", "Stacks", "Name" }) do
+      assert.are.same(look.labels["targetDebuffs" .. text], look.labels["targetPlate" .. text], text)
+    end
+    -- From before a bar's texts had settings each.
+    look = load({ targetDebuffsText = 16 })
+    assert.are.same({ 16, 16, "hud" }, {
+      look.labels.targetPlateTime.size,
+      look.labels.targetPlateStacks.size,
+      look.labels.targetPlateName.size,
+    })
+  end)
+
   it("keeps a border the ammo icon had of its own, and gives one with none the default", function()
     local function border(icon)
       return settings.load(fakeStore({ upgraded = { version = 22 }, ammo = { icon = icon } })).ammo().icon.border
