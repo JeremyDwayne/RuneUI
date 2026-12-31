@@ -1,11 +1,13 @@
 local fake = require("spec/support/fake_ui")
 local draw = require("src/ui/draw")
 local fakeStore = require("spec/support/fake_store")
+local labels = require("src/settings/labels")
 local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
 local targetplate = require("src/hud/targetplate")
 local tileborder = require("src/settings/tileborder")
+local tileicon = require("src/settings/tileicon")
 
 local label = samples.label
 
@@ -304,6 +306,24 @@ describe("targetplate", function()
     client.saved.setElementLabel("targetPlateStacks", "on", false)
     text("9")
     assert.is_nil(label("4"))
+  end)
+
+  it("keeps the icons where they are as a debuff with a text of its own outside comes and goes", function()
+    local plate, client = create()
+    local time = tileicon.BUFF_LABELS[1]
+    client.saved.setBuffIconLabel(30099, time.id, labels.setting({ outside = true, place = 8 }, time.default))
+    plate.setLook(style.look(client.saved.appearance()))
+    plate.update(target())
+    local function top(models)
+      plate.debuffs(models)
+      plate.follow()
+      return fake.place(fake.find(function(c, d)
+        return d.sprite == 30098 and fake.shown(c)
+      end)).y
+    end
+    local one, two =
+      { sprite = 30098, text = "9", left = 9, fill = 1 }, { sprite = 30099, text = "8", left = 8, fill = 1 }
+    assert.are.equal(top({ one }), top({ one, two }))
   end)
 
   it("marks a debuff running out by settings of its own, its flash ending", function()

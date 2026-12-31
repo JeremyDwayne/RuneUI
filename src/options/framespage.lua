@@ -46,8 +46,8 @@ local function iconPlaces(hudRows)
   }
 end
 
--- The src/options/tilelook sources of icons whose labels say so, with a border of their frame's beside theirs, and of
--- the box of a badge on an icon, whose border stays inside it.
+-- The src/options/tilelook sources of icons, whose labels say so, as a border here is otherwise a frame's, and of the
+-- box of a badge on an icon, whose border stays inside it.
 local NAMED, BOXED = { named = true, follow = {} }, { onBar = true, follow = {} }
 
 -- A frame's part. name, "player", "target" or "boss", starts the names of its fields. A boss's health keeps the game's
@@ -150,7 +150,7 @@ local function modes(ctx)
           hudRows.number("Icon spacing", "combatModeGap", timerbars.GAP),
         },
         style = {
-          tilelook.rows(tilelook.prefixed(hudRows, "combatMode", { follow = {} })),
+          tilelook.rows(tilelook.prefixed(hudRows, "combatMode", NAMED)),
           rows.onGlobal(ctx, "Revolution colour"),
         },
         text = {

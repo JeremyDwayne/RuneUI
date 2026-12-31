@@ -13,13 +13,14 @@ The debuffs on your target's nameplate had almost no settings of their own, and 
 - Set the spacing, background, border, duration bar and expiring marks of the debuffs over your target
 - Size, colour and move their time, stacks and name, inside or outside the icon
 - Find them on the Target tab of the Nameplates page
-- Until you change them, they look as they did with your Target debuffs bar
+- Until you change them, they look as they did with your Target debuffs bar, with texts outside them now clear of the health bar
 
 **Icon spacing**
 - Set how far apart icons are on buff and debuff bars, the boss frame and the combat mode symbols
 
 **Combat mode symbols**
 - Give both a background and a border, and move, size and colour the S or M of Auto Revolution
+- The S or M is now in the font of the rest of your HUD
 
 **One icon at a time**
 - Click a buff or debuff in the preview of its bar to give it another picture, and zoom it

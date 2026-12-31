@@ -512,13 +512,10 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     end
     return { x = tiles[i].x, y = tiles[i].y, w = shown.size, h = shown.size }
   end
-  -- How far the texts of the icons it shows reach out from side of them, "top", "bottom", "left" or "right".
+  -- How far the row's own texts reach out from side of its icons, "top", "bottom", "left" or "right", whether or not an
+  -- icon shows them now.
   function row.past(side)
-    local far = 0
-    for i = 1, shown.count do
-      far = math.max(far, bufftexts.past(texts.of(artOf(i)), side))
-    end
-    return far
+    return bufftexts.past(texts.of(nil), side)
   end
   -- Frees the row's components, as an added row is deleted.
   function row.destroy()

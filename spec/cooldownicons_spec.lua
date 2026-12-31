@@ -292,6 +292,11 @@ describe("cooldown icons", function()
     assert.are.equal(0x3a8dde, saved.tileIcon("MAGIC_COMBUST").alertFlash)
     combust[2].set(combust[2].choices[1].id)
     assert.is_nil(saved.tileIcon("MAGIC_COMBUST"))
+    -- Neither shows while the bar leaves out what they mark.
+    saved.setCooldownBar("major", "targetTime", false)
+    assert.are.same({ 0, 2 }, { #marks("MAGIC_COMBUST"), #marks("NECROMANCY_CONJURE_UNDEAD_ARMY") })
+    saved.setCooldownBar("major", "buffStyle", "off")
+    assert.are.same({}, marks("NECROMANCY_CONJURE_UNDEAD_ARMY"))
   end)
 
   it("turns an icon's name on as one is typed, and has it follow the bar again once that is cleared", function()

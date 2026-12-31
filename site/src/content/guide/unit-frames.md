@@ -83,7 +83,7 @@ The game's own symbols for both start left of your frame, and move together in e
 | Crossed swords in a gold ring | Auto retaliate is on. |
 | One sword in a grey ring | Auto retaliate is off. |
 
-On the **Combat mode** tab, set **Auto retaliate** to **Only while on** to show nothing while it is off, or to **Never**. **Combat mode** turns the mode's symbol off, and **Icon size** and **Icon spacing** set how big both are and how far apart. Give them a **Background** and a **Border** to have them look like your other icons. The gear beside **Auto Revolution letter** sets the place, size, colour and box of the S or M.
+On the **Combat mode** tab, set **Auto retaliate** to **Only while on** to show nothing while it is off, or to **Never**. **Combat mode** turns the mode's symbol off, and **Icon size** and **Icon spacing** set how big both are and how far apart. Give them an **Icon background** and an **Icon border** to have them look like your other icons. The gear beside **Auto Revolution letter** sets the place, size, colour and box of the S or M.
 
 To see which abilities revolution uses, look for the loop on your [cooldown icons](/guide/cooldown-manager/).
 

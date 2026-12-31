@@ -354,6 +354,11 @@ function cooldownicons.create(ctx, name, listShown)
       end,
       set = set,
     })
+    if buffmatch.DEBUFFS[ability] ~= nil then
+      rows.when("Target debuff duration", bar().targetTime, expiring)
+    else
+      rows.when("Active buff", bar().buffStyle ~= "off", expiring)
+    end
     local bars, list = {}, listId()
     for i, each in ipairs(saved.cooldownBarNames()) do
       bars[i] = { id = each, label = saved.cooldownBar(each).title }
@@ -372,7 +377,7 @@ function cooldownicons.create(ctx, name, listShown)
         end),
       },
       style = { rows.when("Show icon", pictured, { pictures.row(ctx, own, set), background }), border },
-      glows = rows.when("Display mode", asIcons and buffmatch.keepsUp(ability, tile.icon), expiring),
+      glows = { buffmatch.keepsUp(ability, tile.icon) and rows.when("Display mode", asIcons, expiring) },
       text = {
         rows.when("Display mode", asIcons, { text.pick("Duration text", "buff") }),
         text.pick("Cooldown text", "seconds", textOptions),
