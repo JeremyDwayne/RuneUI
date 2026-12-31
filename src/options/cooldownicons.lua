@@ -1,7 +1,9 @@
 -- The icons of a cooldown bar in the options window: which of the bar's lists shows, adding abilities to it, moving and
 -- removing them, and the settings an ability has of its own, which it keeps on every bar.
 local abilitybook = require("src/track/abilitybook")
+local alerts = require("src/settings/alerts")
 local ammo = require("src/track/ammo")
+local buffmatch = require("src/track/buffmatch")
 local cooldowns = require("src/track/cooldowns")
 local cooldowntile = require("src/elements/cooldowntile")
 local editor = require("src/lib/editor")
@@ -320,10 +322,11 @@ function cooldownicons.create(ctx, name, listShown)
 
   -- The rows for what one ability has of its own. A bar's settings go for the rest.
   function icons.sections(key)
-    local ability, item, timers = shown(key), model(key).item, bar().timers
+    local ability, tile, timers = shown(key), model(key), bar().timers
+    local item = tile.item
     local asIcons = timers.show ~= "bars"
     local pictured = asIcons or timers.icon
-    local textOptions, stacksOptions = timerrows.textOptions(timers)
+    local textOptions, stacksOptions, nameOptions = timerrows.textOptions(timers)
     local set = ctx.saves("setTileIcon", ability)
     local function own(field)
       return (saved.tileIcon(ability) or tileicon.DEFAULT)[field]
@@ -343,6 +346,19 @@ function cooldownicons.create(ctx, name, listShown)
       end,
       set = set,
     }))
+    local expiring = tilelook.alerts({
+      follow = { alertBorder = INHERIT, alertFlash = INHERIT },
+      get = own,
+      above = function(field)
+        return alerts.of(field, true, nil, timers, alerts.shared(saved.appearance())) or alerts.OFF[field]
+      end,
+      set = set,
+    })
+    if buffmatch.DEBUFFS[ability] ~= nil then
+      rows.when("Target debuff duration", bar().targetTime, expiring)
+    else
+      rows.when("Active buff", bar().buffStyle ~= "off", expiring)
+    end
     local bars, list = {}, listId()
     for i, each in ipairs(saved.cooldownBarNames()) do
       bars[i] = { id = each, label = saved.cooldownBar(each).title }
@@ -361,13 +377,14 @@ function cooldownicons.create(ctx, name, listShown)
         end),
       },
       style = { rows.when("Show icon", pictured, { pictures.row(ctx, own, set), background }), border },
+      glows = { buffmatch.keepsUp(ability, tile.icon) and rows.when("Display mode", asIcons, expiring) },
       text = {
         rows.when("Display mode", asIcons, { text.pick("Duration text", "buff") }),
         text.pick("Cooldown text", "seconds", textOptions),
         rows.when("Display mode", asIcons, { key ~= ammo.KEY and text.pick("Keybind text", "keybind") }),
         text.pick("Stacks text", "count", stacksOptions),
         rows.when("Ability name", asIcons or timers.name, {
-          text.pick(item and "Item name" or "Ability name", named, textOptions),
+          text.pick(item and "Item name" or "Ability name", named, nameOptions),
           text.name(named, icons.name(ability), function()
             return own("text")
           end, function(typed)

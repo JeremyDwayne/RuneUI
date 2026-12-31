@@ -9,6 +9,7 @@ local id = require("src/data/gameids")
 local labels = require("src/settings/labels")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
+local textfit = require("src/lib/textfit")
 local set = draw.set
 local rect = draw.rect
 local COLOURS = draw.COLOURS
@@ -133,6 +134,23 @@ function hudparts.resolveTime(setting, look, size)
   return text
 end
 
+-- The space a name cut to fit keeps from the next icon's.
+local NAME_GAP = 4
+-- The size in pixels of the client's smallest font.
+local SMALLEST = 9
+
+-- What a name outside its icon reads in text, hudparts.resolve's, at the scale of layer: above or below it as much as
+-- fits beside the name of the next icon, step on, unless it is set to show in full. Anywhere else, or with step nil for
+-- no icon beside it, all of it.
+function hudparts.outsideName(layer, text, name, step)
+  if step == nil or text.setting.full or not labels.aligns(text.setting) then
+    return name
+  end
+  -- A font that lacks the size asked for draws at one it has, and none draws smaller than the client's smallest.
+  local points = math.max(style.SIZED[text.font].size, draw.px(layer, SMALLEST))
+  return (textfit.cutIn(text.font, name, step - NAME_GAP, points):gsub("%s+$", ""))
+end
+
 -- units on layer up to the next whole pixel, for room at the left of or over what has to stay where it is.
 function hudparts.whole(layer, units)
   return -draw.trim(layer, -units)
@@ -142,6 +160,11 @@ end
 -- that, as a layer clips what it holds, and for spill, nil for 0, how far they reach past it unnudged.
 function hudparts.margin(layer, settings, spill)
   return hudparts.whole(layer, labels.reach(settings) + (spill or 0))
+end
+
+-- How far text, a hudparts.resolve drawn tall high, reaches past an icon that has room for it inside its border.
+function hudparts.spill(text, tall, room)
+  return text.on and not text.outside and math.max(0, tall - room) or 0
 end
 
 -- Sizes body, a layer on layer, w by h, and layer to have margin on every side of it.

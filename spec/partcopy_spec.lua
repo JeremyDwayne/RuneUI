@@ -6,6 +6,7 @@ local partcopy = require("src/options/partcopy")
 local rig = require("spec/support/optionsrig")
 local sections = require("src/options/sections")
 local templates = require("src/settings/templates")
+local tileborder = require("src/settings/tileborder")
 local util = require("src/lib/util")
 
 -- The ids of every section.
@@ -190,6 +191,16 @@ describe("partcopy", function()
     partcopy.apply(part("major").part, { part("rotation").part }, ALL)
     local timers = r.saved.cooldownBar("rotation").timers
     assert.are.same({ "icons", 300 }, { timers.show, timers.width })
+  end)
+
+  it("copies the border of icons to icons, and leaves the one round a frame", function()
+    local symbols, boss, player = part("combatMode").part, part("boss").part, part("player").part
+    local before, thick = util.copy(r.saved.appearance()), tileborder.new(0xffffff, 4, false, false)
+    r.saved.setAppearance("combatModeBorder", thick)
+    partcopy.apply(symbols, { player, boss }, ALL)
+    local after = r.saved.appearance()
+    assert.are.same({ before.playerBorder, before.bossBorder }, { after.playerBorder, after.bossBorder })
+    assert.are.same(thick, after.bossIconBorder)
   end)
 
   it("leaves a text on its frame where it is when the boss's is off its own", function()

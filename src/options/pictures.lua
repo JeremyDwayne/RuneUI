@@ -1,5 +1,5 @@
--- The Icon row of an ability's icon: a button that picks another picture for it, and behind its gear how that picture
--- sits in the icon.
+-- The Icon row of a single icon, of an ability, a buff or a debuff: a button that picks another picture for it, and
+-- behind its gear how that picture sits in the icon.
 local rows = require("src/options/rows")
 local search = require("src/options/search")
 local tileicon = require("src/settings/tileicon")

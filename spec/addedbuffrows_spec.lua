@@ -83,12 +83,12 @@ describe("addedbuffrows", function()
       return d.sprite == BARRICADE.sprite
     end))
     assert.is_nil(rows.hovered())
-    local icon = fake.find(function(_, d)
+    local clip = fake.find(function(_, d)
       return d.sprite == BARRICADE.sprite
-    end)
+    end).parent
     fake.hook(
       fake.find(function(c, d)
-        return fake.hasHook(c, "ONMOUSEOVER") and d.x == icon.x - 1 and d.y == icon.y - 1
+        return fake.hasHook(c, "ONMOUSEOVER") and d.x == clip.x - 1 and d.y == clip.y - 1
       end),
       "ONMOUSEOVER"
     )

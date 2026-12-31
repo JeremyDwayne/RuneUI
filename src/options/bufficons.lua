@@ -8,6 +8,7 @@ local alerts = require("src/settings/alerts")
 local bufflists = require("src/track/bufflists")
 local editor = require("src/lib/editor")
 local labels = require("src/settings/labels")
+local pictures = require("src/options/pictures")
 local presets = require("src/data/presets")
 local rows = require("src/options/rows")
 local savedbuffrows = require("src/settings/savedbuffrows")
@@ -112,7 +113,8 @@ function bufficons.textSetting(saved, name, id)
   return saved.appearance().labels[name .. id]
 end
 
--- The src/options/textrows source for the texts on the icons of the bar called name.
+-- The src/options/textrows source for the texts on the icons of the bar called name, or for "targetPlate" of the
+-- debuffs on the target's nameplate.
 function bufficons.texts(ctx, name)
   local saved = ctx.saved
   local set = ctx.saves("setBuffRowLabel", name)
@@ -135,6 +137,25 @@ function bufficons.texts(ctx, name)
     end,
     onIcon = true,
   }
+end
+
+-- src/options/textrows' makers of rows for the texts of entry, an icon on the bar called name.
+local function iconTexts(ctx, name, entry)
+  local saved = ctx.saved
+  return textrows.icon(timerrows.named(bufficons.texts(ctx, name), saved.buffTimers(name), "Name", "Name"), function()
+    return saved.buffIcon(entry)
+  end, ctx.saves("setBuffIconLabel", entry))
+end
+
+-- The field for the player's own name for entry, called named, which every bar it is on shows. name is a bar's, and
+-- elsewhere is as textrows.icon's name takes it.
+function bufficons.nameRow(ctx, name, entry, named, elsewhere)
+  local save = ctx.saves("setBuffIcon", entry)
+  return iconTexts(ctx, name, entry).name("Name", named, function()
+    return (ctx.saved.buffIcon(entry) or tileicon.DEFAULT).text
+  end, function(typed)
+    save("text", typed)
+  end, elsewhere)
 end
 
 -- Every buff or debuff of effectKind: what the game lists and what the player has met.
@@ -229,7 +250,7 @@ function bufficons.create(ctx, name, def)
   function icons.picture(entry)
     local art = saved.buffIcon(entry)
     return {
-      icon = bufficons.sprite(ctx, entry),
+      icon = art and art.icon or bufficons.sprite(ctx, entry),
       initials = "",
       background = art and art.background or saved.rowTile(name, "background", (savedAs(entry))),
     }
@@ -339,14 +360,12 @@ function bufficons.create(ctx, name, def)
     local timers = saved.buffTimers(name)
     local asIcons = timers.show ~= "bars"
     local pictured = asIcons or timers.icon
-    local textOptions, stacksOptions = timerrows.textOptions(timers)
+    local textOptions, stacksOptions, nameOptions = timerrows.textOptions(timers)
     local set = ctx.saves("setBuffIcon", entry)
     local function own(field)
       return (saved.buffIcon(entry) or tileicon.DEFAULT)[field]
     end
-    local text = textrows.icon(timerrows.named(bufficons.texts(ctx, name), timers, "Name", "Name"), function()
-      return saved.buffIcon(entry)
-    end, ctx.saves("setBuffIconLabel", entry))
+    local text = iconTexts(ctx, name, entry)
     local background, border = table.unpack(tilelook.rows({
       follow = { background = INHERIT, border = INHERIT },
       onBar = not asIcons,
@@ -379,19 +398,15 @@ function bufficons.create(ctx, name, def)
             return timerbars.rgb(value ~= INHERIT.id and value or timers.colour, "buff")
           end),
         }),
-        rows.when("Show icon", pictured, { background }),
+        rows.when("Show icon", pictured, { pictures.row(ctx, own, set), background }),
         border,
       },
       text = {
         text.pick("Duration text", "Time", textOptions),
         text.pick("Stacks text", "Stacks", stacksOptions),
-        rows.when("Display mode", asIcons, { text.pick("Name text", "Name") }),
+        rows.when("Display mode", asIcons, { text.pick("Name text", "Name", nameOptions) }),
         rows.when("Name text", asIcons or timers.name, {
-          text.name("Name", icons.name(entry), function()
-            return own("text")
-          end, function(typed)
-            set("text", typed)
-          end),
+          bufficons.nameRow(ctx, name, entry, icons.name(entry)),
         }),
       },
       glows = { expiring, rows.when("Show icon", pictured, { flash }) },

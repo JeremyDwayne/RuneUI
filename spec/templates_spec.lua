@@ -74,6 +74,7 @@ describe("templates", function()
     look.playerWidth, look.playerHeight, look.targetWidth, look.targetHeight = 220, 40, 220, 40
     look.combatBuffsIcon, look.font, look.meter = 32, "verdana", true
     look.targetPlateFont, look.playerPlateFont, look.enemyPlateFont = "verdana", "verdana", "verdana"
+    look.targetPlateIconBackground = 0x3a3a3a
     look.labels.playerPrayer.on = true
     assert.are.same(look, s.appearance())
   end)
@@ -342,6 +343,7 @@ describe("templates", function()
     sized.playerWidth, sized.playerHeight, sized.targetWidth, sized.targetHeight = 220, 40, 220, 40
     sized.combatBuffsIcon, sized.font = 32, "verdana"
     sized.targetPlateFont, sized.playerPlateFont, sized.enemyPlateFont = "verdana", "verdana", "verdana"
+    sized.targetPlateIconBackground = 0x3a3a3a
     assert.are.same(sized, look)
   end)
 

@@ -240,6 +240,13 @@ function samples.label(content)
   end)
 end
 
+-- The shown picture of sprite, or nil.
+function samples.sprite(sprite)
+  return fake.find(function(_, d)
+    return d.sprite == sprite
+  end)
+end
+
 -- What is painted on c's layer under its left end, each { rgb, x, y, w, h } from the top down: the rectangles built
 -- before it and those on canvases.
 function samples.behind(c)

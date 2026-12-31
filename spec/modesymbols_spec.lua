@@ -1,7 +1,10 @@
 local fake = require("spec/support/fake_ui")
 local names = require("spec/support/names").id.Sprite
+local samples = require("spec/support/samples")
+local draw = require("src/ui/draw")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
 local view = require("src/elements/view")
 
 local EMBLEM, CLASSIC = names.RS3_ICON_COMBAT_MODE_REVOLUTION, names.STONEMENUSIDEICONS_0
@@ -78,6 +81,41 @@ describe("modesymbols", function()
     assert.are.same({ 0, 24, true }, { #shown(element), element.bounds.h, element.inUse })
     element.update({ mode = "auto", retaliates = true }, false)
     assert.are.same({ 0, 0, false }, { #shown(element), element.bounds.h, element.inUse })
+  end)
+
+  it("draws both in the background, border and space set for them, and the letter in a box of its own", function()
+    local element = symbols({
+      combatModeGap = 6,
+      combatModeBackground = 0x2a3a4a,
+      combatModeBorder = tileborder.new(0x5fd3ff, 2, false),
+      combatModeLetterBackground = 0x1f2f3f,
+      combatModeLetterBorder = tileborder.new(0xffffff, 1, true),
+      labels = samples.labels({ combatModeLetter = { place = 1, size = 14, colour = 0xfff0c0 } }),
+    })
+    element.update({ mode = "auto", multiple = true, retaliates = true }, true)
+    local sprites, letter = shown(element)
+    assert.are.equal(30, sprites[2][2] - sprites[1][2])
+    assert.are.same({ "M", 0xfff0c0 }, letter)
+    -- The colours painted on or drawn as rectangles, each once.
+    local colours = {}
+    for _, c in ipairs(fake.created) do
+      if fake.under(c, element.layer) and fake.shown(c) then
+        for _, r in ipairs(c.rects or {}) do
+          colours[r.rgba >> 8] = true
+        end
+        colours[c.rgb or false] = true
+      end
+    end
+    for _, rgb in ipairs({ 0x2a3a4a, 0x5fd3ff, 0x1f2f3f, 0xffffff }) do
+      assert.is_true(colours[rgb], ("%06x"):format(rgb))
+    end
+  end)
+
+  it("puts a letter set outside its symbol beside it, the symbols staying where they are", function()
+    local element = symbols({ labels = samples.labels({ combatModeLetter = { outside = true, place = 6 } }) })
+    element.update({ mode = "auto", retaliates = true }, true)
+    assert.are.same({ 24, 49 }, { element.bounds.w, element.bounds.h })
+    assert.are.equal(draw.FLOAT.x + element.origin.x + 24 + 2, samples.label("S").x)
   end)
 
   it("makes no writes while the mode stays as it is", function()

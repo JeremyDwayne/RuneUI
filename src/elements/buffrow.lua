@@ -5,6 +5,7 @@ local buffrow = {}
 
 local alerts = require("src/settings/alerts")
 local buffrows = require("src/data/buffrows")
+local bufftexts = require("src/elements/bufftexts")
 local bufftimes = require("src/track/bufftimes")
 local colours = require("src/lib/colour")
 local draw = require("src/ui/draw")
@@ -16,9 +17,9 @@ local labels = require("src/settings/labels")
 local layout = require("src/lib/layout")
 local paint = require("src/ui/paint")
 local textfit = require("src/lib/textfit")
-local tileicon = require("src/settings/tileicon")
 local timerbars = require("src/settings/timerbars")
 local timerlist = require("src/elements/timerlist")
+local zoomicon = require("src/elements/zoomicon")
 local set = draw.set
 local pos = draw.pos
 local rect = draw.rect
@@ -32,7 +33,8 @@ for _, row in ipairs(buffrows) do
 end
 -- What a tooltip calls a model that says its kind, as a debuff in an added row does.
 local KINDS = { player = buffrow.ROWS.playerDebuffs.kind, target = buffrow.ROWS.targetDebuffs.kind }
--- The icons a row has room for in a line. A saved position leaves this much, so another number moves every placed row.
+-- The icons a row has room for in a line, and the space between them there, whatever the row's own is. A saved position
+-- leaves this much, so other numbers move every placed row.
 local LINE = 10
 local GAP = 2
 -- Room around the tiles in the row's layer. Saved positions are the layer's, so another margin moves every placed
@@ -50,63 +52,10 @@ local TIMED_ALPHA = 0.65
 local DARKEST = 0x50
 
 -- The space between two icons beside each other, and between one and the one under it, which has the first's bar in it
--- when hasBars is true. Borders that reach out outside the icons move them apart.
-function buffrow.gaps(out, hasBars)
-  local beside = math.max(GAP, 2 * out)
+-- when hasBars is true: gap, or more where borders that reach out outside the icons need it.
+function buffrow.gaps(gap, out, hasBars)
+  local beside = math.max(gap, 2 * out)
   return beside, beside + (hasBars and BAR_SPACE + out or 0)
-end
-
--- Each label's box at points on a size pixel tile, and how far in it sits; see labels.place. The time sits in the
--- middle, the stacks at the top right and the name along the bottom by default, each as tall as the text needs.
-local SPOTS = {
-  time = function(size, points)
-    return { w = size, h = math.max(11, points) + 2, padX = 0, padY = 1 }
-  end,
-  stacks = function(size, points)
-    return { w = size - 3, h = math.max(12, points + 2), padX = 2, padY = 1 }
-  end,
-  name = function(size, points)
-    return { w = size - 2, h = points + 2, padX = 1, padY = 1 }
-  end,
-}
-
--- The resolved style of each label by settings, one by BUFF_LABELS id, in look on icons size pixels square: { time,
--- stacks, name, reach, bars }, each of the first three with its spot as labels.place takes it and how far down barred,
--- a bar under the icon, moves it. reach is their labels.reach, and bars holds the styles on a timer bar, whose name
--- and time keep the HUD's text size, by their role in the row's timeRole.
-local function resolveText(settings, look, size, timeRole)
-  local text = {
-    time = hudparts.resolveTime(settings.Time, look, size),
-    stacks = hudparts.resolve(settings.Stacks, look, "small"),
-    name = hudparts.resolve(settings.Name, look, "small"),
-  }
-  for name, r in pairs(text) do
-    r.spot = SPOTS[name](size, r.points)
-    r.barred = r.outside and labels.shownPlace(r.setting) == 8 and BAR_SPACE or 0
-  end
-  local time = hudparts.resolve(settings.Time, look, timeRole or "small")
-  text.reach = labels.reach(settings)
-  text.bars = { name = time, time = time, stacks = text.stacks }
-  return text
-end
-
--- The icon size of the row def and its labels' settings by BUFF_LABELS id: look's, or those of added, the record of an
--- added row, nil for a built-in one.
-local function rowStyle(def, added, look)
-  local settings = {}
-  for _, label in ipairs(tileicon.BUFF_LABELS) do
-    settings[label.id] = added and added.labels[label.id] or look.labels[def.name .. label.id]
-  end
-  return added and added.size or look.buffRows[def.name].size, settings
-end
-
--- settings, a row's label settings by BUFF_LABELS id, with what own, an icon's src/settings/tileicon record, changes.
-local function iconStyle(own, settings)
-  local out = {}
-  for id, setting in pairs(settings) do
-    out[id] = tileicon.label(own, id, setting)
-  end
-  return out
 end
 
 -- The parts of the bar under an icon, a src/elements/icontile.
@@ -123,7 +72,7 @@ end
 
 -- Places an icon's label key by its resolved style r, barred while its row has a bar under each icon.
 local function placeLabel(parts, key, r, barred)
-  icontile.placeLabel(parts, key, r, barred and r.barred or 0)
+  icontile.placeLabel(parts, key, r, barred and r.under and BAR_SPACE or 0)
 end
 
 -- Draws the bar under a placed icon, share of it full, in rgb or striped.
@@ -165,9 +114,16 @@ local function drainOf(border)
   return brightest >= DARKEST and rgb or COLOURS.dimText
 end
 
+-- What the icon of model draws: the picture the player chose for it in art, its src/settings/tileicon record or nil, or
+-- the one the game shows.
+local function pictureOf(model, art)
+  return art and art.icon or model.icon or model.sprite
+end
+
 -- Shows name on parts in its label's resolved style r, or hides it for nil. On the icon one the player typed is cut to
--- fit and the game's own shortens, worked out again only as one of them changes.
-local function showName(parts, name, typed, r, look, barred)
+-- fit and the game's own shortens, and outside it either is cut short of the next icon's, step pixels on or nil. It is
+-- worked out again only as one of them changes.
+local function showName(parts, name, typed, r, look, barred, step)
   if name == nil then
     if parts.name ~= nil then
       set(parts.name, "hidden", true)
@@ -176,20 +132,22 @@ local function showName(parts, name, typed, r, look, barred)
   end
   placeLabel(parts, "name", r, barred)
   local _, _, side = icontile.labelBox(parts, false)
-  if draw.stale(parts, name, side, r.points) then
-    parts.fitted = (typed and textfit.cut or textfit.fit)(name, side, r.points)
+  if draw.stale(parts, name, r.outside and (step or 0) or side, r, draw.scaleOf(parts.icon)) then
+    parts.fitted = r.outside and hudparts.outsideName(parts.icon, r, name, step)
+      or (typed and textfit.cut or textfit.fit)(name, side, r.points)
   end
   styleFont(parts.name, r.font, look, false, r.rgb)
   set(parts.name, "hidden", false)
-  set(parts.name, "content", r.outside and name or parts.fitted)
+  set(parts.name, "content", parts.fitted)
 end
 
--- Shows a src/track/bufftimes model on parts, already placed, in shown, { look, size, bars }, bars drawing a bar under
--- the icon in drain, striped near a buff's end. text holds each label's style, and name is what its name label reads,
--- nil for none, typed when the player gave it. The icon dims under its time, which always has an outline. edge is the
--- border that marks it missing, with no time then, or near its end, in the colour its time takes too, or nil. Each
--- label stays where its setting puts it, over whatever else shows there.
-local function showBuff(parts, model, shown, text, name, typed, edge, drain)
+-- Shows a src/track/bufftimes model on parts, already placed, in shown, { look, size, step, bars }, step as showName
+-- takes it and bars drawing a bar under the icon in drain, striped near a buff's end. text holds each label's style and
+-- name what its name label reads, or nil. art is how the player changed the icon, its name too, or nil. The icon dims
+-- under its time, which always has an outline. edge is the border that marks it missing, with no time then, or near its
+-- end, in the colour its time takes too, or nil. Each label stays where its setting puts it, over whatever else shows
+-- there.
+local function showBuff(parts, model, shown, text, name, art, edge, drain)
   local look, bars = shown.look, shown.bars
   local mark, marked, width = highlight.alert(bufftimes.upkeep(model), edge)
   local ending = marked == "solid" and colours.plain(mark) or nil
@@ -201,12 +159,14 @@ local function showBuff(parts, model, shown, text, name, typed, edge, drain)
     icontile.label(parts, "stacks", false)
   end
   highlight.show(parts, "outline", mark, marked, width)
+  set(parts.clip, "hidden", false)
   set(parts.icon, "hidden", false)
-  draw.icon(parts.icon, model.icon or model.sprite)
+  draw.icon(parts.icon, pictureOf(model, art))
+  zoomicon.place(parts.icon, parts.size - 2 * parts.inset, art)
   set(parts.icon, "alpha", time and TIMED_ALPHA or 1)
   placeLabel(parts, "time", text.time, bars)
   placeLabel(parts, "stacks", text.stacks, bars)
-  showName(parts, name, typed, text.name, look, bars)
+  showName(parts, name, art ~= nil and art.text ~= nil, text.name, look, bars, shown.step)
   styleFont(parts.time, text.time.fonts[labels.timeShare(model.text or "")], look, false, ending or text.time.rgb, true)
   styleFont(parts.stacks, text.stacks.font, look, false, text.stacks.rgb)
   set(parts.time, "hidden", not time)
@@ -275,12 +235,12 @@ end
 
 -- The size of a row's icons and the space between them, { size, gap }, for a full line of them about gap apart to be w
 -- wide, which holds as buffs come and go, or nil for no w.
-local function fitLine(w, grow, per, gap)
+local function fitLine(w, across, gap)
   if w == nil then
     return nil
   end
   local fit = {}
-  fit.size, fit.gap = layout.fill(w, grow == "default" and LINE or layout.across(LINE, per, grow), gap)
+  fit.size, fit.gap = layout.fill(w, across, gap)
   return fit
 end
 
@@ -293,13 +253,11 @@ end
 --   record colours them per buff or by style. entry is what an added row holds the buff by.
 -- - art(sprite, entry) gives the src/settings/tileicon record of how the player changed an icon, or nil.
 function buffrow.create(root, def, tooltip, info, colour, art)
-  -- What the row draws by, from the last update and look: { count, over, look, own, size, settings, text, bars, timers,
-  -- entries, edges, background, border }, count being how many buffs it shows, over the way row.stack has lines go, own
-  -- the icon size picked for it and size that drawn, settings its labels' settings by src/settings/tileicon BUFF_LABELS
-  -- id and text what resolveText makes of them.
+  -- What the row draws by, from the last update and look: { count, over, look, own, size, bars, timers, entries, edges,
+  -- background, border }, count being how many buffs it shows, over the way row.stack has lines go, and own the icon
+  -- size picked for it and size that drawn.
   local shown = { bars = false, over = "up" }
-  -- resolveText of each icon with labels of its own, by its record, which a change to it replaces.
-  local ownText = nil
+  local texts = bufftexts.create(def)
   local layer = draw.new(ui.Layer, root)
   local row = { layer = layer, bounds = { x = 0, y = MARGIN, w = 0, h = 0 }, origin = { x = 0, y = 0 } }
   -- The tiles built so far, each as a buff first needs it, since building spare ones at load takes seconds.
@@ -360,7 +318,7 @@ function buffrow.create(root, def, tooltip, info, colour, art)
   local function tile(i)
     local parts = tiles[i]
     if parts == nil then
-      parts = icontile.create(layer, debuffs)
+      parts = icontile.create(layer, debuffs, true)
       tiles[i] = parts
       hover.add(parts)
     end
@@ -388,17 +346,6 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     return own and own.border or shown.edges and shown.edges[current[i].kind] or shown.border
   end
 
-  -- What the labels of an icon draw by, own its record or nil: its own settings, the row's for the rest.
-  local function textOf(own)
-    if own == nil or own.labels == nil then
-      return shown.text
-    end
-    if ownText[own] == nil then
-      ownText[own] = resolveText(iconStyle(own, shown.settings), shown.look, shown.size, def.timeRole)
-    end
-    return ownText[own]
-  end
-
   -- How wide each of the row's timer bars is, or while it shows icons each of those.
   function row.width()
     local t = shown.timers
@@ -423,11 +370,11 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     for i = 1, n do
       local m = models[i]
       local e = list.entry(i)
-      e.icon, e.text, e.stacks = m.icon or m.sprite, m.text, m.stacks
+      e.art = artOf(i)
+      e.icon, e.text, e.stacks = pictureOf(m, e.art), m.text, m.stacks
       e.rgb = t.colourBy ~= "row" and colour ~= nil and colour(m.sprite, t.colourBy, entries and entries[i]) or nil
       e.left, e.full, e.floor, e.missing, e.rank = m.left, m.full, m.floor, m.missing, i
-      e.art = artOf(i)
-      e.name, e.labels = t.name and (e.art and e.art.text or infoOf(m).name) or nil, textOf(e.art).bars
+      e.name, e.labels = t.name and (e.art and e.art.text or infoOf(m).name) or nil, texts.of(e.art).bars
       e.edge, e.debuff = borderOf(i, e.art), isDebuff(m)
       e.mark, e.border, e.width = highlight.alert(bufftimes.upkeep(m), alertOf("alertBorder", i, e.art))
       e.flash = flashOf(i, e.art)
@@ -435,7 +382,7 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     flash.forget(upkeeps, models, n, "sprite")
     local s = barSettings
     s.t, s.look, s.rgb = t, look, timerbars.rgb(t.colour, "buff")
-    s.background, s.border, s.text = shown.background, shown.border, shown.text.bars
+    s.background, s.border, s.text = shown.background, shown.border, texts.of(nil).bars
     local w = row.width()
     s.x, s.y, s.width, s.capacity, s.since = barsAt(def.align, shown.own, w), MARGIN, w, LINE, 0
     local moved = list.show(n, s)
@@ -443,14 +390,6 @@ function buffrow.create(root, def, tooltip, info, colour, art)
       showBarTooltip(barHover.index)
     end
     return moved
-  end
-
-  -- Has the icons draw size pixels square, with their labels to match.
-  local function sizeTo(size)
-    if size ~= shown.size then
-      shown.size, shown.text = size, resolveText(shown.settings, shown.look, size, def.timeRole)
-      ownText = setmetatable({}, { __mode = "k" })
-    end
   end
 
   -- Shows src/track/bufftimes models by timers, the row's src/settings/timerbars record: as icons, with a bar under
@@ -472,16 +411,19 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     end
     local count = shown.count
     local out = icontile.reach(layer, shown.border, shown.own, def.debuff)
-    local beside, under = buffrow.gaps(out, bars)
+    local beside, under = buffrow.gaps(timers and timers.iconGap or GAP, out, bars)
     local foot, grow = under - beside, timers ~= nil and timers.iconGrow or "default"
     local per, spread = timers ~= nil and timers.iconsPer or LINE, beside - GAP
-    local fit = fitLine(fitted, grow, per, beside)
-    sizeTo(fit and fit.size or shown.own)
+    local across = grow == "default" and LINE or layout.across(LINE, per, grow)
+    local fit = fitLine(fitted, across, beside)
+    shown.size = fit and fit.size or shown.own
+    shown.step = across > 1 and shown.size + (fit and fit.gap or beside) or nil
+    texts.sizeTo(shown.size)
     local reach = out
     for i = 1, count do
       local own = artOf(i)
       local border = icontile.reach(layer, borderOf(i, own), shown.size, isDebuff(models[i]))
-      reach = math.max(reach, border, textOf(own).reach)
+      reach = math.max(reach, border, texts.of(own).reach)
     end
     local line = layout.line(count, LINE, shown.own, foot, GAP, MARGIN, def.align, grow, spread, per, shown.over, fit)
     layout.widen(line, hudparts.whole(layer, math.max(0, reach - MARGIN)))
@@ -496,10 +438,10 @@ function buffrow.create(root, def, tooltip, info, colour, art)
       local border = borderOf(i, own)
       local x, y = layout.at(line, i)
       icontile.place(parts, x, y, shown.size, own and own.background or shown.background, border, debuff)
-      local text, typed = textOf(own), own ~= nil and own.text or nil
-      local name = text.name.on and (typed or infoOf(models[i]).name) or nil
+      local text = texts.of(own)
+      local name = text.name.on and (own and own.text or infoOf(models[i]).name) or nil
       local edge, drain = alertOf("alertBorder", i, own), debuff and drainOf(border) or COLOURS.dimText
-      showBuff(parts, models[i], shown, text, name, typed ~= nil, edge, drain)
+      showBuff(parts, models[i], shown, text, name, own, edge, drain)
       local rgb = flashOf(i, own)
       if rgb ~= nil then
         flash.start(parts, rgb)
@@ -522,9 +464,10 @@ function buffrow.create(root, def, tooltip, info, colour, art)
   -- Sizes and styles the tiles for look and the row's own settings. Returns whether bounds changed.
   local function apply(look)
     shown.look = look
-    shown.own, shown.settings = rowStyle(def, added, look)
-    shown.size = nil
-    sizeTo(shown.own)
+    shown.own = added and added.size or look.buffRows[def.name].size
+    shown.size = shown.own
+    texts.setLook(look, added)
+    texts.sizeTo(shown.size)
     return row.update(current, shown.timers, shown.entries, shown.edges)
   end
 
@@ -573,6 +516,11 @@ function buffrow.create(root, def, tooltip, info, colour, art)
       return list.box(i)
     end
     return { x = tiles[i].x, y = tiles[i].y, w = shown.size, h = shown.size }
+  end
+  -- How far the row's own texts reach out from side of its icons, "top", "bottom", "left" or "right", whether or not an
+  -- icon shows them now.
+  function row.past(side)
+    return bufftexts.past(texts.of(nil), side)
   end
   -- Frees the row's components, as an added row is deleted.
   function row.destroy()

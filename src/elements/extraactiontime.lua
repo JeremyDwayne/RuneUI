@@ -1,5 +1,6 @@
--- The seconds left on the game's extra action button, a number over the button's picture: those of its cooldown, or,
--- with a border round the picture and in the colour of running buffs, those of the buff that using it gave.
+-- The seconds left on the game's extra action button, a number on the button's picture or beside it: those of its
+-- cooldown, or, with a border round the picture and in the colour of running buffs, those of the buff that using it
+-- gave.
 local draw = require("src/ui/draw")
 local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
@@ -29,8 +30,16 @@ function extraactiontime.create(root)
 
   function time.place(x, y, w, h)
     left, top, width, height = x, y, w, h
-    hudparts.placeLabel(label, text.setting, spot, x - REACH, y, w + 2 * REACH, h)
-    picture.left, picture.top, picture.side = x, y, math.min(w, h)
+    if text.outside then
+      local column
+      x, y, w, h, column = labels.outside(text.setting, spot.h, x, y, w, h)
+      draw.pos(label, x, y)
+      draw.size(label, w, h)
+      draw.align(label, draw.COLUMNS[column])
+    else
+      hudparts.placeLabel(label, text.setting, spot, x - REACH, y, w + 2 * REACH, h)
+    end
+    picture.left, picture.top, picture.side = left, top, math.min(width, height)
   end
 
   local function mark()

@@ -71,12 +71,12 @@ end
 local UNSEEN = setOf({
   "Active buff: Also show on buff bar",
   "Expiring flash",
+  "Icon expiring flash",
   "Ready flash",
   "Frames per column",
   "Grow direction",
   "Group with stack bars",
   "HUD scale",
-  "Icons per row",
   "Bars per column",
   "Match width",
   "Rows",
@@ -101,6 +101,7 @@ local UNSEEN_ON_STRIPS = setOf({
   "Expiring border",
   "Expiring border: Border size",
   "Global cooldown swipe: Swipe opacity",
+  "Icons per row",
   "Opacity on cooldown",
   "Revolution mark",
   "Stacks text",
@@ -231,6 +232,7 @@ describe("options pages", function()
         "border",
         "colourBy",
         "iconBar",
+        "iconGap",
         "iconGrow",
         "iconsPer",
         "shown",
@@ -448,7 +450,7 @@ describe("options pages", function()
       assert.are.same({ "Lifepoints colour", "Border", "Reverse fill" }, select(2, listed(target.style)))
       assert.are.same({ "Border", "Reverse fill", "Icon background", "Icon border" }, select(2, listed(boss.style)))
       assert.are.same(
-        { "Match width", "Width", "Height", "Icon size", "Icon position" },
+        { "Match width", "Width", "Height", "Icon size", "Icon spacing", "Icon position" },
         select(2, listed(boss.layout))
       )
       -- It shows out of combat too, as the game's bar does.
@@ -485,7 +487,7 @@ describe("options pages", function()
     order.Background.set("gold")
     order.Border.set("none")
     local look = ctx.hudLook().frames.boss
-    assert.are.same({ order.Background.rgbOf("gold"), 0 }, { look.orderBackground, look.orderBorder.width })
+    assert.are.same({ order.Background.rgbOf("gold"), 0 }, { look.order.background, look.order.border.width })
     assert.are.same({ "Border size", "Corners" }, select(2, listed(order.Border.gear())))
   end)
 
@@ -498,6 +500,73 @@ describe("options pages", function()
     local phase = saved.appearance().labels.bossPhase
     assert.are.same({ false, 5 }, { phase.outside, phase.place })
   end)
+
+  it("has the same settings for the icons of every part, and for each text on them", function()
+    local LOOK, MARKS = { "background", "border" }, { "expiring border", "expiring flash" }
+    local ROW = { "icon size", "icon spacing", table.unpack(LOOK) }
+    local ENDING = { table.unpack(ROW) }
+    table.move(MARKS, 1, #MARKS, #ENDING + 1, ENDING)
+    local ONE = { "icon", table.unpack(LOOK) }
+    table.move(MARKS, 1, #MARKS, #ONE + 1, ONE)
+    local BUFF_TEXTS = { "Duration text", "Stacks text", "Name text" }
+    -- By part, and for one icon of a bar the key of that, the settings of its icons and the texts on those. One part
+    -- has one icon, a boss's icons and the combat mode never run out, and the game draws the button.
+    local cases = {
+      { "target", ENDING, { "Icon duration", "Icon stacks", "Icon name" }, page = "plates" },
+      { "combatBuffs", ENDING, BUFF_TEXTS },
+      { "targetDebuffs", ENDING, BUFF_TEXTS },
+      { "buffs1", ENDING, BUFF_TEXTS },
+      { "buffs1", ONE, BUFF_TEXTS, icon = 101 },
+      {
+        "major",
+        ENDING,
+        { "Duration text", "Cooldown text", "Keybind text", "Stacks text", "Ability name", "Item name" },
+      },
+      { "major", ONE, { "Duration text", "Cooldown text", "Keybind text" }, icon = "NECROMANCY_BLOAT" },
+      { "boss", ROW, { "Icon stacks", "Icon order number" } },
+      { "combatMode", ROW, { "Auto Revolution letter" } },
+      { "ammoIcon", { "icon size", table.unpack(LOOK) }, { "Name text", "Duration text" } },
+      { "extraAction", {}, { "Cooldown text" } },
+    }
+    for _, case in ipairs(cases) do
+      local name = case[1] .. (case.icon and " icon" or "")
+      local found, rowOf = {}, {}
+      for _, at in ipairs(parts) do
+        if at.part.id == case[1] and (case.page or at.page.id) == at.page.id then
+          for _, section in pairs(at.part.sections(case.icon)) do
+            for label, row in pairs((listed(section))) do
+              rowOf[label] = row
+              -- A page with a frame's settings beside them says which are the icons'.
+              found[label:lower()], found[label:gsub("^Icon ", ""):lower()] = true, true
+            end
+          end
+        end
+      end
+      for _, setting in ipairs(case[2]) do
+        assert.is_true(found[setting], name .. ": " .. setting)
+      end
+      for _, text in ipairs(case[3]) do
+        local row = rowOf[text]
+        assert.is_not_nil(row, name .. ": " .. text)
+        if row.kind == "pick" then
+          row.set(row.choices[2].id)
+        end
+        local behind = listed(util.flat(row.gear()))
+        for _, setting in ipairs({ "Placement", "Position", "X offset", "Y offset", "Text size", "Text colour" }) do
+          assert.is_not_nil(behind[setting], name .. ": " .. text .. ": " .. setting)
+        end
+      end
+    end
+  end)
+
+  -- The Target part of the Nameplates page.
+  local function plateTexts()
+    for _, at in ipairs(parts) do
+      if at.page.id == "plates" and at.part.id == "target" then
+        return listed(at.part.sections().text)
+      end
+    end
+  end
 
   it("offers Text align only for a text that can sit outside an icon", function()
     local function offers(text)
@@ -512,6 +581,39 @@ describe("options pages", function()
     assert.is_true(offers(boss["Icon stacks"]))
     assert.is_false(offers(boss["Phase text"]))
     assert.is_false(offers(listed(part("player").sections().text)["Name text"]))
+  end)
+
+  it("offers Shorten to fit, on from the start, only for a name above or below its icon", function()
+    saved.setElementLabel("targetPlateName", "on", true)
+    for _, name in ipairs({ "targetPlateName", "targetPlateTime" }) do
+      saved.setElementLabel(name, "outside", true)
+      saved.setElementLabel(name, "place", 8)
+    end
+    local function shorten(text)
+      return listed(util.flat(plateTexts()[text].gear()))["Shorten to fit"]
+    end
+    assert.is_true(shorten("Icon name").get())
+    shorten("Icon name").set(false)
+    assert.is_true(saved.appearance().labels.targetPlateName.full)
+    assert.is_nil(shorten("Icon duration"))
+    saved.setElementLabel("targetPlateName", "place", 4)
+    assert.is_nil(shorten("Icon name"))
+  end)
+
+  it("names a debuff for the nameplate and the Target debuffs bar alike, and turns no text of that bar on", function()
+    assert.is_nil(plateTexts()["Rename debuff"])
+    saved.setElementLabel("targetPlateName", "on", true)
+    local debuff = plateTexts()["Rename debuff"].choices[2].id
+    plateTexts()["Rename debuff"].set(debuff)
+    plateTexts()["Custom name"].set("Vuln")
+    assert.are.equal("Vuln", listed(part("targetDebuffs").sections(debuff).text)["Custom name"].get())
+    assert.is_nil(saved.buffIcon(debuff).labels)
+    -- Named on the bar's page, the debuff has its name turned on there, which clearing it here ends too.
+    listed(part("targetDebuffs").sections(debuff).text)["Custom name"].set("V")
+    assert.is_true(saved.buffIcon(debuff).labels.Name.on)
+    plateTexts()["Custom name"].set("")
+    assert.is_nil(saved.buffIcon(debuff))
+    assert.are.equal("", plateTexts()["Custom name"].get())
   end)
 
   it("has Default give the line its shape starts with, the shape changed in the same popup too", function()
@@ -597,6 +699,31 @@ describe("options pages", function()
       end
     end
     assert.are.same({}, wrong)
+  end)
+
+  it("keeps the nameplate's icons and the texts outside them inside its preview, however large", function()
+    local plate, over = nil, fake.component()
+    for _, at in ipairs(parts) do
+      plate = at.page.id == "plates" and at.part.id == "target" and at.part or plate
+    end
+    saved.setAppearance("targetPlateIcon", 56)
+    for _, side in ipairs({ "top", "bottom", "left", "right" }) do
+      -- The time over or under them, or inside with a line for each.
+      for _, at in ipairs({ 2, 8, 5 }) do
+        saved.setAppearance("targetPlateSide", side)
+        saved.setAppearance("targetPlatePer", at == 5 and 1 or 10)
+        saved.setElementLabel("targetPlateTime", "outside", at ~= 5)
+        saved.setElementLabel("targetPlateTime", "place", at)
+        local layer = fake.component()
+        plate.preview(layer, { w = 866, h = 102, ctx = ctx, part = plate, say = function() end, over = over }).show()
+        fake.find(function(c, d)
+          if fake.under(c, layer) and fake.shown(c) and (d.content == "27" or d.sprite ~= nil) then
+            local y = fake.place(c).y
+            assert.is_true(y >= 0 and y + d.height <= 102, side .. " " .. at .. " " .. y)
+          end
+        end)
+      end
+    end
   end)
 
   it("has each section at one place across, on every page", function()
