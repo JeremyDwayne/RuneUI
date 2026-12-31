@@ -31,7 +31,7 @@ local BORDERS = {
 outerborder.TITLES = {
   { id = "none", label = "None" },
   { id = "boss", label = "Boss and meter" },
-  { id = "all", label = "Unit frames and meter" },
+  { id = "all", label = "All" },
 }
 -- The first of those that each has it with, and its name's label with the place that has to be at.
 local TITLED = {
@@ -40,20 +40,21 @@ local TITLED = {
   player = { by = "all", label = "playerName", place = 4 },
   target = { by = "all", label = "targetName", place = 4 },
 }
--- What each border's title bar is: how many pixels it adds to the border's top, where its text goes, as how far up from
--- what the border holds that starts and how tall it is, the colour of a name with none of its own, and its font family,
--- nil for the HUD's.
+-- What each border's title bar is: where its text goes, as how far up from what the border holds that starts and how
+-- tall it is, the colour of a name with none of its own, and its font family, nil for the HUD's.
 local TITLE = {
-  window = { rise = 28, up = 31, h = 24, rgb = 0xf2c66d, family = "cinzel" },
-  gilded = { rise = 27, up = 31, h = 24, rgb = 0xf2c66d, family = "cinzel" },
-  stone = { rise = 26, up = 28, h = 24, rgb = 0xffff00 },
-  silver = { rise = 26, up = 30, h = 24, rgb = 0xffa940 },
+  window = { up = 23, h = 20, rgb = 0xf2c66d, family = "cinzel" },
+  gilded = { up = 23, h = 20, rgb = 0xf2c66d, family = "cinzel" },
+  stone = { up = 23, h = 20, rgb = 0xffff00 },
+  silver = { up = 23, h = 20, rgb = 0xffa940 },
 }
+-- How many pixels a title bar adds to a border's top.
+local RISE = 22
 -- How far each border goes past what it holds, and does with a title bar.
 local REACH, TITLED_REACH = {}, {}
-for outer, reach in pairs({ window = 7, gilded = 8, stone = 10, silver = 8 }) do
+for outer, reach in pairs({ window = 3, gilded = 4, stone = 5, silver = 4 }) do
   REACH[outer] = { side = reach, top = reach, foot = reach }
-  TITLED_REACH[outer] = { side = reach, top = reach + TITLE[outer].rise, foot = reach }
+  TITLED_REACH[outer] = { side = reach, top = reach + RISE, foot = reach }
 end
 
 -- How far border outer goes past what it holds, as { side, top, foot }.

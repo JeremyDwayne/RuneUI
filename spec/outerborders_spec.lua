@@ -161,8 +161,10 @@ describe("the outer borders of the HUD", function()
         for _, c in ipairs(fake.created) do
           if fake.parentOf(c) == layer then
             assert.is_true(c.rgb ~= nil or c.sprite ~= nil or c.width > 0, border.id)
-            left, top = math.min(left, c.x), math.min(top, c.y)
-            right, foot = math.max(right, c.x + c.width), math.max(foot, c.y + c.height)
+            -- The layer cuts off what is outside it.
+            left, top = math.min(left, math.max(0, c.x)), math.min(top, math.max(0, c.y))
+            right = math.max(right, math.min(layer.width, c.x + c.width))
+            foot = math.max(foot, math.min(layer.height, c.y + c.height))
           end
         end
         assert.are.same({ 0, 0, layer.width, layer.height }, { left, top, right, foot }, border.id)

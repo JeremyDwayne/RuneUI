@@ -2,6 +2,7 @@ local fake = require("spec/support/fake_ui")
 local draw = require("src/ui/draw")
 local fakeStore = require("spec/support/fake_store")
 local labels = require("src/settings/labels")
+local outerborder = require("src/settings/outerborder")
 local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
@@ -399,7 +400,8 @@ describe("targetplate", function()
       return fake.place(icons).y - bar.y - bar.height, corner and bar.x - fake.place(corner).x
     end
     local plain = past(tileborder.HUD.square)
-    assert.are.same({ plain + 10, 10 }, { past(tileborder.OUTER.stone) })
+    local reach = outerborder.reach("stone").side
+    assert.are.same({ plain + reach, reach }, { past(tileborder.OUTER.stone) })
     assert.are.same({ plain }, { past(tileborder.HUD.square) })
   end)
 

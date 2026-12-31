@@ -1,15 +1,18 @@
 -- Every setting of src/options/pages, found by walking the rows its parts give.
 local fake = require("spec/support/fake_ui")
+local controls = require("src/ui/controls")
+local draw = require("src/ui/draw")
 local form = require("src/ui/form")
 local gameids = require("src/data/gameids")
-local outerborder = require("src/settings/outerborder")
 local looks = require("src/settings/style")
+local outerborder = require("src/settings/outerborder")
 local pages = require("src/options/pages")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
 local search = require("src/options/search")
 local sections = require("src/options/sections")
 local settingsearch = require("src/options/settingsearch")
+local textfit = require("src/lib/textfit")
 local tileborder = require("src/settings/tileborder")
 local util = require("src/lib/util")
 
@@ -511,10 +514,8 @@ describe("options pages", function()
             if c.sprite == gameids.Sprite.RS3_LEGACY_CHILD_CONTENT_TILE and fake.shown(c) then
               local border = fake.parentOf(c)
               count = count + 1
-              -- The meter's loses a pixel at each end.
-              local over = at.part.id == "meter" and 1 or 0
-              local foot = at.part.icons and 84 or stage.h + over
-              assert.is_true(border.y >= -over and border.y + border.height <= foot, at.part.id)
+              local foot = at.part.icons and 84 or stage.h
+              assert.is_true(border.y >= 0 and border.y + border.height <= foot, at.part.id)
               assert.is_true(border.x >= 0 and border.x + border.width <= stage.w, at.part.id)
             end
           end
@@ -533,6 +534,20 @@ describe("options pages", function()
     theme().Theme.set("gilded")
     assert.are.same({ "gilded", "all" }, { theme().Theme.get(), theme()["Title bars"].get() })
     assert.are.equal("gilded", listed(part("global").sections().style).Border.get())
+  end)
+
+  it("offers no choice that the game cuts short in its list", function()
+    -- The arrow and the space round the text.
+    local room = controls.W - 40
+    for _, at in ipairs(parts) do
+      for _, rows in pairs(at.part.sections()) do
+        for _, row in ipairs(util.flat(rows)) do
+          for _, choice in ipairs(row.kind == "pick" and row.choices or {}) do
+            assert.is_true(textfit.windowWidth(choice.label, draw.POINTS.row) <= room, choice.label)
+          end
+        end
+      end
+    end
   end)
 
   it("leaves out the damage meter's own background and border while it matches the windows", function()

@@ -30,10 +30,10 @@ A theme sets Border and Title bars on this page in one pick. Default puts back t
 
 | Theme | Border | Title bars |
 | --- | --- | --- |
-| Game windows | The brown edge of the game's windows now | Boss and damage meter |
-| Stone and gold | Dark stone with a gold edge | Your frame, the target's and the boss's, and the damage meter |
-| Old school | The old stone windows, with the RuneScape font | Boss and damage meter |
-| 2012 combat bar | The silver edge of the first action bar | Boss and damage meter |
+| Game windows | The brown edge of the game's windows now | Boss and meter |
+| Stone and gold | Dark stone with a gold edge | All: your frame, the target's, the boss's and the meter |
+| Old school | The old stone windows, with the RuneScape font | Boss and meter |
+| 2012 combat bar | The silver edge of the first action bar | Boss and meter |
 
 Every part that follows this page, or has a plain black line, takes the border. One you gave a colour of its own keeps that. A name you turned off or moved elsewhere has no title bar. Bars stacked at the same width share one border, and what is next to them moves to make room. If that takes the lowest bars off a short window, lower **HUD scale** or drag your Rotation bar up in edit mode.
 

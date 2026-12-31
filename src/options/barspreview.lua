@@ -9,7 +9,7 @@ local samplefight = require("src/track/samplefight")
 local barspreview = {}
 
 -- The space between bars, between those in an outer border, which takes room too, and between those side by side.
-local GAP, TIGHT_GAP, ACROSS_GAP = 5, 1, 8
+local GAP, TIGHT_GAP, ACROSS_GAP = 5, 3, 8
 
 -- The names of the bars that show with the one called name, in the order the HUD stacks them, and whether they are the
 -- familiar's: its two, or adrenaline and the stack bars that are on of name's combat style, or of combat for a bar of
