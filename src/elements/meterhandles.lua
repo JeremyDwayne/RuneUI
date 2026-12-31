@@ -3,6 +3,7 @@
 -- presses is straight on the layer that spans the game window, the only place src/ui/grab can hold one anywhere.
 local draw = require("src/ui/draw")
 local grab = require("src/ui/grab")
+local marks = require("src/ui/marks")
 local paint = require("src/ui/paint")
 local scrollbar = require("src/ui/scrollbar")
 
@@ -10,12 +11,8 @@ local meterhandles = {}
 
 local set = draw.set
 local on = draw.on
-local opaque = draw.opaque
--- The side of the grip, its squares, each { x, y } of one DOT wide, as steps up to the panel's corner, and the side of
--- the box in that corner that takes its press.
-local GRIP, DOT = 12, 2
-local GRIP_DOTS = { { 8, 0 }, { 4, 4 }, { 8, 4 }, { 0, 8 }, { 4, 8 }, { 8, 8 } }
-local CORNER = GRIP + 2
+-- The side of the grip, and so of the box in the panel's corner that takes its press.
+local GRIP = marks.SIZE
 -- The box that takes the padlock's press, from the panel's corner and clear of the scrollbar, and the size of the icon
 -- paint.padlock draws it for, which ends a pixel inside that box.
 local LOCK, LOCK_ICON = { x = -28 - scrollbar.WIDTH, y = -16, w = 20, h = 16 }, 28
@@ -52,10 +49,7 @@ function meterhandles.create(root, layer, panelArea, deps)
     if not draw.stale(grip, GRIP) then
       return
     end
-    grip:Clear()
-    for _, dot in ipairs(GRIP_DOTS) do
-      paint.rect(grip, dot[1], dot[2], DOT, DOT, opaque(draw.COLOURS.text))
-    end
+    marks.paint(grip, "gripRight", draw.COLOURS.text)
     for _, lock in ipairs({ shut, open }) do
       lock.x, lock.y = paint.padlock(lock.canvas, LOCK_ICON, lock == open)
     end
@@ -105,7 +99,7 @@ function meterhandles.create(root, layer, panelArea, deps)
   local function rest()
     if at ~= nil then
       moving.rest(at.x, at.y, w, h, at.anchorX, at.anchorY)
-      sizing.rest(at.x + w - CORNER, at.y + h - CORNER, CORNER, CORNER, at.anchorX, at.anchorY)
+      sizing.rest(at.x + w - GRIP, at.y + h - GRIP, GRIP, GRIP, at.anchorX, at.anchorY)
     end
   end
 
@@ -117,7 +111,7 @@ function meterhandles.create(root, layer, panelArea, deps)
   function handles.fit(newW, newH)
     w, h = newW, newH
     paintMarks()
-    draw.pos(grip, w - CORNER, h - CORNER)
+    draw.pos(grip, w - GRIP, h - GRIP)
     local x, y = w + LOCK.x, h + LOCK.y
     draw.pos(lockArea, x, y)
     for _, lock in ipairs({ shut, open }) do

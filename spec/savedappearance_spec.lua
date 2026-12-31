@@ -42,6 +42,14 @@ describe("savedappearance", function()
     local s = savedappearance.load(store)
     assert.are.same({
       texture = "vertical",
+      barTexture = "none",
+      barTextureStrength = 10,
+      playerBarTexture = "hud",
+      playerBarTextureStrength = 10,
+      targetBarTexture = "hud",
+      targetBarTextureStrength = 10,
+      bossBarTexture = "hud",
+      bossBarTextureStrength = 10,
       hideTargetPanel = true,
       hideCastBar = false,
       hideBuffBars = true,
@@ -64,6 +72,8 @@ describe("savedappearance", function()
       enemyNames = true,
       targetPlate = true,
       targetPlateBorder = "hud",
+      targetPlateBarTexture = "hud",
+      targetPlateBarTextureStrength = 10,
       targetPlateHealth = "percent",
       targetPlateSide = "top",
       targetPlateAlign = "left",
@@ -208,6 +218,9 @@ describe("savedappearance", function()
       filterConstitution = false,
     }, s.appearance())
     local chosen = {
+      barTexture = "silk",
+      barTextureStrength = 35,
+      bossBarTexture = "none",
       font = "cinzel",
       textStep = -3,
       edge = "outlineShadow",
@@ -256,6 +269,8 @@ describe("savedappearance", function()
   it("reads unknown and malformed appearance values as their defaults", function()
     local s = savedappearance.load(fakeStore({
       appearance = {
+        barTexture = "hud",
+        barTextureStrength = 12,
         font = "comic",
         textStep = 7,
         edge = 2,
@@ -275,6 +290,7 @@ describe("savedappearance", function()
       },
     }))
     local a = s.appearance()
+    assert.are.same({ "none", 10 }, { a.barTexture, a.barTextureStrength })
     assert.are.same({ "noto", 12, "default" }, { a.playerPlateFont, a.enemyPlateTextSize, a.plateNameColour })
     assert.are.same({ "default", "default", 100 }, { a.windowFrameColour, a.windowBackgroundColour, a.windowOpacity })
     assert.are.same({ "museo", 0, "shadow", "auto", "default", "default", "hud", "short", 250, 38 }, {

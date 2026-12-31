@@ -92,11 +92,47 @@ describe("picklist", function()
     assert.are.equal("new", other.picked)
   end)
 
+  it("ticks an entry without picking it", function()
+    local on = false
+    local list, picked = picklist.create(screen(), { w = 1000, h = 600 }), nil
+    local tick = {
+      get = function()
+        return on
+      end,
+      set = function(to)
+        on = to
+      end,
+    }
+    list.open({ x = 20, y = 10, w = 200, h = 26 }, { { id = "one", label = "One", tick = tick } }, {
+      pick = function(id)
+        picked = id
+      end,
+    })
+    fake.tick(fake.tickBeside("One"))
+    assert.are.same({ true, true }, { on, list.isOpen() })
+    assert.is_nil(picked)
+  end)
+
   it("opens a long list scrolled to the entry in use", function()
     open(30, { chosen = "bar20", most = 6 })
     local labels = shown()
     assert.are.equal(6, #labels)
     assert.is_true(samples.chosen(samples.label("Bar 20")))
+  end)
+
+  it("is no wider than the window, with a name that has no room for all of it cut", function()
+    local list = picklist.create(screen(), { w = 240, h = 600 })
+    local long = "Deep Sea Fishing additional catch chance"
+    local entries = { { id = "long", label = long, note = "88" }, { id = "short", label = "Porter", note = "2" } }
+    list.open({ x = 20, y = 10, w = 200, h = 26 }, entries, {})
+    local name = fake.find(function(c)
+      return fake.shown(c) and (c.content or ""):find("^Deep Sea .*%.%.$") ~= nil
+    end)
+    local layer = fake.parentOf(fake.parentOf(name))
+    assert.are.same({ 240, true }, { layer.width + 4, samples.label("Porter") ~= nil })
+    list = picklist.create(screen(), { w = 600, h = 600 })
+    list.open({ x = 20, y = 10, w = 200, h = 26 }, entries, {})
+    assert.is_not_nil(samples.label(long))
   end)
 
   it(

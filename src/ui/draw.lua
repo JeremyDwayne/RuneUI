@@ -421,7 +421,7 @@ local function under(c, layer)
   return false
 end
 
--- What draw.on runs for each component, a list of { fn }.
+-- What draw.on runs for each component, a list of { hook, fn }.
 local hooked = {}
 
 -- Lets go of c, and has its hooks run nothing more. The client keeps the callbacks of a destroyed component, so what
@@ -430,7 +430,7 @@ local hooked = {}
 local function release(c)
   parents[c], named[c], repaints[c] = nil, nil, nil
   for _, run in ipairs(hooked[c] or {}) do
-    run.fn = nil
+    run.hook, run.fn = nil, nil
   end
   hooked[c] = nil
 end
@@ -841,7 +841,7 @@ function draw.on(c, hook, fn)
   if standIns[c] then
     return
   end
-  local run = { fn = hook == "ONCLICK" and clicked(fn) or fn }
+  local run = { hook = hook, fn = hook == "ONCLICK" and clicked(fn) or fn }
   hooked[c] = hooked[c] or {}
   table.insert(hooked[c], run)
   c:Subscribe(ui.Hook[hook], function(...)
@@ -849,6 +849,20 @@ function draw.on(c, hook, fn)
       run.fn(...)
     end
   end)
+end
+
+-- The components under layer that draw.on has listen to one of hooks, each a key, for all of them to listen to another.
+function draw.listening(layer, hooks)
+  local found = {}
+  for c, runs in pairs(hooked) do
+    for _, run in ipairs(under(c, layer) and runs or {}) do
+      if hooks[run.hook] then
+        found[#found + 1] = c
+        break
+      end
+    end
+  end
+  return found
 end
 
 -- Mouse reports the display's own pixels, a multiple of the client's on a high-DPI one. pressAt sets the multiple from
@@ -869,6 +883,32 @@ function draw.cursor()
     return nil
   end
   return mx / density, my / density
+end
+
+-- The part of a box at x, y on layer, w by h, that layer and those it is in let show, as pixels of the client's on the
+-- screen: x, y, w and h, or nil when none of it does. A layer cuts what is on it to the size draw.size gave it.
+function draw.shownPart(layer, x, y, w, h)
+  local at, scale = layer.xyGlobal, draw.scaleOf(layer)
+  if at == nil then
+    return nil
+  end
+  local left, top = at.x + x * scale, at.y + y * scale
+  local right, bottom = left + w * scale, top + h * scale
+  local c = layer
+  while parents[c] ~= nil do
+    local fields, from = writtenFor(c), c.xyGlobal
+    if fields["SetSize.w"] ~= nil then
+      scale = draw.scaleOf(c)
+      left, top = math.max(left, from.x), math.max(top, from.y)
+      right = math.min(right, from.x + fields["SetSize.w"] * scale)
+      bottom = math.min(bottom, from.y + fields["SetSize.h"] * scale)
+    end
+    c = parents[c]
+  end
+  if left >= right or top >= bottom then
+    return nil
+  end
+  return left, top, right - left, bottom - top
 end
 
 function draw.hideAll(components, hidden)

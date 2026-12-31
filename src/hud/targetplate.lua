@@ -131,7 +131,9 @@ function targetplate.create(root, deps)
     points = labels.points(own.labels.targetName, own, "body")
     height = points + targetplate.TEXT_ROOM
     local percentW = math.ceil(points * PERCENT_SHARE)
-    own.frames = { target = { width = targetplate.W, height = height, value = percentW, border = text.border } }
+    local frame = { width = targetplate.W, height = height, value = percentW, border = text.border }
+    frame.texture, frame.textureStrength = text.texture, text.textureStrength
+    own.frames = { target = frame }
     bar.setLook(own)
     icons.setLook(newLook)
   end

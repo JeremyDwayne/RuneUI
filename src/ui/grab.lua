@@ -107,8 +107,8 @@ end
 
 -- Holds a press on any of some handles on layer, itself inside another layer. Each handle is { edge, box }, a hit area
 -- and where on layer it is, { x, y, w, h }, or nil while it is away. The area returned, straight on the screen layer,
--- is clear and goes over the handle the mouse reaches, to take the press in its place. A press that comes sooner is
--- held by the edge, as far as layer goes.
+-- is clear and goes over what shows of the handle the mouse reaches, to take the press in its place. A press that comes
+-- sooner is held by the edge, as far as layer goes.
 --
 -- handlers are grab.hold's with three changes: it is press(handle, x, y), release and cancel are optional, and so is
 -- hover(handle), run as the mouse reaches a handle, and with nil as it leaves. Returns { area, add(handle),
@@ -118,18 +118,28 @@ function grab.over(layer, handlers)
   draw.scale(over.area, draw.scaleOf(layer))
   -- The hold of each handle's edge, and that of area.
   local near, far = {}, nil
-  -- The handle area is over and the one held, each or nil.
+  -- The handle area is over and the one held, each or nil, and how far into the first what shows of it starts.
   local last, pressed = nil, nil
+  local cutX, cutY = 0, 0
+
+  -- Where what shows of handle is on the screen, in pixels, or nil.
+  local function shownBox(handle)
+    local box = handle and handle.box
+    if box == nil then
+      return nil
+    end
+    return draw.shownPart(layer, box.x, box.y, box.w, box.h)
+  end
 
   -- Puts area over handle, or away for nil.
   local function cover(handle)
-    local at = handle and layer.xyGlobal
+    local x, y, w, h = shownBox(handle)
     last = handle
-    if at then
-      far.rest(draw.px(layer, at.x) + handle.box.x, draw.px(layer, at.y) + handle.box.y, handle.box.w, handle.box.h)
-    end
-    set(over.area, "hidden", not at)
-    if at then
+    set(over.area, "hidden", x == nil)
+    if x ~= nil then
+      local on = layer.xyGlobal
+      cutX, cutY = draw.px(layer, x - on.x) - handle.box.x, draw.px(layer, y - on.y) - handle.box.y
+      far.rest(draw.px(layer, x), draw.px(layer, y), draw.px(layer, w), draw.px(layer, h))
       -- A window raised since area was built sits over it.
       over.area:MoveToFront()
     end
@@ -139,12 +149,12 @@ function grab.over(layer, handlers)
   end
 
   local function isUnderCursor(handle)
-    local at, box, x, y = layer.xyGlobal, handle.box, draw.cursor()
-    if at == nil or box == nil or x == nil then
+    local x, y, w, h = shownBox(handle)
+    local mx, my = draw.cursor()
+    if x == nil or mx == nil then
       return false
     end
-    x, y = draw.px(layer, x - at.x) - box.x, draw.px(layer, y - at.y) - box.y
-    return x >= 0 and x < box.w and y >= 0 and y < box.h
+    return mx >= x and mx < x + w and my >= y and my < y + h
   end
 
   -- What ends a press with handler. Area grew for the press, so it may no longer be over the handle the mouse is on.
@@ -160,15 +170,16 @@ function grab.over(layer, handlers)
     end
   end
 
-  -- Has hitArea hold a press on what handle() returns.
+  -- Has hitArea hold a press on what handle() returns, with how far into that hitArea starts.
   local function holdOf(hitArea, handle)
     return grab.hold(hitArea, {
       press = function(x, y)
-        pressed = handle()
+        local fromX, fromY
+        pressed, fromX, fromY = handle()
         if pressed == nil then
           return false
         end
-        handlers.press(pressed, x, y)
+        handlers.press(pressed, fromX + x, fromY + y)
       end,
       move = handlers.move,
       release = ending(handlers.release),
@@ -205,7 +216,7 @@ function grab.over(layer, handlers)
   -- Has presses on handle held too.
   function over.add(handle)
     near[handle] = holdOf(handle.edge, function()
-      return handle
+      return handle, 0, 0
     end)
     over.place(handle)
     draw.on(handle.edge, "ONMOUSEOVER", function()
@@ -226,7 +237,7 @@ function grab.over(layer, handlers)
   set(over.area, "alpha", 0)
   set(over.area, "hidden", true)
   far = holdOf(over.area, function()
-    return last
+    return last, cutX, cutY
   end)
   draw.on(over.area, "ONMOUSELEAVE", function()
     -- It may have gone over the next handle already.

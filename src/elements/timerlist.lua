@@ -2,6 +2,7 @@
 -- src/elements/cooldownbar draw them when a src/settings/timerbars record shows bars. Each has its icon, name,
 -- stacks and time, and a fill that drains as a buff runs out or grows as an ability comes back. The list grows from
 -- its place the way its record says, and builds each bar on its first use.
+local bartexture = require("src/ui/bartexture")
 local boxborder = require("src/elements/boxborder")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
@@ -11,6 +12,7 @@ local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local layout = require("src/lib/layout")
+local style = require("src/settings/style")
 local textfit = require("src/lib/textfit")
 local tileborder = require("src/settings/tileborder")
 local timerbars = require("src/settings/timerbars")
@@ -90,10 +92,11 @@ local function slot(layer, debuffs)
   s.snug = true
   s.border = boxborder.create(layer)
   s.fill = rect(layer, COLOURS.highlight, 0, 0, 0, 0)
+  s.texture = bartexture.create(layer)
   s.border.cover()
   s.name = draw.text(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, 0, 0)
   s.time = draw.text(layer, draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
-  s.parts = { s.fill, s.name, s.time, table.unpack(s.border.parts) }
+  s.parts = { s.fill, s.texture.canvas, s.name, s.time, table.unpack(s.border.parts) }
   return s
 end
 
@@ -126,6 +129,7 @@ local function showFill(s, since)
   if w > 0 then
     draw.size(s.fill, w, s.fillH)
   end
+  s.texture.fill(s.fillX, w)
 end
 
 -- Shows a cooling ability's whole seconds left, since seconds after the server tick, rounded up so it reads 1 until
@@ -195,6 +199,7 @@ function timerlist.create(element, hover, debuffs)
     -- As tall as the icon, which stays square, for the two to line up.
     local h = draw.trim(layer, t.height)
     local thick = t.style == "thick"
+    local texture, strength = style.textureOf(t, look)
     local iconW = t.icon and h or 0
     local barX = thick and iconW or (t.icon and iconW + PAD or 0)
     local thinH = math.max(4, draw.trim(layer, h / 4))
@@ -247,11 +252,13 @@ function timerlist.create(element, hover, debuffs)
         lead = draw.px(layer, select(2, boxborder.fit(layer, around, w - barX, trackH)))
       end
       local edge = s.border.place(sx + barX - lead, sy + trackY, w - barX + lead, trackH, around)
-      set(s.fill, "rgb", e.rgb or settings.rgb)
-      pos(s.fill, sx + barX - lead + edge, sy + trackY + edge)
-      s.fillH = trackH - 2 * edge
+      local rgb = e.rgb or settings.rgb
+      set(s.fill, "rgb", rgb)
+      s.fillX, s.fillH = sx + barX - lead + edge, trackH - 2 * edge
+      pos(s.fill, s.fillX, sy + trackY + edge)
       s.inner, s.remaining, s.full, s.floor, s.cooling, s.missing =
         w - barX + lead - 2 * edge, e.left, e.full, e.floor or 0, e.cooling, e.missing
+      s.texture.set(texture, strength, rgb, s.fillX, sy + trackY + edge, s.inner, s.fillH)
       if s.remaining ~= nil and s.full ~= nil then
         moving = moving + 1
       end

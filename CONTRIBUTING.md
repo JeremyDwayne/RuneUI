@@ -57,9 +57,9 @@ A page of the options is data. A module such as `src/options/framespage` gives i
 
 `src/options` is the largest folder. To find your way in it:
 
-- The window: `options` opens everything, `optionswindow` is the window with its sidebar `modulelist` and its page `pageview`, and `ribbon` is the panel on the plugin ribbon.
+- The window: `options` opens everything, `optionswindow` is the window with its sidebar `modulelist` and its page `pageview`, `windowsize` says how large it is, and `ribbon` is the panel on the plugin ribbon.
 - The pages: `pages` lists them, `context` is what each is made from, and each is a file named for it that ends in `page`. The Ammo and Hidden tabs are `ammoparts` and `hiddenlists`.
-- Around a page: `tabstrip`, `partheader`, `partlists`, `status` and `sections`, with columns from `grid`.
+- Around a page: `tabstrip`, `partheader`, `partlists`, `status` and `sections`, with columns from `grid`. The player picks 1 to 4 of those, so each places what it draws by the width it is given, and `spec/alignment_spec.lua` opens every page and popup at each.
 - The previews: `previewstage` holds a file that ends in `preview` or `strip`. `iconstrip` is the one whose icons the player drags, for which `cooldownicons` and `bufficons` say what a bar holds.
 - The rows: `rows` makes any, and `textrows`, `timerrows`, `tilelook` and `pictures` the ones several pages share.
 - The popups: `rowpopups`, `colourpicker` with its `shades` and `healthstrip`, `copydialog` and `partcopy`, `namedialog`, `optionsdialogs` and `resetwindow`.

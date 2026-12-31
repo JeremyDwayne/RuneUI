@@ -104,8 +104,8 @@ end
 
 -- A unit frame for kind, "player", "target" or "boss": a health bar with the name and value on it, the player's over a
 -- prayer bar with a label of its own. A boss's takes its colours from its model and not the look. What a look's frames
--- holds for kind says its size, its border, a src/settings/tileborder or "game" for the game's window border, and
--- whether its bars empty from the left. Its value is the value label's least width, VALUE_WIDTH when nil.
+-- holds for kind says its size, its border, a src/settings/tileborder or "game" for the game's window border, its bars'
+-- texture and whether they empty from the left. Its value is the value label's least width, VALUE_WIDTH when nil.
 local function unitFrame(root, kind)
   local hasPrayer, isBoss = kind == "player", kind == "boss"
   -- The labels go on layer, and the bars under them on a layer of their own.
@@ -344,17 +344,19 @@ local function unitFrame(root, kind)
     resize(width, size.height, size.prayer, size.border, margin)
     share(look, valuePart.text or "", size.value or VALUE_WIDTH)
     fittedID = NO_MODEL
+    health.setTexture(size.texture, size.textureStrength)
     colourHealth()
-    health.setTexture(look.texture)
+    health.setShading(look.shading)
     health.setReversed(size.reversed == true)
     if isBoss then
       trail.setReversed(size.reversed == true)
       marks.update(healthBar.marks, healthBar.left, size.reversed)
     end
     if hasPrayer then
-      prayerBar.bright = look.auto and colour.dark(look.prayer)
+      prayer.setTexture(size.texture, size.textureStrength)
+      prayerBar.bright = look.auto and colour.dark(prayer.tone(look.prayer))
       prayer.setColour(look.prayer)
-      prayer.setTexture(look.texture)
+      prayer.setShading(look.shading)
       prayer.setReversed(size.reversed == true)
     end
     draw.hideAll(game.parts, size.border ~= "game")

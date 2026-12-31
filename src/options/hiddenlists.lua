@@ -39,9 +39,14 @@ local function hidden(saved)
   return { buffs, debuffs }
 end
 
--- Draws both lists on parent, w by h, as the body of a src/options/pages part.
+-- Draws both lists on parent, w by h, as the body of a src/options/pages part: side by side, or one under the other on
+-- a page of one column.
 function hiddenlists.create(parent, w, h, ctx)
-  local listW, rows = (w - grid.GAP) // 2, (h - HEAD_H) // ROW_H
+  local listW, eachH, stepX, stepY = (w - grid.GAP) // 2, h, (w + grid.GAP) // 2, 0
+  if grid.columns(w) == 1 then
+    listW, eachH, stepX, stepY = w, h // 2, 0, h // 2
+  end
+  local rows = (eachH - HEAD_H) // ROW_H
   local columns = {}
 
   local function build(row, rowW)
@@ -77,11 +82,11 @@ function hiddenlists.create(parent, w, h, ctx)
   end
 
   for i, name in ipairs({ "Hidden buffs", "Hidden debuffs" }) do
-    local x = (i - 1) * (listW + grid.GAP)
-    controls.heading(parent, name, x + PAD, 0, listW)
-    local none = draw.windowText(parent, draw.FONTS.body, LEFT, x + PAD, HEAD_H, listW, ROW_H)
+    local x, y = (i - 1) * stepX, (i - 1) * stepY
+    controls.heading(parent, name, x + PAD, y, listW)
+    local none = draw.windowText(parent, draw.FONTS.body, LEFT, x + PAD, y + HEAD_H, listW, ROW_H)
     draw.set(none, "content", "None")
-    local list = rowlist.create(parent, { x = x, y = HEAD_H, w = listW, rows = rows }, ROW_H, true, build, fill)
+    local list = rowlist.create(parent, { x = x, y = y + HEAD_H, w = listW, rows = rows }, ROW_H, true, build, fill)
     columns[i] = { list = list, none = none }
   end
 

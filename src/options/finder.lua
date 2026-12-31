@@ -1,6 +1,6 @@
 -- The one popup everything is looked up in: abilities, buffs and debuffs, pictures, windows and settings. It has a
--- search field, or lists under one of its owner's, over two lists: the groups that hold what was found, and the rows of
--- the group chosen, each of which a click picks.
+-- search field, or lists under one of its owner's, over two lists: the groups that hold what was found, and beside
+-- them, or under them in a window of one column, the rows of the group chosen, each of which a click picks.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local paint = require("src/ui/paint")
@@ -17,6 +17,8 @@ local LEFT, RIGHT = ui.AlignMode.TOPLEFT, ui.AlignMode.BOTTOMRIGHT
 local WIDTH, PAD, ROW_PAD, LIST_H = 576, panel.PAD, controls.ROW_PAD, 304
 local LIST_Y = controls.H + 2 * PAD
 local GROUPS_W, GROUP_H, COUNT_W = 206, 28, 34
+-- The groups that show over the rows where there is no room beside them.
+local FEW_GROUPS = 4
 local ROW_H, ICON, BUTTON_W = 38, 26, 58
 -- The line over a group's rows, and its button.
 local OVER_H, OVER_BUTTON_W = 34, 100
@@ -212,8 +214,10 @@ function finder.create(parent, room, closed)
     f.close()
     what, query, group = opened, (typedFirst or ""):lower(), opened.groups and (opened.start or search.ALL)
     refused = nil
-    local width, y = under and under.w or WIDTH, under and PAD or LIST_Y
-    local layer = box.open(under == nil and what.title or nil, width, y + LIST_H + PAD, under)
+    local width, y = under and under.w or math.min(WIDTH, room.w - 2 * PAD), under and PAD or LIST_Y
+    -- How tall the groups are over the rows, or 0 beside them.
+    local overRows = what.groups ~= nil and width < 2 * GROUPS_W and FEW_GROUPS * GROUP_H or 0
+    local layer = box.open(under == nil and what.title or nil, width, y + overRows + LIST_H + PAD, under)
     if under == nil then
       local field = controls.inputField(layer, PAD, PAD, width - 2 * PAD, controls.H, MOST_TYPED, true)
       draw.set(field, "emptyText", what.empty)
@@ -225,10 +229,11 @@ function finder.create(parent, room, closed)
     end
     local x, right = PAD, width - PAD
     if what.groups ~= nil then
-      draw.rect(layer, W.sidebar, x, y, GROUPS_W, LIST_H)
-      local column = { x = x, y = y, w = GROUPS_W, rows = LIST_H // GROUP_H }
-      groups = rowlist.create(layer, column, GROUP_H, true, buildGroup, fillGroup)
-      x = x + GROUPS_W
+      local stacked = overRows > 0
+      local w, h = stacked and right - x or GROUPS_W, stacked and overRows or LIST_H
+      draw.rect(layer, W.sidebar, x, y, w, h)
+      groups = rowlist.create(layer, { x = x, y = y, w = w, rows = h // GROUP_H }, GROUP_H, true, buildGroup, fillGroup)
+      x, y = stacked and x or x + w, y + overRows
     end
     area = { layer = layer, x = x, y = y, w = right - x }
     over = what.over ~= nil and buildOver() or nil

@@ -88,7 +88,8 @@ function globalpage.create(ctx)
         hudRows.tick("Hide tooltips of hidden bars", "hideTooltips"),
       },
       style = {
-        hudRows.pick("Bar texture", "texture", style.TEXTURES),
+        hudRows.pick("Bar shading", "texture", style.SHADINGS),
+        tilelook.texture(hudRows, style.TEXTURES),
         tilelook.box(hudRows, "hudBorder", nil, { start = tileborder.HUD.rounded }),
         { kind = "swatches", label = "Combat style colours", gear = styleColours },
       },

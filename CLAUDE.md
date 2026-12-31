@@ -90,7 +90,7 @@ Always:
 
 ## Writing code here
 
-- A change is made in one place. Before writing a helper, control, list or settings row, look for the one that exists: `src/ui` for drawing, `form`, `popup`, `picklist` and `rowlist`, `src/ui/grab` for anything the mouse holds, `src/ui/scrollbar` for anything that scrolls, `src/options/rows` for the options' settings, `src/settings/fields` for reading saved values, `src/data/buffrows` for the buff rows, `src/settings/bardefs` for the resource bars, `src/game/menus` for right click entries, and `src/lib/util`.
+- A change is made in one place. Before writing a helper, control, list or settings row, look for the one that exists: `src/ui` for drawing, `form`, `popup`, `picklist` and `rowlist`, `src/ui/grab` for anything the mouse holds, `src/ui/scrollbar` for anything that scrolls and `src/ui/scrollview` for a page of controls that does, `src/options/rows` for the options' settings, `src/settings/fields` for reading saved values, `src/data/buffrows` for the buff rows, `src/settings/bardefs` for the resource bars, `src/game/menus` for right click entries, and `src/lib/util`.
 - Subscribe to a component of RuneUI's own with `draw.on` and destroy it with `draw.destroy` or `draw.drop`. The client keeps the callbacks of a destroyed component, and those let go of all the callbacks hold. Never call `Unsubscribe` on one, which can close the game.
 - The second use of a block moves it to a shared module in the same pull request, in the lowest layer both can require.
 - A module does one job, which its first comment says along with how to use it. Split a function before it passes about 300 lines.

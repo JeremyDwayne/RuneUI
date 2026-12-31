@@ -12,9 +12,11 @@ local BAR_SPACE = scrollbar.WIDTH + 4
 -- build(row, w, i) adds the ith row's parts on row.layer, w wide, with row.bg the hit area that fills it, which one
 -- that scrolls needs, and fill(row, item) shows an item on it. drag, optional, is as src/ui/listdrag takes it.
 --
--- Returns { layer, first, rows, show(items), refill(), cancel(), destroy() }: first is how many items are scrolled
--- above the first row, show lists items, scrolled where the list was, refill draws them again, cancel lets go of the
--- thumb or the entry held, and destroy, run before the layer goes, does too and frees what the list has outside it.
+-- Returns { layer, first, rows, area, show(items), refill(), cancel(), destroy() }: first is how many items are
+-- scrolled above the first row, area is what a src/ui/scrollview that the list is on takes the wheel over, nil for none
+-- or when the list scrolls by it, show lists items, scrolled where the list was, refill draws them again, cancel lets
+-- go of the thumb or the entry held, and destroy, run before the layer goes, does too and frees what the list has
+-- outside it.
 function rowlist.create(parent, box, rowH, scrolls, build, fill, drag)
   local h, rowW = box.rows * rowH, box.w - (scrolls and BAR_SPACE or 0)
   local list = { layer = draw.new(ui.Layer, parent), first = 0, rows = {} }
@@ -67,6 +69,7 @@ function rowlist.create(parent, box, rowH, scrolls, build, fill, drag)
   if drag ~= nil then
     grips = listdrag.create(list, rowW, rowH, drag)
     parts[#parts + 1] = grips
+    list.area = not scrolls and grips.area or nil
   end
   if scrolls then
     local barX = box.w - scrollbar.WIDTH

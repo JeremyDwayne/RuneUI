@@ -111,6 +111,24 @@ function colour.tint(rgb, art)
   return rgb >> 24 << 24 | tinted(r, r2) << 16 | tinted(g, g2) << 8 | tinted(b, b2)
 end
 
+-- rgb as light as a tint can get art in its hue.
+local function within(rgb, art)
+  local r, g, b = channels(rgb)
+  local r2, g2, b2 = channels(art)
+  local share = math.min(1, r2 / math.max(1, r), g2 / math.max(1, g), b2 / math.max(1, b))
+  return colour.mix(rgb, 0x000000, 1 - share)
+end
+
+-- The tint that draws the parts of a sprite that are art in rgb's hue, darker than rgb where art is.
+function colour.hueTint(rgb, art)
+  return colour.tint(within(rgb, art), art)
+end
+
+-- What rgb looks like under a sprite that is art on average, drawn over it in that tint at percent.
+function colour.under(rgb, art, percent)
+  return colour.mix(rgb, within(rgb, art), percent / 100)
+end
+
 -- sRGB relative luminance above which a fill needs dark text.
 local DARK_TEXT_LUMINANCE = 0.28
 

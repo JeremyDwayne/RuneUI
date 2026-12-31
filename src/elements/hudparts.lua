@@ -190,12 +190,13 @@ end
 -- auto says whether the text is Auto's. Nothing is written for the colours it shows. A bar with parts.clear leaves its
 -- empty part see-through, for what is under it to show.
 function hudparts.colourHealth(parts, bar, track, left, missing, auto)
-  if left == parts.leftRgb and missing == parts.missingRgb and auto == parts.auto then
+  local tone = bar.tone(left)
+  if left == parts.leftRgb and tone == parts.tone and missing == parts.missingRgb and auto == parts.auto then
     return
   end
-  parts.leftRgb, parts.missingRgb, parts.auto = left, missing, auto
-  parts.bright, parts.open = auto and colours.dark(left), auto and colours.dark(missing)
-  parts.across = auto and colours.darkAcross(left, missing)
+  parts.leftRgb, parts.tone, parts.missingRgb, parts.auto = left, tone, missing, auto
+  parts.bright, parts.open = auto and colours.dark(tone), auto and colours.dark(missing)
+  parts.across = auto and colours.darkAcross(tone, missing)
   bar.setColour(left)
   bar.setTrack(parts.clear and colours.with(missing, 0) or missing)
   set(track, "rgb", missing)

@@ -161,6 +161,7 @@ local function target(ctx)
           hudRows.number("Icon spacing", "targetPlateIconGap", timerbars.GAP),
         },
         style = {
+          tilelook.texture(hudRows, style.OWN_TEXTURES, "targetPlate"),
           tilelook.box(hudRows, "targetPlateBorder", appearance.hudBorder, { side = side }),
           tilelook.rows(icons),
           hudRows.tick("Icon duration bar", "targetPlateIconBar"),

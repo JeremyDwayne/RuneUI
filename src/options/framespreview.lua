@@ -44,7 +44,7 @@ function framespreview.create(layer, stage)
   }
 end
 
--- The boss's frame in the sample fight.
+-- The boss's frame in the sample fight, narrower where the strip has less room than it takes.
 function framespreview.boss(layer, stage)
   local view, saved = stage.ctx.view, stage.ctx.saved
   local frame, model = view.bossFrame(layer, tooltip.NONE), bossmodel.create()
@@ -53,6 +53,9 @@ function framespreview.boss(layer, stage)
       frame.setLook(stage.ctx.hudLook())
       frame.fit(stage.ctx.fitOf("boss"))
       frame.update(model.update(samplefight.BOSS, saved.appearance().bossLifepoints, samplefight.BOSS_TIMER))
+      if frame.bounds.w > stage.w then
+        frame.fit(frame.lead.w - (frame.bounds.w - stage.w))
+      end
       previewstage.line({ frame }, stage, 0, false)
     end,
   }
@@ -72,7 +75,10 @@ function framespreview.modes(layer, stage)
         symbols.update(MODES[i], true)
       end
       previewstage.line(shown, stage, 3 * GAP, true)
-      stage.say("Auto Revolution on single or multiple targets, Revolution, Classic, Manual with auto retaliate off")
+      stage.say(
+        "Auto Revolution on single or multiple targets, Revolution, Classic, Manual with auto retaliate off",
+        "Auto, Auto on many, Revolution, Classic, Manual"
+      )
     end,
   }
 end
