@@ -634,9 +634,10 @@ local function showName(parts, model, shown, styles, typed, timed, rgb)
   end
   if name ~= nil then
     local _, _, side = icontile.labelBox(parts, false)
-    if draw.stale(parts, name, typed ~= nil, item, r.outside and shown.step or side, r) then
+    local room = r.outside and (shown.step or 0) or side
+    if draw.stale(parts, name, typed ~= nil, item, room, r, draw.scaleOf(parts.icon)) then
       -- A short item name may reach the tile's edges.
-      parts.fitted = r.outside and hudparts.outsideName(r, name, shown.step)
+      parts.fitted = r.outside and hudparts.outsideName(parts.icon, r, name, shown.step)
         or (typed and textfit.cut or textfit.fit)(name, item and side or side - 4, r.points)
     end
     name = parts.fitted

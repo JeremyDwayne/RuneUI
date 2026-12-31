@@ -136,15 +136,19 @@ end
 
 -- The space a name cut to fit keeps from the next icon's.
 local NAME_GAP = 4
+-- The size in pixels of the client's smallest font.
+local SMALLEST = 9
 
--- What a name outside its icon reads in text, hudparts.resolve's: above or below it as much as fits beside the name of
--- the next icon, step pixels on, unless it is set to show in full. Anywhere else, or with step nil for no icon beside
--- it, all of it.
-function hudparts.outsideName(text, name, step)
+-- What a name outside its icon reads in text, hudparts.resolve's, at the scale of layer: above or below it as much as
+-- fits beside the name of the next icon, step on, unless it is set to show in full. Anywhere else, or with step nil for
+-- no icon beside it, all of it.
+function hudparts.outsideName(layer, text, name, step)
   if step == nil or text.setting.full or not labels.aligns(text.setting) then
     return name
   end
-  return (textfit.cutIn(text.font, name, step - NAME_GAP, text.points):gsub("%s+$", ""))
+  -- A font that lacks the size asked for draws at one it has, and none draws smaller than the client's smallest.
+  local points = math.max(style.SIZED[text.font].size, draw.px(layer, SMALLEST))
+  return (textfit.cutIn(text.font, name, step - NAME_GAP, points):gsub("%s+$", ""))
 end
 
 -- units on layer up to the next whole pixel, for room at the left of or over what has to stay where it is.

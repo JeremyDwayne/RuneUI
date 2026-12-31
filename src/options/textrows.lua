@@ -204,24 +204,6 @@ function textrows.element(ctx, roles, colours, more)
   return textrows.over(source)
 end
 
--- The field for a name an icon shows in place of its own, named. read() gives the one set or nil, and save(name) saves
--- one, nil for none.
-function textrows.customName(named, read, save)
-  return {
-    kind = "field",
-    label = "Custom name",
-    max = tileicon.TEXT_MAX,
-    empty = named,
-    get = function()
-      return read() or ""
-    end,
-    set = function(typed)
-      save(tileicon.check("text", typed))
-    end,
-    raw = { get = read, set = save },
-  }
-end
-
 -- Makers of rows for the texts of one icon, which follow its bar's until they have settings of their own. bar is the
 -- source of the bar's texts, record() gives the icon's src/settings/tileicon record or nil, and put(id, setting,
 -- unsaved) saves the setting of one, nil to follow the bar's again.
@@ -280,22 +262,30 @@ function textrows.icon(bar, record, put)
     return row
   end
 
-  -- textrows.customName for the icon, id being the text it draws in. Typing a name turns that on where the bar's is
-  -- off, and clearing it has the text show as the bar's does again.
-  function icon.name(id, named, read, save)
-    local row = textrows.customName(named, read, save)
-    local saveTyped = row.set
-    row.set = function(typed)
-      local setting = own(id)
-      saveTyped(typed)
-      local name = read()
-      if name ~= nil and not get(id).on then
-        put(id, labels.with(get(id), "on", true))
-      elseif name == nil and setting ~= nil and setting.on == true and not bar.get(id).on then
-        change(id, labels.with(setting, "on", BAR.id))
-      end
-    end
-    return row
+  -- The field for a name to show in place of the icon's own, named. read() gives the one set or nil, and save(name)
+  -- saves one, nil for none. id is the text it draws in. Typing a name turns that on where the bar's is off, unless
+  -- elsewhere says that the field is for the name in another place, and clearing it has the text show as the bar's does
+  -- again.
+  function icon.name(id, named, read, save, elsewhere)
+    return {
+      kind = "field",
+      label = "Custom name",
+      max = tileicon.TEXT_MAX,
+      empty = named,
+      get = function()
+        return read() or ""
+      end,
+      set = function(typed)
+        local name, setting = tileicon.check("text", typed), own(id)
+        save(name)
+        if name ~= nil and not get(id).on and not elsewhere then
+          put(id, labels.with(get(id), "on", true))
+        elseif name == nil and setting ~= nil and setting.on == true and not bar.get(id).on then
+          change(id, labels.with(setting, "on", BAR.id))
+        end
+      end,
+      raw = { get = read, set = save },
+    }
   end
 
   return icon

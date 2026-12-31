@@ -132,8 +132,8 @@ local function showName(parts, name, typed, r, look, barred, step)
   end
   placeLabel(parts, "name", r, barred)
   local _, _, side = icontile.labelBox(parts, false)
-  if draw.stale(parts, name, r.outside and step or side, r) then
-    parts.fitted = r.outside and hudparts.outsideName(r, name, step)
+  if draw.stale(parts, name, r.outside and (step or 0) or side, r, draw.scaleOf(parts.icon)) then
+    parts.fitted = r.outside and hudparts.outsideName(parts.icon, r, name, step)
       or (typed and textfit.cut or textfit.fit)(name, side, r.points)
   end
   styleFont(parts.name, r.font, look, false, r.rgb)

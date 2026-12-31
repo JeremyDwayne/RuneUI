@@ -699,14 +699,23 @@ describe("buffrow", function()
       row.setLook(style.look(util.copy(appearance), nil))
       row.update({ { sprite = 101 }, { sprite = 102 } }, timerbars.read(timers))
       return fake.find(function(c, d)
-        return type(d.content) == "string" and d.content:find("^Smo") and fake.shown(c)
+        return type(d.content) == "string" and d.content:find("^Sm") and fake.shown(c)
       end).content
     end
     assert.are.same({ "Smok", "Smoke T" }, { named(), named(nil, { iconGap = 20 }) })
     assert.are.equal("Smoke Tendrils", named({ full = true }))
+    -- Text never draws smaller than 9 pixels, which a small HUD has less room for.
+    draw.scale(row.layer, 0.5)
+    assert.are.equal("Sm", named())
+    draw.scale(row.layer, 1)
     -- Nothing is beside it to run into.
     assert.are.equal("Smoke Tendrils", named({ place = 4 }))
-    assert.are.equal("Smoke Tendrils", named(nil, { iconGrow = "rightdown", iconsPer = 1 }))
+    assert.are.equal("Smoke Tendrils", named(nil, { iconGrow = "rightdown", iconsPer = 1, iconGap = 0 }))
+    -- With no space between the icons, the next one is as far on as this one is wide.
+    row.update({ { sprite = 101 }, { sprite = 102 } }, timerbars.read({ iconGrow = "rightdown", iconGap = 0 }))
+    assert.is_not_nil(fake.find(function(c, d)
+      return d.content == "Smok" and fake.shown(c)
+    end))
   end)
 
   it("shows the name an icon was given and the labels it has of its own, the rest as the row's", function()

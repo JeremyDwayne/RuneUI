@@ -110,13 +110,7 @@ local function debuffNames(ctx)
       return a.label < b.label
     end)
     entry = entry or choices[1].id
-    local save = ctx.saves("setBuffIcon", entry)
-    local name = textrows.customName(bufficons.name(ctx, "target", entry), function()
-      local art = saved.buffIcon(entry)
-      return art and art.text
-    end, function(typed)
-      save("text", typed)
-    end)
+    local name = bufficons.nameRow(ctx, "targetDebuffs", entry, bufficons.name(ctx, "target", entry), true)
     -- It is the debuff's, not the nameplate's, so Apply to and Reset leave it.
     name.raw = false
     return {

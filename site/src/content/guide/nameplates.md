@@ -21,7 +21,7 @@ The nameplate over your target shows its name, its health and the debuffs you tr
 | Icon duration, Icon stacks, Icon name | Turns each text on or off. Its gear sets the place, inside or outside the icon, the size and the colour. |
 | Rename debuff, Custom name | Shows once **Icon name** is on. Pick a debuff and type a shorter name for it. |
 
-A name over or under its icon is cut where the next icon's name starts. Untick **Shorten to fit**, behind the gear of **Icon name**, to show it whole. A debuff has one custom name, here and on your Target debuffs bar. Clear it to get the game's name back.
+A name over or under its icon is cut to leave room for one beside it, also while its icon is alone. Untick **Shorten to fit**, behind the gear of **Icon name**, to show it whole. A debuff has one custom name, here and on your Target debuffs bar. Clear it to get the game's name back.
 
 A time or stacks outside the icons, on the side of the health bar, moves the icons away from it. A long name beside them, or a text that one debuff alone has outside, can still reach over it. Give one debuff its own picture, border, time or stacks on the [Buffs and debuffs](/guide/buffs-and-debuffs/) page, and it shows with those here too.
 

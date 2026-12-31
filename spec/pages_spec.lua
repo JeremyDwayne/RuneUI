@@ -608,7 +608,11 @@ describe("options pages", function()
     plateTexts()["Custom name"].set("Vuln")
     assert.are.equal("Vuln", listed(part("targetDebuffs").sections(debuff).text)["Custom name"].get())
     assert.is_nil(saved.buffIcon(debuff).labels)
+    -- Named on the bar's page, the debuff has its name turned on there, which clearing it here ends too.
+    listed(part("targetDebuffs").sections(debuff).text)["Custom name"].set("V")
+    assert.is_true(saved.buffIcon(debuff).labels.Name.on)
     plateTexts()["Custom name"].set("")
+    assert.is_nil(saved.buffIcon(debuff))
     assert.are.equal("", plateTexts()["Custom name"].get())
   end)
 
