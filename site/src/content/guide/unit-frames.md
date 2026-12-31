@@ -93,7 +93,7 @@ To see which abilities revolution uses, look for the loop on your [cooldown icon
 
 ## Change colour with health
 
-On your frame or the target's, click **Lifepoints colour** and tick **Colour by health**. Then put a colour at each percent you want on two strips, one for the health left and one for the missing health.
+On your frame, the target's or the target's nameplate, click **Lifepoints colour** and tick **Colour by health**. Then put a colour at each percent you want on two strips, one for the health left and one for the missing health.
 
 ## The target's most lifepoints
 

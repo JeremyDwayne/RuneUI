@@ -15,7 +15,7 @@ local STYLES = style.STYLE_COLOURS
 setuplooks.OWN = 0xdfe4ea
 
 -- Each look in the order the setup lists them: swatches, the colours shown beside its name, and what it gives the
--- player, target and prayer colours and the party's cells, each Default when nil.
+-- player, target and prayer colours and the party's cells, each Default when nil. The target's is its nameplate's too.
 setuplooks.LIST = {
   { id = "game", label = "Game", swatches = { style.FRAME_COLOURS.player, style.FRAME_COLOURS.target } },
   {
@@ -42,6 +42,7 @@ function setuplooks.apply(saved, id, own)
   local look = style.find(setuplooks.LIST, id)
   saved.setAppearance("playerColour", id == "own" and own or look.player)
   saved.setAppearance("targetColour", look.target)
+  saved.setAppearance("targetPlateColour", look.target)
   saved.setAppearance("prayerColour", look.prayer)
   for _, tier in ipairs(party.TIERS) do
     saved.setPartyTier(tier.id, "colour", look.party or "default")

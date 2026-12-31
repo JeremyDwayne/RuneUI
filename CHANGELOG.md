@@ -12,7 +12,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - Buff bars. Add your own, as icons or timer bars, for any combat or skilling buff.
 - Stack bars. New ones for Death Spark, Soul Reave, Primordial Ice, Bow of the Last Guardian, Essence Corruption, Deathspore and Wen arrows.
 - Boss frame. It takes the place of the game's boss bar, with the game's kill timer beside it.
-- Nameplates. Your target has one with its lifepoints and debuffs, and enemies within 14 tiles show their names.
+- Nameplates. Your target has one with its lifepoints and debuffs, in a colour you pick, and enemies within 14 tiles show their names.
 - Combat mode. Symbols show Revolution and auto retaliate, and a mark shows which abilities Revolution uses.
 - Extra action button timer. It shows the seconds until the button can be used again.
 - Damage meter. It shows your damage rate and keeps each character's last 50 boss fights. It starts off.

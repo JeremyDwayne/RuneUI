@@ -28,7 +28,7 @@ local tableOr = util.tableOr
 local GROUP = bardefs.GROUP
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 29
+local VERSION = 30
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(sprites.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -1008,6 +1008,13 @@ local function ownPlateIcons(store)
   store.set("appearance", look)
 end
 
+-- The target's nameplate, which drew in the colours of the target's frame until now, gets those as its own.
+local function ownPlateColours(store)
+  local look = lookOf(store)
+  look.targetPlateColour, look.targetPlateHealthColour = look.targetColour, look.targetHealthColour
+  store.set("appearance", look)
+end
+
 -- Every upgrade in the order they run, each on a profile whose saved version is below its to. The first eight save
 -- what a profile drew at, by which src/settings/barupgrade then places its bars, so they run ahead of their numbers.
 -- The rest run in the order of theirs.
@@ -1046,6 +1053,7 @@ local STEPS = {
   { to = 27, run = styleWindows },
   { to = 28, run = joinMatches },
   { to = 29, run = ownPlateIcons },
+  { to = 30, run = ownPlateColours },
 }
 
 -- Marks the profile store writes to as having had every upgrade, as a profile written in the current layout of keys.

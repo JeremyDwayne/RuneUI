@@ -198,6 +198,9 @@ savedappearance.FIELDS = {
     targetPlate = fields.bool(true),
     hideTargetPanel = fields.bool(true),
     targetPlateHealth = fields.option(frames.PLATE_LIFEPOINTS, "percent"),
+    -- The colour of the target's, and what it takes in place of that while its colour changes with health.
+    targetPlateColour = fields.colour(styling.BAR_COLOURS, "default"),
+    targetPlateHealthColour = fields.healthColour(styling.BAR_COLOURS),
     targetPlateBorder = tileborder.field("hud"),
     -- Where the debuffs go on the target's: the side, for the top and bottom the end they start from, how many to a
     -- row, how big and how far apart. Six of the size they start at are as wide as the nameplate. The rest is what the

@@ -897,29 +897,55 @@ describe("options pages", function()
     assert.are.same({}, wrong)
   end)
 
-  it("keeps the nameplate's icons and the texts outside them inside its preview, however large", function()
+  -- Calls check(layer, scale, what) for the target's nameplate as its preview draws it, with its icons on each side of
+  -- it and their time outside them, or inside with a line for each, at each size of the options window.
+  local function eachPlatePreview(check)
     local plate, over = nil, fake.component()
     for _, at in ipairs(parts) do
       plate = at.page.id == "plates" and at.part.id == "target" and at.part or plate
     end
-    saved.setAppearance("targetPlateIcon", 56)
     for _, side in ipairs({ "top", "bottom", "left", "right" }) do
-      -- The time over or under them, or inside with a line for each.
       for _, at in ipairs({ 2, 8, 5 }) do
         saved.setAppearance("targetPlateSide", side)
         saved.setAppearance("targetPlatePer", at == 5 and 1 or 10)
         saved.setElementLabel("targetPlateTime", "outside", at ~= 5)
         saved.setElementLabel("targetPlateTime", "place", at)
-        local layer = fake.component()
-        plate.preview(layer, { w = 866, h = 102, ctx = ctx, part = plate, say = function() end, over = over }).show()
-        fake.find(function(c, d)
-          if fake.under(c, layer) and fake.shown(c) and (d.content == "27" or d.sprite ~= nil) then
-            local y = fake.place(c).y
-            assert.is_true(y >= 0 and y + d.height <= 102, side .. " " .. at .. " " .. y)
-          end
-        end)
+        for _, scale in ipairs({ 0.5, 0.75, 1, 1.5, 2 }) do
+          local layer = fake.component()
+          draw.scale(layer, scale)
+          plate.preview(layer, { w = 866, h = 102, ctx = ctx, part = plate, say = function() end, over = over }).show()
+          check(layer, scale, table.concat({ side, at, scale }, " "))
+        end
       end
     end
+  end
+
+  it("keeps the nameplate, its icons and the texts outside them inside its preview, however large", function()
+    saved.setAppearance("targetPlateIcon", 56)
+    for _, border in ipairs({ tileborder.HUD.square, tileborder.OUTER.gilded }) do
+      saved.setAppearance("hudBorder", border)
+      -- The clear edge of the border's art, in units.
+      local clear = border.outer and 2 or 0
+      eachPlatePreview(function(layer, scale, what)
+        fake.find(function(c, d)
+          if fake.under(c, layer) and fake.shown(c) and (d.content == "27" or d.sprite ~= nil) then
+            -- To a pixel, as each part rounds on its own.
+            local y, foot = fake.place(c).y, (102 + clear) * scale + 1
+            assert.is_true(y >= 0 and y + d.height <= foot, what .. " " .. y)
+          end
+        end)
+      end)
+    end
+  end)
+
+  it("has the nameplate in the middle of its preview, whatever the size of the options window", function()
+    eachPlatePreview(function(layer, scale, what)
+      local name = fake.find(function(c, d)
+        return d.content == "Rasial" and fake.under(c, layer)
+      end)
+      local bar = fake.parentOf(name)
+      assert.is_true(math.abs(fake.place(bar).x + bar.width / 2 - 866 * scale / 2) <= 1, what)
+    end)
   end)
 
   it("has each section at one place across, on every page", function()

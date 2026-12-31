@@ -122,9 +122,10 @@ style.COLOURS = {
   { id = "black", label = "Black", rgb = 0x1a1a1a },
 }
 local DEFAULT = { id = "default", label = "Default" }
--- Combat style takes the worn style's colour on a unit frame and each channel's style on the cast bar.
+-- Combat style takes the worn style's colour on a unit frame and the target's nameplate, and each channel's style on
+-- the cast bar.
 style.BAR_COLOURS = { DEFAULT, { id = "style", label = "Combat style" }, table.unpack(style.COLOURS) }
--- The colours of nameplates and of the damage meter's background have no Combat style.
+-- The colours of names over heads and of the damage meter's background have no Combat style.
 style.PLATE_COLOURS = { DEFAULT, table.unpack(style.COLOURS) }
 -- Game leaves that part of a window as the game draws it, and Combat style takes the worn weapon's WINDOW_STYLES.
 style.WINDOW_COLOURS =
@@ -175,6 +176,7 @@ style.EMPTY_HEALTH = 0x111111
 style.DEFAULT_COLOURS = {
   playerColour = style.FRAME_COLOURS.player,
   targetColour = style.FRAME_COLOURS.target,
+  targetPlateColour = style.FRAME_COLOURS.target,
   prayerColour = style.FRAME_COLOURS.prayer,
   windowFrameColour = 0x3a8dde,
   windowBackgroundColour = 0x404040,
@@ -645,9 +647,10 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     text = text,
     player = style.barRgb("playerColour", appearance.playerColour, equippedStyle),
     target = style.barRgb("targetColour", appearance.targetColour, equippedStyle),
+    targetPlate = style.barRgb("targetPlateColour", appearance.targetPlateColour, equippedStyle),
     prayer = style.barRgb("prayerColour", appearance.prayerColour, equippedStyle),
-    -- Each unit frame's healthLook.
-    health = { player = healthLook("player"), target = healthLook("target") },
+    -- The healthLook of each unit frame and of the target's nameplate.
+    health = { player = healthLook("player"), target = healthLook("target"), targetPlate = healthLook("targetPlate") },
     shading = appearance.texture,
     -- What style.textureOf gives a list of timer bars that follows Global settings.
     barTexture = appearance.barTexture,
