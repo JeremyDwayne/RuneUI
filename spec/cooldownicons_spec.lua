@@ -277,6 +277,23 @@ describe("cooldown icons", function()
     assert.are.same({}, { rows() })
   end)
 
+  it("sets how one icon marks what it keeps up running out, for an ability that keeps something up", function()
+    local major = nil
+    for _, at in ipairs(rig.open(r)) do
+      major = at.part.id == "major" and at.part or major
+    end
+    local function marks(key)
+      return form.live(major.sections(key).glows)
+    end
+    assert.are.same({}, marks("MAGIC_WILD_MAGIC"))
+    assert.are.equal(2, #marks("NECROMANCY_CONJURE_UNDEAD_ARMY"))
+    local combust = marks("MAGIC_COMBUST")
+    combust[2].set(0x3a8dde)
+    assert.are.equal(0x3a8dde, saved.tileIcon("MAGIC_COMBUST").alertFlash)
+    combust[2].set(combust[2].choices[1].id)
+    assert.is_nil(saved.tileIcon("MAGIC_COMBUST"))
+  end)
+
   it("turns an icon's name on as one is typed, and has it follow the bar again once that is cleared", function()
     local key = saved.barAbilities("major", "magic")[2]
     rig.drag(rig.icons()[2], 0, 0)

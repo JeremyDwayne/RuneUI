@@ -441,7 +441,7 @@ function savedbuffs.load(store)
     return changedIcons.any() and changedIcons.get(colourKey(entry)) or nil
   end
 
-  -- Saves the "background", "border", "text" or "labels" of an entry's icon, or setting as its own for label id, a
+  -- Saves a src/settings/tileicon field of an entry's icon, such as its "border", or setting as its own for label id, a
   -- tileicon BUFF_LABELS one, nil for its row's or its game name, or with preview shows it. Both return whether it
   -- changed.
   function s.setBuffIcon(entry, field, value, preview)

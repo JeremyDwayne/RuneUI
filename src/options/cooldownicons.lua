@@ -1,7 +1,9 @@
 -- The icons of a cooldown bar in the options window: which of the bar's lists shows, adding abilities to it, moving and
 -- removing them, and the settings an ability has of its own, which it keeps on every bar.
 local abilitybook = require("src/track/abilitybook")
+local alerts = require("src/settings/alerts")
 local ammo = require("src/track/ammo")
+local buffmatch = require("src/track/buffmatch")
 local cooldowns = require("src/track/cooldowns")
 local cooldowntile = require("src/elements/cooldowntile")
 local editor = require("src/lib/editor")
@@ -320,7 +322,8 @@ function cooldownicons.create(ctx, name, listShown)
 
   -- The rows for what one ability has of its own. A bar's settings go for the rest.
   function icons.sections(key)
-    local ability, item, timers = shown(key), model(key).item, bar().timers
+    local ability, tile, timers = shown(key), model(key), bar().timers
+    local item = tile.item
     local asIcons = timers.show ~= "bars"
     local pictured = asIcons or timers.icon
     local textOptions, stacksOptions = timerrows.textOptions(timers)
@@ -343,6 +346,14 @@ function cooldownicons.create(ctx, name, listShown)
       end,
       set = set,
     }))
+    local expiring = tilelook.alerts({
+      follow = { alertBorder = INHERIT, alertFlash = INHERIT },
+      get = own,
+      above = function(field)
+        return alerts.of(field, true, nil, timers, alerts.shared(saved.appearance())) or alerts.OFF[field]
+      end,
+      set = set,
+    })
     local bars, list = {}, listId()
     for i, each in ipairs(saved.cooldownBarNames()) do
       bars[i] = { id = each, label = saved.cooldownBar(each).title }
@@ -361,6 +372,7 @@ function cooldownicons.create(ctx, name, listShown)
         end),
       },
       style = { rows.when("Show icon", pictured, { pictures.row(ctx, own, set), background }), border },
+      glows = rows.when("Display mode", asIcons and buffmatch.keepsUp(ability, tile.icon), expiring),
       text = {
         rows.when("Display mode", asIcons, { text.pick("Duration text", "buff") }),
         text.pick("Cooldown text", "seconds", textOptions),

@@ -123,10 +123,11 @@ describe("targetplate", function()
         plate.follow()
         local out = {}
         for i, model in ipairs(models) do
-          local icon = fake.find(function(_, d)
+          -- The layer that clips the icon.
+          local clip = fake.find(function(_, d)
             return d.sprite == model.sprite
-          end)
-          out[i] = { icon.parent.x + icon.x - 2, icon.parent.y + icon.y - 2 }
+          end).parent
+          out[i] = { clip.parent.x + clip.x - 2, clip.parent.y + clip.y - 2 }
         end
         return out
       end

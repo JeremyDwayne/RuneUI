@@ -8,6 +8,7 @@ local alerts = require("src/settings/alerts")
 local bufflists = require("src/track/bufflists")
 local editor = require("src/lib/editor")
 local labels = require("src/settings/labels")
+local pictures = require("src/options/pictures")
 local presets = require("src/data/presets")
 local rows = require("src/options/rows")
 local savedbuffrows = require("src/settings/savedbuffrows")
@@ -230,7 +231,7 @@ function bufficons.create(ctx, name, def)
   function icons.picture(entry)
     local art = saved.buffIcon(entry)
     return {
-      icon = bufficons.sprite(ctx, entry),
+      icon = art and art.icon or bufficons.sprite(ctx, entry),
       initials = "",
       background = art and art.background or saved.rowTile(name, "background", (savedAs(entry))),
     }
@@ -380,7 +381,7 @@ function bufficons.create(ctx, name, def)
             return timerbars.rgb(value ~= INHERIT.id and value or timers.colour, "buff")
           end),
         }),
-        rows.when("Show icon", pictured, { background }),
+        rows.when("Show icon", pictured, { pictures.row(ctx, own, set), background }),
         border,
       },
       text = {

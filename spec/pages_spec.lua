@@ -501,6 +501,64 @@ describe("options pages", function()
     assert.are.same({ false, 5 }, { phase.outside, phase.place })
   end)
 
+  it("has the same settings for the icons of every part, and for each text on them", function()
+    local LOOK, MARKS = { "background", "border" }, { "expiring border", "expiring flash" }
+    local ROW = { "icon size", "icon spacing", table.unpack(LOOK) }
+    local ENDING = { table.unpack(ROW) }
+    table.move(MARKS, 1, #MARKS, #ENDING + 1, ENDING)
+    local ONE = { "icon", table.unpack(LOOK) }
+    table.move(MARKS, 1, #MARKS, #ONE + 1, ONE)
+    local BUFF_TEXTS = { "Duration text", "Stacks text", "Name text" }
+    -- By part, and for one icon of a bar the key of that, the settings of its icons and the texts on those. One part
+    -- has one icon, a boss's icons and the combat mode never run out, and the game draws the button.
+    local cases = {
+      { "target", ENDING, { "Icon duration", "Icon stacks", "Icon name" }, page = "plates" },
+      { "combatBuffs", ENDING, BUFF_TEXTS },
+      { "targetDebuffs", ENDING, BUFF_TEXTS },
+      { "buffs1", ENDING, BUFF_TEXTS },
+      { "buffs1", ONE, BUFF_TEXTS, icon = 101 },
+      {
+        "major",
+        ENDING,
+        { "Duration text", "Cooldown text", "Keybind text", "Stacks text", "Ability name", "Item name" },
+      },
+      { "major", ONE, { "Duration text", "Cooldown text", "Keybind text" }, icon = "NECROMANCY_BLOAT" },
+      { "boss", ROW, { "Icon stacks", "Icon order number" } },
+      { "combatMode", ROW, { "Auto Revolution letter" } },
+      { "ammoIcon", { "icon size", table.unpack(LOOK) }, { "Name text", "Duration text" } },
+      { "extraAction", {}, { "Cooldown text" } },
+    }
+    for _, case in ipairs(cases) do
+      local name = case[1] .. (case.icon and " icon" or "")
+      local found, rowOf = {}, {}
+      for _, at in ipairs(parts) do
+        if at.part.id == case[1] and (case.page or at.page.id) == at.page.id then
+          for _, section in pairs(at.part.sections(case.icon)) do
+            for label, row in pairs((listed(section))) do
+              rowOf[label] = row
+              -- A page with a frame's settings beside them says which are the icons'.
+              found[label:lower()], found[label:gsub("^Icon ", ""):lower()] = true, true
+            end
+          end
+        end
+      end
+      for _, setting in ipairs(case[2]) do
+        assert.is_true(found[setting], name .. ": " .. setting)
+      end
+      for _, text in ipairs(case[3]) do
+        local row = rowOf[text]
+        assert.is_not_nil(row, name .. ": " .. text)
+        if row.kind == "pick" then
+          row.set(row.choices[2].id)
+        end
+        local behind = listed(util.flat(row.gear()))
+        for _, setting in ipairs({ "Placement", "Position", "X offset", "Y offset", "Text size", "Text colour" }) do
+          assert.is_not_nil(behind[setting], name .. ": " .. text .. ": " .. setting)
+        end
+      end
+    end
+  end)
+
   it("offers Text align only for a text that can sit outside an icon", function()
     local function offers(text)
       for _, row in ipairs(util.flat(text.gear())) do

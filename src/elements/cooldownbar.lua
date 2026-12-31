@@ -41,13 +41,14 @@ local function empty(sprites)
   end
 end
 
--- Starts a tile's flash when its effect kept up, in state upkeep, nears its end or goes, in the colour the bar has for
--- that, or when its ability, the one it last showed, has just come off cooldown, where the bar asks for it. shown is
--- what the tiles draw by, and upkeeps what flash.due keeps.
-local function flashTile(parts, model, upkeep, shown, upkeeps)
+-- Starts a tile's flash when its effect kept up, in state upkeep, nears its end or goes, in the colour its icon, by
+-- art, its src/settings/tileicon record or nil, or the bar has for that, or when its ability, the one it last showed,
+-- has just come off cooldown, where the bar asks for it. shown is what the tiles draw by, and upkeeps what flash.due
+-- keeps.
+local function flashTile(parts, model, art, upkeep, shown, upkeeps)
   local display = shown.display
   local rgb = flash.due(upkeeps, model.key, upkeep)
-    and alerts.of("alertFlash", true, nil, display.timers, shown.look.alerts)
+    and alerts.of("alertFlash", true, art, display.timers, shown.look.alerts)
   local back = model.ready and parts.cooling == shownBy(model) and not cooldowntile.greyed(model, shown)
   if rgb or display.readyFlash and back then
     flash.start(parts, rgb or draw.COLOURS.highlight)
@@ -307,8 +308,9 @@ function cooldownbar.create(root, tooltip, describe, artOf)
         queued = parts.queued and model.acting or queued
         showTile(parts, model)
         local upkeep = cooldowntile.upkeep(model, display)
-        flashTile(parts, model, upkeep, shown, upkeeps)
-        local sprite = shownBuff(model, upkeep, display, looks.of(model).styles)
+        local by = looks.of(model)
+        flashTile(parts, model, by.art, upkeep, shown, upkeeps)
+        local sprite = shownBuff(model, upkeep, display, by.styles)
         if sprite ~= nil then
           shownBuffs[sprite] = true
         end

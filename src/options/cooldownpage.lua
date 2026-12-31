@@ -198,7 +198,7 @@ local function extraAction(ctx)
     enable = ctx.switch("Enable timer", "extraAction"),
     preview = extraactionpreview.create,
     sections = function()
-      local text = textrows.element(ctx, { extraAction = "seconds" }, nil, { anySize = true })
+      local text = textrows.element(ctx, { extraAction = "seconds" }, nil, { onIcon = true, anySize = true })
       return { text = { text.alwaysShown("Cooldown text", "extraAction") } }
     end,
   }

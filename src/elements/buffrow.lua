@@ -19,6 +19,7 @@ local paint = require("src/ui/paint")
 local textfit = require("src/lib/textfit")
 local timerbars = require("src/settings/timerbars")
 local timerlist = require("src/elements/timerlist")
+local zoomicon = require("src/elements/zoomicon")
 local set = draw.set
 local pos = draw.pos
 local rect = draw.rect
@@ -113,6 +114,12 @@ local function drainOf(border)
   return brightest >= DARKEST and rgb or COLOURS.dimText
 end
 
+-- What the icon of model draws: the picture the player chose for it in art, its src/settings/tileicon record or nil, or
+-- the one the game shows.
+local function pictureOf(model, art)
+  return art and art.icon or model.icon or model.sprite
+end
+
 -- Shows name on parts in its label's resolved style r, or hides it for nil. On the icon one the player typed is cut to
 -- fit and the game's own shortens, worked out again only as one of them changes.
 local function showName(parts, name, typed, r, look, barred)
@@ -134,10 +141,10 @@ end
 
 -- Shows a src/track/bufftimes model on parts, already placed, in shown, { look, size, bars }, bars drawing a bar under
 -- the icon in drain, striped near a buff's end. text holds each label's style, and name is what its name label reads,
--- nil for none, typed when the player gave it. The icon dims under its time, which always has an outline. edge is the
--- border that marks it missing, with no time then, or near its end, in the colour its time takes too, or nil. Each
--- label stays where its setting puts it, over whatever else shows there.
-local function showBuff(parts, model, shown, text, name, typed, edge, drain)
+-- nil for none. art is how the player changed the icon, its name too, or nil. The icon dims under its time, which
+-- always has an outline. edge is the border that marks it missing, with no time then, or near its end, in the colour
+-- its time takes too, or nil. Each label stays where its setting puts it, over whatever else shows there.
+local function showBuff(parts, model, shown, text, name, art, edge, drain)
   local look, bars = shown.look, shown.bars
   local mark, marked, width = highlight.alert(bufftimes.upkeep(model), edge)
   local ending = marked == "solid" and colours.plain(mark) or nil
@@ -150,11 +157,12 @@ local function showBuff(parts, model, shown, text, name, typed, edge, drain)
   end
   highlight.show(parts, "outline", mark, marked, width)
   set(parts.icon, "hidden", false)
-  draw.icon(parts.icon, model.icon or model.sprite)
+  draw.icon(parts.icon, pictureOf(model, art))
+  zoomicon.place(parts.icon, parts.size - 2 * parts.inset, art)
   set(parts.icon, "alpha", time and TIMED_ALPHA or 1)
   placeLabel(parts, "time", text.time, bars)
   placeLabel(parts, "stacks", text.stacks, bars)
-  showName(parts, name, typed, text.name, look, bars)
+  showName(parts, name, art ~= nil and art.text ~= nil, text.name, look, bars)
   styleFont(parts.time, text.time.fonts[labels.timeShare(model.text or "")], look, false, ending or text.time.rgb, true)
   styleFont(parts.stacks, text.stacks.font, look, false, text.stacks.rgb)
   set(parts.time, "hidden", not time)
@@ -306,7 +314,7 @@ function buffrow.create(root, def, tooltip, info, colour, art)
   local function tile(i)
     local parts = tiles[i]
     if parts == nil then
-      parts = icontile.create(layer, debuffs)
+      parts = icontile.create(layer, debuffs, true)
       tiles[i] = parts
       hover.add(parts)
     end
@@ -358,10 +366,10 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     for i = 1, n do
       local m = models[i]
       local e = list.entry(i)
-      e.icon, e.text, e.stacks = m.icon or m.sprite, m.text, m.stacks
+      e.art = artOf(i)
+      e.icon, e.text, e.stacks = pictureOf(m, e.art), m.text, m.stacks
       e.rgb = t.colourBy ~= "row" and colour ~= nil and colour(m.sprite, t.colourBy, entries and entries[i]) or nil
       e.left, e.full, e.floor, e.missing, e.rank = m.left, m.full, m.floor, m.missing, i
-      e.art = artOf(i)
       e.name, e.labels = t.name and (e.art and e.art.text or infoOf(m).name) or nil, texts.of(e.art).bars
       e.edge, e.debuff = borderOf(i, e.art), isDebuff(m)
       e.mark, e.border, e.width = highlight.alert(bufftimes.upkeep(m), alertOf("alertBorder", i, e.art))
@@ -424,10 +432,10 @@ function buffrow.create(root, def, tooltip, info, colour, art)
       local border = borderOf(i, own)
       local x, y = layout.at(line, i)
       icontile.place(parts, x, y, shown.size, own and own.background or shown.background, border, debuff)
-      local text, typed = texts.of(own), own ~= nil and own.text or nil
-      local name = text.name.on and (typed or infoOf(models[i]).name) or nil
+      local text = texts.of(own)
+      local name = text.name.on and (own and own.text or infoOf(models[i]).name) or nil
       local edge, drain = alertOf("alertBorder", i, own), debuff and drainOf(border) or COLOURS.dimText
-      showBuff(parts, models[i], shown, text, name, typed ~= nil, edge, drain)
+      showBuff(parts, models[i], shown, text, name, own, edge, drain)
       local rgb = flashOf(i, own)
       if rgb ~= nil then
         flash.start(parts, rgb)

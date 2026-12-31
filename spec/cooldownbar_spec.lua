@@ -1580,6 +1580,23 @@ describe("cooldownbar", function()
     assert.is_false(shown("ending", "10", "4/4"))
   end)
 
+  it("marks one icon's effect its own way, whatever its bar has", function()
+    local own = tileicon.read({ alertBorder = tileborder.new(BLUE, 2, false), alertFlash = 0x3a8dde })
+    local g = view.cooldownBar(fake.component(), view.tooltip(fake.component()), nil, function(key)
+      return key == "ARMY" and own or nil
+    end)
+    g.configure(
+      savedcooldownbars.bar({ size = 36, timers = { alertBorder = alerts.OFF.alertBorder, alertFlash = "none" } })
+    )
+    g.update(army("on", "60", "4/4"), 0)
+    assert.are.equal(0, borderOf(g))
+    g.update(army("ending", "8", "4/4"), 0)
+    assert.are.equal(4, borderOf(g))
+    assert.is_not_nil(fake.find(function(c, d)
+      return fake.under(c, g.layer) and d.fill and d.rgb == 0x3a8dde
+    end))
+  end)
+
   -- A bar of two abilities whose labels take settings, over the defaults, by id. Returns the bar and a function giving
   -- the shown label reading content and whether it draws over the HUD, outside its tile.
   local function outsideBar(settings)

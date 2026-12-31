@@ -26,8 +26,8 @@ local function hover(sprite)
   local icon = fake.find(function(c, d)
     return d.sprite == sprite and fake.shown(c)
   end)
-  -- A bar's icon sits in a layer that clips it.
-  icon = icon.x == 0 and icon.parent or icon
+  -- The layer that clips it.
+  icon = icon.parent
   fake.hook(
     fake.find(function(c, d)
       return fake.hasHook(c, "ONMOUSEOVER") and d.x == icon.x - 1 and d.y == icon.y - 1
@@ -389,10 +389,7 @@ describe("buffrow", function()
     two[2] = { sprite = 30093, text = "6m", left = 360, fill = 0.5 }
     -- The place on the HUD of the icon of model i, from the row's.
     local function placeOf(row, i)
-      local icon = fake.find(function(_, d)
-        return d.parent == row.layer and d.sprite == two[i].sprite
-      end)
-      return { icon.x - 1 - row.origin.x, icon.y - 1 - row.origin.y }
+      return { row.box(i).x - row.origin.x, row.box(i).y - row.origin.y }
     end
     -- By direction, how far the second icon is from the first, bars being on under each.
     for grow, step in pairs({ right = { 42, 0 }, left = { -42, 0 }, down = { 0, 47 }, up = { 0, -47 } }) do
@@ -423,10 +420,7 @@ describe("buffrow", function()
     local row = buffRow()
     row.update(models, timerbars.read({ iconBar = true, iconGrow = "rightup", iconsPer = 5 }))
     local function placeOf(i)
-      local icon = fake.find(function(_, d)
-        return d.parent == row.layer and d.sprite == models[i].sprite
-      end)
-      return { icon.x - 1 - row.origin.x, icon.y - 1 - row.origin.y }
+      return { row.box(i).x - row.origin.x, row.box(i).y - row.origin.y }
     end
     assert.are.same({ { 192, 3 }, { 360, 3 }, { 192, -44 }, { 234, -44 } }, {
       placeOf(1),
@@ -647,6 +641,28 @@ describe("buffrow", function()
     fake.writes = 0
     row.update(two, timers)
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("draws the picture the player chose for an icon, as large and as far across as set, on timer bars too", function()
+    local own = tileicon.read({ icon = 555, zoom = 200, x = 10 })
+    local row = buffRow(nil, function(sprite)
+      return sprite == 1 and own or nil
+    end)
+    local models = { { sprite = 1, icon = 7, left = 9, full = 9 }, { sprite = 2, icon = 8, left = 9, full = 9 } }
+    -- The picture that reads sprite, by how much larger than its layer it is, and how far off the middle of that.
+    local function picture(sprite)
+      local c = samples.sprite(sprite)
+      local side = c.parent.width
+      return { c.width / side, math.floor((c.x + c.width / 2 - side / 2) / side * 10 + 0.5) }
+    end
+    for _, show in ipairs({ "icons", "bars" }) do
+      row.update(models, timerbars.read({ show = show }))
+      assert.are.same({ { 2, 1 }, { 1, 0 } }, { picture(555), picture(8) }, show)
+      assert.is_nil(samples.sprite(7))
+      fake.writes = 0
+      row.update(models, timerbars.read({ show = show }))
+      assert.are.equal(0, fake.writes)
+    end
   end)
 
   it("shows the name an icon was given and the labels it has of its own, the rest as the row's", function()

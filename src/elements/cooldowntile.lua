@@ -524,8 +524,8 @@ function cooldowntile.upkeep(model, display)
   return display.buffStyle ~= "off" and model.upkeep or nil
 end
 
--- Draws the one border that marks a tile of model, the first it has of these: the queued highlight, alert, which is its
--- bar's border for an effect kept up, by upkeep, that effect's state or nil, the running buff highlight while running,
+-- Draws the one border that marks a tile of model, the first it has of these: the queued highlight, alert, which is the
+-- border it has for an effect kept up, by upkeep, that effect's state or nil, the running buff highlight while running,
 -- and the ready highlight.
 local function showMark(parts, model, shown, running, upkeep, alert)
   local kinds = shown.look.highlights
@@ -691,7 +691,7 @@ function cooldowntile.show(parts, model, shown, styles, art)
     set(parts.name, "alpha", labelAlpha)
   end
   local upkeep = cooldowntile.upkeep(model, display)
-  local alert = alerts.of("alertBorder", true, nil, display.timers, look.alerts)
+  local alert = alerts.of("alertBorder", true, art, display.timers, look.alerts)
   -- A buff a bar shows has no border as well, and what is on has one where it has no ring.
   showMark(parts, model, shown, buff ~= nil and not barred or on and not ringed, upkeep, alert)
   -- A running buff's time takes the highlight's colour, and one kept up its alert's near its end.
