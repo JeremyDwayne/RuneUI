@@ -546,7 +546,15 @@ describe("options pages", function()
     local function title(id)
       return listed(part(id).sections().style)["Title bar"]
     end
-    assert.is_nil(title("boss"))
+    -- What brings the boss's back, which the search offers for it.
+    local function waitsOn()
+      for _, row in ipairs(util.flat(part("boss").sections().style)) do
+        if row.label == "Title bar" then
+          return row.idle
+        end
+      end
+    end
+    assert.are.same({ nil, "Border" }, { title("boss"), waitsOn() })
     saved.setTheme("stone")
     for _, id in ipairs({ "player", "target", "boss", "meter" }) do
       local row = title(id)
@@ -557,7 +565,7 @@ describe("options pages", function()
       end
     end
     saved.setElementLabel("bossName", "on", false)
-    assert.is_nil(title("boss"))
+    assert.are.same({ nil, "Name text" }, { title("boss"), waitsOn() })
   end)
 
   it(

@@ -358,7 +358,8 @@ end
 -- The row for whether the frame called name, such as "boss", has its name on a title bar, for one that can have it. The
 -- rows are made by over, src/options/rows makers.
 function tilelook.title(over, name, appearance)
-  return rows.when("Border", outerborder.canTitle(appearance, name), {
+  local waitsOn = outerborder.ofFrame(appearance, name) and "Name text" or "Border"
+  return rows.when(waitsOn, outerborder.canTitle(appearance, name), {
     over.pick("Title bar", name .. "Title", TITLES),
   })
 end
