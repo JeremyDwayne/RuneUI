@@ -12,7 +12,7 @@ local util = require("src/lib/util")
 local newprofile = {}
 
 local PAD, H = panel.PAD, controls.H
-local WIDTH, ROW_H, ROW_STEP = 660, 30, 34
+local WIDTH, ROW_H, ROW_STEP = 700, 30, 34
 -- Where the note on a row starts, and how tall it is under the rows, in a window too narrow for one on each.
 local NOTE_X, NOTE_H = 182, 36
 local LABEL_W, FIELD_W = 52, 220
@@ -34,8 +34,9 @@ end
 -- The dialog for saved, src/settings/settings, on parent, a layer over the window whose size is room. started() runs
 -- once a profile was made and put in use. Returns { open(), isOpen(), close(), frame() }.
 function newprofile.create(parent, room, saved, started)
-  -- What is picked and typed, nil for neither, and whether Enter was pressed on the name.
-  local picked, typed, entered = nil, nil, false
+  -- What is picked and typed, nil for neither, whether Enter was pressed on the name, and the profile in use when the
+  -- dialog opened.
+  local picked, typed, entered, used = nil, nil, false, nil
   local box = panel.create(parent, room, function()
     picked, typed, entered = nil, nil, false
   end)
@@ -50,6 +51,7 @@ function newprofile.create(parent, room, saved, started)
 
   function dialog.open()
     box.close()
+    used = saved.profiles().active()
     local starts, narrow = startsOf(saved.profiles()), room.w < WIDTH
     local w = math.min(WIDTH, room.w - 2 * PAD)
     local rowW, noteY = w - 2 * PAD, PAD + #starts * ROW_STEP
@@ -100,9 +102,12 @@ function newprofile.create(parent, room, saved, started)
     pick(starts[1])
   end
 
-  -- Runs every frame. Enter makes the profile here, once the field it was pressed in is done with it.
+  -- Runs every frame. Another character's profile put in use closes the dialog, as what it would copy is not that one.
+  -- Enter makes the profile here, once the field it was pressed in is done with it.
   function dialog.frame()
-    if entered then
+    if picked ~= nil and used ~= saved.profiles().active() then
+      box.close()
+    elseif entered then
       make()
     end
   end
