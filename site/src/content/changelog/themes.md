@@ -16,6 +16,7 @@ Want RuneUI to look more like RuneScape? Pick a theme, and the game's own window
 - Nothing changes until you pick one, and Default puts back the border and font you had
 
 **Game borders**
-- Border is now one list on every page: None, Rounded, Square, or the border of a theme, so one part can have it alone. The colour and size of a plain one are behind its gear
+- Border is now one list on every page: None, Rounded, Square, or the border of a theme, so one part can have it alone
+- The gear beside it sets the colour and size of any of them
 - A part whose border you gave a colour keeps it in any theme
 - Title bars, under Theme, sets which frames have one, or turns them off

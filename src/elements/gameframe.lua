@@ -19,7 +19,9 @@ local gameframe = {}
 -- clear  how wide the art's clear edge is at the sides and foot
 -- cut    how many pixels its corners are cut by
 -- side   how much further in the fill starts at the sides
--- title  what a title bar adds on the fill. from leaves out the top of a sprite tall high
+-- title  what a title bar adds on the fill
+--
+-- from leaves out the top of a sprite tall high, and h what is past it.
 local PIECES = {
   window = {
     art = {
@@ -54,8 +56,8 @@ local PIECES = {
   },
   stone = {
     art = {
-      -- The top corner's art runs on down the side, which covers it.
-      { id.Sprite.RS3_LEGACY_MAIN_MODAL_TOP_CORNER, both = true, left = 0, w = 8, top = 0, h = 40 },
+      -- The top corner's art runs on down the side.
+      { id.Sprite.RS3_LEGACY_MAIN_MODAL_TOP_CORNER, both = true, from = 0, tall = 40, left = 0, w = 8, top = 0, h = 8 },
       { id.Sprite.RS3_LEGACY_MAIN_MODAL_SIDE_TILE, both = true, left = 0, w = 8, top = 8, bottom = 8 },
       { id.Sprite.RS3_LEGACY_MAIN_MODAL_TOP_TILE, left = 8, right = 8, top = 0, h = 8 },
       { id.Sprite.RS3_LEGACY_MAIN_MODAL_BOTTOM_CORNER, both = true, left = 0, w = 8, bottom = 0, h = 8 },
@@ -87,7 +89,7 @@ local NO_INSET = { side = 0, top = 0, foot = 0 }
 -- What a sprite takes for its own colours.
 local UNTINTED = 0xffffff
 -- How much of a border's colour lies over its art, in percent. A tint alone comes out as dark as the art is.
-local WASH = 55
+local WASH = 45
 
 local function whole(n)
   return math.floor(n + 0.5)
@@ -128,8 +130,8 @@ local function build(layer, piece, mirrored, times)
     draw.pos(outside, x, y)
     draw.size(outside, across, down)
     if clip ~= nil then
-      draw.pos(c, 0, -(piece.from or piece.band * down))
-      draw.size(c, across, piece.tall or 3 * down)
+      draw.pos(c, 0, piece.band and -piece.band * down or -whole(piece.from * times))
+      draw.size(c, across, piece.band and 3 * down or whole(piece.tall * times))
     end
   end
   return fit, outside, c
