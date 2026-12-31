@@ -181,7 +181,7 @@ function buffhud.create(hud, deps)
       moved = elements[name].update(on[name] and rows[name] or NONE, saved.buffTimers(name)) or moved
     end
     -- The nameplate is over a real target.
-    deps.plate.debuffs(deps.state.sample and NONE or rows.targetDebuffs, saved.buffTimers("targetDebuffs"))
+    deps.plate.debuffs(deps.state.sample and NONE or rows.targetDebuffs)
     return added.update(find, on.buffRows) or moved
   end
 

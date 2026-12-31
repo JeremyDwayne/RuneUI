@@ -16,10 +16,11 @@ local NAMES = {
   players = { { name = "Oakhelm", kind = "player" }, { name = "Mirelle", kind = "player" } },
   enemies = { { name = "General Graardor", kind = "boss" }, { name = "Skeleton", kind = "enemy" } },
 }
+-- The debuffs on the target: Vulnerability, Punctured with its stacks, and Bloated about to run out.
 local DEBUFFS = samplefight.known({
   { sprite = id.Sprite.AIF_MAGIC_STANDARD_ICONS_63, text = "27", left = 27, full = 60, fill = 0.45 },
-  { sprite = id.Sprite.DEBUFF_ICON_NECROMANCY_HAUNTED, text = "12", left = 12, full = 20, fill = 0.6 },
-  { sprite = id.Sprite.BUFF_ICON_NECROMANCY_BLOATED, text = "6", left = 6, full = 20, fill = 0.3 },
+  { sprite = id.Sprite.COMBAT_ICON_BUFF_26, text = "18", stacks = "5", left = 18, full = 30, fill = 0.6 },
+  { sprite = id.Sprite.BUFF_ICON_NECROMANCY_BLOATED, text = "4", left = 4, full = 20, fill = 0.2, highlight = true },
 })
 
 local function names(layer, stage, shown)
@@ -57,7 +58,7 @@ local function target(layer, stage)
     side = ctx.saved.appearance().targetPlateSide
     shown.setLook(ctx.hudLook())
     shown.update(frames.target(samplefight.TARGET))
-    shown.debuffs(DEBUFFS, ctx.saved.buffTimers("targetDebuffs"))
+    shown.debuffs(DEBUFFS)
     shown.follow()
   end
 end

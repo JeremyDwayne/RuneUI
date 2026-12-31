@@ -12,6 +12,7 @@ local showrules = require("src/track/showrules")
 local textrows = require("src/options/textrows")
 local tileicon = require("src/settings/tileicon")
 local tilelook = require("src/options/tilelook")
+local timerbars = require("src/settings/timerbars")
 local timerrows = require("src/options/timerrows")
 
 local cooldownpage = {}
@@ -69,7 +70,7 @@ local function sections(ctx, name)
       rows.when("Display mode", not asIcons, timerrows.layout(ctx, name, timer)),
       rows.when("Display mode", asIcons, {
         rows.fitted(ctx, name, own.number("Icon size", "size", savedcooldownbars.SIZE)),
-        own.number("Icon spacing", "gap", savedcooldownbars.GAP),
+        own.number("Icon spacing", "gap", timerbars.GAP),
         rows.grow({
           noun = "Icons",
           lines = grows.ALL_LINES,

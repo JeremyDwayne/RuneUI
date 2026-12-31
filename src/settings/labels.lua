@@ -245,21 +245,32 @@ function labels.outside(setting, h, bx, by, bw, bh)
   return x + setting.x, y + setting.y, w, h, column
 end
 
--- The smallest icon a labels.strip leaves, and what a label's box takes over its points with the gap from its icon.
-local STRIP_ICON, STRIP_PAD = 24, 4 + OUTSIDE_GAP
+-- What an outside label's box takes over its points with the gap from its icon, and how many times its points one of
+-- three characters is wide.
+local OUTSIDE_PAD, THREE_WIDE = 4 + OUTSIDE_GAP, 2
+
+-- How far a label at points reaches out from side, "top", "bottom", "left" or "right", of its icon: 0 for one that is
+-- off, on the icon or at another side. One beside the icon counts as three characters long.
+function labels.past(setting, points, side)
+  if not setting.on or tagplaces.BY_ID[labels.barPlace(setting)].side ~= side then
+    return 0
+  end
+  local upright, back = side == "top" or side == "bottom", side == "top" or side == "left"
+  local far = upright and points + OUTSIDE_PAD or points * THREE_WIDE + OUTSIDE_GAP
+  local nudge = upright and setting.y or setting.x
+  return math.max(0, far + (back and -nudge or nudge))
+end
+
+-- The smallest icon a labels.strip leaves.
+local STRIP_ICON = 24
 
 -- How an icon size pixels square goes in a strip h tall with every label it draws in view, for a preview. drawn lists
 -- { setting, points } of each. Returns the icon's size there, and the pixels to keep above it and below it.
 function labels.strip(drawn, size, h)
   local above, below = 0, 0
   for _, label in ipairs(drawn) do
-    local setting = label.setting
-    local place = setting.on and setting.outside and labels.shownPlace(setting)
-    if place == 2 then
-      above = math.max(above, label.points + STRIP_PAD - setting.y)
-    elseif place == 8 then
-      below = math.max(below, label.points + STRIP_PAD + setting.y)
-    end
+    above = math.max(above, labels.past(label.setting, label.points, "top"))
+    below = math.max(below, labels.past(label.setting, label.points, "bottom"))
   end
   return math.min(size, math.max(STRIP_ICON, h - above - below)), above, below
 end

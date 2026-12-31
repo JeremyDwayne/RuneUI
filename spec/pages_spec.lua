@@ -71,12 +71,12 @@ end
 local UNSEEN = setOf({
   "Active buff: Also show on buff bar",
   "Expiring flash",
+  "Icon expiring flash",
   "Ready flash",
   "Frames per column",
   "Grow direction",
   "Group with stack bars",
   "HUD scale",
-  "Icons per row",
   "Bars per column",
   "Match width",
   "Rows",
@@ -101,6 +101,7 @@ local UNSEEN_ON_STRIPS = setOf({
   "Expiring border",
   "Expiring border: Border size",
   "Global cooldown swipe: Swipe opacity",
+  "Icons per row",
   "Opacity on cooldown",
   "Revolution mark",
   "Stacks text",
@@ -231,6 +232,7 @@ describe("options pages", function()
         "border",
         "colourBy",
         "iconBar",
+        "iconGap",
         "iconGrow",
         "iconsPer",
         "shown",
@@ -448,7 +450,7 @@ describe("options pages", function()
       assert.are.same({ "Lifepoints colour", "Border", "Reverse fill" }, select(2, listed(target.style)))
       assert.are.same({ "Border", "Reverse fill", "Icon background", "Icon border" }, select(2, listed(boss.style)))
       assert.are.same(
-        { "Match width", "Width", "Height", "Icon size", "Icon position" },
+        { "Match width", "Width", "Height", "Icon size", "Icon spacing", "Icon position" },
         select(2, listed(boss.layout))
       )
       -- It shows out of combat too, as the game's bar does.
@@ -485,7 +487,7 @@ describe("options pages", function()
     order.Background.set("gold")
     order.Border.set("none")
     local look = ctx.hudLook().frames.boss
-    assert.are.same({ order.Background.rgbOf("gold"), 0 }, { look.orderBackground, look.orderBorder.width })
+    assert.are.same({ order.Background.rgbOf("gold"), 0 }, { look.order.background, look.order.border.width })
     assert.are.same({ "Border size", "Corners" }, select(2, listed(order.Border.gear())))
   end)
 

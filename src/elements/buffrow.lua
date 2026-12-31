@@ -32,7 +32,8 @@ for _, row in ipairs(buffrows) do
 end
 -- What a tooltip calls a model that says its kind, as a debuff in an added row does.
 local KINDS = { player = buffrow.ROWS.playerDebuffs.kind, target = buffrow.ROWS.targetDebuffs.kind }
--- The icons a row has room for in a line. A saved position leaves this much, so another number moves every placed row.
+-- The icons a row has room for in a line, and the space between them there, whatever the row's own is. A saved position
+-- leaves this much, so other numbers move every placed row.
 local LINE = 10
 local GAP = 2
 -- Room around the tiles in the row's layer. Saved positions are the layer's, so another margin moves every placed
@@ -50,9 +51,9 @@ local TIMED_ALPHA = 0.65
 local DARKEST = 0x50
 
 -- The space between two icons beside each other, and between one and the one under it, which has the first's bar in it
--- when hasBars is true. Borders that reach out outside the icons move them apart.
-function buffrow.gaps(out, hasBars)
-  local beside = math.max(GAP, 2 * out)
+-- when hasBars is true: gap, or more where borders that reach out outside the icons need it.
+function buffrow.gaps(gap, out, hasBars)
+  local beside = math.max(gap, 2 * out)
   return beside, beside + (hasBars and BAR_SPACE + out or 0)
 end
 
@@ -398,7 +399,7 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     end
     local count = shown.count
     local out = icontile.reach(layer, shown.border, shown.own, def.debuff)
-    local beside, under = buffrow.gaps(out, bars)
+    local beside, under = buffrow.gaps(timers and timers.iconGap or GAP, out, bars)
     local foot, grow = under - beside, timers ~= nil and timers.iconGrow or "default"
     local per, spread = timers ~= nil and timers.iconsPer or LINE, beside - GAP
     local fit = fitLine(fitted, grow, per, beside)
@@ -501,6 +502,14 @@ function buffrow.create(root, def, tooltip, info, colour, art)
       return list.box(i)
     end
     return { x = tiles[i].x, y = tiles[i].y, w = shown.size, h = shown.size }
+  end
+  -- How far the texts of the icons it shows reach out from side of them, "top", "bottom", "left" or "right".
+  function row.past(side)
+    local far = 0
+    for i = 1, shown.count do
+      far = math.max(far, bufftexts.past(texts.of(artOf(i)), side))
+    end
+    return far
   end
   -- Frees the row's components, as an added row is deleted.
   function row.destroy()

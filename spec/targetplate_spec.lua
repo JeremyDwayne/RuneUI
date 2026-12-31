@@ -107,8 +107,6 @@ describe("targetplate", function()
     "runs the debuffs from the chosen end or side of the bar, always as icons, with each new row further from it",
     function()
       local plate, client = create()
-      client.saved.setBuffTimer("targetDebuffs", "show", "bars")
-      local timers = client.saved.buffTimers("targetDebuffs")
       local models = {}
       for i, sprite in ipairs({ 30098, 30212, 30100 }) do
         models[i] = { sprite = sprite, text = "9", left = 9, fill = 1 }
@@ -121,7 +119,7 @@ describe("targetplate", function()
         client.saved.setAppearance("targetPlateAlign", align or "left")
         plate.setLook(style.look(client.saved.appearance()))
         plate.update(target())
-        plate.debuffs(models, timers)
+        plate.debuffs(models)
         plate.follow()
         local out = {}
         for i, model in ipairs(models) do
@@ -150,9 +148,10 @@ describe("targetplate", function()
       client.saved.setAppearance("targetPlateIcon", 20)
       client.saved.setAppearance("targetDebuffsIcon", 50)
       assert.are.same({ { 400, 303 }, { 422, 303 }, { 400, 325 } }, icons("bottom", "left"))
+      client.saved.setAppearance("targetPlateIconGap", 6)
+      assert.are.same({ { 400, 303 }, { 426, 303 }, { 400, 329 } }, icons("bottom", "left"))
       -- A border outside the icons keeps clear of the bar.
-      client.saved.setBuffTimer("targetDebuffs", "border", tileborder.new(0xffffff, 4, true))
-      timers = client.saved.buffTimers("targetDebuffs")
+      client.saved.setAppearance("targetPlateIconBorder", tileborder.new(0xffffff, 4, true))
       assert.is_true(icons("bottom", "left")[1][2] >= 300 + 4)
     end
   )
@@ -277,15 +276,44 @@ describe("targetplate", function()
     end
   end)
 
-  it("marks a debuff running out as the Target debuffs row does, its flash ending", function()
+  it("draws the debuffs by settings of its own, with the texts outside them clear of the bar", function()
     local plate, client = create()
-    client.saved.setBuffTimer("targetDebuffs", "alertBorder", tileborder.new(0x5fd3ff, 3, false))
-    client.saved.setBuffTimer("targetDebuffs", "alertFlash", 0x3a8dde)
-    local timers = client.saved.buffTimers("targetDebuffs")
+    local models = { { sprite = 30098, text = "9", stacks = "4", left = 9, fill = 1 } }
+    -- The top and foot of the text reading content, from the top of the bar, which is 22 tall.
+    local function text(content)
+      plate.setLook(style.look(client.saved.appearance()))
+      plate.update(target())
+      plate.debuffs(models)
+      plate.follow()
+      local c = label(content)
+      local y = fake.place(c).y - 278
+      return { y, y + c.height }
+    end
+    assert.is_true(text("9")[2] <= 0)
+    for side, place in pairs({ top = 8, bottom = 2 }) do
+      client.saved.setAppearance("targetPlateSide", side)
+      client.saved.setElementLabel("targetPlateTime", "outside", true)
+      client.saved.setElementLabel("targetPlateTime", "place", place)
+      client.saved.setElementLabel("targetPlateTime", "size", 14)
+      local time = text("9")
+      assert.is_true(side == "top" and time[2] <= 0 or side == "bottom" and time[1] >= 22, side)
+      assert.are.equal(16, time[2] - time[1])
+    end
+    assert.is_truthy(label("4"))
+    client.saved.setElementLabel("targetPlateStacks", "on", false)
+    text("9")
+    assert.is_nil(label("4"))
+  end)
+
+  it("marks a debuff running out by settings of its own, its flash ending", function()
+    local plate, client = create()
+    client.saved.setAppearance("targetPlateIconAlertBorder", tileborder.new(0x5fd3ff, 3, false))
+    client.saved.setAppearance("targetPlateIconAlertFlash", 0x3a8dde)
+    plate.setLook(style.look(client.saved.appearance()))
     plate.update(target())
     plate.follow()
-    plate.debuffs({ { sprite = 30098, text = "12", left = 12, fill = 1, highlight = false } }, timers)
-    plate.debuffs({ { sprite = 30098, text = "2", left = 2, fill = 0.1, highlight = true } }, timers)
+    plate.debuffs({ { sprite = 30098, text = "12", left = 12, fill = 1, highlight = false } })
+    plate.debuffs({ { sprite = 30098, text = "2", left = 2, fill = 0.1, highlight = true } })
     local flash = fake.find(function(_, d)
       return d.fill and d.rgb == 0x3a8dde
     end)
@@ -316,12 +344,11 @@ describe("targetplate", function()
   end)
 
   it("writes nothing on a steady tick and frame", function()
-    local plate, client = create()
+    local plate = create()
     local models = { { sprite = 30098, text = "12", left = 12, fill = 1 } }
-    local timers = client.saved.buffTimers("targetDebuffs")
     local function tick()
       plate.update(target())
-      plate.debuffs(models, timers)
+      plate.debuffs(models)
       plate.step(0.02, 0.02)
       plate.follow()
     end

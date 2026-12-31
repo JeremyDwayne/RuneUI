@@ -78,6 +78,22 @@ describe("labels", function()
     }, spots)
   end)
 
+  it("says how far a label reaches out from each side of its icon, none for one off, on it or elsewhere", function()
+    local function past(fields)
+      local own, out = setting(fields), {}
+      for i, side in ipairs({ "top", "bottom", "left", "right" }) do
+        out[i] = labels.past(own, 12, side)
+      end
+      return out
+    end
+    assert.are.same({ 18, 0, 0, 0 }, past({ outside = true, place = 2 }))
+    assert.are.same({ 0, 21, 0, 0 }, past({ outside = true, place = 8, y = 3 }))
+    assert.are.same({ 0, 0, 26, 0 }, past({ outside = true, place = 4 }))
+    assert.are.same({ 0, 0, 0, 22 }, past({ outside = true, place = 6, x = -4 }))
+    assert.are.same({ 0, 0, 0, 0 }, past({ outside = false, place = 6 }))
+    assert.are.same({ 0, 0, 0, 0 }, past({ outside = true, place = 2, on = false }))
+  end)
+
   it("lines an outside label above or below the icon up with an edge of it, and no other", function()
     local function across(place, align)
       local own = setting({ outside = true, place = place, align = align })

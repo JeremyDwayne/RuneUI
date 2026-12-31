@@ -12,6 +12,7 @@ local labels = require("src/settings/labels")
 local textfit = require("src/lib/textfit")
 local timerbars = require("src/settings/timerbars")
 local tooltip = require("src/ui/tooltip")
+local util = require("src/lib/util")
 local view = require("src/elements/view")
 
 local targetplate = {}
@@ -33,6 +34,11 @@ local RUNS = { left = "right", center = "center", right = "left" }
 local STACKS = { top = "up", bottom = "down" }
 -- The way the icons run from a side of the bar, their rows stacking up, clear of the target under a docked panel.
 local BESIDE = { left = "leftup", right = "rightup" }
+-- The side of the icons that faces the bar, by the side of the bar they are on.
+local FACING = { top = "bottom", bottom = "top", left = "right", right = "left" }
+-- The icons draw as those of the Target debuffs row, by the size and labels saved for the nameplate's.
+local ICONS = util.copy(view.BUFF_ROWS.targetDebuffs)
+ICONS.name = "targetPlate"
 
 local NONE = {}
 
@@ -50,19 +56,21 @@ function targetplate.create(root, deps)
   set(layer, "hidden", true)
   local bar = view.targetFrame(layer)
   -- They show no tooltip, as the cursor is on the target through a fight and Shift is part of many keybinds.
-  local icons = view.buffRow(layer, view.BUFF_ROWS.targetDebuffs, tooltip.NONE, deps.info, nil, function(sprite)
+  local icons = view.buffRow(layer, ICONS, tooltip.NONE, deps.info, nil, function(sprite)
     return saved.buffIcon(sprite)
   end)
   local p = { layer = layer }
   -- live is whether this shows, and name the target's name while this shows it or names show over heads. cover is how
   -- those leave it out, as src/hud/nameplates' standIn takes it: only near the game's own panel while that shows, and
-  -- not at all while neither does. model and shape are what the bar and the icons draw by.
+  -- not at all while neither does. model is what the bar draws by, and shape the src/settings/timerbars record that the
+  -- icons do.
   local live, name, cover = false, nil, nil
   local model = { hidden = true }
-  local shape = { show = "icons" }
+  local shape = nil
   -- look is a src/settings/style look's plates.
   local look, points, height
-  -- Where the icons go, as the look's target.debuffs says, and how far from the bar, clear of a border outside them.
+  -- Where the icons go, as the look's target.debuffs says, and how far from the bar, clear of a border and of texts
+  -- outside them.
   local spot
   local gap = ICON_GAP
   -- The game window's size, in units.
@@ -98,13 +106,11 @@ function targetplate.create(root, deps)
     bar.update(model)
   end
 
-  -- Shows src/track/bufftimes models of the target's debuffs as the Target debuffs row draws them, but always as icons,
-  -- of the look's own size and place. timers is that row's src/settings/timerbars record.
-  function p.debuffs(models, timers)
-    shape.background, shape.border, shape.iconBar = timers.background, timers.border, timers.iconBar
-    shape.alertBorder, shape.alertFlash = timers.alertBorder, timers.alertFlash
-    gap = ICON_GAP + icontile.reach(layer, timerbars.tile(timers, "border", true), spot.size, true)
+  -- Shows src/track/bufftimes models of the target's debuffs as icons.
+  function p.debuffs(models)
     icons.update(live and models or NONE, shape)
+    local border = icontile.reach(layer, timerbars.tile(shape, "border", true), icons.width(), true)
+    gap = ICON_GAP + border + icons.past(FACING[spot.side])
   end
 
   -- Takes a src/settings/style look: the target frame's colours in the nameplate's own font, with the labels at their
@@ -116,12 +122,9 @@ function targetplate.create(root, deps)
     look = newLook.plates
     local text = look.target
     spot = text.debuffs
-    shape.iconGrow, shape.iconsPer = BESIDE[spot.side] or RUNS[spot.align] .. STACKS[spot.side], spot.per
-    local own, iconLook = {}, {}
-    for field, value in pairs(newLook) do
-      own[field], iconLook[field] = value, value
-    end
-    iconLook.buffRows = { targetDebuffs = { size = spot.size } }
+    shape = util.copy(spot.icons)
+    shape.iconGrow = BESIDE[spot.side] or RUNS[spot.align] .. STACKS[spot.side]
+    local own = util.copy(newLook)
     own.fonts, own.family, own.step = text.fonts, text.family, text.step
     own.outline, own.shadow, own.labels = text.outline, text.shadow, hudparts.DEFAULT_LOOK.labels
     points = labels.points(own.labels.targetName, own, "body")
@@ -129,7 +132,7 @@ function targetplate.create(root, deps)
     local percentW = math.ceil(points * PERCENT_SHARE)
     own.frames = { target = { width = targetplate.W, height = height, value = percentW, border = text.border } }
     bar.setLook(own)
-    icons.setLook(iconLook)
+    icons.setLook(newLook)
   end
 
   -- Moves the health and a debuff's flash on by seconds, each logic tick, since seconds after the server tick, doing

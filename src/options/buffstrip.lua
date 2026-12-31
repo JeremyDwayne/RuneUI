@@ -52,7 +52,7 @@ local function drawer(layer, stage)
   function bar.gaps(size)
     local timers, debuff = bar.timers(), def ~= nil and def.debuff
     local border = timerbars.tile(timers, "border", debuff)
-    return buffrow.gaps(icontile.reach(layer, border, size, debuff))
+    return buffrow.gaps(timers.iconGap, icontile.reach(layer, border, size, debuff))
   end
 
   function bar.size()

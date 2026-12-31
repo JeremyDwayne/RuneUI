@@ -436,6 +436,24 @@ describe("buffrow", function()
     })
   end)
 
+  it("spaces its icons as set, never so close that borders outside them meet, the first staying put", function()
+    local models = {}
+    for i = 1, 12 do
+      models[i] = { sprite = 30000 + i }
+    end
+    local wide = tileborder.new(0xffffff, 3, true)
+    -- By the space set and the border, the space between two icons beside each other and one over another.
+    local cases = { { 0, nil, 0 }, { 2, nil, 2 }, { 14, nil, 14 }, { 2, wide, 6 }, { 14, wide, 14 } }
+    for i, case in ipairs(cases) do
+      local row = buffRow(nil, nil, "upkeepBuffs")
+      row.update(models, timerbars.read({ iconGap = case[1], border = case[2] }))
+      local first, second, eleventh = row.box(1), row.box(2), row.box(11)
+      local apart = { second.x - first.x - first.w, first.y - eleventh.y - eleventh.h }
+      assert.are.same({ case[3], case[3] }, apart, "case " .. i)
+      assert.are.same({ 3, 3 }, { first.x - row.origin.x, first.y - row.origin.y }, "case " .. i)
+    end
+  end)
+
   it("shows every buff, a second line of icons starting after ten, and as many timer bars", function()
     local models = {}
     for i = 1, 12 do

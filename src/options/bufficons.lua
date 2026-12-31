@@ -112,7 +112,8 @@ function bufficons.textSetting(saved, name, id)
   return saved.appearance().labels[name .. id]
 end
 
--- The src/options/textrows source for the texts on the icons of the bar called name.
+-- The src/options/textrows source for the texts on the icons of the bar called name, or for "targetPlate" of the
+-- debuffs on the target's nameplate.
 function bufficons.texts(ctx, name)
   local saved = ctx.saved
   local set = ctx.saves("setBuffRowLabel", name)

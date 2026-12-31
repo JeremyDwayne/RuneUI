@@ -78,6 +78,7 @@ local function sections(ctx, name, def)
           def and hudRows.number("Icon size", name .. "Icon", savedappearance.BUFF_ICON)
             or addedRows(ctx, name).number("Icon size", "size", savedappearance.BUFF_ICON)
         ),
+        own.number("Icon spacing", "iconGap", timerbars.GAP),
         rows.grow({
           noun = "Icons",
           lines = ICON_LINES,

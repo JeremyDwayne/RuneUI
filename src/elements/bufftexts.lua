@@ -40,6 +40,15 @@ local function resolve(settings, look, size, timeRole)
   return text
 end
 
+-- How far text, what an icon's labels draw by, reaches out from side of the icon, "top", "bottom", "left" or "right".
+function bufftexts.past(text, side)
+  local far = 0
+  for name in pairs(SPOTS) do
+    far = math.max(far, labels.past(text[name].setting, text[name].points, side))
+  end
+  return far
+end
+
 -- settings, a row's label settings by BUFF_LABELS id, with what own, an icon's src/settings/tileicon record, changes.
 local function iconSettings(own, settings)
   local out = {}

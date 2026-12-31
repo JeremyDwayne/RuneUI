@@ -144,6 +144,11 @@ function hudparts.margin(layer, settings, spill)
   return hudparts.whole(layer, labels.reach(settings) + (spill or 0))
 end
 
+-- How far text, a hudparts.resolve drawn tall high, reaches past an icon that has room for it inside its border.
+function hudparts.spill(text, tall, room)
+  return text.on and not text.outside and math.max(0, tall - room) or 0
+end
+
 -- Sizes body, a layer on layer, w by h, and layer to have margin on every side of it.
 function hudparts.frame(layer, body, w, h, margin)
   draw.size(layer, w + 2 * margin, h + 2 * margin)
