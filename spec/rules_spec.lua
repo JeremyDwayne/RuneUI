@@ -108,6 +108,17 @@ describe("the code", function()
     expectOnlyIn("src/ui/scrollbar.lua", "ONSCROLLWHEEL", "a scroll outside src/ui/scrollbar")
   end)
 
+  it("indexes no table by a bare comparison, which Lua 5.4.6 can compile to read another table", function()
+    expectNone(function(file, report)
+      for i, line in ipairs(file.lines) do
+        local index = line:match('[%w_%)]%[([^%]"]*[=~<>]=?[^%]"]*)%]')
+        if index and index:find("%s[=~<>]=?%s") and not index:find(" and ") then
+          report(i, "indexes by " .. index)
+        end
+      end
+    end)
+  end)
+
   it("uses everything a module gives", function()
     local uses = {}
     for _, file in ipairs(FILES) do
