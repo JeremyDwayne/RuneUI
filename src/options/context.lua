@@ -46,6 +46,7 @@ local context = {}
 -- open(page, tab, part)    shows another page
 -- find(what)               opens src/options/finder
 -- name(title, ...)         opens src/options/namedialog
+-- newProfile()             opens src/options/newprofile
 -- pick(icon)               shows the settings of one icon of the part shown, or of the part for nil
 -- refuse(why)              shows the settings as they were, and why a change was not made
 function context.create(saved, shared, changed)

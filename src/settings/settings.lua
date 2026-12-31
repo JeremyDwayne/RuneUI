@@ -52,6 +52,14 @@ local function besideGroup(s)
   return y
 end
 
+-- Whether name is an added cooldown bar or buff row no longer in use in s, what settings.load returns.
+local function gone(s, name)
+  if savedcooldownbars.customNumber(name) ~= nil then
+    return s.cooldownBar(name) == nil
+  end
+  return savedbuffrows.rowNumber(name) ~= nil and s.addedBuffRow(name) == nil
+end
+
 -- Loads saved settings from store, dropping unknown keys and malformed values. windowHeight and windowWidth,
 -- the game window's size in UI units, place the default HUD; specs leave them out. Returns every part's
 -- functions in one table, with the profile functions below.
@@ -68,19 +76,11 @@ function settings.load(store, windowHeight, windowWidth)
   local layout, stacks, cooldownBars, buffs
   local joined = {}
 
-  -- Whether name is an added cooldown bar or buff row no longer in use.
-  local function gone(name)
-    if savedcooldownbars.customNumber(name) ~= nil then
-      return s.cooldownBar(name) == nil
-    end
-    return savedbuffrows.rowNumber(name) ~= nil and s.addedBuffRow(name) == nil
-  end
-
   -- Hands what is anchored to an added cooldown bar or buff row no longer in use to that one's own anchor.
   local function pruneAnchors()
     local targets = {}
     for name, anchor in pairs(layout.anchors()) do
-      if not gone(name) and gone(anchor.target) then
+      if not gone(s, name) and gone(s, anchor.target) then
         targets[#targets + 1] = anchor.target
       end
     end
@@ -242,7 +242,7 @@ function settings.load(store, windowHeight, windowWidth)
     for _, names in ipairs({ bars, rows }) do
       for _, name in ipairs(names) do
         had[name] = true
-        if gone(name) then
+        if gone(s, name) then
           s.removeElement(name)
         end
       end
@@ -309,23 +309,30 @@ function settings.load(store, windowHeight, windowWidth)
     s.useProfile(list.keep(trial, name))
   end
 
-  -- Adds a profile and puts it in use: one starting from template, a src/settings/templates entry, named after it, or
-  -- with none a copy of the one in use.
-  function s.newProfile(template)
+  -- Adds a profile and puts it in use: one starting from template, a src/settings/templates entry, or with none a copy
+  -- of the one in use. It is named name or, for nil, after what it starts from.
+  function s.newProfile(template, name)
     if template == nil then
-      s.useProfile(list.copy(list.active()))
+      s.useProfile(list.copy(list.active(), name))
       return
     end
-    local id = list.add(template.name)
+    local id = list.add(name or template.name)
     templates.write(list.store(id), template, s.hudWindow())
     s.useProfile(id)
   end
 
-  -- Deletes profile id, loading Default when id was in use. Returns whether it was deleted.
+  -- Deletes profile id, putting a new one of templates.BLANK in its place when it is the only one, and loads the one
+  -- that takes over when id was in use. Returns whether it was deleted.
   function s.deleteProfile(id)
-    local inUse = id == list.active()
-    local deleted = list.delete(id)
-    if deleted and inUse then
+    local only = list.heir(id) == nil
+    if only then
+      s.newProfile(templates.BLANK)
+    end
+    local inUse, deleted = id == list.active(), list.delete(id)
+    if only then
+      -- The name is free now where the deleted one had it.
+      list.rename(list.active(), templates.BLANK.name)
+    elseif inUse then
       reload()
     end
     return deleted

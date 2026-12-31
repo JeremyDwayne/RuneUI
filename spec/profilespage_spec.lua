@@ -40,12 +40,39 @@ describe("profiles page", function()
     return list.name(list.active())
   end
 
-  it("starts a profile from a preset, or from a copy of the one in use, and uses it", function()
+  it("starts a profile from nothing, a copy or a preset, named after that unless a name is typed", function()
+    rig.press("New profile")
+    assert.is_true(rig.shows("Everything off and nothing set up", "Copy of Default"))
+    rig.press("Create")
+    assert.are.same({ "Blank", false }, { inUse(), r.saved.appearance().unitFrames })
+    rig.press("New profile")
     rig.press("Endgame")
+    rig.press("Create")
     assert.are.same({ "Endgame", true }, { inUse(), r.saved.appearance().meter })
-    rig.press("Duplicate")
-    assert.are.same({ "Endgame copy", true }, { inUse(), r.saved.appearance().meter })
-    assert.are.equal("Default Endgame Endgame copy [Bossing Zuk Raksha] [Skills]", rows())
+    click("Zuk")
+    r.saved.setAppearance("playerWidth", 300)
+    rig.press("New profile")
+    rig.type("Blank 2", " Solo ")
+    rig.press("Copy of Zuk")
+    rig.press("Create")
+    assert.are.same({ "Solo", 300 }, { inUse(), r.saved.appearance().playerWidth })
+    assert.are.equal("Default Blank Endgame [Bossing Zuk Raksha Solo] [Skills]", rows())
+  end)
+
+  it("makes the profile on Enter, and none on Esc, Cancel or Enter in another field", function()
+    local before = rows()
+    rig.press("New profile")
+    rig.escape()
+    rig.press("New profile")
+    rig.press("Cancel")
+    assert.are.same({ false, before }, { rig.shows("Create"), rows() })
+    rig.press("New profile")
+    local field = fake.find(function(c)
+      return c.content == "Blank" and fake.hasHook(c, "ONCONTENTCHANGED")
+    end)
+    fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, "Blank")
+    rig.frame()
+    assert.are.same({ false, "Blank" }, { rig.shows("Create"), inUse() })
   end)
 
   it("uses a profile that is clicked, and closes a group that is, saying what is in it", function()
@@ -194,14 +221,29 @@ describe("profiles page", function()
     end
     local import = "Paste the text a player shared"
     assert.is_nil(field(import))
-    local at = fake.place(samples.label("New profile from"))
+    local at = fake.place(samples.label("New profile"))
     mouse.to(at.x, at.y)
     mouse.wheel(20)
     rig.frame()
     assert.is_true(rig.inView(field(import)) and rig.inView(samples.label("Import profile")))
     -- Using another profile draws the page again where it was.
-    rig.press("Duplicate")
+    rig.press("Delete profile")
+    rig.press("Delete")
     assert.is_true(rig.inView(samples.label("Import profile")))
+  end)
+
+  it("starts a profile at one column too, saying under the list what the one picked holds", function()
+    r.saved.setWindowSize(1, 11)
+    r.window.open("profiles")
+    rig.press("New profile")
+    assert.is_true(rig.shows("Everything off and nothing set up"))
+    rig.press("Copy of Default")
+    assert.are.same(
+      { true, false },
+      { rig.shows("The profile in use, as it is now"), rig.shows("Everything off and nothing set up") }
+    )
+    rig.press("Create")
+    assert.are.equal("Default copy", inUse())
   end)
 
   -- Opens the page at one column, its list full but not scrolling, and scrolls it past the first two profiles.
@@ -289,15 +331,19 @@ describe("profiles page", function()
     assert.are.equal("Solo", inUse())
   end)
 
-  it("deletes the profile in use once that is confirmed, and never the first", function()
-    rig.press("Delete profile")
-    assert.is_true(rig.shows("Your first profile cannot be deleted."))
-    list.rename(list.active(), "Main")
-    click("Zuk")
-    rig.press("Delete profile")
-    assert.is_true(rig.shows("This profile and its settings are deleted, and Main is used in its place."))
-    rig.press("Delete")
-    assert.are.same({ "Main", "Main [Bossing Raksha] [Skills]" }, { inUse(), rows() })
+  it("deletes the profile in use, the first too, saying what is used in its place", function()
+    local shown = {}
+    for i, heir in ipairs({ "Zuk", "Raksha", "a new Blank profile" }) do
+      rig.press("Delete profile")
+      assert.is_true(rig.shows("This profile and its settings are deleted, and " .. heir .. " is used in its place."))
+      rig.press("Delete")
+      shown[i] = { inUse(), rows() }
+    end
+    assert.are.same({
+      { "Zuk", "[Bossing Zuk Raksha] [Skills]" },
+      { "Raksha", "[Bossing Raksha] [Skills]" },
+      { "Blank", "Blank [Bossing] [Skills]" },
+    }, shown)
   end)
 
   it("gives the profile as text, and adds one from it, or says what is wrong with the text", function()

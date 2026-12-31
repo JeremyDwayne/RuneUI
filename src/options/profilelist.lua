@@ -16,7 +16,7 @@ local W = draw.WINDOW
 local LEFT, CENTRE, RIGHT = ui.AlignMode.TOPLEFT, ui.AlignMode.CENTRE, ui.AlignMode.BOTTOMRIGHT
 local ROW, PAD, GAP = 28, controls.ROW_PAD, 10
 local EDIT_W, EDIT_H = 50, 22
--- How wide the note at the end of a row is, on a narrow list and on one wide enough for the help beside New group.
+-- How wide the note at the end of a row is, on a narrow list and on one wide enough for the help beside the buttons.
 local SHORT_NOTE_W, LONG_NOTE_W, WIDE = 120, 220, 4 * grid.STEP - grid.GAP
 -- Where a profile's name and a group's arrow start, and where a group's line and the names of its profiles do.
 local TEXT_X = listdrag.TEXT_X
@@ -26,13 +26,13 @@ local EDGE = 2
 profilelist.OTHER_H, profilelist.ROW = controls.HEAD_H + 2 * EDGE + grid.GAP + controls.H, ROW
 
 local TAKEN = "Pick a name no other group has."
-local HELP = "Click a profile to use it. Drag its dots to move it or put it in a group."
+local HELP = "Click a profile to use it. Drag its dots to move it."
 
 -- How far the list is scrolled, kept as the window is built again for another profile.
 local scrolled = 0
 
--- Draws the list on parent from top, w wide and count rows tall, with New group under it. ctx is the page's. Returns
--- { show(), cancel(), close() }, as a src/options/pages body does, with area, a src/ui/rowlist's.
+-- Draws the list on parent from top, w wide and count rows tall, with New profile and New group under it. ctx is the
+-- page's. Returns { show(), cancel(), close() }, as a src/options/pages body does, with area, a src/ui/rowlist's.
 function profilelist.create(parent, top, w, count, ctx)
   local list = ctx.saved.profiles()
   local groups, active = list.groups, list.active()
@@ -160,7 +160,9 @@ function profilelist.create(parent, top, w, count, ctx)
 
   controls.heading(parent, "Profiles", 0, top, w)
   local y = top + controls.HEAD_H
-  controls.button(parent, "New group", 0, y + listH + grid.GAP, controls.W, controls.H, "dark", function()
+  local buttonY = y + listH + grid.GAP
+  controls.button(parent, "New profile", 0, buttonY, controls.W, controls.H, "dark", ctx.newProfile)
+  controls.button(parent, "New group", grid.STEP, buttonY, controls.W, controls.H, "dark", function()
     ctx.name("New group", "", profiles.NAME_MAX, function(name)
       if not groups.add(name) then
         return TAKEN
@@ -169,8 +171,8 @@ function profilelist.create(parent, top, w, count, ctx)
     end)
   end)
   if w >= WIDE then
-    local helpW = w - grid.STEP
-    local help = draw.windowText(parent, draw.FONTS.small, LEFT, grid.STEP, y + listH + grid.GAP, helpW, controls.H)
+    local helpX = 2 * grid.STEP
+    local help = draw.windowText(parent, draw.FONTS.small, LEFT, helpX, buttonY, w - helpX, controls.H)
     draw.set(help, "content", HELP)
     draw.set(help, "rgb", W.mutedText)
   end

@@ -4,8 +4,8 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 
 ## New for players
 
-- Guided setup. A new character picks one of four presets, Endgame, Leveling, Essentials or Skilling, then the HUD's size, colours and font.
-- Profiles. Keep several, and each character goes back to the one it last used. One exports as a line of text, to share or keep as a backup.
+- Guided setup. A new character picks one of four presets, Endgame, Leveling, Essentials or Skilling, or a Blank HUD, then the HUD's size, colours and font.
+- Profiles. Keep several, started from a preset, a copy or Blank, and each character goes back to the one it last used. One exports as a line of text, to share or keep as a backup.
 - Options window. Rebuilt with search, previews and the same layout on every page. Drag a corner to resize it.
 - HUD scale. One slider sizes everything RuneUI draws over the game, from 50% to 200%.
 - Cooldown bars. Make as many as you want, where 1.0.0 had seven. They also hold spells, prayers, curses, familiar buttons and items, and can copy an action bar.

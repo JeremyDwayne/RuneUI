@@ -1,6 +1,5 @@
--- The Profiles page: src/options/profilelist over a button for each of src/settings/templates, which starts a profile
--- from it. Beside them, or under them on a page of one column, is what can be done to the profile in use, over a
--- profile as text, to share it or take another player's.
+-- The Profiles page: src/options/profilelist. Beside it, or under it on a page of one column, is what can be done to
+-- the profile in use, over a profile as text, to share it or take another player's.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local grid = require("src/options/grid")
@@ -8,7 +7,6 @@ local profilelist = require("src/options/profilelist")
 local profiles = require("src/settings/profiles")
 local profilestring = require("src/settings/profilestring")
 local scrollview = require("src/ui/scrollview")
-local templates = require("src/settings/templates")
 
 local profilespage = {}
 
@@ -29,15 +27,13 @@ local REASONS = {
 -- How far down a page of one column is scrolled, kept as the window is built again for another profile.
 local scrolled = 0
 
--- Where everything goes on a page w wide and h tall: { across, how many new profiles fit a line; listW and rows, the
--- width of the list and how many rows it shows; rightX, where the right column starts; listY, newY, usedY, exportY and
--- importY, the top of each section; and h, how tall all of it is }.
+-- Where everything goes on a page w wide and h tall: { listW and rows, the width of the list and how many rows it
+-- shows; rightX, where the right column starts; listY, usedY, exportY and importY, the top of each section; and h, how
+-- tall all of it is }.
 local function places(w, h)
-  local at = { across = grid.controls(w), rightX = w - grid.COLUMN_W, listY = 0, usedY = 0, h = h }
-  local newH = HEAD_H + math.ceil(#templates.LIST / at.across) * STEP_H
+  local at = { rightX = w - grid.COLUMN_W, listY = 0, usedY = 0, h = h }
   if grid.columns(w) > 1 then
-    at.listW, at.rows = at.rightX - grid.GAP, (h - profilelist.OTHER_H - newH) // profilelist.ROW
-    at.newY = profilelist.OTHER_H + at.rows * profilelist.ROW + grid.GAP
+    at.listW, at.rows = at.rightX - grid.GAP, (h - profilelist.OTHER_H) // profilelist.ROW
     at.exportY, at.importY = USED_H, USED_H + SHARE_H
     return at
   end
@@ -49,7 +45,6 @@ local function places(w, h)
   end
   for _, section in ipairs({
     { "listY", profilelist.OTHER_H + at.rows * profilelist.ROW },
-    { "newY", newH },
     { "usedY", USED_H },
     { "exportY", SHARE_H },
     { "importY", SHARE_H },
@@ -68,9 +63,9 @@ local function body(page, w, h, ctx)
   local view, fields = scrollview.create(page, w, h, at.h, STEP_H), {}
   local parent = view.body
 
-  -- A button on the nth control from x, from 0.
-  local function button(label, x, n, y, press)
-    controls.button(parent, label, x + n * grid.STEP, y, controls.W, H, "dark", press)
+  -- A button at the right of the right column.
+  local function button(label, y, press)
+    controls.button(parent, label, at.rightX + grid.STEP, y, controls.W, H, "dark", press)
   end
 
   local function textField(y, fieldW, most)
@@ -95,17 +90,8 @@ local function body(page, w, h, ctx)
     local field = textField(y + HEAD_H, grid.COLUMN_W, profilestring.MAX)
     draw.set(field, "emptyText", empty)
     controls.onEdit(field)
-    button(words .. " profile", at.rightX, 1, y + HEAD_H + STEP_H, function()
+    button(words .. " profile", y + HEAD_H + STEP_H, function()
       press(field, say)
-    end)
-  end
-
-  controls.heading(parent, "New profile from", 0, at.newY, w)
-  for i, template in ipairs(templates.LIST) do
-    local line = (i - 1) // at.across
-    button(template.name, 0, (i - 1) % at.across, at.newY + HEAD_H + line * STEP_H, function()
-      saved.newProfile(template)
-      ctx.reloadAll()
     end)
   end
 
@@ -143,21 +129,12 @@ local function body(page, w, h, ctx)
       rename()
     end
   end)
-  button("Rename", at.rightX, 1, top, rename)
-  button("Duplicate", at.rightX, 0, top + 2 * STEP_H, function()
-    saved.newProfile()
-    ctx.reloadAll()
-  end)
-  button("Delete profile", at.rightX, 1, top + 2 * STEP_H, function()
-    if used.id == profiles.DEFAULT then
-      say("Your first profile cannot be deleted.")
-      return
-    end
+  button("Rename", top, rename)
+  button("Delete profile", top + 2 * STEP_H, function()
+    local heir = list.name(list.heir(used.id)) or "a new Blank profile"
     ctx.confirm({
       title = "Delete " .. used.name .. "?",
-      body = ("This profile and its settings are deleted, and %s is used in its place."):format(
-        list.name(profiles.DEFAULT)
-      ),
+      body = ("This profile and its settings are deleted, and %s is used in its place."):format(heir),
       confirmLabel = "Delete",
       onConfirm = function()
         saved.deleteProfile(used.id)
