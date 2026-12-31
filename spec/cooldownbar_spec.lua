@@ -1612,9 +1612,23 @@ describe("cooldownbar", function()
       bar
   end
 
+  it("cuts a name above or below its tile short of the next tile's, or shows it whole", function()
+    local tiles = readyTiles(2)
+    tiles[1].name = "Greater Concentrated Blast"
+    local below = { on = true, place = 8, outside = true, size = 10 }
+    local g, find, bar = outsideBar({ name = below })
+    g.update(tiles)
+    assert.is_nil(find("Greater Concentrated Blast"))
+    assert.is_not_nil(find("Greate"))
+    bar.perRow = 1
+    g.configure(bar)
+    g.update(tiles)
+    assert.is_not_nil(find("Greater Concentrated Blast"))
+  end)
+
   it("draws an outside label over the HUD beside its icon, a name whole, and back on the icon", function()
     local g, find, bar = outsideBar({
-      name = { on = true, place = 8, outside = true },
+      name = { on = true, place = 8, outside = true, full = true },
       count = { place = 1, outside = true },
     })
     local tiles = readyTiles(2)

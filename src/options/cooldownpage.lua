@@ -38,7 +38,7 @@ local function sections(ctx, name)
   }
   local asIcons = record.timers.show ~= "bars"
   local text = textrows.over(cooldownicons.texts(ctx, name))
-  local textOptions, stacksOptions = timerrows.textOptions(record.timers)
+  local textOptions, stacksOptions, nameOptions = timerrows.textOptions(record.timers)
   local background, border = table.unpack(tilelook.rows({
     follow = { background = { id = "default", label = "Default" }, border = GLOBAL },
     onBar = not asIcons,
@@ -61,7 +61,7 @@ local function sections(ctx, name)
     unset = "default",
   })
   -- Timer bars have a setting of their own for whether names show, and draw them in the same text.
-  local nameText = text.tick("Ability name", "name", textOptions)
+  local nameText = text.tick("Ability name", "name", nameOptions)
   local barName = rows.over(timer.get, setTimer).tick("Ability name", "name", { id = "bar name", gear = nameText.gear })
   return {
     layout = {
@@ -107,7 +107,7 @@ local function sections(ctx, name)
       text.tick("Stacks text", "count", stacksOptions),
       rows.when("Display mode", asIcons, {
         nameText,
-        text.tick("Item name", "itemName"),
+        text.tick("Item name", "itemName", nameOptions),
         own.tick("Target debuff duration", "targetTime"),
       }),
       rows.when("Display mode", not asIcons, { barName }),

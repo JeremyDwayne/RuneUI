@@ -54,6 +54,8 @@ While that buff is missing, its icon stays on the bar with a dashed gold border.
 
 Click any icon in the preview to give it its own picture, zoom, background, border, name and texts, and its own expiring border and flash. The preview leaves out times, stacks and names, so that you can tell the icons apart. Those show on your HUD.
 
+A name over or under its icon is cut where the next icon's name starts. To show it whole, press the gear beside **Name text** and untick **Shorten to fit**. To give a buff or debuff a shorter name, click its icon and type one in **Custom name**. A debuff on your target takes that name on its [nameplate](/guide/nameplates/) too.
+
 ## Move a buff to another bar
 
 Click it in the preview and pick the bar from **Bar**, which lists the bars you added too. To have it on two bars, press **+** on the second one instead.

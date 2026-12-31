@@ -92,8 +92,55 @@ local ICONS = {
   end,
 }
 
+-- Returns a function giving the rows that name one of the debuffs the Target debuffs bar tracks, which the nameplate
+-- shows, on that bar too: a list to pick it from, which saves nothing, and the field for its name.
+local function debuffNames(ctx)
+  local saved = ctx.saved
+  local picked = nil
+  return function()
+    local choices, entry = {}, nil
+    for i, each in ipairs(bufficons.lists(saved).target.tracked) do
+      choices[i] = { id = each, label = bufficons.name(ctx, "target", each) }
+      entry = each == picked and each or entry
+    end
+    if #choices == 0 then
+      return false
+    end
+    table.sort(choices, function(a, b)
+      return a.label < b.label
+    end)
+    entry = entry or choices[1].id
+    local save = ctx.saves("setBuffIcon", entry)
+    local name = textrows.customName(bufficons.name(ctx, "target", entry), function()
+      local art = saved.buffIcon(entry)
+      return art and art.text
+    end, function(typed)
+      save("text", typed)
+    end)
+    -- It is the debuff's, not the nameplate's, so Apply to and Reset leave it.
+    name.raw = false
+    return {
+      {
+        kind = "pick",
+        label = "Rename debuff",
+        choices = choices,
+        get = function()
+          return entry
+        end,
+        set = function(each)
+          picked, entry = each, each
+          ctx.changed()
+        end,
+        raw = false,
+      },
+      name,
+    }
+  end
+end
+
 local function target(ctx)
   local saved, hudRows = ctx.saved, ctx.hudRows
+  local nameRows = debuffNames(ctx)
   return {
     id = "target",
     label = "Target",
@@ -130,7 +177,8 @@ local function target(ctx)
           hudRows.pick("Lifepoints text", "targetPlateHealth", frames.PLATE_LIFEPOINTS),
           iconText.tick("Icon duration", "Time"),
           iconText.tick("Icon stacks", "Stacks"),
-          iconText.tick("Icon name", "Name"),
+          iconText.tick("Icon name", "Name", { named = true }),
+          rows.when("Icon name", appearance.labels.targetPlateName.on, { nameRows() }),
         },
         visibility = {
           hudRows.tick("Hide game target panel", "hideTargetPanel"),

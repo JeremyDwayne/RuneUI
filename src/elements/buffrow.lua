@@ -121,8 +121,9 @@ local function pictureOf(model, art)
 end
 
 -- Shows name on parts in its label's resolved style r, or hides it for nil. On the icon one the player typed is cut to
--- fit and the game's own shortens, worked out again only as one of them changes.
-local function showName(parts, name, typed, r, look, barred)
+-- fit and the game's own shortens, and outside it either is cut short of the next icon's, step pixels on or nil. It is
+-- worked out again only as one of them changes.
+local function showName(parts, name, typed, r, look, barred, step)
   if name == nil then
     if parts.name ~= nil then
       set(parts.name, "hidden", true)
@@ -131,19 +132,21 @@ local function showName(parts, name, typed, r, look, barred)
   end
   placeLabel(parts, "name", r, barred)
   local _, _, side = icontile.labelBox(parts, false)
-  if draw.stale(parts, name, side, r.points) then
-    parts.fitted = (typed and textfit.cut or textfit.fit)(name, side, r.points)
+  if draw.stale(parts, name, r.outside and step or side, r) then
+    parts.fitted = r.outside and hudparts.outsideName(r, name, step)
+      or (typed and textfit.cut or textfit.fit)(name, side, r.points)
   end
   styleFont(parts.name, r.font, look, false, r.rgb)
   set(parts.name, "hidden", false)
-  set(parts.name, "content", r.outside and name or parts.fitted)
+  set(parts.name, "content", parts.fitted)
 end
 
--- Shows a src/track/bufftimes model on parts, already placed, in shown, { look, size, bars }, bars drawing a bar under
--- the icon in drain, striped near a buff's end. text holds each label's style, and name is what its name label reads,
--- nil for none. art is how the player changed the icon, its name too, or nil. The icon dims under its time, which
--- always has an outline. edge is the border that marks it missing, with no time then, or near its end, in the colour
--- its time takes too, or nil. Each label stays where its setting puts it, over whatever else shows there.
+-- Shows a src/track/bufftimes model on parts, already placed, in shown, { look, size, step, bars }, step as showName
+-- takes it and bars drawing a bar under the icon in drain, striped near a buff's end. text holds each label's style and
+-- name what its name label reads, or nil. art is how the player changed the icon, its name too, or nil. The icon dims
+-- under its time, which always has an outline. edge is the border that marks it missing, with no time then, or near its
+-- end, in the colour its time takes too, or nil. Each label stays where its setting puts it, over whatever else shows
+-- there.
 local function showBuff(parts, model, shown, text, name, art, edge, drain)
   local look, bars = shown.look, shown.bars
   local mark, marked, width = highlight.alert(bufftimes.upkeep(model), edge)
@@ -163,7 +166,7 @@ local function showBuff(parts, model, shown, text, name, art, edge, drain)
   set(parts.icon, "alpha", time and TIMED_ALPHA or 1)
   placeLabel(parts, "time", text.time, bars)
   placeLabel(parts, "stacks", text.stacks, bars)
-  showName(parts, name, art ~= nil and art.text ~= nil, text.name, look, bars)
+  showName(parts, name, art ~= nil and art.text ~= nil, text.name, look, bars, shown.step)
   styleFont(parts.time, text.time.fonts[labels.timeShare(model.text or "")], look, false, ending or text.time.rgb, true)
   styleFont(parts.stacks, text.stacks.font, look, false, text.stacks.rgb)
   set(parts.time, "hidden", not time)
@@ -232,12 +235,12 @@ end
 
 -- The size of a row's icons and the space between them, { size, gap }, for a full line of them about gap apart to be w
 -- wide, which holds as buffs come and go, or nil for no w.
-local function fitLine(w, grow, per, gap)
+local function fitLine(w, across, gap)
   if w == nil then
     return nil
   end
   local fit = {}
-  fit.size, fit.gap = layout.fill(w, grow == "default" and LINE or layout.across(LINE, per, grow), gap)
+  fit.size, fit.gap = layout.fill(w, across, gap)
   return fit
 end
 
@@ -411,8 +414,10 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     local beside, under = buffrow.gaps(timers and timers.iconGap or GAP, out, bars)
     local foot, grow = under - beside, timers ~= nil and timers.iconGrow or "default"
     local per, spread = timers ~= nil and timers.iconsPer or LINE, beside - GAP
-    local fit = fitLine(fitted, grow, per, beside)
+    local across = grow == "default" and LINE or layout.across(LINE, per, grow)
+    local fit = fitLine(fitted, across, beside)
     shown.size = fit and fit.size or shown.own
+    shown.step = across > 1 and shown.size + (fit and fit.gap or beside) or nil
     texts.sizeTo(shown.size)
     local reach = out
     for i = 1, count do

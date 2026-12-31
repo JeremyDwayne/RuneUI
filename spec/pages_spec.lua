@@ -559,6 +559,15 @@ describe("options pages", function()
     end
   end)
 
+  -- The Target part of the Nameplates page.
+  local function plateTexts()
+    for _, at in ipairs(parts) do
+      if at.page.id == "plates" and at.part.id == "target" then
+        return listed(at.part.sections().text)
+      end
+    end
+  end
+
   it("offers Text align only for a text that can sit outside an icon", function()
     local function offers(text)
       for _, row in ipairs(util.flat(text.gear())) do
@@ -572,6 +581,35 @@ describe("options pages", function()
     assert.is_true(offers(boss["Icon stacks"]))
     assert.is_false(offers(boss["Phase text"]))
     assert.is_false(offers(listed(part("player").sections().text)["Name text"]))
+  end)
+
+  it("offers Shorten to fit, on from the start, only for a name above or below its icon", function()
+    saved.setElementLabel("targetPlateName", "on", true)
+    for _, name in ipairs({ "targetPlateName", "targetPlateTime" }) do
+      saved.setElementLabel(name, "outside", true)
+      saved.setElementLabel(name, "place", 8)
+    end
+    local function shorten(text)
+      return listed(util.flat(plateTexts()[text].gear()))["Shorten to fit"]
+    end
+    assert.is_true(shorten("Icon name").get())
+    shorten("Icon name").set(false)
+    assert.is_true(saved.appearance().labels.targetPlateName.full)
+    assert.is_nil(shorten("Icon duration"))
+    saved.setElementLabel("targetPlateName", "place", 4)
+    assert.is_nil(shorten("Icon name"))
+  end)
+
+  it("names a debuff for the nameplate and the Target debuffs bar alike, and turns no text of that bar on", function()
+    assert.is_nil(plateTexts()["Rename debuff"])
+    saved.setElementLabel("targetPlateName", "on", true)
+    local debuff = plateTexts()["Rename debuff"].choices[2].id
+    plateTexts()["Rename debuff"].set(debuff)
+    plateTexts()["Custom name"].set("Vuln")
+    assert.are.equal("Vuln", listed(part("targetDebuffs").sections(debuff).text)["Custom name"].get())
+    assert.is_nil(saved.buffIcon(debuff).labels)
+    plateTexts()["Custom name"].set("")
+    assert.are.equal("", plateTexts()["Custom name"].get())
   end)
 
   it("has Default give the line its shape starts with, the shape changed in the same popup too", function()

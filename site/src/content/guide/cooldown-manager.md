@@ -34,6 +34,7 @@ The preview shows each icon on the bar with no times, keybinds or stacks over it
 | Move an icon to another bar | Click it and pick the bar from **Bar**, which lists yours too. |
 | Remove an icon | Click it and press **Remove**. |
 | Change one icon | Click it to set its picture, zoom, background, border, name and each of its texts. An ability that keeps a debuff or your spirits up, such as Bloat, also has its own expiring border and flash. |
+| Show long names whole | A name over or under its icon is cut where the next icon's name starts. Untick **Shorten to fit** behind the gear of **Ability name** or **Item name**. |
 | Copy a bar | Press the copy mark beside it in the list of bars. |
 | Start a new bar | Press **New bar** in the list of bars. |
 | Choose when it shows | Under Visibility, pick Always, In combat or With a target, the combat styles, and two-handed or dual wield. |

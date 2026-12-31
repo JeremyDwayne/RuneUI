@@ -9,6 +9,7 @@ local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
 local timerbars = require("src/settings/timerbars")
+local util = require("src/lib/util")
 local view = require("src/elements/view")
 
 local buffRow = samples.buffRow
@@ -681,6 +682,31 @@ describe("buffrow", function()
       row.update(models, timerbars.read({ show = show }))
       assert.are.equal(0, fake.writes)
     end
+  end)
+
+  it("cuts a name above or below its icon short of the next icon's, unless it is to show whole", function()
+    local appearance = samples.appearance()
+    appearance.combatBuffsIcon = 40
+    local row = buffRow(function()
+      return { name = "Smoke Tendrils" }
+    end)
+    local function named(settings, timers)
+      local own = { on = true, place = 8, outside = true, align = "center", x = 0, y = 0, size = 12, colour = "hud" }
+      for field, value in pairs(settings or {}) do
+        own[field] = value
+      end
+      appearance.labels.combatBuffsName = own
+      row.setLook(style.look(util.copy(appearance), nil))
+      row.update({ { sprite = 101 }, { sprite = 102 } }, timerbars.read(timers))
+      return fake.find(function(c, d)
+        return type(d.content) == "string" and d.content:find("^Smo") and fake.shown(c)
+      end).content
+    end
+    assert.are.same({ "Smok", "Smoke T" }, { named(), named(nil, { iconGap = 20 }) })
+    assert.are.equal("Smoke Tendrils", named({ full = true }))
+    -- Nothing is beside it to run into.
+    assert.are.equal("Smoke Tendrils", named({ place = 4 }))
+    assert.are.equal("Smoke Tendrils", named(nil, { iconGrow = "rightdown", iconsPer = 1 }))
   end)
 
   it("shows the name an icon was given and the labels it has of its own, the rest as the row's", function()

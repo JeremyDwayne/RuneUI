@@ -36,9 +36,10 @@ local STACKS = { top = "up", bottom = "down" }
 local BESIDE = { left = "leftup", right = "rightup" }
 -- The side of the icons that faces the bar, by the side of the bar they are on.
 local FACING = { top = "bottom", bottom = "top", left = "right", right = "left" }
--- The icons draw as those of the Target debuffs row, by the size and labels saved for the nameplate's.
+-- The icons draw as those of the Target debuffs row, by the size and labels saved for the nameplate's. A debuff renamed
+-- there can have its name turned on there alone, which says nothing of names here.
 local ICONS = util.copy(view.BUFF_ROWS.targetDebuffs)
-ICONS.name = "targetPlate"
+ICONS.name, ICONS.namesAlike = "targetPlate", true
 
 local NONE = {}
 

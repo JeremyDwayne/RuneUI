@@ -181,7 +181,8 @@ function cooldownbar.create(root, tooltip, describe, artOf)
 
   -- The grid of n tiles, with their labels sized for it.
   local function sized(n)
-    local g = grid(n, fitted)
+    local g, display = grid(n, fitted), shown.display
+    shown.step = layout.across(n, display.perRow, display.grow) > 1 and g.stepX or nil
     if g.w ~= shown.size then
       shown.size = g.w
       looks.restyle(shown)

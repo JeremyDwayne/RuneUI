@@ -65,7 +65,7 @@ local function sections(ctx, name, def)
     unset = "default",
   }))
   local text = textrows.over(bufficons.texts(ctx, name))
-  local textOptions, stacksOptions = timerrows.textOptions(saved.buffTimers(name))
+  local textOptions, stacksOptions, nameOptions = timerrows.textOptions(saved.buffTimers(name))
   return {
     layout = {
       timerrows.mode(timer),
@@ -103,7 +103,7 @@ local function sections(ctx, name, def)
     text = {
       text.tick("Duration text", "Time", textOptions),
       text.tick("Stacks text", "Stacks", stacksOptions),
-      rows.when("Display mode", asIcons, { text.tick("Name text", "Name") }),
+      rows.when("Display mode", asIcons, { text.tick("Name text", "Name", nameOptions) }),
       rows.when("Display mode", not asIcons, { own.tick("Name text", "name", { id = "bar name" }) }),
     },
     glows = { expiring, rows.when("Show icon", asIcons or get("icon"), { flash }) },

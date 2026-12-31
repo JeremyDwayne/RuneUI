@@ -15,6 +15,11 @@ The debuffs on your target's nameplate had almost no settings of their own, and 
 - Find them on the Target tab of the Nameplates page
 - Until you change them, they look as they did with your Target debuffs bar, with texts outside them now clear of the health bar
 
+**Names that fit**
+- A name over or under its icon is now cut where the next one starts, so names no longer run over each other
+- To show names whole, untick Shorten to fit behind the gear of the name
+- Rename a debuff on the Target tab of Nameplates, for the nameplate and your Target debuffs bar alike
+
 **Icon spacing**
 - Set how far apart icons are on buff and debuff bars, the boss frame and the combat mode symbols
 

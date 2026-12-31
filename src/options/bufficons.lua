@@ -341,7 +341,7 @@ function bufficons.create(ctx, name, def)
     local timers = saved.buffTimers(name)
     local asIcons = timers.show ~= "bars"
     local pictured = asIcons or timers.icon
-    local textOptions, stacksOptions = timerrows.textOptions(timers)
+    local textOptions, stacksOptions, nameOptions = timerrows.textOptions(timers)
     local set = ctx.saves("setBuffIcon", entry)
     local function own(field)
       return (saved.buffIcon(entry) or tileicon.DEFAULT)[field]
@@ -387,7 +387,7 @@ function bufficons.create(ctx, name, def)
       text = {
         text.pick("Duration text", "Time", textOptions),
         text.pick("Stacks text", "Stacks", stacksOptions),
-        rows.when("Display mode", asIcons, { text.pick("Name text", "Name") }),
+        rows.when("Display mode", asIcons, { text.pick("Name text", "Name", nameOptions) }),
         rows.when("Name text", asIcons or timers.name, {
           text.name("Name", icons.name(entry), function()
             return own("text")

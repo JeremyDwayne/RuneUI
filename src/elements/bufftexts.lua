@@ -49,16 +49,18 @@ function bufftexts.past(text, side)
   return far
 end
 
--- settings, a row's label settings by BUFF_LABELS id, with what own, an icon's src/settings/tileicon record, changes.
-local function iconSettings(own, settings)
+-- settings, a row's label settings by BUFF_LABELS id, with what own, an icon's src/settings/tileicon record, changes,
+-- but for its name while namesAlike.
+local function iconSettings(own, settings, namesAlike)
   local out = {}
   for id, setting in pairs(settings) do
-    out[id] = tileicon.label(own, id, setting)
+    out[id] = namesAlike and id == "Name" and setting or tileicon.label(own, id, setting)
   end
   return out
 end
 
--- The texts of the row def, a src/data/buffrows entry:
+-- The texts of the row def, a src/data/buffrows entry, with namesAlike where every icon's name goes by the row's
+-- settings, whatever it has on its bar:
 --
 -- - setLook(look, added) takes a src/settings/style look, and the record of an added row, nil for a built-in one, whose
 --   labels go before the look's.
@@ -89,7 +91,7 @@ function bufftexts.create(def)
       return row
     end
     if byIcon[own] == nil then
-      byIcon[own] = resolve(iconSettings(own, settings), look, shownSize, def.timeRole)
+      byIcon[own] = resolve(iconSettings(own, settings, def.namesAlike), look, shownSize, def.timeRole)
     end
     return byIcon[own]
   end

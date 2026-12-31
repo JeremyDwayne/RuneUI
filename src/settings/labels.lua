@@ -1,8 +1,9 @@
 -- One label's settings, their checks, and where, in what font and colour the label draws. A setting is { on, place,
--- outside, align, x, y, size, colour }: place 1 to 9 across then down from the top left of its element, outside to sit
--- off that side of an icon and not on it, align which edge of the icon one above or below it lines up with, x and y a
--- nudge in pixels, size "hud" to follow Global settings' text size or points, and colour "hud" to follow the element's
--- own text colour, a COLOURS id or 0xRRGGBB. Only what draws icons, and the boss frame, takes outside and align. Pure.
+-- outside, align, full, x, y, size, colour }: place 1 to 9 across then down from the top left of its element, outside
+-- to sit off that side of an icon, align the edge of the icon one above or below it lines up with, full for a name
+-- there to run into the next icon's, x and y a nudge in pixels, size "hud" for Global settings' text size or points,
+-- and colour "hud" for the element's own, a COLOURS id or 0xRRGGBB. Only icons and the boss frame take outside and
+-- align, and only names full. Pure.
 local fields = require("src/settings/fields")
 local style = require("src/settings/style")
 local tagplaces = require("src/lib/tagplaces")
@@ -32,6 +33,7 @@ local SCHEMA = {
   place = fields.number({ min = 1, max = 9 }),
   outside = fields.bool(),
   align = fields.option(labels.ALIGNS),
+  full = fields.bool(false),
   x = fields.number(labels.NUDGE),
   y = fields.number(labels.NUDGE),
   size = {

@@ -326,7 +326,7 @@ function cooldownicons.create(ctx, name, listShown)
     local item = tile.item
     local asIcons = timers.show ~= "bars"
     local pictured = asIcons or timers.icon
-    local textOptions, stacksOptions = timerrows.textOptions(timers)
+    local textOptions, stacksOptions, nameOptions = timerrows.textOptions(timers)
     local set = ctx.saves("setTileIcon", ability)
     local function own(field)
       return (saved.tileIcon(ability) or tileicon.DEFAULT)[field]
@@ -384,7 +384,7 @@ function cooldownicons.create(ctx, name, listShown)
         rows.when("Display mode", asIcons, { key ~= ammo.KEY and text.pick("Keybind text", "keybind") }),
         text.pick("Stacks text", "count", stacksOptions),
         rows.when("Ability name", asIcons or timers.name, {
-          text.pick(item and "Item name" or "Ability name", named, textOptions),
+          text.pick(item and "Item name" or "Ability name", named, nameOptions),
           text.name(named, icons.name(ability), function()
             return own("text")
           end, function(typed)
