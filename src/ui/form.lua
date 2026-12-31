@@ -238,14 +238,21 @@ KINDS.note = {
 -- The heights of the rows taller than the rest: a place picker's, and a help row's, which is two lines of small text.
 local TALL = { places = placepicker.size("tags") + 6, help = 36 }
 
--- Where each of rows goes down from y, { top, h }, and where the last ends.
+-- Where each of rows goes down from y, { top, h }, and where the last ends. A heading is whole rows under the one
+-- before it, so that a page scrolled by whole rows cuts none in two after a taller one.
 local function places(rows, y)
-  local out = {}
+  local out, last = {}, nil
   for i, row in ipairs(rows) do
-    local heading = row.kind == "heading"
-    local top = y + (heading and i > 1 and HEAD_GAP or 0)
-    out[i] = { top = top, h = heading and HEAD_H or TALL[row.kind] or ROW_H }
-    y = top + out[i].h
+    local top, h = y, TALL[row.kind] or ROW_H
+    if row.kind == "heading" then
+      top, h = i > 1 and y + HEAD_GAP or y, HEAD_H
+      if last ~= nil then
+        top = last + math.ceil((top - last) / ROW_H) * ROW_H
+      end
+      last = top
+    end
+    out[i] = { top = top, h = h }
+    y = top + h
   end
   return out, y
 end
@@ -262,13 +269,11 @@ end
 
 -- Draws rows, a form.live list, down parent from x, y, w wide. popups, as src/options/rowpopups' forFormAt gives it,
 -- opens what is behind a gear or a colour, and marked, optional, is the id or label of a row to mark, whose gold edge
--- goes a pixel past the rows. Returns the functions below with sliders, its src/ui/slider ones, and marked, where the
--- row marked goes down parent, { top, h }, or nil.
+-- goes a pixel past the rows. Returns the functions below with sliders, its src/ui/slider ones, fields, its text fields
+-- as src/ui/scrollview takes them, and marked, where the row marked goes down parent, { top, h }, or nil.
 function form.create(parent, x, y, w, rows, popups, marked)
   local cells, opening, at = {}, {}, places(rows, y)
-  local built = { sliders = {}, marked = nil }
-  -- The rows with a text field, each { field, top, h }.
-  local fields = {}
+  local built = { sliders = {}, fields = {}, marked = nil }
 
   -- Shades every other row under a heading, and then the one marked, whose edge covers a line of those beside it.
   local function shade()
@@ -308,7 +313,7 @@ function form.create(parent, x, y, w, rows, popups, marked)
         local made
         cell.show, made = kind.build(parent, left, controlY, cell, popups)
         if made ~= nil then
-          fields[#fields + 1] = { field = made.field, top = ty, h = h }
+          built.fields[#built.fields + 1] = { field = made.field, top = ty, h = h }
           built.sliders[#built.sliders + 1] = made.hold and made
         end
       end
@@ -368,14 +373,6 @@ function form.create(parent, x, y, w, rows, popups, marked)
       if cell.gear ~= nil then
         cell.gear.hide(not hasGear(cell.row, value))
       end
-    end
-  end
-
-  -- Shows only the text fields of rows wholly between top and bottom down parent, for a parent that scrolls: the client
-  -- draws a field's text past the edge of the layer that cuts it.
-  function built.showFields(top, bottom)
-    for _, each in ipairs(fields) do
-      draw.set(each.field, "hidden", each.top < top or each.top + each.h > bottom)
     end
   end
 

@@ -101,13 +101,14 @@ function controls.lineW(n)
   return n * BUTTON_W + (n - 1) * BUTTON_GAP
 end
 
--- A line of buttons at y on parent, { label, press } each, from the last, which ends at right. Returns what
--- controls.button does for each.
+-- A line of buttons at y on parent, { label, press, w } each, from the last, which ends at right. w is the button's
+-- width, the usual one when nil. Returns what controls.button does for each.
 function controls.buttonLine(parent, right, y, buttons)
-  local made = {}
+  local made, x = {}, right + BUTTON_GAP
   for i, button in ipairs(buttons) do
-    local x = right - i * BUTTON_W - (i - 1) * BUTTON_GAP
-    made[i] = controls.button(parent, button.label, x, y, BUTTON_W, controls.H, "dark", button.press)
+    local w = button.w or BUTTON_W
+    x = x - BUTTON_GAP - w
+    made[i] = controls.button(parent, button.label, x, y, w, controls.H, "dark", button.press)
   end
   return made
 end

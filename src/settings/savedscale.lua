@@ -1,26 +1,35 @@
--- Saved scale of the HUD and of the options window, each in percent and one for every profile, as they are for the
--- player's screen. Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
+-- Saved scale of the HUD and of the options window, each in percent, and how many columns and rows of settings that
+-- window shows. They are one for every profile, as they are for the player's screen. Pure: reads and writes go through
+-- a store with get(key) and set(key, table), so specs use a fake.
 local fields = require("src/settings/fields")
 
 local savedscale = {}
 
 savedscale.HUD = { min = 50, max = 200, step = 5 }
 savedscale.WINDOW = { min = 75, max = 200, step = 5 }
+-- What the options window can show, and what it does until the player resizes it.
+savedscale.COLUMNS = { min = 1, max = 4, default = 3 }
+savedscale.ROWS = { min = 11, max = 36, default = 13 }
 
 local KEY = "scale"
-local SCHEMA = { hud = fields.strict(savedscale.HUD, 100), window = fields.strict(savedscale.WINDOW, 100) }
+local SCHEMA = {
+  hud = fields.strict(savedscale.HUD, 100),
+  window = fields.strict(savedscale.WINDOW, 100),
+  columns = fields.strict(savedscale.COLUMNS, savedscale.COLUMNS.default),
+  rows = fields.strict(savedscale.ROWS, savedscale.ROWS.default),
+}
 -- The size of the game window the default HUD is laid out for.
 local LAID_OUT_FOR = { w = 1710, h = 1041 }
 
--- Loads the scales from store, 100 for one missing or malformed. windowHeight and windowWidth are the size of the game
--- window in UI units, nil when unknown.
+-- Loads them from store, with the default for one missing or malformed. windowHeight and windowWidth are the size of
+-- the game window in UI units, nil when unknown.
 function savedscale.load(store, windowHeight, windowWidth)
   local scales = fields.read(SCHEMA, store.get(KEY))
   -- The HUD scale tried in place of the one saved, or nil.
   local tried = nil
 
-  local function set(name, percent)
-    scales[name] = SCHEMA[name].check(percent) or scales[name]
+  local function set(name, value)
+    scales[name] = SCHEMA[name].check(value) or scales[name]
     store.set(KEY, fields.saving(SCHEMA, scales) or {})
   end
 
@@ -75,6 +84,16 @@ function savedscale.load(store, windowHeight, windowWidth)
 
   function s.setWindowScale(percent)
     set("window", percent)
+  end
+
+  -- The columns and the rows of settings the options window shows.
+  function s.windowSize()
+    return scales.columns, scales.rows
+  end
+
+  function s.setWindowSize(columns, rows)
+    set("columns", columns)
+    set("rows", rows)
   end
 
   return s

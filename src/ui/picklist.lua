@@ -1,5 +1,5 @@
 -- The list that opens under one of the options window's select boxes: names under headings, the one in use marked, with
--- what the player can do to each: drag it to another place by its dots, rename it, copy it or delete it.
+-- what the player can do to each: tick it, drag it to another place by its dots, rename it, copy it or delete it.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local listdrag = require("src/ui/listdrag")
@@ -16,13 +16,18 @@ local LEFT, RIGHT = ui.AlignMode.TOPLEFT, ui.AlignMode.BOTTOMRIGHT
 picklist.ROW = 28
 local ROW, MARK, ICON, PAD = picklist.ROW, 24, 22, 10
 local NOTE_W = 34
+-- The space round the entries.
+local EDGE = 2
 -- How much further in an entry under a heading starts.
 local INNER = 12
 -- What an entry can have done to it, in the order the marks show, by the key of the entry that does it.
 local ACTIONS = { "rename", "copy", "remove" }
 
--- What an entry's marks take at its right. Each has a place of its own, so those of one kind line up.
+-- What an entry's tick or marks take at its right. Each has a place of its own, so those of one kind line up.
 local function marksWidth(item)
+  if item.tick ~= nil then
+    return controls.CHECK + PAD
+  end
   for i, action in ipairs(ACTIONS) do
     if item[action] ~= nil then
       return (#ACTIONS - i + 1) * MARK
@@ -51,13 +56,16 @@ end
 --
 -- An entry is { id, label, note } and, each optional, picture { icon, initials, background }, press() in place of
 -- options.pick for one that is no choice, rename(), copy() and remove(), moves, whether it can be dragged, and inner,
--- whether it is under a heading. One with heading has a label alone.
+-- whether it is under a heading. tick, { get(), set(on) }, puts a check box at its right, which leaves the list open,
+-- in place of rename, copy and remove. One with heading has a label alone.
 --
--- options: { chosen, the id in use; most, the most rows that show at once; pick(id); move(id, to), optional, which puts
--- an entry at another place as it is dragged there }.
+-- options: { chosen, the id in use; most, the most rows that show at once, or nil for as many as fit under the box;
+-- pick(id); move(id, to), optional, which puts an entry at another place as it is dragged there }.
 function picklist.create(parent, room, closed)
   -- What the open list shows, and the src/ui/rowlist that shows it, or nil while it is closed.
   local entries, options, list = nil, nil, nil
+  -- Whether any of the entries has a tick.
+  local ticks = false
   local box = panel.create(parent, room, function()
     list.destroy()
     list = nil
@@ -84,6 +92,11 @@ function picklist.create(parent, room, closed)
       row.marks[action] = marks.button(row.layer, action, x, (ROW - MARK) // 2, MARK, W.text, function()
         p.close()
         row.item[action]()
+      end)
+    end
+    if ticks then
+      row.check = controls.check(row.layer, w - PAD - controls.CHECK, (ROW - controls.CHECK) // 2, function(on)
+        row.item.tick.set(on)
       end)
     end
     draw.on(row.bg, "ONCLICK", function()
@@ -125,6 +138,10 @@ function picklist.create(parent, room, closed)
     for _, action in ipairs(ACTIONS) do
       row.marks[action].hide(item[action] == nil)
     end
+    if ticks then
+      draw.set(row.check.check, "hidden", item.tick == nil)
+      row.check.show(item.tick ~= nil and item.tick.get())
+    end
     draw.pos(row.note, row.w - PAD - marksWidth(item) - NOTE_W, 0)
     draw.set(row.note, "content", item.note or "")
   end
@@ -144,14 +161,25 @@ function picklist.create(parent, room, closed)
     list.show(entries)
   end
 
+  -- Draws the open list again, if there is one, for a tick that changed elsewhere.
+  function p.redraw()
+    if list ~= nil then
+      list.refill()
+    end
+  end
+
   function p.open(at, listed, given)
     p.close()
-    entries, options = listed, given
-    local rows = math.min(#entries, options.most)
+    entries, options, ticks = listed, given, false
+    for _, entry in ipairs(entries) do
+      ticks = ticks or entry.tick ~= nil
+    end
+    local rows = math.min(#entries, options.most or (room.h - at.y - at.h - 2 * EDGE) // ROW)
     local scrolls = #entries > rows
     local w = math.max(at.w, width() + (scrolls and MARK or 0))
-    local layer = box.open(nil, w, rows * ROW + 4, at)
-    list = rowlist.create(layer, { x = 2, y = 2, w = w - 4, rows = rows }, ROW, scrolls, build, fill, options.move and {
+    local layer = box.open(nil, w, rows * ROW + 2 * EDGE, at)
+    local area = { x = EDGE, y = EDGE, w = w - 2 * EDGE, rows = rows }
+    list = rowlist.create(layer, area, ROW, scrolls, build, fill, options.move and {
       can = function(item)
         return item.moves == true
       end,

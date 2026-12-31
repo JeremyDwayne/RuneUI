@@ -675,6 +675,7 @@ describe("options pages", function()
         local picture = at.part.preview(fake.component(), {
           w = 866,
           h = 102,
+          down = 0,
           ctx = ctx,
           part = at.part,
           say = function() end,

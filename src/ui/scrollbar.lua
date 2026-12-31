@@ -28,6 +28,10 @@ local MIN_THUMB = 24
 -- How far a turn of the wheel scrolls per unit of the delta it reports.
 local WHEEL_STEP = 48
 
+-- What the controls on a layer listen to that take the mouse from what is under them, and with it the wheel. A list
+-- does not count, as an open one scrolls by it.
+local TAKES_WHEEL = { ONCLICK = true, ONBUTTONPRESSED = true, ONCONTENTCHANGED = true }
+
 -- Runs turn(units) as the wheel turns over c, units being how far down that scrolls, less than 0 for up.
 function scrollbar.wheel(c, turn)
   on(c, "ONSCROLLWHEEL", function(_, delta)
@@ -63,6 +67,7 @@ end
 --
 -- set(scroll, contentH)    shows scroll within content contentH tall, and returns it kept in that
 -- wheel(c)                 scrolls by the wheel over c
+-- wheelOver(layer)         scrolls by the wheel over the controls on layer that do not scroll by it themselves
 -- grip(layer, x, y)        builds the thumb's grab areas on layer, where the scrollbar sits at x, y. Run it after
 --                          building everything they must sit above, and before the first set
 -- cancel()                 lets go of a held thumb
@@ -126,6 +131,17 @@ function scrollbar.create(parent, x, y, h, onScroll, step)
   local function wheel(c)
     scrollbar.wheel(c, by)
   end
+  local function wheelOver(layer)
+    local own = {}
+    for _, c in ipairs(draw.listening(layer, { ONSCROLLWHEEL = true })) do
+      own[c] = true
+    end
+    for _, c in ipairs(draw.listening(layer, TAKES_WHEEL)) do
+      if not own[c] then
+        wheel(c)
+      end
+    end
+  end
   wheel(track)
   wheel(up)
   wheel(down)
@@ -154,6 +170,7 @@ function scrollbar.create(parent, x, y, h, onScroll, step)
   return {
     set = setScroll,
     wheel = wheel,
+    wheelOver = wheelOver,
     grip = function(layer, barX, barY)
       grip = { edge = draw.hitArea(draw.rect(layer, COLOURS.panel, 0, 0, 0, 0)) }
       box, trackTop = { x = barX, w = scrollbar.WIDTH }, barY + ARROW

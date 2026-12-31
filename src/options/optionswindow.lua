@@ -1,5 +1,6 @@
 -- The options window: a src/ui/popupwindow with the src/options/modulelist of pages down its left, the
--- src/options/pageview of the one picked beside it and a footer of buttons, under the popups they open.
+-- src/options/pageview of the one picked beside it and a footer of buttons, under the popups they open. It draws at a
+-- src/options/windowsize, and with one column its sidebar folds into a list over the page.
 local catalog = require("src/data/catalog")
 local context = require("src/options/context")
 local controls = require("src/ui/controls")
@@ -12,42 +13,51 @@ local modulelist = require("src/options/modulelist")
 local namedialog = require("src/options/namedialog")
 local pages = require("src/options/pages")
 local pageview = require("src/options/pageview")
+local partlists = require("src/options/partlists")
 local picklist = require("src/ui/picklist")
 local popupwindow = require("src/ui/popupwindow")
 local rowpopups = require("src/options/rowpopups")
-local savedscale = require("src/settings/savedscale")
 local searchbox = require("src/options/searchbox")
-local slider = require("src/ui/slider")
-local util = require("src/lib/util")
+local tabstrip = require("src/options/tabstrip")
+local windowsize = require("src/options/windowsize")
 
 local optionswindow = {}
 
--- The size inside the frame: the sidebar beside a page, over the footer.
-local LIST_W, FOOTER_H = modulelist.W, 36
-local W, H = LIST_W + grid.PAD + grid.W + grid.RIGHT, 584
-local ROOM = { w = W, h = H }
-local BODY_H = H - FOOTER_H
-local WIDTH, HEIGHT = W + 2 * popupwindow.BORDER, H + popupwindow.TITLE_H + popupwindow.BORDER
--- The slider for the window's size in its title bar, between its name and its percent, all SIZE_H high.
-local SIZE_NAME_W, SIZE_W, SIZE_PERCENT_W, SIZE_GAP, SIZE_H = 84, 120, 34, 6, 20
-local ASIDE_W = SIZE_NAME_W + SIZE_W + SIZE_PERCENT_W + 2 * SIZE_GAP
+local FOOTER_H = 36
+-- The width of the box that names the page where there is no sidebar.
+local PAGES_W = 200
 -- The highest item id the searches read, how many they read a frame, and the pages that search them.
 local ITEM_LAST, ITEM_BATCH, ITEM_PAGES = 100000, 300, { buffs = true, cooldowns = true }
 -- The action bar slots an ability is drawn with where only its name and icon show.
 local NO_SLOTS = {}
 
--- The percents the window's slider goes over on root, up to the largest at which the game window holds it.
-local function sizes(root)
-  local all = savedscale.WINDOW
-  local w, h = draw.window(root)
-  local fits = 100 * math.min((w or math.huge) / WIDTH, (h or math.huge) / HEIGHT)
-  local max = util.whole(clamp(fits // all.step * all.step, all.min, all.max))
-  return { min = all.min, max = max, step = all.step }
-end
-
--- The percent the window and its dialogs draw at on root: the one saved, or the largest that fits.
-function optionswindow.percent(root, saved)
-  return math.min(saved.windowScale(), sizes(root).max)
+-- The footer of the window on content, size being its src/options/windowsize: under the sidebar's rows a button for the
+-- setup and under the page's last column the rest, or all of them under the one column. close() is what Done runs, and
+-- deps is as create takes it.
+local function footer(content, size, close, deps)
+  local y, right = size.h - FOOTER_H + (FOOTER_H - controls.H) // 2, size.w - grid.RIGHT
+  local buttons = {
+    { label = "Done", press = close },
+    { label = "Reset HUD", press = deps.resetDefaults },
+    {
+      label = "Edit mode",
+      press = function()
+        deps.edit()
+      end,
+    },
+  }
+  if size.sidebar == 0 then
+    buttons[4] = { label = "Setup", press = deps.guidedSetup }
+    -- The four fill the column, with more room for the longer names.
+    for i, w in ipairs({ 64, 88, 88, 64 }) do
+      buttons[i].w = w
+    end
+    controls.buttonLine(content, right, y, buttons)
+    return
+  end
+  local x, w = modulelist.PAD, modulelist.ROW_W
+  controls.button(content, "Guided setup", x, y, w, controls.H, "dark", deps.guidedSetup)
+  controls.buttonLine(content, right, y, buttons)
 end
 
 -- The window on root, built as it opens and destroyed as it closes, as every plugin on root's layer shares its 4096
@@ -74,9 +84,9 @@ function optionswindow.create(root, deps)
   local dropList = nil -- the src/ui/picklist
   local dialogs = nil -- finder, copying, naming and search: a src/options/finder, copydialog, namedialog and searchbox
   local sizer = nil -- the src/ui/slider of its size
-  -- The percent it draws at, and the one its slider was let go at. The next frame builds it at that, as the slider goes
-  -- with the window.
-  local percent, resizedTo = nil, nil
+  -- What saves the size its slider or a corner was let go at, as src/options/windowsize gives it, or nil. The next
+  -- frame runs it and builds the window again, as what was let go goes with the window.
+  local resizing = nil
   -- Whether a setting changed since the last frame.
   local changed = false
   -- Whether what is drawn is out of date, and what the game said as it was drawn.
@@ -128,6 +138,7 @@ function optionswindow.create(root, deps)
     showSidebar()
     page.redraw()
     popups.redraw()
+    dropList.redraw()
   end
 
   -- Forgets the window and all on it. A list's scrollbar, a held colour and the slider reach past it, so those are
@@ -145,6 +156,7 @@ function optionswindow.create(root, deps)
       end
     end
     window, markSidebar, page, popups, dropList, dialogs, sizer = nil, nil, nil, nil, nil, nil, nil
+    resizing = nil
   end
 
   -- Runs as the window closes, before it is destroyed.
@@ -159,82 +171,70 @@ function optionswindow.create(root, deps)
     deps.configured()
   end
 
-  -- Under the sidebar's rows a button for the setup, and under the page's last column the rest.
-  local function footer(content)
-    local y, setupW = BODY_H + (FOOTER_H - controls.H) // 2, modulelist.ROW_W
-    controls.button(content, "Guided setup", modulelist.PAD, y, setupW, controls.H, "dark", deps.guidedSetup)
-    controls.buttonLine(content, W - grid.RIGHT, y, {
-      { label = "Done", press = w.close },
-      { label = "Reset HUD", press = deps.resetDefaults },
-      {
-        label = "Edit mode",
-        press = function()
-          deps.edit()
-        end,
-      },
-    })
-  end
-
-  -- A layer over all of the window's content, for popups, over those made before it.
-  local function over(content)
-    local layer = draw.new(ui.Layer, content)
-    draw.size(layer, W, H)
-    return layer
-  end
-
-  -- The slider for the window's size on aside, its box in the title bar.
-  local function addSizer(aside)
-    local y, right = (popupwindow.TITLE_H - SIZE_H) // 2, ASIDE_W - SIZE_PERCENT_W
-    local function text(x, width)
-      return draw.windowText(aside, draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, x, y, width, SIZE_H)
-    end
-    draw.set(text(0, SIZE_NAME_W), "content", "Window size")
-    local shown = text(right, SIZE_PERCENT_W)
-    sizer = slider.create(aside, SIZE_NAME_W + SIZE_GAP, y, SIZE_W, SIZE_H, sizes(root), function(n)
-      draw.set(shown, "content", n .. "%")
-    end, function(n)
-      resizedTo = n
-    end)
-    sizer.show(percent)
+  local function resized(save)
+    resizing = save
   end
 
   local function build()
-    percent = optionswindow.percent(root, saved)
+    local size = windowsize.of(root, saved)
+    local bodyH, folded = size.h - FOOTER_H, size.sidebar == 0
     shared.items = shared.items or itemindex.create(deps.readItem, ITEM_LAST)
-    local options = { position = position, scale = percent / 100, aside = ASIDE_W }
-    window = popupwindow.create(root, "RuneUI", WIDTH, HEIGHT, closing, options)
-    addSizer(window.aside)
+    window = popupwindow.create(root, "RuneUI", size.frameW, size.frameH, closing, {
+      position = position,
+      scale = size.percent / 100,
+      aside = size.asideW,
+      resize = windowsize.corners(root, size, saved, resized),
+    })
+    sizer = windowsize.slider(root, window.aside, size, saved, window.position, resized)
     local content = window.content
     -- A list that opens over what is under it is built after that, so the footer comes before the page.
-    footer(content)
+    footer(content, size, w.close, deps)
+    -- A layer over all of it, for popups, over those made before it.
+    local function over()
+      local layer = draw.new(ui.Layer, content)
+      draw.size(layer, size.w, size.h)
+      return layer
+    end
     local ctx = context.create(saved, shared, function()
       changed = true
     end)
     local groups, byID = pages.create(ctx)
     local pageLayer, sidebar = draw.new(ui.Layer, content), draw.new(ui.Layer, content)
-    draw.size(pageLayer, W, BODY_H)
-    draw.size(sidebar, LIST_W, BODY_H)
+    draw.size(pageLayer, size.w, bodyH)
+    draw.size(sidebar, folded and size.w or size.sidebar, folded and tabstrip.H or bodyH)
+    -- The search is as wide as a control, or what is left beside the box that names the page.
+    local searchW = folded and grid.COLUMN_W - PAGES_W - grid.GAP or controls.W
     -- What the search finds lists over the page and under every other popup.
     dialogs = {
-      search = searchbox.create(over(content), content, ROOM, groups, function(...)
+      search = searchbox.create(over(), content, size, searchW, groups, function(...)
         page.show(...)
       end, function()
         page.cancel()
       end),
     }
-    popups = rowpopups.create(over(content), W, H, saved, function()
+    popups = rowpopups.create(over(), size.w, size.h, saved, function()
       changed = true
     end)
-    dropList = picklist.create(over(content), ROOM)
-    dialogs.finder = finder.create(over(content), ROOM)
-    dialogs.copying = copydialog.create(over(content), ROOM)
-    dialogs.naming = namedialog.create(over(content), ROOM)
-    markSidebar = modulelist.create(sidebar, BODY_H, groups, function(box)
-      page.listProfiles(box)
-    end, function(id)
+    dropList = picklist.create(over(), size)
+    dialogs.finder = finder.create(over(), size)
+    dialogs.copying = copydialog.create(over(), size)
+    dialogs.naming = namedialog.create(over(), size)
+    local function turn(id)
       page.show(id)
-    end)
-    page = pageview.create(pageLayer, LIST_W, W - LIST_W, BODY_H, {
+    end
+    if folded then
+      markSidebar = modulelist.fold(sidebar, grid.PAD, PAGES_W, groups, dropList.open, turn)
+    else
+      markSidebar = modulelist.create(sidebar, bodyH, groups, function(box)
+        local profiles = saved.profiles()
+        dropList.open(box, partlists.profiles(profiles), { chosen = profiles.active(), pick = ctx.pickProfile })
+      end, turn)
+    end
+    if byID[showing.page] == nil then
+      pageview.turn(showing, "global")
+    end
+    local top = folded and tabstrip.H or 0
+    page = pageview.create(pageLayer, size.sidebar, top, size.w - size.sidebar, bodyH - top, {
       showing = showing,
       byID = byID,
       ctx = ctx,
@@ -245,15 +245,11 @@ function optionswindow.create(root, deps)
       copying = dialogs.copying,
       shown = showSidebar,
     })
-    page.show(byID[showing.page] and showing.page or "global")
     redraw()
   end
 
-  -- Opens the window on the page called pageID, or on the one it last showed, on that page's tab called tabID, or on
-  -- the one it last showed, and on that tab's part called partID, when given. An open one is built again, so it comes
-  -- to the front with its popups over it.
-  function w.open(pageID, tabID, partID)
-    pageview.turn(showing, pageID or showing.page, tabID, partID)
+  -- Builds the window on what it is showing. An open one is closed first.
+  local function reopen()
     w.close()
     local ok, whole = pcall(draw.whole, build)
     if not ok or not whole then
@@ -262,6 +258,14 @@ function optionswindow.create(root, deps)
       return
     end
     deps.configured()
+  end
+
+  -- Opens the window on the page called pageID, or on the one it last showed, on that page's tab called tabID, or on
+  -- the one it last showed, and on that tab's part called partID, when given. An open one is built again, so it comes
+  -- to the front with its popups over it.
+  function w.open(pageID, tabID, partID)
+    pageview.turn(showing, pageID or showing.page, tabID, partID)
+    reopen()
   end
 
   function w.close()
@@ -295,15 +299,12 @@ function optionswindow.create(root, deps)
     end
   end
 
-  -- Builds the window again at the percent its slider was let go at. Its top right corner stays where it was, so the
-  -- slider stays under the cursor.
+  -- Builds the window again at the size it was let go at.
   local function resize()
-    local from = percent
-    saved.setWindowScale(resizedTo)
-    resizedTo = nil
+    local save = resizing
     w.close()
-    position.x = position.x + WIDTH * (from - optionswindow.percent(root, saved)) // 100
-    w.open()
+    position = save()
+    reopen()
   end
 
   -- Runs every frame. A change is drawn here, however many settings it was made of. The items read so far go once the
@@ -313,7 +314,7 @@ function optionswindow.create(root, deps)
       shared.items = nil
       return
     end
-    if resizedTo ~= nil then
+    if resizing ~= nil then
       resize()
       return
     end

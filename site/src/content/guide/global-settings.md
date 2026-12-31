@@ -29,7 +29,13 @@ A new install starts at the **HUD scale** that fits its game window, such as 135
 
 It is one setting for every profile, so a profile someone shares with you comes in at your own scale.
 
-**Window size**, the slider beside the X, sizes the options window itself.
+## Size the options window
+
+- Drag either bottom corner to show more or fewer settings at once. The window takes 1 to 4 columns, and a dashed outline shows the size you get when you let go. Press Esc while you drag to keep the size you had.
+- With 1 column the sidebar becomes a list at the top left, which still turns each page on or off by its tick. The tabs of a page and the bars or frames on it become lists too.
+- **Window size**, the slider beside the X, makes everything in the window larger or smaller.
+
+A page too long for the window scrolls. On a game window too small for the size you picked, the options open as large as fits. The size is one setting for every profile.
 
 ## Give your bars a texture
 

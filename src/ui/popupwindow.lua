@@ -1,7 +1,8 @@
 -- A window drawn with the game's own window frame, in the skin the player gives the game's windows: a title bar that
--- drags the window, a close X and a content layer. The options window is one, and so are the dialogs popupwindow.dialog
--- and popupwindow.confirm build.
+-- drags the window, a close X, a content layer and, for one the player can resize, src/ui/cornergrips. The options
+-- window is one, and so are the dialogs popupwindow.dialog and popupwindow.confirm build.
 local controls = require("src/ui/controls")
+local cornergrips = require("src/ui/cornergrips")
 local draw = require("src/ui/draw")
 local grab = require("src/ui/grab")
 local id = require("src/data/gameids")
@@ -97,6 +98,9 @@ end
 -- position     where its top left goes, { x, y } in pixels, in place of the middle
 -- scale        what it draws at, 1 being 100%, whatever parent draws at
 -- aside        the width of what its title bar holds left of the X, built on aside of what this returns
+-- resize       { snap(w, h), done(size, at) }, for one its bottom corners resize: snap gives the size it can be nearest
+--              to w by h, { w, h, label }, label being the words for it, and done runs as a corner is let go at another
+--              size, with that and where its top left goes, in pixels, for the owner to build it anew
 --
 -- Returns the functions below with root, the window's layer, content, the layer inside the frame, and aside.
 function popupwindow.create(parent, title, w, h, onClose, options)
@@ -135,11 +139,15 @@ function popupwindow.create(parent, title, w, h, onClose, options)
   -- Where the window's top left is, and where it was as a drag began.
   local x, y, from
   local hold
+  local grips = options.resize and cornergrips.create(over, root, w, h, bounds, options.resize)
 
   local function moveTo(to)
     x, y = popup.place(to, w, h, pw, ph)
     draw.pos(root, x, y)
     hold.rest(x, y, titleW, TITLE_H)
+    if grips then
+      grips.rest(x, y)
+    end
   end
 
   hold = grab.hold(area, {
@@ -176,6 +184,9 @@ function popupwindow.create(parent, title, w, h, onClose, options)
   -- Frees the window without running onClose.
   function win.destroy()
     hold.cancel()
+    if grips then
+      grips.cancel()
+    end
     draw.destroy(over)
   end
 

@@ -14,10 +14,9 @@ local bookspage = {}
 local W = draw.WINDOW
 local LEFT, CENTRE, RIGHT = ui.AlignMode.TOPLEFT, ui.AlignMode.CENTRE, ui.AlignMode.BOTTOMRIGHT
 local H, CHECK, PAD = controls.H, controls.CHECK, controls.ROW_PAD
--- Where the line of words over the list and the list start, down the page.
-local WORDS_Y = H + grid.GAP
-local LIST_Y = WORDS_Y + controls.HEAD_H
-local COLUMNS, ROW_H, ICON, LEVEL_W = 3, 36, 28, 68
+-- How far one line of controls is under another.
+local LINE_H = H + grid.GAP
+local ROW_H, ICON, LEVEL_W = 36, 28, 68
 local MOST_TYPED = 30
 -- What the list of spellbooks offers after them.
 local ALL = { id = "all", label = "All spellbooks" }
@@ -73,16 +72,16 @@ local function cell(layer, x, w, shade, toggle)
   return c
 end
 
--- The src/ui/rowlist of a tab, on parent at area, whose items are lines of rows as inColumns gives. shows(entry) says
--- whether one is ticked, and toggle(entry, ticked) runs as the player clicks it.
-local function lineList(parent, area, shows, toggle)
+-- The src/ui/rowlist of a tab, on parent at area, whose items are lines of rows as inColumns gives, count to a line.
+-- shows(entry) says whether one is ticked, and toggle(entry, ticked) runs as the player clicks it.
+local function lineList(parent, area, count, shows, toggle)
   return rowlist.create(parent, area, ROW_H, true, function(row, rowW, i)
     -- Under the cells, for a click or a turn of the wheel anywhere on them.
     row.bg = draw.hitArea(draw.rect(row.layer, W.row, 0, 0, rowW, ROW_H))
     draw.set(row.bg, "alpha", 0)
     row.cells = {}
-    local w = (rowW - (COLUMNS - 1) * grid.GAP) // COLUMNS
-    for n = 1, COLUMNS do
+    local w = (rowW - (count - 1) * grid.GAP) // count
+    for n = 1, count do
       row.cells[n] = cell(row.layer, (n - 1) * (w + grid.GAP), w, i % 2 == 1 and W.row or W.rowAlt, toggle)
     end
     draw.on(row.bg, "ONCLICK", function(_, x)
@@ -100,19 +99,57 @@ local function lineList(parent, area, shows, toggle)
   end)
 end
 
--- rows as lines of one for each column, which they fill one after another.
-local function inColumns(rows)
+-- rows as lines of one for each of count columns, which they fill one after another.
+local function inColumns(rows, count)
   local lines = {}
-  local tall = math.ceil(#rows / COLUMNS)
+  local tall = math.ceil(#rows / count)
   for i = 1, tall do
-    lines[i] = { rows[i], rows[i + tall], rows[i + 2 * tall] }
+    lines[i] = {}
+    for n = 1, count do
+      lines[i][n] = rows[i + (n - 1) * tall]
+    end
   end
   return lines
 end
 
+-- Where everything over the list goes on page, one of book's, w wide. The filter's tick is first, then the lists that
+-- pick the page and the spellbook, the search, which has what is left, and the buttons, over a line of words. A page of
+-- two columns has the buttons on that line, and one of one column takes a line more, with the page picked over it.
+local function places(book, page, w)
+  local columns = grid.columns(w)
+  if columns == 1 then
+    local wordsY = 2 * LINE_H
+    return {
+      columns = columns,
+      spellbooksX = grid.STEP,
+      searchX = 0,
+      searchY = LINE_H,
+      searchW = controls.W,
+      buttonsY = LINE_H,
+      buttonW = grid.SMALL_W,
+      wordsY = wordsY,
+      countRight = w,
+      listY = wordsY + controls.HEAD_H,
+    }
+  end
+  local at = { columns = columns, searchY = 0, buttonsY = 0, wordsY = LINE_H, countRight = w }
+  local x, buttonsW = grid.STEP, controls.lineW(2) + grid.GAP
+  if #book.pages > 1 then
+    at.pagesX, x = x, x + grid.STEP
+  end
+  at.spellbooksX, at.searchX = x, page.spellbooks and x + grid.STEP or x
+  at.listY = at.wordsY + controls.HEAD_H
+  local room = w - at.searchX - buttonsW
+  if columns == 2 then
+    room, at.buttonsY, at.countRight, at.listY = w - at.searchX, at.wordsY, w - buttonsW, at.wordsY + LINE_H
+  end
+  at.searchW = math.min(grid.COLUMN_W, room)
+  return at
+end
+
 -- Draws page, one of book's, on parent, w by h, as the body of a src/options/pages part.
 local function body(book, page, parent, w, h, ctx)
-  local saved, setHidden = ctx.saved, ctx.saves("setAbilitiesHidden")
+  local saved, setHidden, at = ctx.saved, ctx.saves("setAbilitiesHidden"), places(book, page, w)
   -- The id of the spellbook listed and what is typed, with what the page holds of that spellbook and what both leave.
   local spellbook, query, held, found = page.spellbooks and page.spellbooks[1].id or ALL.id, "", {}, {}
 
@@ -120,12 +157,13 @@ local function body(book, page, parent, w, h, ctx)
     return not saved.hiddenAbilities()[entry.hash]
   end
 
-  local words = draw.windowText(parent, draw.FONTS.body, LEFT, PAD, WORDS_Y, w - PAD, H)
+  local words = draw.windowText(parent, draw.FONTS.body, LEFT, PAD, at.wordsY, w - PAD, H)
   draw.set(words, "rgb", W.accent)
-  local count = draw.windowText(parent, draw.FONTS.body, RIGHT, w - grid.COLUMN_W, WORDS_Y, grid.COLUMN_W, H)
-  local nothing = draw.windowText(parent, draw.FONTS.body, CENTRE, 0, LIST_Y, w, 4 * ROW_H)
-  local area = { x = 0, y = LIST_Y, w = w, rows = (h - LIST_Y) // ROW_H }
-  local list = lineList(parent, area, shows, function(entry, ticked)
+  local countX, countW = at.countRight - grid.COLUMN_W, grid.COLUMN_W
+  local count = draw.windowText(parent, draw.FONTS.body, RIGHT, countX, at.wordsY, countW, H)
+  local nothing = draw.windowText(parent, draw.FONTS.body, CENTRE, 0, at.listY, w, 4 * ROW_H)
+  local area = { x = 0, y = at.listY, w = w, rows = (h - at.listY) // ROW_H }
+  local list = lineList(parent, area, at.columns, shows, function(entry, ticked)
     setHidden({ entry }, not ticked)
   end)
 
@@ -143,13 +181,13 @@ local function body(book, page, parent, w, h, ctx)
       shown = shown + (shows(row.entry) and 1 or 0)
     end
     tick.show(on)
-    draw.set(
-      words,
-      "content",
-      on and "Ticked " .. page.noun .. " show in the book" or "The filter is off, so all " .. page.noun .. " show"
-    )
-    draw.set(count, "content", ("%d of %d ticked"):format(shown, #found))
-    list.show(inColumns(found))
+    -- Fewer than three columns have room for the short of it.
+    local short = at.columns < 3
+    local off = short and "The filter is off" or "The filter is off, so all " .. page.noun .. " show"
+    local ticked = short and "Only ticked ones show" or "Ticked " .. page.noun .. " show in the book"
+    draw.set(words, "content", on and ticked or off)
+    draw.set(count, "content", (short and "%d of %d" or "%d of %d ticked"):format(shown, #found))
+    list.show(inColumns(found, at.columns))
   end
 
   -- Lists what the spellbook picked and what is typed leave, from the top.
@@ -184,17 +222,11 @@ local function body(book, page, parent, w, h, ctx)
       setHidden(entries, hide)
     end
   end
-  controls.buttonLine(parent, w, 0, {
-    { label = "Show all", press = each(false) },
-    { label = "Hide all", press = each(true) },
+  controls.buttonLine(parent, w, at.buttonsY, {
+    { label = "Show all", press = each(false), w = at.buttonW },
+    { label = "Hide all", press = each(true), w = at.buttonW },
   })
-
-  -- The page and the spellbook are picked between the filter's tick and the search, which has what is left.
-  local pagesX = grid.STEP
-  local spellbooksX = pagesX + (#book.pages > 1 and grid.STEP or 0)
-  local searchX = spellbooksX + (page.spellbooks and grid.STEP or 0)
-  local searchW = math.min(grid.COLUMN_W, w - controls.lineW(2) - grid.GAP - searchX)
-  local field = controls.inputField(parent, searchX, 0, searchW, H, MOST_TYPED, true)
+  local field = controls.inputField(parent, at.searchX, at.searchY, at.searchW, H, MOST_TYPED, true)
   draw.set(field, "emptyText", "Search " .. page.noun)
   controls.onEdit(field, function(_, reason, typed)
     if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
@@ -206,14 +238,14 @@ local function body(book, page, parent, w, h, ctx)
   if page.spellbooks ~= nil then
     local choices = table.move(page.spellbooks, 1, #page.spellbooks, 1, {})
     choices[#choices + 1] = ALL
-    local from = controls.choices(parent, spellbooksX, 0, controls.W, H, choices, function(picked)
+    local from = controls.choices(parent, at.spellbooksX, 0, controls.W, H, choices, function(picked)
       spellbook = picked
       find()
     end)
     from.show(spellbook)
   end
-  if #book.pages > 1 then
-    local pages = controls.choices(parent, pagesX, 0, controls.W, H, book.pages, function(picked)
+  if at.pagesX ~= nil then
+    local pages = controls.choices(parent, at.pagesX, 0, controls.W, H, book.pages, function(picked)
       ctx.open("books", book.id, picked)
     end)
     pages.show(page.id)

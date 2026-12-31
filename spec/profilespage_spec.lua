@@ -173,6 +173,37 @@ describe("profiles page", function()
     assert.are.equal("Default [Bossing Zuk Raksha] [Skills]", rows())
   end)
 
+  it("cuts a name too long for its row at two columns", function()
+    list.add("Zamorak Necromancy 2000")
+    for columns, shows in pairs({ [2] = false, [3] = true }) do
+      r.saved.setWindowSize(columns, 13)
+      r.window.open("profiles")
+      rig.frame()
+      assert.are.equal(shows, rig.shows("Zamorak Necromancy 2000"))
+    end
+  end)
+
+  it("scrolls down to what else it does at one column, with no field out of its place", function()
+    r.saved.setWindowSize(1, 13)
+    r.window.open("profiles")
+    rig.frame()
+    local function field(empty)
+      return fake.find(function(_, d)
+        return d.emptyText == empty
+      end)
+    end
+    local import = "Paste the text a player shared"
+    assert.is_nil(field(import))
+    local at = fake.place(samples.label("New profile from"))
+    mouse.to(at.x, at.y)
+    mouse.wheel(20)
+    rig.frame()
+    assert.is_true(rig.inView(field(import)) and rig.inView(samples.label("Import profile")))
+    -- Using another profile draws the page again where it was.
+    rig.press("Duplicate")
+    assert.is_true(rig.inView(samples.label("Import profile")))
+  end)
+
   it("stays scrolled as it was once a profile further down is used", function()
     for i = 1, 20 do
       list.add("Spare " .. i)

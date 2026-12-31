@@ -33,6 +33,8 @@ local SHAPES = {
   remove = { lines = { { 2, 2, 12, 12, 2 }, { 12, 2, 2, 12, 2 } } },
   down = { boxes = { { 2, 4, 10, 2 }, { 4, 6, 6, 2 }, { 6, 8, 2, 2 } } },
   right = { boxes = { { 4, 2, 2, 10 }, { 6, 4, 2, 6 }, { 8, 6, 2, 2 } } },
+  gripRight = { lines = { { 1, 13, 13, 1, 2 }, { 5, 13, 13, 5, 2 }, { 9, 13, 13, 9, 2 } } },
+  gripLeft = { lines = { { 1, 1, 13, 13, 2 }, { 1, 5, 9, 13, 2 }, { 1, 9, 5, 13, 2 } } },
 }
 
 -- Draws the mark called name in rgb, or a draw.WINDOW colour, on a canvas at x, y on parent, and returns it.

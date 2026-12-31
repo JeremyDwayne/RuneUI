@@ -10,20 +10,22 @@ local tabstrip = require("src/options/tabstrip")
 local searchbox = {}
 
 local MOST_TYPED = 30
--- What is found lists as wide as three controls, the last of them the box.
+-- What is found lists as wide as three controls, the last of them the box, or as a page of one column.
 local LIST_W = 3 * grid.STEP - grid.GAP
 
--- The box at the top right of parent, the window's content, whose size is room, with its list on under, a layer over
--- it. groups and show are as settingsearch.finder takes them. opening() runs before the list opens, to let go of what
--- the mouse is on, as no click on something else came first. Returns the src/options/finder that lists what is found.
-function searchbox.create(under, parent, room, groups, show, opening)
+-- The box at the top right of parent, the window's content, w wide, with its list on under, a layer over parent, whose
+-- size is room. groups and show are as settingsearch.finder takes them. opening() runs before the list opens, to let go
+-- of what the mouse is on, as no click on something else came first. Returns the src/options/finder that lists what is
+-- found.
+function searchbox.create(under, parent, room, w, groups, show, opening)
   local field, right = nil, room.w - grid.RIGHT
   local results = finder.create(under, room, function()
     draw.set(field, "content", "")
   end)
-  field = controls.inputField(parent, right - controls.W, tabstrip.Y, controls.W, controls.H, MOST_TYPED, true)
+  field = controls.inputField(parent, right - w, tabstrip.Y, w, controls.H, MOST_TYPED, true)
   draw.set(field, "emptyText", "Search settings")
-  local box = { x = right - LIST_W, y = tabstrip.Y, w = LIST_W, h = controls.H }
+  local listW = math.min(LIST_W, right - grid.PAD)
+  local box = { x = right - listW, y = tabstrip.Y, w = listW, h = controls.H }
   controls.onEdit(field, function(_, reason, typed)
     if reason ~= ui.InputFieldActionResult.CONTENT_CHANGE then
       -- Leaving the box reports what was typed in it, which can be from before the list closed.

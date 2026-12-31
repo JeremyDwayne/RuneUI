@@ -89,8 +89,8 @@ function cooldownstrip.create(layer, stage)
   local strip = iconstrip.create(layer, stage, drawer(layer, stage))
   local lists = {}
   for i, picker in ipairs(part.icons.pickers) do
-    local x, w = left(i), left(i + 1) - grid.GAP - left(i)
-    lists[i] = controls.choices(stage.over, x, INSET, w, LIST_H, picker.choices, picker.set)
+    local x, right = left(i), math.min(left(i + 1) - grid.GAP, stage.w - INSET)
+    lists[i] = controls.choices(stage.over, x, INSET, right - x, LIST_H, picker.choices, picker.set)
   end
   local clear = controls.button(stage.over, "Clear", 0, INSET, CLEAR_W, LIST_H, "dark", function()
     ctx.confirm({
@@ -112,8 +112,10 @@ function cooldownstrip.create(layer, stage)
         draw.set(lists[i].list, "hidden", not picker.shows())
         shown = picker.shows() and shown + 1 or shown
       end
-      clear.group.place(left(shown + 1), INSET)
-      copy.group.place(left(shown + 1) + CLEAR_W + grid.GAP, INSET)
+      -- After the lists, or at the start of the line under them.
+      local x, y = stage.down > 0 and INSET or left(shown + 1), INSET + stage.down
+      clear.group.place(x, y)
+      copy.group.place(x + CLEAR_W + grid.GAP, y)
     end,
     cancel = strip.cancel,
     close = strip.close,

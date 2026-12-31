@@ -2,6 +2,7 @@
 local fake = require("spec/support/fake_ui")
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
+local grid = require("src/options/grid")
 local mouse = require("spec/support/mouse")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
@@ -52,7 +53,7 @@ describe("sections", function()
         opened[cell.row.label] = y
       end,
     }
-    built = sections.create(page, 1, page.height, { layout = rows }, popups, from or {}, function(to)
+    built = sections.create(page, 1, grid.width(3), page.height, { layout = rows }, popups, from or {}, function(to)
       scrolled = to
     end)
   end
@@ -137,6 +138,27 @@ describe("sections", function()
     assert.are.equal("5 6 7 8 9", shown())
     build(12, { marked = "Row 9", scroll = 0 })
     assert.are.equal("1 2 3 4", shown())
+  end)
+
+  it("puts each section in its column of a page as wide, on whole rows under one with words of two lines", function()
+    local names = { "Layout", "Visibility", "Style", "Glows", "Text" }
+    local wanted = { { 1, 1, 1, 1, 1 }, { 1, 1, 2, 2, 2 }, { 1, 1, 2, 2, 3 }, { 1, 2, 3, 3, 4 } }
+    for count, columns in ipairs(wanted) do
+      fake.reset()
+      local page = draw.new(ui.Layer, fake.component())
+      draw.size(page, 1600, 600)
+      local bySection, found = {}, {}
+      for i, name in ipairs(names) do
+        bySection[name:lower()] = { { kind = "help", label = "Row " .. i } }
+      end
+      built = sections.create(page, 0, grid.width(count), 600, bySection, {}, {}, function() end)
+      for i, name in ipairs(names) do
+        local at = fake.place(samples.label(name))
+        found[i] = at.x // (grid.COLUMN_W + grid.GAP) + 1
+        assert.are.equal(0, (at.y - sections.TOP) % form.ROW_H)
+      end
+      assert.are.same(columns, found)
+    end
   end)
 
   it("frees what reaches past the page as it closes", function()

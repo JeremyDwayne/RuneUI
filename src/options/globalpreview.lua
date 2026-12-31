@@ -1,5 +1,5 @@
 -- The preview of the Global settings page: an icon for each way one is lit over adrenaline, then the player's and the
--- target's frames.
+-- target's frames, where there is room for them.
 local ammo = require("src/track/ammo")
 local frames = require("src/track/frames")
 local framespreview = require("src/options/framespreview")
@@ -58,12 +58,16 @@ function globalpreview.create(layer, stage)
       bar.show(frames.resources(samplefight.RESOURCES, ctx.saved.markers()).resource)
       showBoth(ctx)
       local tall = SIZE + GAP + bar.bounds.h
-      local x, y = (stage.w - left - 2 * SPREAD - both[1].bounds.w - both[2].bounds.w) // 2, (stage.h - tall) // 2
+      local shown, wide = previewstage.fitting(both, stage.w - left - SPREAD, SPREAD), left
+      for _, frame in ipairs(shown) do
+        wide = wide + SPREAD + frame.bounds.w
+      end
+      local x, y = (stage.w - wide) // 2, (stage.h - tall) // 2
       previewstage.put(icons, x, y)
       previewstage.put(proc, x + left - SIZE, y)
       previewstage.put(bar, x, y + SIZE + GAP)
       x = x + left + SPREAD
-      for _, frame in ipairs(both) do
+      for _, frame in ipairs(shown) do
         previewstage.put(frame, x, (stage.h - frame.bounds.h) // 2)
         x = x + frame.bounds.w + SPREAD
       end
