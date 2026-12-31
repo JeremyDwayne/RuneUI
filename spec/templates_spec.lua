@@ -7,6 +7,7 @@ local profiles = require("src/settings/profiles")
 local profilestring = require("src/settings/profilestring")
 local samples = require("spec/support/samples")
 local savedbuffrows = require("src/settings/savedbuffrows")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 local settings = require("src/settings/settings")
 local skilling = require("src/data/skilling")
 local style = require("src/settings/style")
@@ -308,12 +309,12 @@ describe("templates", function()
     end
   end)
 
-  it("starts new skilling and event buffs hidden in every template but Skilling", function()
+  it("starts new skilling and event buffs hidden in the templates for combat", function()
     local shows = {}
     for _, template in ipairs(templates.LIST) do
       shows[template.name] = loaded(template.name).showsOtherBuffs()
     end
-    assert.are.same({ Endgame = false, Leveling = false, Essentials = false, Skilling = true }, shows)
+    assert.are.same({ Endgame = false, Leveling = false, Essentials = false, Skilling = true, Blank = true }, shows)
   end)
 
   it("hides the combat HUD in Skilling, the familiar's bars too, keeping the familiar's reminder", function()
@@ -406,6 +407,28 @@ describe("templates", function()
     for _, name in ipairs(defaults.cooldownBarNames()) do
       assert.are.same(defaults.cooldownBar(name), s.cooldownBar(name))
     end
+  end)
+
+  it("starts Blank with everything off but the minimap button, and nothing on its bars", function()
+    local s = loaded("Blank")
+    for _, module in ipairs(modules.LIST) do
+      assert.are.equal(module.id == "minimapButton", module.get(s), module.id)
+    end
+    for name, bar in pairs(s.resourceBars()) do
+      assert.is_false(bar.on, name)
+    end
+    assert.are.same({ "major", "rotation", "utility" }, s.cooldownBarNames())
+    for _, name in ipairs(s.cooldownBarNames()) do
+      assert.is_false(s.cooldownBar(name).on, name)
+      for _, combat in ipairs(savedcooldownbars.STYLES) do
+        assert.are.same({}, s.barAbilities(name, combat), name)
+      end
+    end
+    assert.are.same({ {}, {}, {} }, { s.addedBuffRowNames(), s.keptFamilies(), s.keepUp() })
+    s.newProfile(templates.START)
+    s.resetDefaults(templates.BLANK)
+    s.resetDefaults(templates.START)
+    assert.are.same(loaded("Leveling").barAbilities("custom1"), s.barAbilities("custom1"))
   end)
 
   it("exports each template within a text field's length", function()

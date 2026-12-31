@@ -299,6 +299,10 @@ function controls.check(parent, x, y, onToggle)
   local pixel = draw.px(check, 1)
   draw.pos(check, x - pixel, y - pixel)
   draw.size(check, controls.CHECK + 2 * pixel, controls.CHECK + 2 * pixel)
+  -- It draws the box as large as at 100% on a layer at any scale unless told its size, which it may refuse.
+  if draw.scaleOf(check) ~= 1 then
+    pcall(draw.set, check, "buttonSize", draw.pixels(check, controls.CHECK) + 2)
+  end
   local shown = false
   draw.on(check, "ONBUTTONPRESSED", function(_, now)
     local ticked = now == 1 or now == true

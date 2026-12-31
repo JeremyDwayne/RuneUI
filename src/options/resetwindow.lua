@@ -13,7 +13,7 @@ local resetwindow = {}
 local FONTS = draw.FONTS
 local COLOURS = draw.WINDOW
 
-local W = 600
+local W = 700
 local PAD, GAP = grid.PAD, grid.GAP
 -- Where a row says what its module covers, and the space its tick takes at the right.
 local COVERS_X = 160

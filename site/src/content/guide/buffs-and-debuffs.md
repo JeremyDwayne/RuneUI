@@ -18,7 +18,7 @@ RuneUI starts with five bars: **Combat buffs**, **Upkeep buffs**, **Defensives**
 | Player debuffs | Stuns, bleeds, poison, boss debuffs, and cooldowns such as an adrenaline potion's. |
 | Target debuffs | What you put on your target, such as Vulnerability and Bloat. |
 
-A buff shows only while you have it. What a cooldown icon or resource bar already shows starts hidden, and so do skilling and event buffs, except in the Skilling preset.
+A buff shows only while you have it. What a cooldown icon or resource bar already shows starts hidden, and so do skilling and event buffs, except in the Skilling and Blank presets.
 
 ## Skilling buffs
 

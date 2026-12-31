@@ -209,7 +209,7 @@ describe("setup", function()
     for i, template in ipairs(templates.LIST) do
       listed[i] = template.name
     end
-    assert.are.same({ "Endgame", "Leveling", "Essentials", "Skilling" }, listed)
+    assert.are.same({ "Endgame", "Leveling", "Essentials", "Skilling", "Blank" }, listed)
     assert.are.same({ "Leveling" }, picked())
     fake.press("Endgame")
     assert.are.same({ "Endgame" }, picked())

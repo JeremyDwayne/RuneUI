@@ -44,8 +44,8 @@ function partheader.create(parent, w, shown)
   local buttonsY = (linesOf(w, shown) - 1) * LINE
   if part.enable ~= nil and shown.icon == nil then
     local y = columns == 1 and 0 or buttonsY
-    switch = controls.check(parent, 0, y + (LINE - CHECK) // 2, part.enable.set)
-    local label = draw.windowText(parent, draw.FONTS.body, LEFT, CHECK + GAP, y, 200, LINE)
+    switch = controls.check(parent, GAP, y + (LINE - CHECK) // 2, part.enable.set)
+    local label = draw.windowText(parent, draw.FONTS.body, LEFT, CHECK + 2 * GAP, y, 200, LINE)
     draw.set(label, "content", part.enable.label)
   end
 

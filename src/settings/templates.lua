@@ -1,7 +1,7 @@
 -- The profiles a player can start from: Endgame, Leveling and Essentials, each showing less of the HUD than the one
--- before, and Skilling, which shows src/data/skilling in place of the combat HUD and reminds of a familiar. The guided
--- setup starts from one, and the Profiles page adds a profile from any of them. A new install starts on Leveling until
--- the setup is saved.
+-- before, Skilling, which shows src/data/skilling in place of the combat HUD and reminds of a familiar, and Blank, with
+-- nothing on. The guided setup starts from one, and the Profiles page adds a profile from any of them. A new install
+-- starts on Leveling until the setup is saved.
 -- Pure: reads and writes go through a store with get(key), set(key, table) and delete(key).
 local alerts = require("src/settings/alerts")
 local buffhomes = require("src/data/buffhomes")
@@ -206,6 +206,26 @@ local function essentials(s)
   end
 end
 
+-- Blank: every module, part and bar off but the minimap button, which opens the options. The cooldown bars that cannot
+-- be deleted hold no ability.
+local function blank(s)
+  for _, module in ipairs(modules.LIST) do
+    modules.set(s, module.id, module.id == "minimapButton")
+  end
+  s.setAppearance("fadeBars", false)
+  for name in pairs(s.resourceBars()) do
+    s.setResourceBar(name, "on", false)
+  end
+  for _, name in ipairs(s.cooldownBarNames()) do
+    if not s.deleteCooldownBar(name) then
+      s.setCooldownBar(name, "on", false)
+      for _, style in ipairs(savedcooldownbars.STYLES) do
+        s.setAbilities(name, style, {})
+      end
+    end
+  end
+end
+
 -- The look every template starts with: Verdana for the HUD, which its bars, party frames and labels follow, and for
 -- names over heads, unit frames as tall as the rotation's icons and smaller combat buff icons.
 local FRAME = { w = 220, h = 40 }
@@ -273,8 +293,8 @@ local function base(s)
   end
 end
 
--- Each template as { name, about, build(s) }: about is what the guided setup says of it, and build makes its changes
--- from the base through the saved parts' setters.
+-- Each template as { name, about, build(s) }: about is what a player reads of it, and build makes its changes from the
+-- base through the saved parts' setters.
 templates.LIST = {
   {
     name = "Endgame",
@@ -296,6 +316,11 @@ templates.LIST = {
     about = "Porter charges, sprite focus and other buffs, for any skill",
     build = skillingProfile,
   },
+  {
+    name = "Blank",
+    about = "Everything off and nothing set up",
+    build = blank,
+  },
 }
 
 -- The template called name.
@@ -307,8 +332,8 @@ function templates.named(name)
   end
 end
 
--- The template a new character starts from.
-templates.START = templates.named("Leveling")
+-- The template a new character starts from, and the one with nothing on.
+templates.START, templates.BLANK = templates.named("Leveling"), templates.named("Blank")
 
 -- What a profile started from template saves in a game window windowHeight by windowWidth, in the HUD's units, or nil
 -- when unknown: a store holding it, and its table of values by key.

@@ -11,6 +11,7 @@ local grid = require("src/options/grid")
 local itemindex = require("src/options/itemindex")
 local modulelist = require("src/options/modulelist")
 local namedialog = require("src/options/namedialog")
+local newprofile = require("src/options/newprofile")
 local pages = require("src/options/pages")
 local pageview = require("src/options/pageview")
 local partlists = require("src/options/partlists")
@@ -84,7 +85,9 @@ function optionswindow.create(root, deps)
   local page = nil -- the src/options/pageview
   local popups = nil -- the src/options/rowpopups
   local dropList = nil -- the src/ui/picklist
-  local dialogs = nil -- finder, copying, naming and search: a src/options/finder, copydialog, namedialog and searchbox
+  -- finder, copying, naming, starting and search: a src/options/finder, copydialog, namedialog, newprofile and
+  -- searchbox.
+  local dialogs = nil
   local sizer = nil -- the src/ui/slider of its size
   -- What saves the size its slider or a corner was let go at, as src/options/windowsize gives it, or nil. The next
   -- frame runs it and builds the window again, as what was let go goes with the window.
@@ -120,6 +123,9 @@ function optionswindow.create(root, deps)
     end,
     name = function(...)
       dialogs.naming.open(...)
+    end,
+    newProfile = function()
+      dialogs.starting.open()
     end,
   }, { __index = deps })
 
@@ -221,6 +227,7 @@ function optionswindow.create(root, deps)
     dialogs.finder = finder.create(over(), size)
     dialogs.copying = copydialog.create(over(), size)
     dialogs.naming = namedialog.create(over(), size)
+    dialogs.starting = newprofile.create(over(), size, saved, deps.reloadAll)
     local function turn(id)
       page.show(id)
     end
@@ -334,6 +341,8 @@ function optionswindow.create(root, deps)
     if ITEM_PAGES[showing.page] and shared.readingItems() then
       shared.items.step(ITEM_BATCH)
     end
+    -- Last, as a profile made here builds the window again.
+    dialogs.starting.frame()
   end
 
   function w.closePopups()
@@ -348,7 +357,8 @@ function optionswindow.create(root, deps)
     if window == nil then
       return
     end
-    for _, open in ipairs({ dialogs.naming, dialogs.copying, dialogs.finder, dropList, dialogs.search }) do
+    local over = { dialogs.starting, dialogs.naming, dialogs.copying, dialogs.finder, dropList, dialogs.search }
+    for _, open in ipairs(over) do
       if open.isOpen() then
         open.close()
         return
