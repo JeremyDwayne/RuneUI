@@ -2,7 +2,7 @@
 title: Start from a Blank profile
 date: 2026-12-31
 stage: main
-version: 1.1.1
+version: 1.1.0
 ---
 
 Want to build your HUD from nothing? A Blank profile has every part off, so you turn on only what you want. You can also delete any profile now, your first one included.
