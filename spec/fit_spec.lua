@@ -12,6 +12,8 @@ describe("fit", function()
     -- Of five action bars the middle of the HUD clears the top by 6, and of two it does where it starts.
     assert.are.same({ 406, true }, { fit.major(1041, windows.boxes({ "bars5" }, 1041, 2560)) })
     assert.are.same({ 327.915, true }, { fit.major(1041, windows.boxes({ "bars2", "minimap" }, 1041, 2560)) })
+    -- One 4 under the bars where they start is too close, and the HUD goes up to 6 over it.
+    assert.are.same({ 330, true }, { fit.major(1041, { { x = -50, y = -152, w = 100, h = 152 } }) })
     -- The chat reaches under the player frame in a narrow window.
     assert.are.same({ 396, true }, { fit.major(1041, windows.boxes({ "chat" }, 1041, 1709)) })
     assert.are.same({ 436.5, false }, { fit.major(1041, windows.boxes({ "tall" }, 1041, 1709)) })
