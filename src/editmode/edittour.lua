@@ -37,7 +37,8 @@ end
 
 -- What each card is about. pick(edit, names) gives the name of the part it shows, from names, those in use in stacking
 -- order, or nil to leave the card out. A card without it is about the minimap button where button is true, and else
--- about the toolbar. enter(edit, name) readies the part, and text(edit, name) gives the paragraphs as things stand.
+-- about the toolbar. enter(edit, name) readies the part, and text(edit, name, button) gives the paragraphs as things
+-- stand, button being whether the minimap button shows.
 local CARDS = {
   {
     title = "Drag a part to move it",
@@ -127,9 +128,9 @@ local CARDS = {
   {
     title = "Open RuneUI from the minimap",
     button = true,
-    text = function(edit)
-      if not edit.saved.appearance().minimapButton then
-        return { "The button is off now. RuneUI's panel on the ribbon turns it back on." }
+    text = function(_, _, button)
+      if not button then
+        return { "The button is hidden now. RuneUI's panel on the ribbon can show it, and opens the options too." }
       end
       return {
         "Click this button to open the options. Drag it along the minimap's edge, or anywhere else.",
@@ -139,12 +140,12 @@ local CARDS = {
   },
   {
     title = "Start over, or finish",
-    text = function(edit)
+    text = function(_, _, button)
       local parts = {
         "Reset positions places every part clear of the game windows you have open. Finish or Done closes edit mode.",
         "Hold Shift and hover over the HUD to see what each part is.",
       }
-      if not edit.saved.appearance().minimapButton then
+      if not button then
         table.insert(parts, 2, "To come back, pick Edit mode in the options.")
       end
       return parts
@@ -258,8 +259,9 @@ function edittour.create(edit, minimap, menu)
   local function fill()
     local card, last = cards[at], at == #cards
     set(title, "content", card.about.title)
-    local y = write(card.about.text(edit, card.name), TEXT_Y)
-    local pictured = card.about.button and edit.saved.appearance().minimapButton
+    local shown = minimap.at() ~= nil
+    local y = write(card.about.text(edit, card.name, shown), TEXT_Y)
+    local pictured = card.about.button and shown
     y = picture(pictured and menu() or {}, y + (pictured and TEXT.space or 0)) + UNDER
     set(count, "content", at .. " of " .. #cards)
     draw.pos(count, PAD, y)
@@ -300,15 +302,13 @@ function edittour.create(edit, minimap, menu)
     return name ~= nil and (edit.pick.name ~= nil or edit.drag.moving() or edit.elements[name].inUse == false)
   end
 
-  -- Puts a card about no part beside the minimap button, where it stays once that goes, or under the toolbar. The
-  -- window is w by h pixels.
+  -- Puts a card about no part beside the minimap button while it is about that and it shows, or else under the
+  -- toolbar. The window is w by h pixels.
   local function place(w, h)
-    if not cards[at].about.button then
+    local ring = cards[at].about.button and minimap.at()
+    if not ring then
       draw.place(layer, -W // 2, edittoolbar.BOX.y + edittoolbar.BOX.h + UNDER, 0.5, 0)
-      return
-    end
-    local ring = minimap.at()
-    if ring ~= nil then
+    else
       local middle = { x = ring.x + ring.w // 2, y = ring.y + ring.h // 2 }
       local x, y = layout.beside(middle, W, popup.h, { ring }, { x = 0, y = 0, w = w, h = h })
       draw.place(layer, x or 0, y or 0, 0, 0)

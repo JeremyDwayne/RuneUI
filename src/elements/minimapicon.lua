@@ -206,8 +206,9 @@ function minimapicon.create(root, deps, ringed)
   -- border of newBox while locked, and hidden while locked without one.
   function icon.update(newSettings, newBox)
     settings = newSettings
-    box = newBox
+    -- A drag keeps the box it began with, to lock to.
     if drag == nil then
+      box = newBox
       place()
     end
     if marked ~= nil then
@@ -228,12 +229,12 @@ function minimapicon.create(root, deps, ringed)
   end
 
   local wait, version = 0, nil
-  -- Runs on every redraw of the HUD with the appearance and its version, and places the button once that moves or the
-  -- minimap may have. A free or hidden button never reads the box.
-  function icon.redraw(appearance, newVersion)
+  -- Runs on every redraw of the HUD with the appearance, its version and whether the window's size changed, and places
+  -- the button once one of those moves or the minimap may have. A free or hidden button never reads the box.
+  function icon.redraw(appearance, newVersion, resized)
     local locked = appearance.minimapButton and appearance.minimapLock
     wait = wait - 1
-    if newVersion ~= version or locked and wait <= 0 then
+    if resized or newVersion ~= version or locked and wait <= 0 then
       wait, version = BOX_WAIT, newVersion
       icon.update(appearance, locked and deps.box() or nil)
     end
@@ -245,7 +246,7 @@ function minimapicon.create(root, deps, ringed)
   function icon.mark(over, moved)
     if marked ~= nil then
       marked.destroy()
-      marked = nil
+      marked, whenMoved = nil, nil
     end
     if over ~= nil then
       marked, whenMoved = minimapicon.create(over, deps, true), moved

@@ -301,6 +301,8 @@ describe("options", function()
       { "Edit mode", "Turn on out of combat fading", "Turn off action bar fading", "Hide minimap button" },
       texts()
     )
+    -- The client builds the menu every frame, so its list is made once.
+    assert.are.equal(ribbon.menu(r.saved.appearance()), ribbon.menu(r.saved.appearance()))
     for _, switch in ipairs(ribbon.SWITCHES) do
       r.window.flip(switch)
     end

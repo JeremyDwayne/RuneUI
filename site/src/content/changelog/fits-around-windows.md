@@ -27,3 +27,7 @@ On a small screen, or with the game's default layout, our presets used to start 
 **Reset positions**
 - Places every part around the windows you have open now. Find it in edit mode
 - Already using RuneUI? Nothing moves until you press it or pick a preset
+
+### Fixed
+
+- A RuneUI button you dragged off the minimap comes back into view when the game window gets smaller

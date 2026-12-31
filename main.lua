@@ -399,7 +399,7 @@ function refresh()
   moved = partyHud.update(player) or moved
   moved = buffRows.update() or moved
   moved = damageMeter.update(appearance, target) or moved
-  minimapIcon.redraw(appearance, saved.appearanceVersion())
+  minimapIcon.redraw(appearance, saved.appearanceVersion(), resized)
   extraAction.update()
   showHud()
   -- Elements follow the place and width of one whose shown bounds or border changed, and the ones at an edge of the

@@ -54,8 +54,9 @@ local function start(name, w, h, scale, none)
       t.moved = { lock, spot, x, y }
     end,
   })
-  function t.refresh()
-    t.icon.update(saved.appearance(), minimap)
+  -- Draws the button, with the minimap away for closed.
+  function t.refresh(closed)
+    t.icon.update(saved.appearance(), not closed and minimap or nil)
   end
   t.refresh()
   t.window = options.create(
@@ -348,12 +349,21 @@ describe("the tour of edit mode", function()
       { true, false },
       { card.x < before.x, layout.touches(card.x, card.y, card.w, card.h, t.icon.at(), 0) }
     )
-    -- Its menu can turn it off.
+    -- Its menu can turn it off, and one that rides the minimap goes with that.
+    local gone = "The button is hidden now. RuneUI's panel on the ribbon can show it, and opens the options too."
     t.saved.setAppearance("minimapButton", false)
     t.refresh()
-    assert.is_true(shows("The button is off now. RuneUI's panel on the ribbon turns it back on."))
-    assert.is_false(shows("Hide minimap button"))
+    assert.are.same({ true, false }, { shows(gone), shows("Hide minimap button") })
     t.saved.setAppearance("minimapButton", true)
+    t.saved.setAppearance("minimapLock", true)
+    t.refresh(true)
+    assert.are.same({ true, false }, { shows(gone), shows("Hide minimap button") })
+    -- The card has nothing to be beside then, so it goes to the middle.
+    local r = boxOf(cardLayer())
+    assert.are.equal(t.root.width / 2, r.x + r.w / 2)
+    fake.press("Next")
+    assert.is_true(shows("To come back, pick Edit mode in the options."))
+    fake.press("Back")
     t.refresh()
     -- A click opens the options, which close edit mode and the tour.
     onButton()
