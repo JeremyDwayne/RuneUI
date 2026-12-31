@@ -83,9 +83,6 @@ local NO_ORIGIN = { x = 0, y = 0 }
 function view.place(element, at)
   local origin = element.origin or NO_ORIGIN
   draw.place(element.layer, at.x - origin.x, at.y - origin.y, at.anchorX, at.anchorY)
-  if element.frame ~= nil then
-    element.frame.place(at)
-  end
   if element.placed ~= nil then
     element.placed(at)
   end

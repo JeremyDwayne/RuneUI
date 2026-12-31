@@ -27,13 +27,6 @@ function globalbar.create(root)
   -- Seconds left at the last server tick and the length of the global cooldown shown, or nil.
   local left, length = nil, 0
 
-  local function showSegments()
-    for i, border in ipairs(borders) do
-      border.show(left ~= nil)
-      draw.set(fills[i], "hidden", left == nil)
-    end
-  end
-
   local bar = barshell.create(layer, "globalbar", function(own, _, width)
     draw.size(layer, width, own.height)
     local w = width - GAP * (TICKS - 1)
@@ -46,7 +39,6 @@ function globalbar.create(root)
       draw.size(fills[i], 0, own.height - 2 * edge)
       draw.set(fills[i], "rgb", own.rgb)
     end
-    showSegments()
   end)
 
   function bar.step(since)
@@ -61,12 +53,12 @@ function globalbar.create(root)
 
   function bar.setGlobal(since, remaining, total)
     left, length = remaining, total or 0
-    showSegments()
+    draw.set(layer, "hidden", bar.hidden or left == nil)
     bar.step(since)
   end
 
   function bar.show()
-    return bar.reveal()
+    return bar.reveal(left == nil)
   end
 
   bar.show()

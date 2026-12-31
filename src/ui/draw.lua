@@ -96,8 +96,10 @@ local fronts = setmetatable({}, { __mode = "k" })
 -- The same for draw.behind.
 local behinds = setmetatable({}, { __mode = "k" })
 local backs = setmetatable({}, { __mode = "k" })
--- The layers each component given to draw.showWith shows with, and for each such layer those components.
+-- The layers each component given to draw.showWith shows with, what runs as one of those hides or shows, and for each
+-- such layer those components.
 local shownWith = setmetatable({}, { __mode = "k" })
+local refits = setmetatable({}, { __mode = "k" })
 local showing = setmetatable({}, { __mode = "k" })
 -- How far a float reaches past each side of its layer: room for the widest and tallest label outside an icon.
 draw.FLOAT = { x = 450, y = 90 }
@@ -186,13 +188,16 @@ end
 
 local write
 
--- Hides c, given to draw.showWith, while every layer it shows with is hidden.
+-- Hides c, given to draw.showWith, while every layer it shows with is hidden, and runs its refit.
 local function follow(c)
   local hidden = true
   for _, layer in ipairs(shownWith[c]) do
     hidden = hidden and writtenFor(layer).hidden == true
   end
   write(c, "hidden", hidden)
+  if refits[c] ~= nil then
+    refits[c]()
+  end
 end
 
 -- Writes value unless obj already holds it. A draw.edgedText label's edge copies take raw, the value as the
@@ -364,16 +369,26 @@ function draw.span(root)
 end
 
 -- Has c, a component, show while any of layers does, a list that may be empty, in place of those it was given last.
-function draw.showWith(c, layers)
+-- refit, or nil, runs now and each time one of them hides or shows, for c to be drawn by those draw.shows is true for.
+function draw.showWith(c, layers, refit)
   for _, layer in ipairs(shownWith[c] or {}) do
     showing[layer][c] = nil
   end
-  shownWith[c] = layers
+  shownWith[c], refits[c] = layers, refit
   for _, layer in ipairs(layers) do
     showing[layer] = showing[layer] or {}
     showing[layer][c] = true
   end
   follow(c)
+end
+
+-- Whether layer's element has it show, as it still does while draw.hideHud hides it.
+function draw.shows(layer)
+  local hidden = hudLayers[layer]
+  if hidden == nil then
+    hidden = writtenFor(layer).hidden
+  end
+  return not (hidden or concealed[layer])
 end
 
 -- Has every draw.behind under root go on back, a draw.span of it built before what it is behind.
