@@ -78,6 +78,17 @@ describe("resourcebar", function()
     assert.are.same({ colour.DARK_TEXT, light }, { rgbAt(-60, 0.5), rgbAt(60, 0.5) })
   end)
 
+  it("takes Auto's light text once a dark texture darkens the fill, and dark text under a faint one", function()
+    local bar = resourcebar.create(fake.component(), "resource")
+    local function rgbUnder(strength)
+      bar.setLook(look({ textColour = "auto", barTexture = "water", barTextureStrength = strength }))
+      bar.show({ fill = 1, text = "100%", markers = {} })
+      return samples.label("100%").rgb
+    end
+    assert.are.equal(colour.DARK_TEXT, rgbUnder(10))
+    assert.are_not.equal(colour.DARK_TEXT, rgbUnder(100))
+  end)
+
   it("draws adrenaline's percent at 11 pt across the bar, a pixel low to sit in the middle of its fill", function()
     local bar = resourcebar.create(fake.component(), "resource")
     bar.setLook(look())

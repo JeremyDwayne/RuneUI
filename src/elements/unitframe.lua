@@ -344,19 +344,19 @@ local function unitFrame(root, kind)
     resize(width, size.height, size.prayer, size.border, margin)
     share(look, valuePart.text or "", size.value or VALUE_WIDTH)
     fittedID = NO_MODEL
+    health.setTexture(size.texture, size.textureStrength)
     colourHealth()
     health.setShading(look.shading)
-    health.setTexture(size.texture, size.textureStrength)
     health.setReversed(size.reversed == true)
     if isBoss then
       trail.setReversed(size.reversed == true)
       marks.update(healthBar.marks, healthBar.left, size.reversed)
     end
     if hasPrayer then
-      prayerBar.bright = look.auto and colour.dark(look.prayer)
+      prayer.setTexture(size.texture, size.textureStrength)
+      prayerBar.bright = look.auto and colour.dark(prayer.tone(look.prayer))
       prayer.setColour(look.prayer)
       prayer.setShading(look.shading)
-      prayer.setTexture(size.texture, size.textureStrength)
       prayer.setReversed(size.reversed == true)
     end
     draw.hideAll(game.parts, size.border ~= "game")

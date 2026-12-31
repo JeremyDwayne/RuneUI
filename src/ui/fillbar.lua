@@ -134,6 +134,11 @@ function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
     end
   end
 
+  -- What a fill in value looks like on average with the texture over it.
+  function bar.tone(value)
+    return texture and colour.under(value, texture.rgb, strength) or value
+  end
+
   -- Whether the fill starts at the right end, false until set.
   function bar.setReversed(value)
     if value ~= reversed then

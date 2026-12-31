@@ -54,7 +54,7 @@ function resourcebar.create(root, name)
     elseif text.column == 1 then
       right = text.x + text.w * PERCENT_ON_FILL
     end
-    local dark = text.rgb == nil and shown.auto and colour.dark(rgb) and fillShown * width >= right
+    local dark = text.rgb == nil and shown.auto and colour.dark(fill.tone(rgb)) and fillShown * width >= right
     hudparts.styleFont(label, text.font, shown, dark, text.rgb)
     for i, marker in ipairs(last and last.markers or {}) do
       hudparts.shadeMark(markers[i], fillShown >= marker.at)
