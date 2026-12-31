@@ -23,3 +23,4 @@ Want to build your HUD from nothing? A Blank profile has every part off, so you 
 
 - Your first profile can be deleted like any other. Your oldest one left takes its place
 - Delete your only profile and you get a new Blank one
+- The check box that turns a part on is no longer cut off when you make the options window smaller

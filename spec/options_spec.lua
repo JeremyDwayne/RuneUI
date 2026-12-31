@@ -393,6 +393,20 @@ describe("options", function()
     assert.is_true(rig.shows("155%"))
   end)
 
+  it("shows the whole check box of a page at each size of the window, as large as the rest of it", function()
+    local r = rig.create()
+    for _, percent in ipairs({ 75, 100, 150 }) do
+      r.saved.setWindowScale(percent)
+      for page, label in pairs({ frames = "Enable frame", party = "Enable party frames", bars = "Enable bar" }) do
+        r.window.open(page)
+        rig.frame()
+        local check = fake.tickBeside(label)
+        assert.is_true(check.x + check.width - check.buttonSize >= 0, page .. " at " .. percent)
+        assert.are.equal(check.height, check.buttonSize, page .. " at " .. percent)
+      end
+    end
+  end)
+
   it("puts back the modules ticked in Reset HUD, to the template picked", function()
     local r = rig.create()
     local saved = r.saved

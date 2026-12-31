@@ -496,11 +496,12 @@ local layer = {
     return c
   end,
 }
--- A game Check, which press and tick tell apart from a Button by this mark.
+-- A game Check, which press and tick tell apart from a Button by this mark. The client draws its box at the right end
+-- of it, buttonSize tall with a pixel round the frame, which is 18 whatever the size of the Check unless it is set.
 local check = {
   new = function(parent)
     local c = fake.component(parent)
-    dataOf[c].check = true
+    dataOf[c].check, dataOf[c].buttonSize = true, 18
     return c
   end,
 }
