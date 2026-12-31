@@ -13,3 +13,7 @@ The nameplate over your target always took the colour of your target frame, and 
 - Pick one colour, your combat style's, or one that changes with your target's health
 - Find it on the Target tab of the Nameplates page, as Lifepoints colour
 - Your nameplate keeps the colour it has now, and no longer changes with the target frame's
+
+### Fixed
+
+- The preview of your target's nameplate is in the middle and shown whole at every size of the options window
