@@ -479,15 +479,16 @@ describe("bossframe", function()
     assert.is_true(frame.bare)
   end)
 
-  it("makes room for a timer nudged off its title bar", function()
+  it("makes room for a timer nudged off its title bar or larger than that", function()
     local timer = { text = "01:24", rgb = 0xffffff }
-    for _, nudge in ipairs({ { 0, 0 }, { 60, 0 }, { 0, -70 } }) do
+    for _, nudge in ipairs({ { 0, 0, 12 }, { 60, 0, 12 }, { 0, -70, 12 }, { 0, 0, 27 } }) do
       fake.reset()
-      local labels = labelled({ bossTimer = { x = nudge[1], y = nudge[2] } })
+      local labels = labelled({ bossTimer = { x = nudge[1], y = nudge[2], size = nudge[3] } })
       local frame, show = boss({ hudBorder = tileborder.OUTER.gilded, titles = "boss", labels = labels })
       show(500, nil, nil, timer)
       local text = label("01:24")
       assert.is_true(text.y >= 0 and text.x + text.width <= frame.layer.width, table.concat(nudge, ","))
+      assert.is_true(text.height >= nudge[3])
     end
   end)
 

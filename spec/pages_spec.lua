@@ -381,14 +381,19 @@ describe("options pages", function()
     local function behind(icon)
       return (listed(border(icon).gear()))
     end
+    -- The colour it draws in, its own or not.
+    local function colour(icon)
+      local row = behind(icon)["Border colour"]
+      return row.rgbOf(row.get())
+    end
     behind()["Border colour"].set("red")
-    assert.are.equal("red", behind(101)["Border colour"].get())
+    assert.are.equal(colour(), colour(101))
     behind(101)["Border size"].set(4)
     behind(101)["Border colour"].set("white")
     behind()["Border colour"].set("gold")
     assert.are.same({ 0xffffff, 4 }, { saved.buffIcon(101).border.colour, saved.buffIcon(101).border.width })
     border(101).set(border(101).choices[1].id)
-    assert.are.equal("gold", behind(101)["Border colour"].get())
+    assert.are.equal(colour(), colour(101))
   end)
 
   it("says a part with the plain black line follows the border of the theme", function()
@@ -412,7 +417,26 @@ describe("options pages", function()
       row.set(follow)
       assert.are.equal(follow, row.get(), id)
     end
+    -- One the part starts with reads as it was picked, and turns the colour that shows once it is rounded.
+    local row = border("player")
+    row.set("square")
+    assert.are.equal(0x000000, listed(row.gear())["Border colour"].get())
+    row.set("rounded")
+    assert.are.equal(tileborder.HUD.rounded, saved.appearance().playerBorder)
+    -- A debuff's comes back to its own orange from the game's art.
+    border("targetDebuffs").set("square")
+    assert.are.equal(tileborder.DEBUFF.colour, saved.buffTimers("targetDebuffs").border.colour)
     assert.are.equal("gilded", outerborder.ofFrame(saved.appearance(), "meter"))
+  end)
+
+  it("has a part inherit again once a colour dragged for its border is cancelled", function()
+    local row = listed(part("player").sections().style).Border
+    local colour = listed(row.gear())["Border colour"]
+    local before = colour.get()
+    colour.set(0x123456, true)
+    assert.are.equal(0x123456, saved.appearance().playerBorder.colour)
+    colour.set(before, true)
+    assert.are.equal("hud", saved.appearance().playerBorder)
   end)
 
   it("gives every frame and bar one Border, with a plain line's colour and size behind it", function()
@@ -454,11 +478,13 @@ describe("options pages", function()
     behind = select(2, border("player"))
     behind["Border colour"].set("blue")
     assert.are.same({ 4, 8 }, { behind["Border size"].get(), own().width })
-    -- A thin bar has room for a thin square line alone.
+    -- A thin bar has room for a thin line alone, and the same list, as its page would be built again for another while
+    -- the player types a height.
+    local list = offers("souls")
     saved.setResourceBar("souls", "height", 5)
     row, behind = border("souls")
     row.set("square")
-    assert.are.equal("Inherit (Global), None, Square, " .. ART, offers("souls"))
+    assert.are.equal(list, offers("souls"))
     assert.is_nil(behind["Border size"])
   end)
 

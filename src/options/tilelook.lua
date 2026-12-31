@@ -23,6 +23,8 @@ local DEFAULT = { id = "default", label = "Default" }
 -- and a plain line in each shape.
 local GAME = { id = "game", label = "Game frame" }
 local ROUNDED, SQUARE = { id = "rounded", label = "Rounded" }, { id = "square", label = "Square" }
+-- What the colour of a border reads as while the border is not the part's own.
+local INHERITED = "inherited"
 
 local function same(rgb)
   return rgb
@@ -170,34 +172,37 @@ end
 -- outers   true for a part that a border of the game's art can go round
 -- game     true for one that can have the game's own frame
 -- inside   true for one whose border is always inside it
--- side     how many pixels its shorter side is, which says how wide a border fits and whether a rounded one does, nil
---          for any
+-- side     how many pixels its shorter side is, which says how wide a border fits, nil for any
 local function borderRow(source, field, more)
   local follow, start, side = source.follow[field], more.start, more.side
   local take = taken(source, field, more.hud, start)
-  local rounds = side == nil or side >= boxborder.MIN
+  -- The line a part starts with follows a border of the game's art from Global settings, so one picked is saved a shade
+  -- off it.
+  local plain = start or tileborder.HUD.square
+  local picked = tileborder.new(plain.colour + 1, plain.width, plain.outside, plain.rounded)
   -- What it draws as, by the id of its choice.
   local function shape()
     local border = take.own() or take.above()
     if border == GAME.id then
       return GAME.id
     end
-    return border.outer or border.width == 0 and NONE.id or border.rounded and rounds and ROUNDED.id or SQUARE.id
+    return border.outer or border.width == 0 and NONE.id or border.rounded and ROUNDED.id or SQUARE.id
   end
-  -- The plain line it has, or would without the game's art.
+  local function isLine(border)
+    return border ~= nil and border ~= GAME.id and border.outer == nil
+  end
+  -- The plain line that is above it, and the one it has itself, or would without the game's art.
+  local function lineAbove()
+    local above = source.above and source.above(field)
+    return isLine(above) and above or start or tileborder.HUD.rounded
+  end
   local function line()
-    local border = take.own()
-    if border == nil or border == GAME.id then
-      border = take.above()
-    end
-    return border.outer and (start or tileborder.HUD.rounded) or border
+    local own = take.own()
+    local border = isLine(own) and own or lineAbove()
+    return border == picked and plain or border
   end
-  -- The line a part starts with follows Global settings' border of the game's art, so one picked is a shade off it.
   local function save(border, unsaved)
-    if outerborder.follows(border, more.hud, start) then
-      border = tileborder.new(border.colour + 1, border.width, border.outside, border.rounded)
-    end
-    take.save(border, unsaved)
+    take.save(border == plain and outerborder.follows(nil, more.hud) and picked or border, unsaved)
   end
   local pick = {
     kind = "pick",
@@ -205,7 +210,7 @@ local function borderRow(source, field, more)
     choices = util.flat({
       follow or false,
       NONE,
-      rounds and ROUNDED,
+      ROUNDED,
       SQUARE,
       more.game and GAME or false,
       more.outers and outerborder.LIST or false,
@@ -236,17 +241,29 @@ local function borderRow(source, field, more)
     local default = start
       and { id = DEFAULT.id, label = DEFAULT.label, rgb = tileborder.shaped(start, line().rounded).colour }
     local choices = util.flat({ default or false, WHITE, style.COLOURS })
+    local function follows()
+      return follow and take.own() == nil
+    end
     local function rgbOf(value)
+      if value == INHERITED then
+        return lineAbove().colour
+      end
       local choice = style.find(choices, value)
       return choice and choice.rgb or value
     end
     return rows.when(pick.label, drawn == ROUNDED.id or drawn == SQUARE.id, {
       over.colour("Border colour", "colour", choices, rgbOf, {
+        summary = follows() and follow.label or nil,
         get = function()
-          return choiceIn(choices, line().colour)
+          return follows() and INHERITED or choiceIn(choices, line().colour)
         end,
         set = function(value, unsaved)
-          over.set("colour", rgbOf(value), unsaved)
+          -- What a drag that is cancelled puts back.
+          if value == INHERITED then
+            take.save(nil, unsaved)
+          else
+            over.set("colour", rgbOf(value), unsaved)
+          end
         end,
       }),
       rows.when(nil, most > 1, { sizeRow(over, 1, most) }),

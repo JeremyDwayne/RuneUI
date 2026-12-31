@@ -170,6 +170,13 @@ function hudparts.margin(layer, settings, spill)
   return hudparts.whole(layer, labels.reach(settings) + (spill or 0))
 end
 
+-- How far over what a border holds a text tall high starts on title, one of src/settings/outerborder's, and how tall
+-- its box is: the title bar's, or its own over the middle of that.
+function hudparts.onTitle(title, tall)
+  local h = math.max(title.h, tall)
+  return title.up + (h - title.h) // 2, h
+end
+
 -- How far text, a hudparts.resolve drawn tall high, reaches past an icon that has room for it inside its border.
 function hudparts.spill(text, tall, room)
   return text.on and not text.outside and math.max(0, tall - room) or 0

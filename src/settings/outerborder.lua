@@ -8,7 +8,7 @@ local tileborder = require("src/settings/tileborder")
 local outerborder = {}
 
 local OUTER = tileborder.OUTER
--- Each as a choice of border, whose rgb is its art's own and value what is saved for it.
+-- Each as a choice of border, by its id in tileborder.OUTER.
 outerborder.LIST = {
   { id = "window", label = "Game window" },
   { id = "gilded", label = "Stone and gold" },

@@ -79,6 +79,8 @@ end
 local VALUE_WIDTH = 95
 local VALUE_GAP = 15
 local LABEL_PAD = 6
+-- What the height of a label's box has over its points.
+local TEXT_PAD = 4
 local NO_MODEL = {}
 -- What trails a boss's health after damage, the game's red as dark as it draws that.
 local TRAIL = 0x8e1b12
@@ -192,9 +194,9 @@ local function unitFrame(root, kind)
       local text = hudparts.resolve(shown.labels[part.id], shown, part.role, onTitle and onTitle.family)
       text.rgb = text.rgb or onTitle and onTitle.rgb
       part.style = text
-      part.spot.h = text.points + 4
+      part.spot.h = text.points + TEXT_PAD
       local h = math.max(part.bar.h, part.spot.h)
-      local y = onTitle and part.bar.y - (h - part.bar.h) // 2 or math.min(part.bar.y, bounds.h - 1 - h)
+      local y = onTitle and -hudparts.onTitle(onTitle, h) or math.min(part.bar.y, bounds.h - 1 - h)
       local margin = frame.origin.x
       local x, w, column = hudparts.placeLabel(part.label, text.setting, part.spot, margin, margin + y, bounds.w, h)
       x = x - margin
@@ -348,7 +350,8 @@ local function unitFrame(root, kind)
     if title then
       titleBar.y, titleBar.h = -title.up, title.h
     end
-    local margin = hudparts.margin(layer, own, title and title.up)
+    local name = title and hudparts.resolve(look.labels[namePart.id], look, namePart.role, title.family)
+    local margin = hudparts.margin(layer, own, name and hudparts.onTitle(title, name.points + TEXT_PAD))
     moved = hudparts.setOrigin(frame, margin, margin) or moved
     resize(width, size.height, size.prayer, size.border, margin)
     share(look, valuePart.text or "", size.value or VALUE_WIDTH)

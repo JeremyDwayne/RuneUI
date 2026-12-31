@@ -242,7 +242,8 @@ function bossframe.create(root, tooltip, info)
     for i, text in ipairs(placed) do
       if title ~= nil and text.id == "bossTimer" then
         text.column = 2
-        text.x, text.y, text.h = main.bounds.w - TITLE_PAD - text.w + text.dx, text.dy - title.up, title.h
+        local up, h = hudparts.onTitle(title, text.h)
+        text.x, text.y, text.h = main.bounds.w - TITLE_PAD - text.w + text.dx, text.dy - up, h
         return table.remove(placed, i), math.max(0, -text.y, text.x + text.w - main.bounds.w)
       end
     end
