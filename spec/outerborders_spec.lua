@@ -15,7 +15,8 @@ local GAP = 6
 describe("the outer borders of the HUD", function()
   local root, saved, elements
 
-  -- The bars of a small HUD: Rotation, adrenaline under it with the global cooldown over that, and the cast bar.
+  -- The bars of a small HUD, all of them on the screen: Rotation, adrenaline under it with the global cooldown over
+  -- that, and the cast bar.
   before_each(function()
     fake.reset()
     root = fake.component()
@@ -25,6 +26,7 @@ describe("the outer borders of the HUD", function()
     elements = { rotation = samples.cooldownBar(40, 9, nil, root), player = view.playerFrame(root) }
     for _, name in ipairs({ "resource", "globalbar", "castbar" }) do
       elements[name] = view.resourceBar(root, name)
+      draw.set(elements[name].layer, "hidden", false)
     end
     elements.rotation.update(samples.readyTiles(9))
     saved.setAnchor("rotation", nil)
@@ -85,6 +87,46 @@ describe("the outer borders of the HUD", function()
     assert.are.equal(under, between("castbar", "player"))
   end)
 
+  it("shrink to the bars that show and grow as one does, with no bar moved", function()
+    local reach = outerborder.reach(tileborder.OUTER.window).side
+    arrange("window")
+    local places = { boxOf("rotation"), boxOf("castbar"), boxOf("player") }
+    -- Checks that Rotation's border goes from first to last.
+    local function goesRound(first, last)
+      local layer, top, foot = elements.rotation.frame.layer, boxOf(first), boxOf(last)
+      local y = fake.place(layer).y
+      assert.are.same({ top.y - reach, foot.y + foot.h + reach }, { y, y + layer.height }, first .. " to " .. last)
+    end
+    goesRound("rotation", "castbar")
+    elements.castbar.update(nil)
+    goesRound("rotation", "resource")
+    draw.set(elements.rotation.layer, "hidden", true)
+    goesRound("globalbar", "resource")
+    elements.globalbar.setGlobal(0, nil)
+    goesRound("resource", "resource")
+    elements.castbar.update({ start = 1, ticksLeft = 4, duration = 2.4, name = "Snipe" })
+    goesRound("resource", "castbar")
+    assert.are.same(places, { boxOf("rotation"), boxOf("castbar"), boxOf("player") })
+  end)
+
+  it("keep to the bars that show while the world map hides them all", function()
+    view.hudLayers(elements)
+    elements.castbar.update(nil)
+    arrange("window")
+    local layer = elements.rotation.frame.layer
+    local height = layer.height
+    draw.hideHud(true, true)
+    assert.are.same({ {}, height }, { shownBorders(), layer.height })
+    elements.castbar.update({ start = 1, ticksLeft = 4, duration = 2.4, name = "Snipe" })
+    draw.hideHud(false)
+    assert.are.same({ "player", "rotation" }, shownBorders())
+    assert.is_true(layer.height > height)
+    -- Edit mode can hide one that lies over another.
+    draw.conceal(elements.castbar.layer, true)
+    assert.are.equal(height, layer.height)
+    draw.conceal(elements.castbar.layer, false)
+  end)
+
   it("clear what bars of another width hang from, by the bar between the two as well", function()
     for _, name in ipairs({ "resource", "globalbar", "castbar" }) do
       saved.setMatch(name, false)
@@ -98,7 +140,6 @@ describe("the outer borders of the HUD", function()
   end)
 
   it("keep a bar in line as far off as its gap says, in one border until it has room for its own", function()
-    draw.set(elements.castbar.layer, "hidden", false)
     local room = 2 * outerborder.reach(tileborder.OUTER.gilded).side
     for _, each in ipairs({ { 0, 1 }, { 5, 1 }, { room, 1 }, { room + 1, 2 }, { 40, 2 } }) do
       local gap, borders = table.unpack(each)
@@ -110,18 +151,24 @@ describe("the outer borders of the HUD", function()
   end)
 
   it("leave a bar with another border out, and share none past it", function()
-    draw.set(elements.castbar.layer, "hidden", false)
     saved.setResourceBar("resource", "border", tileborder.NONE)
     arrange("gilded")
     assert.are.same({ "castbar", "globalbar", "player", "rotation" }, shownBorders())
   end)
 
+  it("leave out a part with nothing in it now", function()
+    elements.player.bare = true
+    arrange("gilded")
+    assert.are.same({ "rotation" }, shownBorders())
+  end)
+
   it("stay with the bars that stay, once the stack bars between them are dragged away or hide", function()
-    elements.souls = view.resourceBar(root, "souls")
-    elements.souls.conceal(false)
-    elements.souls.show({ count = 1, max = 3, gold = 0 })
+    for _, name in ipairs({ "souls", "necrosis" }) do
+      elements[name] = view.resourceBar(root, name)
+      elements[name].show({ count = 1, max = 3, gold = 0 })
+    end
     elements.stacks = view.stackGroup(root, function()
-      return { "souls" }
+      return { "souls", "necrosis" }
     end)
     saved.setAnchor("stacks", { target = "resource", side = "bottom", align = "center", gap = 1, offset = 0 })
     saved.setAnchor("castbar", { target = "stacks", side = "bottom", align = "center", gap = 1, offset = 0 })
@@ -132,8 +179,12 @@ describe("the outer borders of the HUD", function()
     arrange("gilded")
     assert.are.same({ "player", "rotation", "stacks" }, shownBorders())
     assert.is_true(elements.rotation.frame.layer.width < 500)
-    -- One that hides by its show rule keeps its room.
+    -- One that hides by its show rule keeps its room, but none in the border.
+    local layer = elements.stacks.frame.layer
+    local height, room = layer.height, boxOf("necrosis").y - boxOf("souls").y
     elements.souls.conceal(true)
+    assert.are.equal(height - room, layer.height)
+    elements.necrosis.conceal(true)
     assert.are.same({ "player", "rotation" }, shownBorders())
   end)
 
@@ -154,8 +205,6 @@ describe("the outer borders of the HUD", function()
   end)
 
   it("are shared by bars whose borders have one colour and size", function()
-    draw.set(elements.resource.layer, "hidden", false)
-    draw.set(elements.castbar.layer, "hidden", false)
     saved.setResourceBar("resource", "border", tileborder.outer("gilded", 6, 0xff0000))
     local shown = {}
     for i, each in ipairs({ { 6, 0xff0000 }, { 6 }, { 3, 0xff0000 } }) do

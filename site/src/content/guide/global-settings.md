@@ -36,7 +36,7 @@ A theme sets Border and Title bars on this page in one pick. Default puts back t
 | Old school | The old stone windows, with the RuneScape font | Boss and meter |
 | 2012 combat bar | The silver edge of the first action bar | Boss and meter |
 
-Every part that follows this page, or already had a plain black line, takes the border. One you pick a border or a colour for keeps it. **Title bar** on the page of your frame, the target's, the boss's or the meter turns that one's on or off. A name you turned off or moved elsewhere has none. Bars stacked at the same width with the same border share one, and what is next to them moves to make room. If that takes the lowest bars off a short window, lower **HUD scale** or drag your Rotation bar up in edit mode.
+Every part that follows this page, or already had a plain black line, takes the border. One you pick a border or a colour for keeps it. **Title bar** on the page of your frame, the target's, the boss's or the meter turns that one's on or off. A name you turned off or moved elsewhere has none. Bars stacked at the same width with the same border share one, and what is next to them moves to make room. The border goes around the bars on the screen, so it is smaller while the top or bottom one is hidden, such as a cast bar between casts. If that takes the lowest bars off a short window, lower **HUD scale** or drag your Rotation bar up in edit mode.
 
 To give one part a border of its own, pick it in the **Border** list on that part's page: None, Rounded, Square, or one of the game's. The gear beside it sets its colour and size. A colour goes over the game's art, which still shows through, and **Default** there puts the art's own back. A bar under 8 pixels tall draws Rounded as Square.
 
