@@ -156,6 +156,12 @@ describe("the outer borders of the HUD", function()
     assert.are.same({ "castbar", "globalbar", "player", "rotation" }, shownBorders())
   end)
 
+  it("leave out a part with nothing in it now", function()
+    elements.player.bare = true
+    arrange("gilded")
+    assert.are.same({ "rotation" }, shownBorders())
+  end)
+
   it("stay with the bars that stay, once the stack bars between them are dragged away or hide", function()
     for _, name in ipairs({ "souls", "necrosis" }) do
       elements[name] = view.resourceBar(root, name)

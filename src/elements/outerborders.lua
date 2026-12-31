@@ -201,17 +201,16 @@ function outerborders.spread(elements, anchors, resolved, against, onto)
   end
 end
 
--- Draws the border of element, which is placed at at, round those of parts, { layers, boxes }, that show, or round them
--- all while none does. The boxes are from where at is.
+-- Draws the border of element, which is placed at at, round those of parts, { layers, boxes }, that show. The boxes are
+-- from where at is. While none shows it is built round the first, ready for one to.
 local function goRound(element, at, parts)
-  local shown, all
-  for i, box in ipairs(parts.boxes) do
-    all = all and round(all, box) or box
+  local box
+  for i, each in ipairs(parts.boxes) do
     if draw.shows(parts.layers[i]) then
-      shown = shown and round(shown, box) or box
+      box = box and round(box, each) or each
     end
   end
-  local box = shown or all
+  box = box or parts.boxes[1]
   element.frame.fit({ x = box.x - at.x, y = box.y - at.y, w = box.w, h = box.h }, element.outer, element.titled)
   element.frame.place(at)
 end
@@ -226,13 +225,10 @@ function outerborders.draw(elements, resolved)
     if element.outerBox ~= nil and not element.bare then
       local owner = ownerOf(element)
       for _, each in ipairs(element.names and element.names() or { name }) do
-        local b, at = heldOf(elements[each]), resolved[each]
-        if b.h > 0 then
-          local parts = held[owner] or { layers = {}, boxes = {} }
-          held[owner] = parts
-          parts.layers[#parts.layers + 1] = elements[each].layer
-          parts.boxes[#parts.boxes + 1] = { x = at.x + b.x, y = at.y + b.y, w = b.w, h = b.h }
-        end
+        local b, at, parts = heldOf(elements[each]), resolved[each], held[owner] or { layers = {}, boxes = {} }
+        held[owner] = parts
+        parts.layers[#parts.layers + 1] = elements[each].layer
+        parts.boxes[#parts.boxes + 1] = { x = at.x + b.x, y = at.y + b.y, w = b.w, h = b.h }
       end
     end
   end
