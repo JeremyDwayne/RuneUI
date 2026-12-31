@@ -659,6 +659,29 @@ describe("options pages", function()
     assert.are.same({}, wrong)
   end)
 
+  it("keeps the nameplate's icons and the texts outside them inside its preview, however large", function()
+    local plate, over = nil, fake.component()
+    for _, at in ipairs(parts) do
+      plate = at.page.id == "plates" and at.part.id == "target" and at.part or plate
+    end
+    for _, side in ipairs({ "top", "bottom" }) do
+      for _, at in ipairs({ 2, 8 }) do
+        saved.setAppearance("targetPlateIcon", 56)
+        saved.setAppearance("targetPlateSide", side)
+        saved.setElementLabel("targetPlateTime", "outside", true)
+        saved.setElementLabel("targetPlateTime", "place", at)
+        local layer = fake.component()
+        plate.preview(layer, { w = 866, h = 102, ctx = ctx, part = plate, say = function() end, over = over }).show()
+        fake.find(function(c, d)
+          if fake.under(c, layer) and fake.shown(c) and (d.content == "27" or d.sprite ~= nil) then
+            local y = fake.place(c).y
+            assert.is_true(y >= 0 and y + d.height <= 102, side .. " " .. at .. " " .. y)
+          end
+        end)
+      end
+    end
+  end)
+
   it("has each section at one place across, on every page", function()
     local across = {}
     for _, at in ipairs(parts) do

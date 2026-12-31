@@ -1,16 +1,19 @@
 -- The preview of the Nameplates page: the target's nameplate with its debuffs, or two names as they draw over heads,
 -- of players, or of a boss and another enemy.
 local bossnames = require("src/track/bossnames")
+local bufftexts = require("src/elements/bufftexts")
 local frames = require("src/track/frames")
 local id = require("src/data/gameids")
+local labels = require("src/settings/labels")
 local plate = require("src/elements/plate")
 local samplefight = require("src/track/samplefight")
 local targetplate = require("src/hud/targetplate")
+local util = require("src/lib/util")
 
 local platespreview = {}
 
--- The space between the two names, and from the target's nameplate to the edge its debuffs are not on.
-local SPREAD, EDGE = 60, 22
+-- The space between the two names, and what the target's nameplate takes over its text, with the space to its debuffs.
+local SPREAD, PLATE_ROOM = 60, targetplate.TEXT_ROOM + 6
 -- The names each part shows, with the src/settings/style look's kind each draws as.
 local NAMES = {
   players = { { name = "Oakhelm", kind = "player" }, { name = "Mirelle", kind = "player" } },
@@ -40,23 +43,38 @@ local function names(layer, stage, shown)
   end
 end
 
+-- The target's nameplate, in the middle with its debuffs over or under it, whose icons draw smaller where they and the
+-- texts outside them have no room.
 local function target(layer, stage)
-  local ctx = stage.ctx
-  local side = nil
+  local ctx, texts = stage.ctx, bufftexts.create({ name = "targetPlate" })
+  local foot = nil
   local shown = targetplate.create(layer, {
     saved = ctx.saved,
     on = { targetPlate = true },
     hides = { targetPanel = true },
     info = ctx.buffInfo,
     place = function()
-      local foot = side == "top" and stage.h - EDGE or side == "bottom" and 2 * EDGE or stage.h // 2 + EDGE // 2
       return (stage.w - targetplate.W) // 2, 0, targetplate.W, foot, true
     end,
     standIn = function() end,
   })
   return function()
-    side = ctx.saved.appearance().targetPlateSide
-    shown.setLook(ctx.hudLook())
+    local look = util.copy(ctx.hudLook())
+    local plateH, side = look.plates.target.size + PLATE_ROOM, look.plates.target.debuffs.side
+    local own = look.buffRows.targetPlate.size
+    if side == "top" or side == "bottom" then
+      texts.setLook(look)
+      texts.sizeTo(own)
+      local text = texts.of(nil)
+      local size, above, below = labels.strip({ text.time, text.stacks, text.name }, own, stage.h - plateH)
+      look.buffRows = util.copy(look.buffRows)
+      look.buffRows.targetPlate = { size = size }
+      local top = (stage.h - plateH - above - size - below) // 2
+      foot = side == "bottom" and top + plateH or stage.h - top
+    else
+      foot = (stage.h + plateH) // 2
+    end
+    shown.setLook(look)
     shown.update(frames.target(samplefight.TARGET))
     shown.debuffs(DEBUFFS)
     shown.follow()
