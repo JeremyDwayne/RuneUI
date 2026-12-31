@@ -52,8 +52,8 @@ end
 
 -- The options over a player and target frame and a Major bar on a screen of size, SCREEN when nil, with data saved, a
 -- new install's when nil. login(name) has a character enter the game, and tick() runs a server tick, both as main.lua
--- does. drawn holds what the HUD was last drawn with, combat whether the player is in a fight, and marked whether the
--- minimap button is ringed. open holds the boxes of the game's windows, none when nil.
+-- does. drawn holds what the HUD was last drawn with, and combat whether the player is in a fight. open holds the boxes
+-- of the game's windows, none when nil.
 local function start(data, size, open)
   local h = { store = fakeStore(data), combat = false, redraws = 0 }
   local root = fake.component()
@@ -82,9 +82,6 @@ local function start(data, size, open)
       elements = elements,
       inCombat = function()
         return h.combat
-      end,
-      markMinimap = function(on)
-        h.marked = on
       end,
       refresh = draw,
       reloadHud = draw,
@@ -248,31 +245,37 @@ describe("setup", function()
     local h = opened()
     fake.press("Endgame")
     fake.press("Next")
-    fake.press("Next")
-    assert.is_true(h.marked)
     fake.hook(field("Endgame"), "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "Bossing")
-    fake.press("Save")
-    assert.are.same({ { "Bossing" }, true, false, false }, {
-      names(h.saved),
-      h.drawn.meter,
-      h.drawn.sample,
-      h.marked,
-    })
+    fake.press("Save and next")
+    assert.are.same({ { "Bossing" }, true, false }, { names(h.saved), h.drawn.meter, h.drawn.sample })
+    fake.press("Skip tour")
+    fake.press("Done")
     assert.are.equal(h.idle, fake.live(h.root))
     h.tick()
     assert.is_false(shows(title(1)))
     assert.is_true(settings.load(h.store).appearance().meter)
   end)
 
-  it("adds a profile for the next character, and opens edit mode from Save and move parts", function()
+  it("adds a profile for the next character, and opens edit mode with its tour once it is saved", function()
     local h = opened()
     fake.press("Not now")
     h.login("Alt")
     h.tick()
     fake.press("Next")
+    fake.press("Save and next")
+    assert.are.same({ { "Leveling", "Leveling 2" }, true, true }, {
+      names(h.saved),
+      h.window.editing(),
+      shows("Drag a part to move it"),
+    })
+  end)
+
+  it("opens the options once Blank is saved, which has no part to move yet", function()
+    local h = opened()
+    fake.press("Blank")
     fake.press("Next")
-    fake.press("Save and move parts")
-    assert.are.same({ { "Leveling", "Leveling 2" }, true }, { names(h.saved), h.window.editing() })
+    fake.press("Save")
+    assert.are.same({ { "Blank" }, false, true }, { names(h.saved), h.window.editing(), shows("Guided setup") })
   end)
 
   it("puts the settings back on Not now, the X, Esc, the options, edit mode and another profile", function()
@@ -410,12 +413,9 @@ describe("setup", function()
   it("names the profile after the template last picked until a name is typed", function()
     opened()
     fake.press("Next")
-    fake.press("Next")
     fake.hook(field("Leveling"), "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT_ON_FOCUS_LOSS, "Leveling")
     fake.press("Back")
-    fake.press("Back")
     fake.press("Endgame")
-    fake.press("Next")
     fake.press("Next")
     assert.is_true(field("Endgame") ~= nil)
   end)
@@ -485,8 +485,7 @@ describe("setup", function()
     fake.press("Guided setup")
     scale(75)
     fake.press("Next")
-    fake.press("Next")
-    fake.press("Save")
+    fake.press("Save and next")
     assert.are.same({ 75, 75 }, { h.drawn.scale, settings.load(h.store).hudScale() })
     h.window.open()
     fake.press("Guided setup")
@@ -498,12 +497,12 @@ describe("setup", function()
 
   it("makes no writes on a steady tick or frame with each step open", function()
     local h = opened()
-    for step = 1, 3 do
+    for step = 1, 2 do
       fake.writes = 0
       h.tick()
       fake.fire("Draw", {})
       assert.are.same({ step, 0 }, { step, fake.writes })
-      if step < 3 then
+      if step < 2 then
         fake.press("Next")
       end
     end

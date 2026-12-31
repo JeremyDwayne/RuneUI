@@ -18,7 +18,7 @@ local options = {}
 -- reloadHud()         redraws and places it, after another profile was put in use
 -- configured()        run as the window or edit mode opens or closes
 -- inCombat()          whether the player is in a fight
--- markMinimap(on)     rings the minimap button for the guided setup
+-- markMinimap(over)   src/elements/minimapicon's mark
 -- readItem            as src/options/itemindex takes it
 -- escape()            optional, run on Esc with nothing held, and true when it took the key
 -- typed()             optional, how many characters wait in chat
@@ -62,6 +62,7 @@ function options.create(root, deps)
       style = deps.tracker.style,
       barAway = deps.barAway,
       refresh = deps.refresh,
+      mark = deps.markMinimap,
     })
     editMode.open(name)
   end
@@ -180,13 +181,15 @@ function options.create(root, deps)
     busy = configuring,
     refresh = deps.refresh,
     reload = reloadHudAndRibbon,
-    saveDone = function(move)
+    saveDone = function(opens)
       reloadAll()
-      if move then
+      if opens == "tour" then
         edit()
+        editMode.tour()
+      elseif opens == "options" then
+        open()
       end
     end,
-    mark = deps.markMinimap,
   })
 
   Event.Draw.Subscribe("runeuiOptions", function()

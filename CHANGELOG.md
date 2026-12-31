@@ -4,7 +4,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 
 ## New for players
 
-- Guided setup. A new character picks one of four presets, Endgame, Leveling, Essentials or Skilling, or a Blank HUD, then the HUD's size, colours and font.
+- Guided setup. A new character picks one of four presets, Endgame, Leveling, Essentials or Skilling, or a Blank HUD, then the HUD's size, colours and font. It ends in edit mode with a tour of four cards.
 - Profiles. Keep several, started from a preset, a copy or Blank, and each character goes back to the one it last used. One exports as a line of text, to share or keep as a backup.
 - Options window. Rebuilt with search, previews and the same layout on every page. Drag a corner to resize it.
 - Preset places. Presets and Reset positions put the HUD around the game windows open, such as the chat and action bars. A new install also starts smaller where they leave little room.

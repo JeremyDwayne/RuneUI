@@ -14,10 +14,15 @@ local COLOURS = draw.COLOURS
 local WHITE = draw.opaque(COLOURS.highlight)
 local BLACK = draw.opaque(COLOURS.border)
 
+-- Puts canvas at at, a rect from the window's bottom center.
+local function placeAt(canvas, at)
+  draw.place(canvas, at.x, at.y, 0.5, 1)
+  draw.size(canvas, at.w, at.h)
+end
+
 -- Draws a dashed box of w by h on canvas at x, y from the window's bottom center.
 local function dashedAt(canvas, x, y, w, h)
-  draw.place(canvas, x, y, 0.5, 1)
-  draw.size(canvas, w, h)
+  placeAt(canvas, { x = x, y = y, w = w, h = h })
   canvas:Clear()
   paint.dashedBox(canvas, 0, 0, w, h, 2, WHITE)
   set(canvas, "hidden", false)
@@ -29,8 +34,8 @@ local MEASURE = { ends = 16, w = 48, h = 18, least = 4, inset = 80 }
 local measureText = nil
 
 -- Draws on canvas the gap between r and t, rects in pixels anchored to one another on side: a line across it with an
--- end on each, clear past the edge of the upper or left one, and saved, its size at 100%. Hides it for a gap too small
--- to hold one.
+-- end on each, clear past the edge of the upper or left one, and saved, its size at 100%. Returns where that is, a rect
+-- in pixels too, or hides it for a gap too small to hold one.
 local function measure(canvas, r, t, side, clear, gap, saved)
   local m = MEASURE
   set(canvas, "hidden", gap < m.least)
@@ -49,46 +54,41 @@ local function measure(canvas, r, t, side, clear, gap, saved)
   if across then
     local w = math.max(gap, m.w)
     local x = (w - gap) // 2
-    draw.place(canvas, (side == "left" and r.x + r.w or t.x + t.w) + clear - x, along, 0.5, 1)
-    draw.size(canvas, w, m.ends + 2 + m.h)
+    local at = { x = (side == "left" and r.x + r.w or t.x + t.w) + clear - x, y = along, w = w, h = m.ends + 2 + m.h }
+    placeAt(canvas, at)
     paint.rect(canvas, x, 0, gap, m.ends, BLACK)
     paint.rect(canvas, x, 0, 2, m.ends, WHITE)
     paint.rect(canvas, x + gap - 2, 0, 2, m.ends, WHITE)
     paint.rect(canvas, x, m.ends // 2 - 1, gap, 2, WHITE)
     paint.rect(canvas, (w - m.w) // 2, m.ends + 2, m.w, m.h, BLACK)
     paint.text(canvas, (w - m.w) // 2, m.ends + 2, m.w, m.h, saved .. " px", measureText)
-    return
+    return at
   end
   local h = math.max(gap, m.h)
   local y = (h - gap) // 2
-  draw.place(canvas, along, (side == "top" and r.y + r.h or t.y + t.h) + clear - y, 0.5, 1)
-  draw.size(canvas, m.ends + 2 + m.w, h)
+  local at = { x = along, y = (side == "top" and r.y + r.h or t.y + t.h) + clear - y, w = m.ends + 2 + m.w, h = h }
+  placeAt(canvas, at)
   paint.rect(canvas, 0, y, m.ends, gap, BLACK)
   paint.rect(canvas, 0, y, m.ends, 2, WHITE)
   paint.rect(canvas, 0, y + gap - 2, m.ends, 2, WHITE)
   paint.rect(canvas, m.ends // 2 - 1, y, 2, gap, WHITE)
   paint.rect(canvas, m.ends + 2, (h - m.h) // 2, m.w, m.h, BLACK)
   paint.text(canvas, m.ends + 2, (h - m.h) // 2, m.w, m.h, saved .. " px", measureText)
+  return at
 end
 
 -- edit is what src/editmode/editmode shares with its parts. Returns the pick: name is the element choosing its target,
--- hover the one under the mouse and target the one chosen, and editing the element whose anchor the popup is open on,
--- each nil without one.
+-- hover the one under the mouse and target the one chosen, editing the element whose anchor the popup is open on, and
+-- gauge where its measure is, each nil without one.
 function anchorpick.create(edit)
   local saved = edit.saved
-  local pick = { name = nil, hover = nil, target = nil, editing = nil }
+  local pick = { name = nil, hover = nil, target = nil, editing = nil, gauge = nil }
   -- Dashed outlines over the picking element, and where the hovered spot would put it, and the open anchor's measure.
   local outline = draw.new(ui.Canvas, edit.hud)
   local landing = draw.new(ui.Canvas, edit.hud)
   local gauge = draw.new(ui.Canvas, edit.hud)
   draw.scale(gauge, 1)
   draw.hideAll({ outline, landing, gauge }, true)
-
-  -- r, a rect of the HUD's, in pixels.
-  local function inPixels(r)
-    local x, y = edit.pixels(r.x), edit.pixels(r.y)
-    return { x = x, y = y, w = edit.pixels(r.x + r.w) - x, h = edit.pixels(r.y + r.h) - y }
-  end
 
   -- The element the popup is open for, or picks for.
   local function subject()
@@ -104,7 +104,7 @@ function anchorpick.create(edit)
     edit.popups.close(edit.menu)
     edit.menu.hide()
     draw.hideAll({ landing, gauge }, true)
-    pick.target = nil
+    pick.target, pick.gauge = nil, nil
   end
 
   -- Ends what is under way, returning whether anything was. The shared header goes back over a locked element.
@@ -124,8 +124,9 @@ function anchorpick.create(edit)
     return true
   end
 
-  -- Opens the popup on name's anchor, where it already is when it is open, unless name went out of sight meanwhile.
-  local function open(name)
+  -- Opens the popup on name's anchor, where it already is when it is open, unless name has none or went out of sight
+  -- meanwhile. at is where, as src/editmode/popups takes it.
+  local function open(name, at)
     if not inSight(name) then
       pick.cancel()
       return
@@ -136,9 +137,12 @@ function anchorpick.create(edit)
     edit.toolbar.show()
     edit.overlays.refresh()
     pick.place()
-    edit.popups.open(edit.menu, name)
-    edit.catchClicks()
+    if pick.editing ~= nil then
+      edit.popups.open(edit.menu, name, at)
+      edit.catchClicks()
+    end
   end
+  pick.open = open
 
   -- Keeps the dashed outline over the picking element, or the popup and its measure as the anchor it is open on is.
   -- Ends either once its element is out of sight, and the popup once its anchor is gone.
@@ -164,7 +168,8 @@ function anchorpick.create(edit)
     local element = edit.elements[name]
     local r = layout.rect(edit.resolved[name], layout.placedPart(element.bounds))
     local target, clear = edit.against[name] or edit.rectOf(anchor.target), edit.pixels(element.clear)
-    measure(gauge, inPixels(r), inPixels(target), anchor.side, clear, edit.pixels(anchor.gap), anchor.gap)
+    pick.gauge =
+      measure(gauge, edit.inPixels(r), edit.inPixels(target), anchor.side, clear, edit.pixels(anchor.gap), anchor.gap)
   end
 
   -- Has name pick another element to anchor to.

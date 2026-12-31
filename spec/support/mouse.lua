@@ -26,7 +26,7 @@ local function on(c, x, y)
 end
 
 -- The top hit area at x, y, or nil.
-local function top(x, y)
+function mouse.top(x, y)
   local found = nil
   for _, c in ipairs(fake.created) do
     if c.clickthrough == false and on(c, x, y) and (found == nil or fake.above(c, found)) then
@@ -47,7 +47,7 @@ local function hover()
   local x, y, changed = fake.mouse.x, fake.mouse.y, true
   while changed do
     changed = false
-    local over, before, above = {}, fake.mouse.over or {}, top(x, y)
+    local over, before, above = {}, fake.mouse.over or {}, mouse.top(x, y)
     for _, c in ipairs(fake.created) do
       if fake.hasHook(c, "ONMOUSEOVER") or fake.hasHook(c, "ONMOUSELEAVE") then
         over[c] = on(c, x, y) and (above == nil or c == above or fake.above(c, above)) or nil
@@ -93,7 +93,7 @@ end
 -- Presses the button where the cursor is.
 function mouse.down()
   local x, y = fake.mouse.x, fake.mouse.y
-  local c = top(x, y)
+  local c = mouse.top(x, y)
   fake.mouse.held = c
   if c ~= nil and fake.hasHook(c, "ONCLICK") then
     local at = fake.place(c)
@@ -103,7 +103,7 @@ end
 
 -- Turns the wheel by delta where the cursor is.
 function mouse.wheel(delta)
-  local c = top(fake.mouse.x, fake.mouse.y)
+  local c = mouse.top(fake.mouse.x, fake.mouse.y)
   if c ~= nil and fake.hasHook(c, "ONSCROLLWHEEL") then
     fake.hook(c, "ONSCROLLWHEEL", delta)
   end

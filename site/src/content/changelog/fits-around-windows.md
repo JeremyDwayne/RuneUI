@@ -17,6 +17,11 @@ On a small screen, or with the game's default layout, our presets used to start 
 
 **Guided setup**
 - A line beside **HUD scale** says whether the HUD fits around your windows or covers one
+- It ends in edit mode, so you can place the parts right away
+
+**Edit mode tour**
+- Four short cards show how to drag a part, change its anchor, move it by one pixel and start over
+- It opens after the guided setup. Press **Tour** in edit mode's toolbar to see it again
 
 **Reset positions**
 - Places every part around the windows you have open now. Find it in edit mode

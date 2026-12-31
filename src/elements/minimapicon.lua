@@ -215,17 +215,17 @@ function minimapicon.create(root, deps)
     end
   end
 
-  -- Draws a white ring round the button while on is true, so the player can find it. It hides with the button, as the
-  -- world map opens too.
-  function icon.mark(on)
+  -- Draws a white ring round the button so the player can find it, on over, a layer at 100% that covers the window, or
+  -- takes it away for nil. It hides with the button, as the world map opens too.
+  function icon.mark(over)
     if ring ~= nil then
       draw.destroy(ring)
       ring = nil
     end
-    if not on then
+    if over == nil then
       return
     end
-    ring = draw.new(ui.Canvas, span)
+    ring = draw.new(ui.Canvas, over)
     draw.hudLayer(ring, true)
     local side = SIZE + 2 * RING
     draw.size(ring, side, side)
@@ -245,7 +245,7 @@ function minimapicon.create(root, deps)
   end
 
   function icon.destroy()
-    icon.mark(false)
+    icon.mark(nil)
     hold.destroy()
     draw.destroy(span)
   end

@@ -22,6 +22,12 @@ function layout.rect(pos, bounds)
   return { x = pos.x + bounds.x, y = pos.y + bounds.y, w = bounds.w, h = bounds.h }
 end
 
+-- The box round two rects.
+function layout.round(a, b)
+  local x, y = math.min(a.x, b.x), math.min(a.y, b.y)
+  return { x = x, y = y, w = math.max(a.x + a.w, b.x + b.w) - x, h = math.max(a.y + a.h, b.y + b.h) - y }
+end
+
 -- rects, a list, each scale times as large and as far away.
 function layout.scaled(rects, scale)
   local out = {}

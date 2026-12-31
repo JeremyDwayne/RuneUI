@@ -1,12 +1,13 @@
 -- Where edit mode's popups sit: beside the click that opened them, clear of every part of the HUD, the toolbar and each
--- other. A popup is { layer, w, h }, its size as it last drew.
+-- other. A popup is { layer, w, h, covers }, its size as it last drew, and whether it may cover parts it does not work
+-- on.
 local draw = require("src/ui/draw")
 local edittoolbar = require("src/editmode/edittoolbar")
 local layout = require("src/lib/layout")
 
 local popups = {}
 
--- edit is what src/editmode/editmode shares with its parts. Returns { open, settle, close }.
+-- edit is what src/editmode/editmode shares with its parts. Returns { open, settle, close, box }.
 function popups.create(edit)
   -- The open popups in the order opened, each { popup, name, x, y, w, h }: the part it works on, where it sits and its
   -- size there.
@@ -50,7 +51,7 @@ function popups.create(edit)
     if anchor ~= nil and edit.resolved[anchor.target] ~= nil and edit.elements[anchor.target] ~= nil then
       pair[#pair + 1] = edit.rectOf(anchor.target)
     end
-    return { every, pair, fixed }
+    return entry.popup.covers and { pair, fixed } or { every, pair, fixed }
   end
 
   -- Puts entry's popup as near to at, a point from the window's bottom center, as it goes.
@@ -65,11 +66,12 @@ function popups.create(edit)
     end
     entry.x, entry.y, entry.w, entry.h = x or area.x, y or area.y, w, h
     draw.place(entry.popup.layer, edit.pixels(entry.x), edit.pixels(entry.y), 0.5, 1)
+    edit.tour.follow()
   end
 
-  -- Puts popup, which works on the part called name, beside the cursor, or leaves it where it is when it is open
-  -- already.
-  function self.open(popup, name)
+  -- Puts popup, which works on the part called name, beside at, a point from the window's bottom center, or the cursor
+  -- for nil, or leaves it where it is when it is open already.
+  function self.open(popup, name, at)
     local _, entry = find(popup)
     if entry ~= nil then
       entry.name = name
@@ -78,20 +80,19 @@ function popups.create(edit)
     end
     entry = { popup = popup, name = name, x = 0, y = 0 }
     local mx, my = draw.cursor()
-    local own = edit.overlays.box(name)
-    local at = { x = own.x + own.w // 2, y = own.y + own.h // 2 }
-    if mx ~= nil then
-      at.x, at.y = edit.px(mx) - edit.w // 2, edit.px(my) - edit.h
+    if at == nil and mx ~= nil then
+      at = { x = edit.px(mx) - edit.w // 2, y = edit.px(my) - edit.h }
     end
-    place(entry, at)
+    local own = edit.overlays.box(name)
     open[#open + 1] = entry
+    place(entry, at or { x = own.x + own.w // 2, y = own.y + own.h // 2 })
   end
 
-  -- Whether entry's popup covers its part or reaches past the window, or covers anything else in having grown since the
-  -- last call.
+  -- Whether entry's popup covers its part or reaches past the window by more than rounding does, or covers anything
+  -- else in having grown since the last call.
   local function misplaced(entry)
     local x, y, w, h = entry.x, entry.y, sizeOf(entry.popup)
-    if x < -edit.w // 2 or y < -edit.h or x + w > edit.w // 2 or y + h > 0 then
+    if x < -edit.w // 2 or y < -edit.h or x + w > edit.w // 2 + 1 or y + h > 1 then
       return true
     end
     local grown = w > entry.w or h > entry.h
@@ -112,6 +113,12 @@ function popups.create(edit)
         place(entry, { x = entry.x + w // 2, y = entry.y + h // 2 })
       end
     end
+  end
+
+  -- Where popup is, a rect from the window's bottom center, or nil while it is closed.
+  function self.box(popup)
+    local _, entry = find(popup)
+    return entry
   end
 
   function self.close(popup)

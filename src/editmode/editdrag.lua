@@ -85,7 +85,10 @@ function editdrag.create(edit, typed)
   -- snapping is off or Shift is held.
   local function moveBy(dx, dy)
     move.dx, move.dy = dx, dy
-    move.strayed = move.strayed or math.max(math.abs(dx), math.abs(dy)) > edit.px(CLICK_SLOP)
+    if not move.strayed and math.max(math.abs(dx), math.abs(dy)) > edit.px(CLICK_SLOP) then
+      move.strayed = true
+      edit.tour.follow()
+    end
     local from = move.from
     local x, y = math.floor(from.x + dx + 0.5), math.floor(from.y + dy + 0.5)
     local lineX, lineY = nil, nil
@@ -199,6 +202,11 @@ function editdrag.create(edit, typed)
         edit.placeAll()
       end)
     end
+  end
+
+  -- Whether an element is being moved, and not just clicked so far.
+  function drag.moving()
+    return move ~= nil and move.strayed == true
   end
 
   -- Puts a moved element back under the cursor, after everything was placed.

@@ -212,7 +212,7 @@ describe("minimapicon", function()
     local icon, _, press, dragBy = shown({ minimapLock = false, minimapX = 500, minimapY = 300 })
     local root = fake.parentOf(icon.layer)
     local before = fake.live(root)
-    icon.mark(true)
+    icon.mark(root)
     local ring = fake.created[#fake.created]
     local function round()
       local side = ring.width
@@ -222,11 +222,11 @@ describe("minimapicon", function()
     press()
     dragBy(-200, 60)
     assert.are.same({ 16, 16, true }, round())
-    icon.mark(false)
+    icon.mark(nil)
     assert.are.equal(before, fake.live(root))
     grab.cancel()
     -- It hides with the button, as the world map opens or the player turns the button off.
-    icon.mark(true)
+    icon.mark(root)
     ring = fake.created[#fake.created]
     draw.hudLayer(icon.layer, true)
     local hidden = {}

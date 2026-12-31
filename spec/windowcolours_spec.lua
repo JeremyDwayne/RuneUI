@@ -111,7 +111,7 @@ describe("RuneUI's windows", function()
   end)
 
   it("change the guided setup on each step", function()
-    for step = 1, 3 do
+    for step = 1, 2 do
       follows("setup " .. step, function()
         rig.open(r, "global")
         rig.press("Guided setup")

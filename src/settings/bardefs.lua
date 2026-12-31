@@ -4,6 +4,7 @@ local labeldefs = require("src/lib/labeldefs")
 local showrules = require("src/track/showrules")
 local textures = require("src/data/textures")
 local tileborder = require("src/settings/tileborder")
+local util = require("src/lib/util")
 
 local bardefs = {}
 
@@ -200,6 +201,11 @@ local STACK_HEIGHT = 10
 
 -- The bars that start with Global settings' border. The rest are thin, and start with a square one.
 local HUD_BORDER = { resource = true, castbar = true }
+
+-- Whether name is the stack bars group or one of its bars out of it.
+function bardefs.isStack(name)
+  return name == bardefs.GROUP or util.indexOf(bardefs.STACKS, name) ~= nil
+end
 
 -- The settings name's bar starts with: on, its showrules rule, size and colour, and what its kind adds. border is a
 -- src/settings/tileborder, texture the id of its shading and barTexture that of the picture over it, at
