@@ -885,6 +885,32 @@ function draw.cursor()
   return mx / density, my / density
 end
 
+-- The part of a box at x, y on layer, w by h, that layer and those it is in let show, as pixels of the client's on the
+-- screen: x, y, w and h, or nil when none of it does. A layer cuts what is on it to the size draw.size gave it.
+function draw.shownPart(layer, x, y, w, h)
+  local at, scale = layer.xyGlobal, draw.scaleOf(layer)
+  if at == nil then
+    return nil
+  end
+  local left, top = at.x + x * scale, at.y + y * scale
+  local right, bottom = left + w * scale, top + h * scale
+  local c = layer
+  while parents[c] ~= nil do
+    local fields, from = writtenFor(c), c.xyGlobal
+    if fields["SetSize.w"] ~= nil then
+      scale = draw.scaleOf(c)
+      left, top = math.max(left, from.x), math.max(top, from.y)
+      right = math.min(right, from.x + fields["SetSize.w"] * scale)
+      bottom = math.min(bottom, from.y + fields["SetSize.h"] * scale)
+    end
+    c = parents[c]
+  end
+  if left >= right or top >= bottom then
+    return nil
+  end
+  return left, top, right - left, bottom - top
+end
+
 function draw.hideAll(components, hidden)
   for _, c in ipairs(components) do
     draw.set(c, "hidden", hidden)
