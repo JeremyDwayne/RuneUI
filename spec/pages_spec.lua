@@ -429,13 +429,16 @@ describe("options pages", function()
     assert.are.equal("gilded", outerborder.ofFrame(saved.appearance(), "meter"))
   end)
 
-  it("has a part inherit again once a colour dragged for its border is cancelled", function()
+  it("has a part inherit still after a colour dragged for its border is cancelled", function()
     local row = listed(part("player").sections().style).Border
     local colour = listed(row.gear())["Border colour"]
     local before = colour.get()
     colour.set(0x123456, true)
     assert.are.equal(0x123456, saved.appearance().playerBorder.colour)
     colour.set(before, true)
+    assert.are.equal("hud", saved.appearance().playerBorder)
+    -- A step down from the least size changes nothing either.
+    listed(row.gear())["Border size"].set(1)
     assert.are.equal("hud", saved.appearance().playerBorder)
   end)
 

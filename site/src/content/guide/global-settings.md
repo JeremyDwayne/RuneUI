@@ -37,7 +37,7 @@ A theme sets Border and Title bars on this page in one pick. Default puts back t
 
 Every part that follows this page, or already had a plain black line, takes the border. One you pick a border or a colour for keeps it. A name you turned off or moved elsewhere has no title bar. Bars stacked at the same width share one border, and what is next to them moves to make room. If that takes the lowest bars off a short window, lower **HUD scale** or drag your Rotation bar up in edit mode.
 
-To give one part a border of its own, pick it in the **Border** list on that part's page: None, Rounded, Square, or one of the game's. The gear beside it sets the colour and size of a plain one.
+To give one part a border of its own, pick it in the **Border** list on that part's page: None, Rounded, Square, or one of the game's. The gear beside it sets the colour and size of a plain one. A bar under 8 pixels tall draws Rounded as Square.
 
 ## Size the HUD
 

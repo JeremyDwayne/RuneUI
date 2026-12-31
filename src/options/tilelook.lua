@@ -37,6 +37,10 @@ local function overBorder(read, save, most)
     local value = read()[field]
     return field == "width" and math.min(value, most) or value
   end, function(field, value, unsaved)
+    -- A step at the end of the range gives the same width, which leaves a border that is inherited so.
+    if field ~= "colour" and value == read()[field] then
+      return
+    end
     local border = util.copy(read())
     border[field] = value
     save(tileborder.new(border.colour, border.width, border.outside, border.rounded), unsaved)
