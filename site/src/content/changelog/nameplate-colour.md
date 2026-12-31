@@ -2,7 +2,7 @@
 title: Give your target's nameplate its own colour
 date: 2026-12-31
 stage: main
-version: 1.1.1
+version: 1.1.0
 ---
 
 The nameplate over your target always took the colour of your target frame, and its own page had no setting for it. Now you can colour each one on its own.
