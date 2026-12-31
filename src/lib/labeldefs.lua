@@ -6,7 +6,7 @@ local labeldefs = {}
 
 -- A label at place, 1 to 9 across then down from the top left, that shows unless on is false.
 function labeldefs.new(id, place, on)
-  local default = { on = on ~= false, place = place, outside = false, align = "center" }
+  local default = { on = on ~= false, place = place, outside = false, align = "center", full = false }
   default.x, default.y, default.size, default.colour = 0, 0, "hud", "hud"
   return { id = id, default = default }
 end

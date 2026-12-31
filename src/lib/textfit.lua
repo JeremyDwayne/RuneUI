@@ -41,6 +41,8 @@ end
 
 -- The options window's font beside the widest HUD font, by which its text is never measured short.
 local WINDOW_FAMILY = 0.9
+-- The same for the HUD fonts narrower than the widest, by how their names start.
+local NARROWER = { NOTOSANS = WINDOW_FAMILY, MUSEO = WINDOW_FAMILY }
 
 -- The width text takes in the options window's font at points, one of src/ui/draw's POINTS.
 function textfit.windowWidth(text, points)
@@ -62,6 +64,11 @@ function textfit.cut(name, w, points)
     end
   end
   return name
+end
+
+-- cut for a name in the client's font of that name.
+function textfit.cutIn(font, name, w, points)
+  return textfit.cut(name, w, points * (NARROWER[font:match("^%u+")] or 1))
 end
 
 -- As much of text as fits w pixels at points, with dots for the rest.

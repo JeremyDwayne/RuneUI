@@ -2,8 +2,11 @@
 -- Manual, the game's revolution emblem, and its combat icon for Classic. Auto Revolution's emblem has a letter in its
 -- corner, S for a single target and M for multiple ones, as the game's action bar does. The two move as one, and the
 -- one that shows alone takes the first place.
+local badge = require("src/elements/badge")
+local buffrow = require("src/elements/buffrow")
 local draw = require("src/ui/draw")
 local hudparts = require("src/elements/hudparts")
+local icontile = require("src/elements/icontile")
 local id = require("src/data/gameids")
 local layout = require("src/lib/layout")
 
@@ -19,42 +22,49 @@ local RETALIATE = {
   [true] = { id.Sprite.RS3_BTN_COMBAT_BAR_ADRENALINE_1, id.Sprite.RS3_HUD_COMBAT_BAR_ICON_AUTOATTACK_ON },
   [false] = { id.Sprite.RS3_BTN_COMBAT_BAR_ADRENALINE_0, id.Sprite.RS3_HUD_COMBAT_BAR_ICON_ADRENALINE },
 }
--- The space between the symbols, and the side of the square Auto Revolution's letter is on.
-local GAP, BADGE = 1, 12
 
 -- The symbols on root as a src/elements/view element. update(model, on) shows model, a src/track/combatmode one, while
--- on is true, by its look's modes, { size, symbol, retaliate }. With neither symbol to show it keeps the room of one,
--- for edit mode to move it by, and off it has none.
+-- on is true, by its look's modes. With neither symbol to show it keeps the room of one, for edit mode to move it by,
+-- and off it has none.
 function modesymbols.create(root)
   local layer = draw.new(ui.Layer, root)
-  local element = { layer = layer, bounds = { x = 0, y = 0, w = 0, h = 0 }, inUse = false }
-  local mode, retaliate = { draw.new(ui.Sprite, layer) }, { draw.new(ui.Sprite, layer), draw.new(ui.Sprite, layer) }
-  local badge = draw.rect(layer, draw.COLOURS.border, 0, 0, BADGE, BADGE)
-  local letter = draw.text(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, BADGE, BADGE)
-  set(letter, "isShadowed", false)
+  local element = { layer = layer, bounds = { x = 0, y = 0, w = 0, h = 0 }, origin = { x = 0, y = 0 }, inUse = false }
+  local mode, retaliate = icontile.create(layer), icontile.create(layer)
+  retaliate.over = icontile.add(retaliate, draw.new(ui.Sprite, layer))
   set(layer, "hidden", true)
   local look = hudparts.DEFAULT_LOOK
   local model, fitted = nil, nil
+  -- The badge.style of the letter, its setting in a list, and how far in the layer the symbols start, for what is drawn
+  -- past them.
+  local letter, texts, out = nil, nil, 0
 
   function element.width()
     return fitted or look.modes.size
   end
 
-  -- Shows a symbol by its sprites on parts, in the place after count others, or hides it for nil and while the client
-  -- lacks its first. Returns the new count.
-  local function symbol(parts, sprites, count)
-    local size = element.width()
-    sprites = sprites and sprites[1] and sprites or nil
-    for i, part in ipairs(parts) do
-      local shown = sprites ~= nil and sprites[i] ~= nil
-      set(part, "hidden", not shown)
-      if shown then
-        draw.icon(part, sprites[i])
-        draw.pos(part, 0, count * (size + GAP))
-        draw.size(part, size, size)
-      end
+  -- Draws sprite, nil for none, as part of the placed tile.
+  local function picture(tile, part, sprite)
+    set(part, "hidden", sprite == nil)
+    if sprite ~= nil then
+      draw.icon(part, sprite)
+      draw.pos(part, tile.x + tile.inset, tile.y + tile.inset)
+      draw.size(part, tile.size - 2 * tile.inset, tile.size - 2 * tile.inset)
     end
-    return sprites and count + 1 or count
+  end
+
+  -- Shows a symbol by its sprites on tile, in the place after count others, or hides it for nil and while the client
+  -- lacks its first. Returns the new count.
+  local function symbol(tile, sprites, count, step)
+    if sprites == nil or sprites[1] == nil then
+      icontile.hide(tile)
+      return count
+    end
+    icontile.place(tile, out, out + count * step, element.width(), look.modes.background, look.modes.border)
+    picture(tile, tile.icon, sprites[1])
+    if tile.over ~= nil then
+      picture(tile, tile.over, sprites[2])
+    end
+    return count + 1
   end
 
   local function show()
@@ -64,24 +74,22 @@ function modesymbols.create(root)
     end
     local modes, on = look.modes, model.retaliates
     local size, when = element.width(), modes.retaliate
-    local emblem = modes.symbol and model.mode and MODES[model.mode] or nil
-    local count = symbol(mode, emblem, 0)
-    local lettered = count > 0 and model.mode == "auto"
-    set(badge, "hidden", not lettered)
-    set(letter, "hidden", not lettered)
-    if lettered then
-      set(letter, "content", model.multiple and "M" or "S")
-      draw.pos(badge, size - BADGE, size - BADGE)
-      draw.pos(letter, size - BADGE, size - BADGE)
-      set(letter, "rgb", look.highlights.revolution.rgb)
+    local border = icontile.borderWidth(layer, modes.border, size)
+    local reach = icontile.reach(layer, modes.border, size)
+    local spill = hudparts.spill(letter.text, letter.side, size - border)
+    out = math.max(hudparts.whole(layer, reach), hudparts.margin(layer, texts, spill))
+    local step = size + buffrow.gaps(modes.gap, reach)
+    local count = symbol(mode, modes.symbol and MODES[model.mode] or nil, 0, step)
+    if count > 0 then
+      badge.show(mode, "letter", model.mode == "auto" and (model.multiple and "M" or "S") or nil, letter, look)
     end
     local wanted = on ~= nil and (when == "always" or when == "on" and on)
-    count = symbol(retaliate, wanted and RETALIATE[on] or nil, count)
+    count = symbol(retaliate, wanted and RETALIATE[on] or nil, count, step)
     set(layer, "hidden", count == 0)
-    count = math.max(1, count)
-    local tall = count * size + (count - 1) * GAP
-    draw.size(layer, size, tall)
-    return hudparts.setBounds(element, 0, 0, size, tall)
+    local tall = (math.max(1, count) - 1) * step + size
+    draw.size(layer, size + 2 * out, tall + 2 * out)
+    local moved = hudparts.setOrigin(element, out, out)
+    return hudparts.setBounds(element, 0, 0, size, tall) or moved
   end
 
   function element.update(newModel, on)
@@ -101,9 +109,12 @@ function modesymbols.create(root)
 
   function element.setLook(newLook)
     look = newLook
+    letter = badge.style(layer, look, look.labels.combatModeLetter, look.modes.letter)
+    texts = { letter.text.setting }
     return show()
   end
 
+  element.setLook(look)
   return element
 end
 

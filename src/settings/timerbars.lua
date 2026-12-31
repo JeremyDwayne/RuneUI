@@ -27,6 +27,8 @@ timerbars.SHOWN = {
 local ICON_GROWS = { { id = "default", label = "Default" }, table.unpack(grows.ALL) }
 -- The range of the icons, and of the bars, in a line where they grow in more than one.
 timerbars.PER = { min = 1, max = 10 }
+-- The range of the space between two icons, in pixels.
+timerbars.GAP = { min = 0, max = 20 }
 timerbars.WIDTH = { min = 80, max = 1000 }
 timerbars.HEIGHT = { min = 12, max = 40 }
 -- The bar colour Default reads as: blue for buffs and debuffs, steel for cooldowns.
@@ -42,6 +44,7 @@ local SCHEMA = {
   shown = fields.option(timerbars.SHOWN, "all"),
   iconGrow = fields.option(ICON_GROWS, "default"),
   iconsPer = fields.number(timerbars.PER, 5),
+  iconGap = fields.number(timerbars.GAP, 2),
   -- Whether each icon has a bar under it that drains.
   iconBar = fields.bool(false),
   icon = fields.bool(true),

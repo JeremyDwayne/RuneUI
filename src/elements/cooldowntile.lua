@@ -524,8 +524,8 @@ function cooldowntile.upkeep(model, display)
   return display.buffStyle ~= "off" and model.upkeep or nil
 end
 
--- Draws the one border that marks a tile of model, the first it has of these: the queued highlight, alert, which is its
--- bar's border for an effect kept up, by upkeep, that effect's state or nil, the running buff highlight while running,
+-- Draws the one border that marks a tile of model, the first it has of these: the queued highlight, alert, which is the
+-- border it has for an effect kept up, by upkeep, that effect's state or nil, the running buff highlight while running,
 -- and the ready highlight.
 local function showMark(parts, model, shown, running, upkeep, alert)
   local kinds = shown.look.highlights
@@ -622,29 +622,35 @@ local function showIcon(parts, model, shown, styles, art, buff, usable)
 end
 
 -- Shows a tile's name in rgb: typed, the one the player gave the icon, as far as it fits, or else its ability's or its
--- item's short one. On the icon it shortens to fit, and an item's, whose icon is a dark item sprite, gives way to a
--- time drawn there while timed.
-local function showName(parts, model, styles, typed, timed, look, rgb)
-  local r = model.item and styles.itemName or styles.name
-  local name = r.on and (typed or model.item and model.short or model.name) or nil
-  if name ~= nil and not r.outside then
-    if model.item and timed and styles.buff.on and not styles.buff.outside then
-      name = nil
-    else
-      -- A short item name may reach the tile's edges.
-      local shorten = typed and textfit.cut or textfit.fit
-      local _, _, side = icontile.labelBox(parts, false)
-      name = shorten(name, model.item and side or side - 4, r.points)
-    end
+-- item's short one. On the icon it shortens to fit, outside it is cut short of the next icon's, and an item's on the
+-- icon, a dark item sprite, gives way to a time drawn there while timed. It is worked out again only as one of them
+-- changes. shown is as cooldowntile.show takes it.
+local function showName(parts, model, shown, styles, typed, timed, rgb)
+  local item = model.item and true or false
+  local r = item and styles.itemName or styles.name
+  local name = r.on and (typed or item and model.short or model.name) or nil
+  if item and timed and not r.outside and styles.buff.on and not styles.buff.outside then
+    name = nil
   end
-  showLabel(parts, "name", r, name, look, rgb)
+  if name ~= nil then
+    local _, _, side = icontile.labelBox(parts, false)
+    local room = r.outside and (shown.step or 0) or side
+    if draw.stale(parts, name, typed ~= nil, item, room, r, draw.scaleOf(parts.icon)) then
+      -- A short item name may reach the tile's edges.
+      parts.fitted = r.outside and hudparts.outsideName(parts.icon, r, name, shown.step)
+        or (typed and textfit.cut or textfit.fit)(name, item and side or side - 4, r.points)
+    end
+    name = parts.fitted
+  end
+  showLabel(parts, "name", r, name, shown.look, rgb)
 end
 
 -- Shows a src/track/cooldowns tile model on a tile, at the x and y its parts hold. shown is what every tile of its bar
--- draws by: { display, size, look, since, global, clock }, the bar's src/settings/savedcooldownbars record, the side of
--- a tile, a src/settings/style look, the seconds since the server tick the models were read at, the global cooldown
--- running or nil, and how far the light on running buffs' borders is. styles are the tile's cooldowntile.styles or
--- ownStyles, and art a src/settings/tileicon record of how the player changed the icon, or nil.
+-- draws by: { display, size, step, look, since, global, clock }, the bar's src/settings/savedcooldownbars record, the
+-- side of a tile, how far on the one beside it is or nil, a src/settings/style look, the seconds since the server tick
+-- the models were read at, the global cooldown running or nil, and how far the light on running buffs' borders is.
+-- styles are the tile's cooldowntile.styles or ownStyles, and art a src/settings/tileicon record of how the player
+-- changed the icon, or nil.
 function cooldowntile.show(parts, model, shown, styles, art)
   local display, look = shown.display, shown.look
   local buff = display.buffStyle ~= "off" and model.buff or nil
@@ -686,12 +692,12 @@ function cooldowntile.show(parts, model, shown, styles, art)
   -- The spirits' tile counts those up while one is missing.
   local count = model.count or buff ~= nil and buff.partial and buff.stacks or nil
   showLabel(parts, "count", styles.count, count, look)
-  showName(parts, model, styles, art and art.text, timed, look, labelColour)
+  showName(parts, model, shown, styles, art and art.text, timed, labelColour)
   if parts.name ~= nil then
     set(parts.name, "alpha", labelAlpha)
   end
   local upkeep = cooldowntile.upkeep(model, display)
-  local alert = alerts.of("alertBorder", true, nil, display.timers, look.alerts)
+  local alert = alerts.of("alertBorder", true, art, display.timers, look.alerts)
   -- A buff a bar shows has no border as well, and what is on has one where it has no ring.
   showMark(parts, model, shown, buff ~= nil and not barred or on and not ringed, upkeep, alert)
   -- A running buff's time takes the highlight's colour, and one kept up its alert's near its end.

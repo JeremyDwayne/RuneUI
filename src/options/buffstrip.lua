@@ -49,10 +49,14 @@ local function drawer(layer, stage)
     return saved.buffTimers(name)
   end
 
-  function bar.gaps(size)
-    local timers, debuff = bar.timers(), def ~= nil and def.debuff
-    local border = timerbars.tile(timers, "border", debuff)
-    return buffrow.gaps(icontile.reach(layer, border, size, debuff))
+  function bar.gap()
+    return bar.timers().iconGap
+  end
+
+  function bar.gaps(size, gap)
+    local debuff = def ~= nil and def.debuff
+    local border = timerbars.tile(bar.timers(), "border", debuff)
+    return buffrow.gaps(gap, icontile.reach(layer, border, size, debuff))
   end
 
   function bar.size()
@@ -73,11 +77,11 @@ local function drawer(layer, stage)
     return model
   end
 
-  function bar.show(entries, w, h, per)
+  function bar.show(entries, w, h, per, gap)
     local timers, models = util.copy(bar.timers()), {}
     local asBars = timers.show == "bars"
     timers.iconGrow, timers.iconsPer, timers.grow, timers.barsPer = "rightdown", per, "rightdown", per
-    timers.width, timers.height, timers.iconBar = w, h, false
+    timers.width, timers.height, timers.iconGap, timers.iconBar = w, h, gap, false
     for i, entry in ipairs(entries) do
       models[i] = sample(entry, i, asBars)
     end

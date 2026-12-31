@@ -9,6 +9,7 @@ local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
 local timerbars = require("src/settings/timerbars")
+local util = require("src/lib/util")
 local view = require("src/elements/view")
 
 local buffRow = samples.buffRow
@@ -26,8 +27,8 @@ local function hover(sprite)
   local icon = fake.find(function(c, d)
     return d.sprite == sprite and fake.shown(c)
   end)
-  -- A bar's icon sits in a layer that clips it.
-  icon = icon.x == 0 and icon.parent or icon
+  -- The layer that clips it.
+  icon = icon.parent
   fake.hook(
     fake.find(function(c, d)
       return fake.hasHook(c, "ONMOUSEOVER") and d.x == icon.x - 1 and d.y == icon.y - 1
@@ -161,6 +162,24 @@ describe("buffrow", function()
     row.update({})
     row.update({ incite(12)[1] })
     assert.are.equal(two, #fake.created)
+  end)
+
+  it("draws the picture of a buff that comes back after others went, or after its row showed bars", function()
+    local row = buffRow(nil, nil, "combatBuffs")
+    local function pictures(count, timers)
+      local models, shown = {}, 0
+      for i = 1, count do
+        models[i] = { sprite = 9000 + i, text = "9", left = 9, full = 20, fill = 0.4 }
+      end
+      row.update(models, timers)
+      fake.find(function(c, d)
+        shown = shown + ((d.sprite or 0) > 9000 and fake.shown(c) and 1 or 0)
+      end)
+      return shown
+    end
+    assert.are.same({ 4, 1, 4, 0, 3 }, { pictures(4), pictures(1), pictures(4), pictures(0), pictures(3) })
+    pictures(3, timerbars.read({ show = "bars" }))
+    assert.are.equal(3, pictures(3))
   end)
 
   it("makes no client writes when a buff row redraws unchanged icons, with or without bars", function()
@@ -389,10 +408,7 @@ describe("buffrow", function()
     two[2] = { sprite = 30093, text = "6m", left = 360, fill = 0.5 }
     -- The place on the HUD of the icon of model i, from the row's.
     local function placeOf(row, i)
-      local icon = fake.find(function(_, d)
-        return d.parent == row.layer and d.sprite == two[i].sprite
-      end)
-      return { icon.x - 1 - row.origin.x, icon.y - 1 - row.origin.y }
+      return { row.box(i).x - row.origin.x, row.box(i).y - row.origin.y }
     end
     -- By direction, how far the second icon is from the first, bars being on under each.
     for grow, step in pairs({ right = { 42, 0 }, left = { -42, 0 }, down = { 0, 47 }, up = { 0, -47 } }) do
@@ -423,10 +439,7 @@ describe("buffrow", function()
     local row = buffRow()
     row.update(models, timerbars.read({ iconBar = true, iconGrow = "rightup", iconsPer = 5 }))
     local function placeOf(i)
-      local icon = fake.find(function(_, d)
-        return d.parent == row.layer and d.sprite == models[i].sprite
-      end)
-      return { icon.x - 1 - row.origin.x, icon.y - 1 - row.origin.y }
+      return { row.box(i).x - row.origin.x, row.box(i).y - row.origin.y }
     end
     assert.are.same({ { 192, 3 }, { 360, 3 }, { 192, -44 }, { 234, -44 } }, {
       placeOf(1),
@@ -434,6 +447,24 @@ describe("buffrow", function()
       placeOf(6),
       placeOf(7),
     })
+  end)
+
+  it("spaces its icons as set, never so close that borders outside them meet, the first staying put", function()
+    local models = {}
+    for i = 1, 12 do
+      models[i] = { sprite = 30000 + i }
+    end
+    local wide = tileborder.new(0xffffff, 3, true)
+    -- By the space set and the border, the space between two icons beside each other and one over another.
+    local cases = { { 0, nil, 0 }, { 2, nil, 2 }, { 14, nil, 14 }, { 2, wide, 6 }, { 14, wide, 14 } }
+    for i, case in ipairs(cases) do
+      local row = buffRow(nil, nil, "upkeepBuffs")
+      row.update(models, timerbars.read({ iconGap = case[1], border = case[2] }))
+      local first, second, eleventh = row.box(1), row.box(2), row.box(11)
+      local apart = { second.x - first.x - first.w, first.y - eleventh.y - eleventh.h }
+      assert.are.same({ case[3], case[3] }, apart, "case " .. i)
+      assert.are.same({ 3, 3 }, { first.x - row.origin.x, first.y - row.origin.y }, "case " .. i)
+    end
   end)
 
   it("shows every buff, a second line of icons starting after ten, and as many timer bars", function()
@@ -629,6 +660,62 @@ describe("buffrow", function()
     fake.writes = 0
     row.update(two, timers)
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("draws the picture the player chose for an icon, as large and as far across as set, on timer bars too", function()
+    local own = tileicon.read({ icon = 555, zoom = 200, x = 10 })
+    local row = buffRow(nil, function(sprite)
+      return sprite == 1 and own or nil
+    end)
+    local models = { { sprite = 1, icon = 7, left = 9, full = 9 }, { sprite = 2, icon = 8, left = 9, full = 9 } }
+    -- The picture that reads sprite, by how much larger than its layer it is, and how far off the middle of that.
+    local function picture(sprite)
+      local c = samples.sprite(sprite)
+      local side = c.parent.width
+      return { c.width / side, math.floor((c.x + c.width / 2 - side / 2) / side * 10 + 0.5) }
+    end
+    for _, show in ipairs({ "icons", "bars" }) do
+      row.update(models, timerbars.read({ show = show }))
+      assert.are.same({ { 2, 1 }, { 1, 0 } }, { picture(555), picture(8) }, show)
+      assert.is_nil(samples.sprite(7))
+      fake.writes = 0
+      row.update(models, timerbars.read({ show = show }))
+      assert.are.equal(0, fake.writes)
+    end
+  end)
+
+  it("cuts a name above or below its icon short of the next icon's, unless it is to show whole", function()
+    local appearance = samples.appearance()
+    appearance.combatBuffsIcon = 40
+    local row = buffRow(function()
+      return { name = "Smoke Tendrils" }
+    end)
+    local function named(settings, timers)
+      local own = { on = true, place = 8, outside = true, align = "center", x = 0, y = 0, size = 12, colour = "hud" }
+      for field, value in pairs(settings or {}) do
+        own[field] = value
+      end
+      appearance.labels.combatBuffsName = own
+      row.setLook(style.look(util.copy(appearance), nil))
+      row.update({ { sprite = 101 }, { sprite = 102 } }, timerbars.read(timers))
+      return fake.find(function(c, d)
+        return type(d.content) == "string" and d.content:find("^Sm") and fake.shown(c)
+      end).content
+    end
+    assert.are.same({ "Smok", "Smoke T" }, { named(), named(nil, { iconGap = 20 }) })
+    assert.are.equal("Smoke Tendrils", named({ full = true }))
+    -- Text never draws smaller than 9 pixels, which a small HUD has less room for.
+    draw.scale(row.layer, 0.5)
+    assert.are.equal("Sm", named())
+    draw.scale(row.layer, 1)
+    -- Nothing is beside it to run into.
+    assert.are.equal("Smoke Tendrils", named({ place = 4 }))
+    assert.are.equal("Smoke Tendrils", named(nil, { iconGrow = "rightdown", iconsPer = 1, iconGap = 0 }))
+    -- With no space between the icons, the next one is as far on as this one is wide.
+    row.update({ { sprite = 101 }, { sprite = 102 } }, timerbars.read({ iconGrow = "rightdown", iconGap = 0 }))
+    assert.is_not_nil(fake.find(function(c, d)
+      return d.content == "Smok" and fake.shown(c)
+    end))
   end)
 
   it("shows the name an icon was given and the labels it has of its own, the rest as the row's", function()

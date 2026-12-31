@@ -481,12 +481,20 @@ local function plateLooks(appearance)
   -- The lifepoints text, one of frames.PLATE_LIFEPOINTS.
   target.health = appearance.targetPlateHealth
   target.border = ownOr(appearance.targetPlateBorder, appearance.hudBorder)
-  -- Where the debuffs go, and how big their icons are.
+  -- Where the debuffs go, and in icons what a src/settings/timerbars record says of how a row's icons draw.
   target.debuffs = {
-    size = appearance.targetPlateIcon,
     side = appearance.targetPlateSide,
     align = appearance.targetPlateAlign,
-    per = appearance.targetPlatePer,
+    icons = {
+      show = "icons",
+      iconsPer = appearance.targetPlatePer,
+      iconGap = appearance.targetPlateIconGap,
+      iconBar = appearance.targetPlateIconBar,
+      background = appearance.targetPlateIconBackground,
+      border = appearance.targetPlateIconBorder,
+      alertBorder = appearance.targetPlateIconAlertBorder,
+      alertFlash = appearance.targetPlateIconAlertFlash,
+    },
   }
   return {
     player = plateLook(appearance, "player", "plateNameColour"),
@@ -591,7 +599,7 @@ end
 -- when one of them changes, as setLook skips a look it already shows. A label with a size of its own takes its font
 -- from family and step.
 function style.look(appearance, equippedStyle, savedBars, savedTiers)
-  local rowSizes = {}
+  local rowSizes = { targetPlate = { size = appearance.targetPlateIcon } }
   for _, row in ipairs(buffrows) do
     rowSizes[row.name] = { size = appearance[row.name .. "Icon"] }
   end
@@ -643,10 +651,11 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
         icon = appearance.bossIcon,
         iconPlace = appearance.bossIconPlace,
         iconPer = appearance.bossIconPer,
+        iconGap = appearance.bossIconGap,
         iconBackground = appearance.bossIconBackground,
         iconBorder = appearance.bossIconBorder,
-        orderBackground = appearance.bossOrderBackground,
-        orderBorder = appearance.bossOrderBorder,
+        -- The src/elements/badge box of the number on an icon.
+        order = { background = appearance.bossOrderBackground, border = appearance.bossOrderBorder, room = 1 },
         border = ownOr(appearance.bossBorder, appearance.hudBorder),
         reversed = appearance.bossReversed,
       },
@@ -654,12 +663,23 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     -- The outer border and title bar of each frame, the target's nameplate and the damage meter.
     outers = outers,
     -- What src/elements/modesymbols shows: the combat mode's symbol, and auto retaliate's "always", "on" or "never".
+    -- letter is the src/elements/badge box of Auto Revolution's.
     modes = {
       size = appearance.combatModeIcon,
+      gap = appearance.combatModeGap,
+      background = appearance.combatModeBackground,
+      border = appearance.combatModeBorder,
+      letter = {
+        background = appearance.combatModeLetterBackground,
+        border = appearance.combatModeLetterBorder,
+        room = 2,
+        rgb = style.highlightRgb(appearance, "revolutionColour"),
+      },
       symbol = appearance.combatModeSymbol,
       retaliate = appearance.retaliateSymbol,
     },
-    -- By src/settings/bardefs name, src/track/party tier id and src/data/buffrows name.
+    -- By src/settings/bardefs name, src/track/party tier id, and src/data/buffrows name or "targetPlate" for the
+    -- debuffs on the target's nameplate.
     bars = barLooks(savedBars, appearance, equippedStyle),
     party = partyLooks(savedTiers or party.TIER_DEFAULTS, appearance, equippedStyle),
     buffRows = rowSizes,

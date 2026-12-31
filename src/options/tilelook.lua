@@ -207,7 +207,26 @@ end
 
 -- The rows { border, flash } for what marks source's icons missing or running out.
 function tilelook.alerts(source)
-  return { colourRow(source, "Expiring border", "alertBorder"), colourRow(source, "Expiring flash", "alertFlash") }
+  return {
+    colourRow(source, source.named and "Icon expiring border" or "Expiring border", "alertBorder"),
+    colourRow(source, source.named and "Icon expiring flash" or "Expiring flash", "alertFlash"),
+  }
+end
+
+-- The source of icons whose fields are saved under names that start with prefix, such as bossIconBorder, by over,
+-- src/options/rows makers for those. more has the rest of the source.
+function tilelook.prefixed(over, prefix, more)
+  local source = util.copy(more)
+  local function name(field)
+    return prefix .. field:sub(1, 1):upper() .. field:sub(2)
+  end
+  function source.get(field)
+    return over.get(name(field))
+  end
+  function source.set(field, value, unsaved)
+    over.set(name(field), value, unsaved)
+  end
+  return source
 end
 
 -- The row for the border of a frame or a bar, inside its edge or an outer one, saved as field of over, src/options/rows

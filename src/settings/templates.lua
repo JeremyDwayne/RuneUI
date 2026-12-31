@@ -210,6 +210,7 @@ end
 -- names over heads, unit frames as tall as the rotation's icons and smaller combat buff icons.
 local FRAME = { w = 220, h = 40 }
 local LOOK = { font = "verdana", combatBuffsIcon = 32 }
+LOOK.targetPlateIconBackground = GREY
 LOOK.targetPlateFont, LOOK.playerPlateFont, LOOK.enemyPlateFont = "verdana", "verdana", "verdana"
 LOOK.playerWidth, LOOK.playerHeight, LOOK.targetWidth, LOOK.targetHeight = FRAME.w, FRAME.h, FRAME.w, FRAME.h
 

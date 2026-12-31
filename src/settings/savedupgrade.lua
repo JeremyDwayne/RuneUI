@@ -28,7 +28,7 @@ local tableOr = util.tableOr
 local GROUP = bardefs.GROUP
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 28
+local VERSION = 29
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(sprites.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -993,6 +993,21 @@ local function joinMatches(store, windowHeight, windowWidth)
   store.set("matches", matches)
 end
 
+-- The debuffs on the target's nameplate, which drew by the settings of the Target debuffs bar until now, get those as
+-- their own. The text size of a bar saved before each of its texts had settings goes for its time and its stacks.
+local function ownPlateIcons(store)
+  local look, bar = lookOf(store), tableOr(tableOr(store.get("auraTimers")).targetDebuffs)
+  look.targetPlateIconBackground, look.targetPlateIconBorder = bar.background, bar.border
+  look.targetPlateIconAlertBorder, look.targetPlateIconAlertFlash = bar.alertBorder, bar.alertFlash
+  look.targetPlateIconBar = bar.iconBar
+  local texts, older = tableOr(look.labels), { size = look.targetDebuffsText }
+  texts.targetPlateTime = texts.targetDebuffsTime or older
+  texts.targetPlateStacks = texts.targetDebuffsStacks or older
+  texts.targetPlateName = texts.targetDebuffsName
+  look.labels = texts
+  store.set("appearance", look)
+end
+
 -- Every upgrade in the order they run, each on a profile whose saved version is below its to. The first eight save
 -- what a profile drew at, by which src/settings/barupgrade then places its bars, so they run ahead of their numbers.
 -- The rest run in the order of theirs.
@@ -1030,6 +1045,7 @@ local STEPS = {
   { to = 26, run = keepEdges },
   { to = 27, run = styleWindows },
   { to = 28, run = joinMatches },
+  { to = 29, run = ownPlateIcons },
 }
 
 -- Marks the profile store writes to as having had every upgrade, as a profile written in the current layout of keys.

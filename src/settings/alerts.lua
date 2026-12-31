@@ -1,7 +1,7 @@
 -- How an icon marks a buff or debuff that is missing or running out: a src/settings/tileborder border just inside its
 -- own, dashed while missing, and a flash of a colour as it nears its end and as it then goes. Global settings holds
--- both for what the player keeps up, and a buff's icon, a buff row and a cooldown bar can each have either of their
--- own. Pure.
+-- both for what the player keeps up, and a buff's or an ability's icon, a buff row, a cooldown bar and the debuffs on
+-- the target's nameplate can each have either of their own. Pure.
 local bardefs = require("src/settings/bardefs")
 local colour = require("src/lib/colour")
 local fields = require("src/settings/fields")
