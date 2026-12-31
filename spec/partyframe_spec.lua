@@ -539,7 +539,7 @@ describe("partyframe", function()
     element.setLook(samples.look({ hudBorder = tileborder.OUTER.gilded }))
     draws(element, tracker, reads(PARTY))
     draws(element, tracker, { open = false })
-    local foot = element.bounds.y + element.bounds.h + outerborder.reach("gilded").foot
+    local foot = element.bounds.y + element.bounds.h + outerborder.reach(tileborder.OUTER.gilded).foot
     assert.is_true(label("Group window closed").y >= foot)
     draws(element, tracker, { open = true, rows = {} })
     assert.is_true(element.layer.hidden)

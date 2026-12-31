@@ -137,17 +137,17 @@ describe("options", function()
     assert.are.equal(y, rig.row("Default").y)
   end)
 
-  it("has a gear for the border of a frame only while that is a plain line", function()
+  it("has a gear for the border of a frame but for one with no colour or size", function()
     local r = rig.create()
     r.window.open("frames")
     local gears = {}
-    for i, choice in ipairs({ "Stone and gold", "Square", "Game frame" }) do
+    for i, choice in ipairs({ "Stone and gold", "Square", "Game frame", "None" }) do
       rig.pick("Border", choice)
       gears[i] = #samples.onRow("Border", function(c)
         return fake.hasHook(c, "ONCLICK")
       end)
     end
-    assert.are.same({ 0, 1, 0 }, gears)
+    assert.are.same({ 1, 1, 0, 0 }, gears)
   end)
 
   it("writes a border's size in its popup as it draws, in a frame with no room for all of it", function()

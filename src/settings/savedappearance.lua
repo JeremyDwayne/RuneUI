@@ -412,10 +412,11 @@ function savedappearance.load(store)
   end
 
   -- Puts theme id of src/settings/outerborder's in use. What the last one set goes back to what it was before that,
-  -- unless the player has changed it since.
+  -- unless the player has changed it since, where another colour or size for the theme's border is no change of border.
   function s.setTheme(id)
     for field, value in pairs(styling.find(outerborder.THEMES, appearance.theme).sets) do
-      if appearance[field] == value then
+      local now = appearance[field]
+      if now == value or field == "hudBorder" and now.outer == value.outer then
         s.setAppearance(field, appearance[PLAIN[field]])
       end
     end

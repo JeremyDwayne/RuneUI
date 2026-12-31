@@ -274,7 +274,7 @@ describe("bossframe", function()
       assert.are.equal(title.h / 2 - title.up, shown.y - frame.origin.y + shown.height / 2, text)
     end
     assert.is_true(label("01:24").x + label("01:24").width < frame.origin.x + 300)
-    assert.are.equal(under + outerborder.reach("window").foot, label("Phase: 3").y - frame.origin.y)
+    assert.are.equal(under + outerborder.reach(tileborder.OUTER.window).foot, label("Phase: 3").y - frame.origin.y)
   end)
 
   it("draws the icons as the game does, with nothing round or behind them, until they have a look", function()

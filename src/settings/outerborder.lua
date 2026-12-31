@@ -8,12 +8,12 @@ local tileborder = require("src/settings/tileborder")
 local outerborder = {}
 
 local OUTER = tileborder.OUTER
--- Each as a choice of border, by its id in tileborder.OUTER.
+-- Each as a choice of border, by its id in tileborder.OUTER, with the colour its art reads as.
 outerborder.LIST = {
-  { id = "window", label = "Game window" },
-  { id = "gilded", label = "Stone and gold" },
-  { id = "stone", label = "Old school" },
-  { id = "silver", label = "Silver" },
+  { id = "window", label = "Game window", rgb = 0x665a3a },
+  { id = "gilded", label = "Stone and gold", rgb = 0x9a7e4e },
+  { id = "stone", label = "Old school", rgb = 0x60614c },
+  { id = "silver", label = "Silver", rgb = 0x959595 },
 }
 
 -- The setting that holds the border of each part whose border is in a src/settings/savedappearance, with Global
@@ -50,16 +50,18 @@ local TITLE = {
 }
 -- How many pixels a title bar adds to a border's top.
 local RISE = 22
--- How far each border goes past what it holds, and does with a title bar.
+-- How far a border of each size goes past what it holds, with a pixel of its dark fill between, and does with a title
+-- bar.
 local REACH, TITLED_REACH = {}, {}
-for outer, reach in pairs({ window = 3, gilded = 4, stone = 5, silver = 4 }) do
-  REACH[outer] = { side = reach, top = reach, foot = reach }
-  TITLED_REACH[outer] = { side = reach, top = reach + RISE, foot = reach }
+for size = tileborder.SIZE.min, tileborder.SIZE.max do
+  local reach = size + 1
+  REACH[size] = { side = reach, top = reach, foot = reach }
+  TITLED_REACH[size] = { side = reach, top = reach + RISE, foot = reach }
 end
 
--- How far border outer goes past what it holds, as { side, top, foot }.
-function outerborder.reach(outer, titled)
-  return (titled and TITLED_REACH or REACH)[outer]
+-- How far border, a tileborder.outer, goes past what it holds, as { side, top, foot }.
+function outerborder.reach(border, titled)
+  return (titled and TITLED_REACH or REACH)[border.size]
 end
 
 -- Whether a part whose saved border is own has the outer border of hud, Global settings' own: while it follows that, or
@@ -69,13 +71,13 @@ function outerborder.follows(own, hud, plain)
   return follows and hud ~= nil and hud.outer ~= nil
 end
 
--- The outer border of a part whose saved border is own and Global settings' is hud, or nil for none. plain is as
--- outerborder.follows has it.
+-- The outer border of a part whose saved border is own and Global settings' is hud, a tileborder.outer, or nil for
+-- none. plain is as outerborder.follows has it.
 function outerborder.of(own, hud, plain)
   if outerborder.follows(own, hud, plain) then
-    return hud.outer
+    return hud
   end
-  return own ~= nil and own ~= "game" and own.outer or nil
+  return own ~= nil and own ~= "game" and own.outer and own or nil
 end
 
 -- Whether the part called name has a title bar once its border can hold one: not with its name off or somewhere else.
@@ -96,7 +98,7 @@ function outerborder.ofFrame(appearance, name)
   end
   local plain = name == "meter" and tileborder.METER or nil
   local own = outerborder.of(appearance[BORDERS[name]], appearance.hudBorder, plain)
-  return own, isTitled(appearance, name) and TITLE[own] or nil
+  return own, own and isTitled(appearance, name) and TITLE[own.outer] or nil
 end
 
 -- Whether any part has a border that can hold a title bar.

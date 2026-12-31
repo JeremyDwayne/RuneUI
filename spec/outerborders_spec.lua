@@ -2,6 +2,7 @@ local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local draw = require("src/ui/draw")
 local gameframe = require("src/elements/gameframe")
+local id = require("src/data/gameids")
 local outerborder = require("src/settings/outerborder")
 local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
@@ -70,7 +71,7 @@ describe("the outer borders of the HUD", function()
     local before, under = spaces(), between("castbar", "player")
     assert.are.same({}, shownBorders())
     arrange("gilded")
-    local reach = outerborder.reach("gilded").side
+    local reach = outerborder.reach(tileborder.OUTER.gilded).side
     assert.are.same({ "player", "rotation" }, shownBorders())
     assert.are.same(before, spaces())
     assert.are.equal(under + 2 * reach, between("castbar", "player"))
@@ -93,12 +94,12 @@ describe("the outer borders of the HUD", function()
     local before = between("rotation", "globalbar")
     arrange("gilded")
     assert.are.same({ "player", "resource", "rotation" }, shownBorders())
-    assert.are.equal(before + 2 * outerborder.reach("gilded").side, between("rotation", "globalbar"))
+    assert.are.equal(before + 2 * outerborder.reach(tileborder.OUTER.gilded).side, between("rotation", "globalbar"))
   end)
 
   it("keep a bar in line as far off as its gap says, in one border until it has room for its own", function()
     draw.set(elements.castbar.layer, "hidden", false)
-    local room = 2 * outerborder.reach("gilded").side
+    local room = 2 * outerborder.reach(tileborder.OUTER.gilded).side
     for _, each in ipairs({ { 0, 1 }, { 5, 1 }, { room, 1 }, { room + 1, 2 }, { 40, 2 } }) do
       local gap, borders = table.unpack(each)
       saved.setAnchor("castbar", { target = "resource", side = "bottom", align = "center", gap = gap, offset = 0 })
@@ -152,7 +153,68 @@ describe("the outer borders of the HUD", function()
     assert.is_true(view.bordersChanged(elements, saved))
   end)
 
-  it("fill their box with no gap between two pieces at any HUD scale, with a title bar and without", function()
+  it("are shared by bars whose borders have one colour and size", function()
+    draw.set(elements.resource.layer, "hidden", false)
+    draw.set(elements.castbar.layer, "hidden", false)
+    saved.setResourceBar("resource", "border", tileborder.outer("gilded", 6, 0xff0000))
+    local shown = {}
+    for i, each in ipairs({ { 6, 0xff0000 }, { 6 }, { 3, 0xff0000 } }) do
+      saved.setResourceBar("castbar", "border", tileborder.outer("gilded", each[1], each[2]))
+      arrange()
+      shown[i] = #shownBorders()
+    end
+    assert.are.same({ 1, 2, 2 }, shown)
+  end)
+
+  it("lay their colour over the art alone, less where its corners are cut", function()
+    local layer = draw.new(ui.Layer, root)
+    local frame = gameframe.create(layer)
+    local function painted(tint)
+      frame.fit({ x = 0, y = 0, w = 203, h = 61 }, tileborder.outer("gilded", 3, tint))
+      local canvas, tints = nil, {}
+      for _, c in ipairs(fake.created) do
+        if fake.parentOf(c) == layer then
+          canvas = c.painted and c or canvas
+          tints[c.sprite or 0] = c.rgb
+        end
+      end
+      return canvas, tints[id.Sprite.RS3_MODAL_WINDOW_1_SIDE_TILE], tints[id.Sprite.RS3_MODAL_WINDOW_CONTENT_TILE]
+    end
+    assert.are.same({ nil, 0xffffff, nil }, { painted() })
+    local canvas, art, fill = painted(0x3b82f6)
+    assert.are.same({ 0x3b82f6, nil }, { art, fill })
+    -- How many rects are at a place from the top left of the box, whose art starts 2 pixels in.
+    local function at(x, y)
+      local count = 0
+      for _, r in ipairs(canvas.rects) do
+        count = count + (x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h and 1 or 0)
+      end
+      return count
+    end
+    local w, h = canvas.width, canvas.height
+    for _, each in ipairs({ { 2, 2 }, { 4, 0 }, { w - 3, 2 }, { 2, h - 5 }, { 1, 30 }, { 5, 3 }, { w // 2, h // 2 } }) do
+      assert.are.equal(0, at(table.unpack(each)), table.concat(each, " "))
+    end
+    for _, each in ipairs({
+      { 2, 3 },
+      { 5, 0 },
+      { 4, 30 },
+      { w - 3, 3 },
+      { w // 2, 2 },
+      { w // 2, h - 3 },
+      { 5, h - 3 },
+    }) do
+      assert.are.equal(1, at(table.unpack(each)), table.concat(each, " "))
+    end
+    -- The same again paints nothing, and with no colour it is away.
+    local clears = canvas.clears
+    painted(0x3b82f6)
+    assert.are.equal(clears, canvas.clears)
+    painted()
+    assert.is_true(canvas.hidden)
+  end)
+
+  it("fill their box with no gap between two pieces at any size and HUD scale, with a title bar and without", function()
     -- Whether a piece is at x, y, both from the top left of the layer they are on.
     local function covered(pieces, x, y)
       for _, c in ipairs(pieces) do
@@ -163,11 +225,13 @@ describe("the outer borders of the HUD", function()
       return false
     end
     for _, border in ipairs(outerborder.LIST) do
-      for _, scale in ipairs({ 0.85, 1, 1.35, 1.95 }) do
+      local plain = tileborder.OUTER[border.id]
+      for _, each in ipairs({ { 0.85 }, { 1 }, { 1.35 }, { 1.95 }, { 1, 1 }, { 1, 7 }, { 1, 8 }, { 1.35, 8 } }) do
+        local scale, size = each[1], each[2] or plain.size
         for _, titled in ipairs({ false, true }) do
           local layer = draw.new(ui.Layer, root)
           draw.scale(layer, scale)
-          gameframe.create(layer).fit({ x = 0, y = 0, w = 203, h = 61 }, border.id, titled)
+          gameframe.create(layer).fit({ x = 0, y = 0, w = 203, h = 61 }, tileborder.outer(border.id, size), titled)
           local pieces, xs, ys = {}, { 0, layer.width - 1 }, { 0, layer.height - 1 }
           for _, c in ipairs(fake.created) do
             if fake.parentOf(c) == layer then
@@ -182,7 +246,7 @@ describe("the outer borders of the HUD", function()
           end
           for _, x in ipairs(xs) do
             for _, y in ipairs(ys) do
-              assert.is_true(covered(pieces, x, y), table.concat({ border.id, scale, x, y }, " "))
+              assert.is_true(covered(pieces, x, y), table.concat({ border.id, scale, size, x, y }, " "))
             end
           end
         end

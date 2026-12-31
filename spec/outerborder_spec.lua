@@ -24,10 +24,10 @@ describe("outerborder", function()
     end
     saved.setAppearance("hudBorder", OUTER.gilded)
     for _, name in ipairs(parts) do
-      assert.are.equal("gilded", outerOf(name), name)
+      assert.are.equal(OUTER.gilded, outerOf(name), name)
     end
     -- The group of stack bars has one for all of them.
-    assert.are.same({ "gilded", nil }, { outerOf(bardefs.GROUP), outerOf(saved.groupedStacks()[1]) })
+    assert.are.same({ OUTER.gilded, nil }, { outerOf(bardefs.GROUP), outerOf(saved.groupedStacks()[1]) })
   end)
 
   it("gives way to a border the player picked for a part, and is there for one part alone", function()
@@ -40,14 +40,22 @@ describe("outerborder", function()
     assert.is_nil(outerOf("meter"))
     saved.setAppearance("hudBorder", nil)
     saved.setCooldownBar("major", "border", OUTER.silver)
-    assert.are.same({ "silver", nil }, { outerOf("major"), outerOf("rotation") })
+    assert.are.same({ OUTER.silver, nil }, { outerOf("major"), outerOf("rotation") })
   end)
 
-  it("is saved as itself, and one no version knows reads as the default", function()
-    saved.setAppearance("hudBorder", OUTER.stone)
-    assert.are.equal(OUTER.stone, settings.load(store).appearance().hudBorder)
-    store.data.appearance.hudBorder = { outer = "marble" }
-    assert.are.equal(tileborder.HUD.rounded, settings.load(store).appearance().hudBorder)
+  it("is saved with its colour and size, and one no version knows reads as the default", function()
+    for _, border in ipairs({ OUTER.stone, tileborder.outer("stone", 8, 0x3b82f6) }) do
+      saved.setAppearance("hudBorder", border)
+      assert.are.equal(border, settings.load(store).appearance().hudBorder)
+    end
+    for stored, border in pairs({
+      [{ outer = "stone" }] = OUTER.stone,
+      [{ outer = "stone", size = 9, tint = "red" }] = OUTER.stone,
+      [{ outer = "marble" }] = tileborder.HUD.rounded,
+    }) do
+      store.data.appearance.hudBorder = stored
+      assert.are.equal(border, settings.load(store).appearance().hudBorder)
+    end
   end)
 
   it("holds names on title bars for the boss and the meter, or for every frame", function()
@@ -89,6 +97,11 @@ describe("outerborder", function()
     saved.setTheme("gilded")
     assert.are.same({ "gilded", OUTER.gilded, "all", "verdana" }, now())
     saved = settings.load(store)
+    saved.setTheme("default")
+    assert.are.same(first, now())
+    -- Its border in another colour is still the theme's.
+    saved.setTheme("stone")
+    saved.setAppearance("hudBorder", tileborder.outer("stone", 6, 0xff0000))
     saved.setTheme("default")
     assert.are.same(first, now())
     saved.setTheme("stone")

@@ -30,25 +30,25 @@ local function same(rgb)
   return rgb
 end
 
--- Makers of rows over the colour, width and placement of the src/settings/tileborder that read() gives and
--- save(border, unsaved) keeps, its width no more than the most pixels that fit.
+-- Makers of rows over the fields of the src/settings/tileborder that read() gives and save(border, unsaved) keeps, its
+-- width no more than the most pixels that fit.
 local function overBorder(read, save, most)
   return rows.over(function(field)
     local value = read()[field]
     return field == "width" and math.min(value, most) or value
   end, function(field, value, unsaved)
     -- A step at the end of the range gives the same width, which leaves a border that is inherited so.
-    if field ~= "colour" and value == read()[field] then
+    if field ~= "colour" and field ~= "tint" and value == read()[field] then
       return
     end
     local border = util.copy(read())
     border[field] = value
-    save(tileborder.new(border.colour, border.width, border.outside, border.rounded), unsaved)
+    save(tileborder.check(border), unsaved)
   end)
 end
 
-local function sizeRow(over, min, most)
-  return over.number("Border size", "width", { min = min, max = most })
+local function sizeRow(over, min, most, field)
+  return over.number("Border size", field or "width", { min = min, max = most })
 end
 
 -- How the row of each field reads and changes its value: rgbOf(value) gives the value's colour, with(rgb, value) the
@@ -88,10 +88,14 @@ local FIELDS = {
   },
 }
 
--- How a part takes field of source, as tilelook.rows takes it: own() is what it has itself, nil while it follows what
--- is above it, above() is that, save(value, unsaved) keeps one, nil to follow, and raw is what src/options/rows has it
--- as. hud is Global settings' border, for a part that takes one of the game's art from there while it has plain, the
--- line it starts with, nil for the HUD's black one.
+-- How a part takes field of source, as tilelook.rows takes it. hud is Global settings' border, for a part that takes
+-- one of the game's art from there while it has plain, the line it starts with, nil for the HUD's black one. Gives
+--
+-- own()                   what the part has itself, nil while it follows what is above it
+-- above()                 that
+-- now()                   the one of the two it draws
+-- save(value, unsaved)    keeps one, nil to follow
+-- raw                     what src/options/rows has it as
 local function taken(source, field, hud, plain)
   local take = {}
   function take.own()
@@ -100,6 +104,9 @@ local function taken(source, field, hud, plain)
   end
   function take.above()
     return outerborder.follows(nil, hud) and hud or source.above(field)
+  end
+  function take.now()
+    return take.own() or take.above()
   end
   function take.save(value, unsaved)
     if value == nil then
@@ -111,7 +118,7 @@ local function taken(source, field, hud, plain)
   local follow = source.follow[field]
   take.raw = {
     get = function()
-      return { follows = follow ~= nil and take.own() == nil, value = take.own() or take.above() }
+      return { follows = follow ~= nil and take.own() == nil, value = take.now() }
     end,
     set = function(from)
       take.save(not (follow and from.follows) and from.value or nil)
@@ -134,9 +141,6 @@ end
 local function colourRow(source, label, field)
   local follow, def, take = source.follow[field], FIELDS[field], taken(source, field)
   local choices = util.flat({ follow or false, NONE, WHITE, style.COLOURS })
-  local function read()
-    return take.own() or take.above()
-  end
   local function rgbOf(value)
     if follow and value == follow.id then
       return def.rgbOf(take.above())
@@ -150,26 +154,26 @@ local function colourRow(source, label, field)
     choices = choices,
     rgbOf = rgbOf,
     get = function()
-      return follow and take.own() == nil and follow.id or choiceIn(choices, def.rgbOf(read()))
+      return follow and take.own() == nil and follow.id or choiceIn(choices, def.rgbOf(take.now()))
     end,
     set = function(value, unsaved)
       if follow and value == follow.id then
         take.save(nil, unsaved)
       elseif value == NONE.id then
-        take.save(def.off(read()), unsaved)
+        take.save(def.off(take.now()), unsaved)
       else
-        take.save(def.with(rgbOf(value), read()), unsaved)
+        take.save(def.with(rgbOf(value), take.now()), unsaved)
       end
     end,
     raw = take.raw,
     gear = def.gear and function()
-      return def.gear(read, take.save)
+      return def.gear(take.now, take.save)
     end,
   }
 end
 
--- The row for the border that source has: a list of what it can be, with the colour, size and placement of a plain line
--- behind its gear, or under it for a source that is flat. more has any of:
+-- The row for the border that source has: a list of what it can be, with its colour and size, and the placement of a
+-- plain line, behind its gear, or under it for a source that is flat. more has any of:
 --
 -- hud      as taken has it
 -- start    the line the part starts with when that is not the HUD's black one, whose colour is then a choice
@@ -186,7 +190,7 @@ local function borderRow(source, field, more)
   local picked = tileborder.new(plain.colour + 1, plain.width, plain.outside, plain.rounded)
   -- What it draws as, by the id of its choice.
   local function shape()
-    local border = take.own() or take.above()
+    local border = take.now()
     if border == GAME.id then
       return GAME.id
     end
@@ -240,38 +244,44 @@ local function borderRow(source, field, more)
     raw = take.raw,
   }
   local function behind()
-    local most = side and boxborder.widest(side, line().rounded) or tileborder.WIDTH.max
-    local over, drawn = overBorder(line, save, most), shape()
-    local default = start
-      and { id = DEFAULT.id, label = DEFAULT.label, rgb = tileborder.shaped(start, line().rounded).colour }
+    local drawn = shape()
+    -- The choice of the game's art it draws, nil for a plain line, whose size has to fit inside it.
+    local art = style.find(outerborder.LIST, drawn)
+    local most = not art and side and boxborder.widest(side, line().rounded) or tileborder.WIDTH.max
+    local over = overBorder(art and take.now or line, save, most)
+    local colourIn = art and "tint" or "colour"
+    local plainRgb = art and art.rgb or start and tileborder.shaped(start, line().rounded).colour
+    local default = plainRgb and { id = DEFAULT.id, label = DEFAULT.label, rgb = plainRgb }
     local choices = util.flat({ default or false, WHITE, style.COLOURS })
     local function follows()
       return follow and take.own() == nil
     end
     local function rgbOf(value)
       if value == INHERITED then
-        return lineAbove().colour
+        return (art and take.above() or lineAbove())[colourIn] or plainRgb
       end
       local choice = style.find(choices, value)
       return choice and choice.rgb or value
     end
-    return rows.when(pick.label, drawn == ROUNDED.id or drawn == SQUARE.id, {
-      over.colour("Border colour", "colour", choices, rgbOf, {
+    return rows.when(pick.label, drawn ~= NONE.id and drawn ~= GAME.id, {
+      over.colour("Border colour", colourIn, choices, rgbOf, {
         summary = follows() and follow.label or nil,
         get = function()
-          return follows() and INHERITED or choiceIn(choices, line().colour)
+          return follows() and INHERITED or choiceIn(choices, over.get(colourIn) or plainRgb)
         end,
         set = function(value, unsaved)
           -- What a drag that is cancelled puts back.
           if value == INHERITED then
             take.save(nil, unsaved)
           else
-            over.set("colour", rgbOf(value), unsaved)
+            over.set(colourIn, not (art and value == DEFAULT.id) and rgbOf(value) or nil, unsaved)
           end
         end,
       }),
-      rows.when(nil, most > 1, { sizeRow(over, 1, most) }),
-      not more.inside and rows.when(nil, not source.onBar, { over.pick("Placement", "outside", rows.PLACEMENTS) }),
+      rows.when(nil, most > 1, { sizeRow(over, 1, most, art and "size") }),
+      not (art or more.inside) and rows.when(nil, not source.onBar, {
+        over.pick("Placement", "outside", rows.PLACEMENTS),
+      }),
     })
   end
   if source.flat then

@@ -406,8 +406,14 @@ describe("options pages", function()
       local row = border(id)
       local follow = row.choices[1].id
       assert.are.equal(follow, row.get(), id)
-      -- Nothing is behind its gear while it follows a border of the game's art.
-      assert.are.same({}, form.live(row.gear()), id)
+      -- The gear has the colour and size of the border it follows, which stay so until one changes.
+      local behind = listed(row.gear())
+      local before = behind["Border colour"].get()
+      behind["Border colour"].set(0x3b82f6, true)
+      assert.are.equal("gilded", row.get(), id)
+      behind["Border colour"].set(before, true)
+      behind["Border size"].set(behind["Border size"].get())
+      assert.are.equal(follow, row.get(), id)
       -- A plain line picked is the part's own, black too.
       for _, shape in ipairs({ "square", "rounded" }) do
         row.set(shape)
@@ -426,7 +432,7 @@ describe("options pages", function()
     -- A debuff's comes back to its own orange from the game's art.
     border("targetDebuffs").set("square")
     assert.are.equal(tileborder.DEBUFF.colour, saved.buffTimers("targetDebuffs").border.colour)
-    assert.are.equal("gilded", outerborder.ofFrame(saved.appearance(), "meter"))
+    assert.are.equal(tileborder.OUTER.gilded, outerborder.ofFrame(saved.appearance(), "meter"))
   end)
 
   it("has a part inherit still after a colour dragged for its border is cancelled", function()
@@ -492,7 +498,7 @@ describe("options pages", function()
   end)
 
   it("offers the borders of the game's art wherever a border goes round a part, and none for a single icon", function()
-    -- How many of them part's Border, as label names it, lists, each set whole with nothing behind the gear.
+    -- How many of them part's Border, as label names it, lists, each with its own colour and size behind the gear.
     local function takes(each, label)
       local taken = 0
       for _, choice in ipairs(outerborder.LIST) do
@@ -502,7 +508,15 @@ describe("options pages", function()
           assert.are.equal(choice, listedAs)
           row.set(choice.id)
           row = listed(each.sections().style)[label]
-          assert.are.same({ choice.id, 0 }, { row.get(), #form.live(row.gear()) }, each.id)
+          local behind, order = listed(row.gear())
+          local colour = behind["Border colour"]
+          assert.are.same({ choice.id, "Border colour", "Border size" }, { row.get(), order[1], order[2] }, each.id)
+          assert.are.same({ "default", choice.rgb }, { colour.get(), colour.rgbOf("default") }, each.id)
+          colour.set("red")
+          behind["Border size"].set(6)
+          assert.are.same({ choice.id, "red", 6 }, { row.get(), colour.get(), behind["Border size"].get() }, each.id)
+          colour.set("default")
+          assert.are.equal("default", colour.get(), each.id)
           taken = taken + 1
         end
       end

@@ -400,7 +400,7 @@ describe("targetplate", function()
       return fake.place(icons).y - bar.y - bar.height, corner and bar.x - fake.place(corner).x
     end
     local plain = past(tileborder.HUD.square)
-    local reach = outerborder.reach("stone").side
+    local reach = outerborder.reach(tileborder.OUTER.stone).side
     assert.are.same({ plain + reach, reach }, { past(tileborder.OUTER.stone) })
     assert.are.same({ plain }, { past(tileborder.HUD.square) })
   end)
