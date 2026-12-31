@@ -58,6 +58,16 @@ describe("popupwindow", function()
     assert.are.equal(600, window.root.x)
   end)
 
+  it("comes back inside its parent as that gets smaller while it is open", function()
+    local window, root = open(nil, { position = { x = 600, y = 500 } })
+    root:SetSize(700, 600)
+    draw.resized()
+    assert.are.same({ 300, 300 }, { window.root.x, window.root.y })
+    window.close()
+    root:SetSize(500, 400)
+    draw.resized()
+  end)
+
   it(
     "draws at its scale from the pixel it is placed at, and follows the cursor and stays on the screen there",
     function()

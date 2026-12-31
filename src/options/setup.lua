@@ -47,24 +47,23 @@ function setup.create(root, deps)
   end
   startOver()
 
-  -- The boxes of the parts of the HUD on the screen, from its bottom middle, and the screen's size, all in the units of
-  -- the setup's window, which draws at 100%.
+  -- The boxes of the parts of the HUD on the screen, from its bottom middle, in the units of the setup's window, which
+  -- draws at 100%, and whether the edge of the screen keeps one from its place.
   local function shown()
-    local resolved = deps.view.resolve(deps.elements, saved.positions(), saved.anchors(), saved.homes())
-    local boxes = layout.scaled(deps.view.shown(deps.elements, resolved), saved.hudScale() / 100)
-    return boxes, tonumber(root.width) or setupwindow.W, tonumber(root.height) or setupwindow.H
+    local boxes, held = deps.view.shown(deps.elements, (deps.view.resolve(deps.elements, saved)))
+    return layout.scaled(boxes, saved.hudScale() / 100), held
   end
 
-  -- How the HUD sits on the screen, a src/options/setupwindow note's name: "off" where part of it is outside, "covers"
-  -- over a window the game has open, "clear" beside them, and nil with no window open or nothing shown.
+  -- How the HUD sits on the screen, a src/options/setupwindow note's name: "large" where not all of it has room in its
+  -- place, "covers" over a window the game has open, "clear" beside them, and nil with no window open or nothing shown.
   local function fits()
-    local boxes, w, h = shown()
+    local boxes, held = shown()
+    if held then
+      return "large"
+    end
     local windows = saved.openWindows()
     local covers = false
     for _, b in ipairs(boxes) do
-      if b.x < -w / 2 or b.x + b.w > w / 2 or b.y < -h or b.y + b.h > 0 then
-        return "off"
-      end
       for _, r in ipairs(windows) do
         covers = covers or layout.touches(b.x, b.y, b.w, b.h, r, 0)
       end
@@ -74,7 +73,7 @@ function setup.create(root, deps)
 
   -- The middle of the screen, or higher to clear the parts of the HUD under the window.
   local function place()
-    local boxes, w, h = shown()
+    local boxes, w, h = shown(), tonumber(root.width) or setupwindow.W, tonumber(root.height) or setupwindow.H
     local half = setupwindow.W // 2
     local y = (h - setupwindow.H) // 2
     for _, b in ipairs(boxes) do

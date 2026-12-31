@@ -394,6 +394,9 @@ function refresh()
   gameui.apply(appearance, saved.windowStyles(), hides, skills.tracker.style(), adapter.windowsUnlocked())
   bookfilter.apply(on, saved.hiddenAbilities())
   local resized, restyled = saved.setWindow(windowSize()), restyle()
+  if resized then
+    draw.resized()
+  end
   local player, target, moved = combat.update()
   names.setSelf(player.name)
   moved = partyHud.update(player) or moved

@@ -12,7 +12,7 @@ It shows your damage per minute or per second and your total. Under those, each 
 
 ## Move and size it
 
-With the mouse on the meter, drag its corner to size it. Click the padlock beside that to unlock it, then drag it anywhere, without edit mode.
+With the mouse on the meter, drag its corner to size it. Click the padlock beside that to unlock it, then drag it anywhere in the game window, without edit mode.
 
 ## Fight history
 

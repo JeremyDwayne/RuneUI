@@ -195,6 +195,22 @@ local function grab(element)
   return tint
 end
 
+-- The box element shows in on the screen, with the HUD at scale, 1 for nil.
+local function boxOf(element, scale)
+  local at, b = fake.place(element.layer), layout.boxOf(element)
+  scale = scale or 1
+  return { x = at.x + b.x * scale, y = at.y + b.y * scale, w = b.w * scale, h = b.h * scale }
+end
+
+-- Drags element across by dx from its middle without snapping, with the HUD at scale as boxOf takes it.
+local function dragAcross(element, dx, scale)
+  local box = boxOf(element, scale)
+  local x, y = box.x + box.w // 2, box.y + box.h // 2
+  shift(true)
+  mouse.drag(x, y, x + dx, y, frame, 50)
+  shift(false)
+end
+
 -- Clicks element's overlay with Shift held, the cursor wandering 1 px between press and release as a hand's does.
 local function shiftClick(element)
   local tint = grab(element)
@@ -356,28 +372,23 @@ describe("edit mode", function()
         }),
       }
     end, data)
-    -- The box element shows in on the screen.
-    local function boxOf(element)
-      local at, b = fake.place(element.layer), element.bounds
-      return { x = at.x + b.x * 1.5, y = at.y + b.y * 1.5, w = b.w * 1.5, h = b.h * 1.5 }
-    end
-    local major, from = boxOf(elements.major), saved.positions().major
+    local major, from = boxOf(elements.major, 1.5), saved.positions().major
     shift(true)
     mouse.drag(major.x + 50, major.y + 20, major.x + 50 - 90, major.y + 20 - 60, frame)
     shift(false)
-    local to, now = boxOf(elements.major), saved.positions().major
+    local to, now = boxOf(elements.major, 1.5), saved.positions().major
     assert.are.same({ -90, -60 }, { to.x - major.x, to.y - major.y })
     assert.are.same({ -60, -40 }, { now.x - from.x, now.y - from.y })
 
     saved.setPosition("meter", { x = 100, y = 100, anchorX = 0, anchorY = 0 })
     window.placeAll()
-    local meter = boxOf(elements.meter)
+    local meter = boxOf(elements.meter, 1.5)
     local right, foot = meter.x + meter.w, meter.y + meter.h
     mouse.drag(right - 6, foot - 6, right - 6 + 60, foot - 6, frame)
     assert.are.equal(272 + 40, resized)
 
     -- A popup stays clear of what it opens for, and the tag on an overlay keeps its size.
-    local player = boxOf(elements.player)
+    local player = boxOf(elements.player, 1.5)
     mouse.drag(player.x + 200, player.y + 50, player.x + 200, player.y + 50, frame)
     local popup = fake.parentOf(fake.find(function(_, d)
       return d.content == "Player to Rotation"
@@ -392,17 +403,71 @@ describe("edit mode", function()
     )
   end)
 
+  it("stops a part at the game window's edge with all that hangs from it, dragged or nudged", function()
+    local elements, saved = enterEditMode(nil, { scale = { hud = 100 }, appearance = { frameWidth = 250 } })
+    local player, rotation = boxOf(elements.player), boxOf(elements.rotation)
+    assert.are.equal("rotation", saved.anchors().player.target)
+    -- The player frame beside it reaches the edge first.
+    dragAcross(elements.rotation, -900)
+    local now = boxOf(elements.player)
+    assert.are.same({ 0, rotation.x - player.x }, { now.x, boxOf(elements.rotation).x - now.x })
+    local place = saved.positions().rotation
+    shiftClick(elements.rotation)
+    fake.fire("KeyDown", { gameKey = GameKey.H })
+    assert.are.same({ place, 0 }, { saved.positions().rotation, boxOf(elements.player).x })
+  end)
+
+  it("drags a part as far as its own edge once the window's keeps what hangs from it back", function()
+    local elements = enterEditMode(nil, { scale = { hud = 200 } })
+    assert.are_not.equal(0, elements.player.heldX)
+    for _, by in ipairs({ -100, 200 }) do
+      local from = boxOf(elements.major, 2).x
+      dragAcross(elements.major, by, 2)
+      assert.are.equal(from + by, boxOf(elements.major, 2).x)
+    end
+  end)
+
+  it("stops the stack bars at the window's edge with what is anchored to follow them", function()
+    local elements, saved = openOptions(nil, { scale = { hud = 100 }, appearance = { frameWidth = 250 } })
+    elements.stacks.inUse = true
+    elements.stacks.reserve(true)
+    saved.setAnchor("stacks", nil)
+    saved.setPosition("stacks", { x = -300, y = -700, anchorX = 0.5, anchorY = 1 })
+    local beside = { target = "stacks", side = "left", align = "center", gap = 5, offset = 0, follow = true }
+    saved.setAnchor("utility", beside)
+    fake.press("Edit mode")
+    dragAcross(elements.stacks, -500)
+    local utility = boxOf(elements.utility)
+    assert.are.same({ 0, utility.w + 5 }, { utility.x, boxOf(elements.stacks).x })
+  end)
+
+  it("saves the gap of a part with a theme's border as it was dropped at the window's edge", function()
+    local elements, saved = openOptions(nil, { scale = { hud = 100 }, appearance = { frameWidth = 250 } })
+    saved.setTheme("stone")
+    view.setLook(elements, style.look(saved.appearance(), nil, saved.resourceBars()))
+    fake.press("Edit mode")
+    local function gap()
+      local player = boxOf(elements.player)
+      return boxOf(elements.rotation).x - player.x - player.w
+    end
+    dragAcross(elements.player, -900)
+    local dropped = gap()
+    assert.are.equal(0, boxOf(elements.player).x)
+    dragAcross(elements.rotation, 60)
+    assert.are.equal(dropped, gap())
+  end)
+
   it("moves the damage meter whether it is locked or not", function()
     for _, locked in ipairs({ true, false }) do
       local elements, saved = openOptions(function(root)
         return { meter = meterOn(root, {}, { meterLocked = locked }) }
       end)
-      saved.setPosition("meter", { x = 500, y = 300, anchorX = 0, anchorY = 0 })
+      saved.setPosition("meter", { x = 500 - 855, y = 300 - 1041, anchorX = 0.5, anchorY = 1 })
       fake.press("Edit mode")
       shift(true)
       mouse.drag(620, 380, 720, 430, frame, 40)
-      assert.are.same({ 600, 350 }, { elements.meter.layer.x, elements.meter.layer.y })
-      assert.are.equal(600, saved.positions().meter.x)
+      assert.are.same({ x = 600, y = 350 }, fake.place(elements.meter.layer))
+      assert.are.equal(600 - 855, saved.positions().meter.x)
       fake.reset()
     end
   end)

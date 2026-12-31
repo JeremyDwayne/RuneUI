@@ -19,11 +19,11 @@ Open that part's page in the options. The corner of its preview says whether it 
 
 - The tick beside the part in the list at the left.
 - **Out of combat** on the Global settings page, which can hide the HUD between fights.
-- **Reset positions** in [edit mode](/guide/edit-mode/), if it was moved off the screen.
+- [Edit mode](/guide/edit-mode/), which shows every part that is on, also where another covers it.
 
-## Part of the HUD is off the screen
+## Parts of the HUD overlap at the edge of the screen
 
-Lower **HUD scale** on the [Global settings](/guide/global-settings/) page or Interface scaling in the game's settings, or move the part back in edit mode.
+The HUD is too large for your game window, which keeps every part inside its edges. Lower **HUD scale** on the [Global settings](/guide/global-settings/) page or Interface scaling in the game's settings, or move the parts in edit mode.
 
 ## The HUD covers the chat, action bars or backpack
 

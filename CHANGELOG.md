@@ -30,6 +30,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 
 ## Fixed
 
+- The HUD could be dragged or pushed past the edge of the game window. Every part now stops there, and stays inside a smaller window.
 - Buff and debuff bars stopped at ten icons, and left out percent values.
 - A running buff could vanish while the game still showed it.
 - Surge and Escape ignored perks that shorten their recharge.

@@ -170,6 +170,11 @@ function popupwindow.create(parent, title, w, h, onClose, options)
     moveTo({ x = math.max(0, pw - w) // 2, y = math.max(0, ph - h) // 2 })
   end
 
+  draw.onResize(over, function()
+    pw, ph = bounds()
+    moveTo({ x = x, y = y })
+  end)
+
   local win = { root = root, content = content, aside = aside }
 
   -- Where the window's top left is in pixels, for opening it there again.

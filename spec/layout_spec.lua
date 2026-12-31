@@ -483,6 +483,26 @@ describe("layout", function()
   end)
 end)
 
+describe("layout.inside", function()
+  -- How far a box w by h with its top left at x, y goes to be in a window 1000 by 600.
+  local function way(x, y, w, h)
+    return { layout.inside({ x = x, y = y, w = w, h = h }, 1000, 600) }
+  end
+
+  it("goes as far as brings all of a box into the window, in whole units, and nowhere with that unknown", function()
+    assert.are.same({ 0, 0 }, way(-500, -600, 1000, 600))
+    assert.are.same({ -50, -20 }, way(450, -80, 100, 100))
+    assert.are.same({ 30, 10 }, way(-530, -610, 100, 100))
+    assert.are.same({ -1, 1 }, way(400.4, -600.4, 100, 100))
+    assert.are.same({ 0, 0 }, { layout.inside({ x = 9000, y = 0, w = 10, h = 10 }, nil, nil) })
+  end)
+
+  it("has a box larger than the window fill it, and leaves one that does", function()
+    assert.are.same({ 0, 0 }, way(-560, -700, 1200, 800))
+    assert.are.same({ -100, 50 }, way(-400, -650, 1200, 600))
+  end)
+end)
+
 describe("layout.clearWay", function()
   -- The way from a line 30 tall at y, in a window 1000 tall, placed against a target 40 tall at targetY.
   local function way(y, targetY)

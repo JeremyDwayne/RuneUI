@@ -32,6 +32,16 @@ describe("popup", function()
     assert.are.same({ 800, 440 }, { p.place({ x = 900, y = 540, h = 40 }, 200, 100) })
   end)
 
+  it("closes as the game window it spans gets another size", function()
+    local screen = fake.component()
+    screen:SetSize(1920, 1080)
+    local p = popup.create(screen, 0, 0)
+    p.open()
+    p.place({ x = 1700, y = 900 }, 200, 100)
+    draw.resized()
+    assert.are.same({ false, 0 }, { p.isOpen(), fake.live(screen) })
+  end)
+
   it("tells what is in it that it closes while that is still there, to put back what is held", function()
     local root, there = fake.component(), nil
     local p = popup.create(root, 0, 0, function()

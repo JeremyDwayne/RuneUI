@@ -384,6 +384,20 @@ function layout.line(count, max, size, foot, gap, margin, align, grow, spread, p
   return g
 end
 
+-- How far across and down box, a rect, has to go for all of it to be in a window w by h, in whole units, and 0 with
+-- either unknown. One larger than the window goes no further than has it fill that.
+function layout.inside(box, w, h)
+  if (w or 0) <= 0 or (h or 0) <= 0 then
+    return 0, 0
+  end
+  local function along(start, length, low, high)
+    local toLow, toHigh = low - start, high - start - length
+    local by = clamp(0, math.min(toLow, toHigh), math.max(toLow, toHigh))
+    return by > 0 and math.ceil(by) or math.floor(by)
+  end
+  return along(box.x, box.w, -w / 2, w / 2), along(box.y, box.h, -h, 0)
+end
+
 -- The space layout.beside keeps between a box and the rects it avoids.
 local CLEAR = 8
 -- What a place worked out from sizes that are no whole units, as at another HUD scale, may be off by.

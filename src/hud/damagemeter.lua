@@ -43,11 +43,13 @@ function damagemeter.create(hud, over, top, deps)
     list.open({ x = x, y = y, w = bounds.w, h = bounds.h }, log.list(), saved.appearance().meterRate)
   end
 
-  -- A drag of the meter's place, as src/elements/meter takes one: how far it has gone, in whole pixels. It moves the
-  -- place in the settings as it goes, for all that draws from there, and saves that at its end.
-  local move, goneX, goneY = {}, 0, 0
+  -- A drag of the meter's place, as src/elements/meter takes one: how far the place is from where the drag found the
+  -- meter, in whole pixels, now and as the drag began, when an edge of the game window can keep the meter from it. The
+  -- drag moves the place in the settings as it goes, for all that draws from there, and saves where the meter ends up.
+  local move, goneX, goneY, fromX, fromY = {}, 0, 0, 0, 0
   function move.start()
-    goneX, goneY = 0, 0
+    fromX, fromY = -element.heldX, -element.heldY
+    goneX, goneY = fromX, fromY
   end
   function move.by(dx, dy)
     dx, dy = math.floor(dx + 0.5), math.floor(dy + 0.5)
@@ -59,12 +61,14 @@ function damagemeter.create(hud, over, top, deps)
     return true
   end
   function move.finish()
-    if goneX ~= 0 or goneY ~= 0 then
+    if goneX ~= fromX or goneY ~= fromY then
+      saved.moveElement("meter", element.heldX, element.heldY)
+      deps.placeAll()
       saved.saveLayout()
     end
   end
   function move.cancel()
-    return move.by(0, 0)
+    return move.by(fromX, fromY)
   end
 
   element = view.meter(hud, {

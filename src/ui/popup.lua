@@ -1,4 +1,5 @@
--- A popup that opens beside what it belongs to, inside the layer it is on, and closes on a click anywhere else.
+-- A popup that opens beside what it belongs to, inside the layer it is on, and closes on a click anywhere else. One on
+-- a layer that spans the game window also closes as that gets another size.
 local draw = require("src/ui/draw")
 
 local popup = {}
@@ -55,6 +56,9 @@ function popup.create(parent, face, edge, closed, room)
     draw.set(sheet, "alpha", shade or 0)
     draw.on(sheet, "ONCLICK", p.close)
     layer = draw.new(ui.Layer, parent)
+    if room == nil then
+      draw.onResize(layer, p.close)
+    end
     rim = draw.hitArea(draw.rect(layer, edge, 0, 0, 0, 0))
     local rimW = draw.px(layer, 1)
     fill = draw.rect(layer, face, rimW, rimW, 0, 0)
