@@ -63,6 +63,8 @@ end
 local worn = windowpalette.PLAIN
 local named = setmetatable({}, { __mode = "k" })
 local repaints = setmetatable({}, { __mode = "k" })
+-- What draw.onResize runs for each component.
+local fits = setmetatable({}, { __mode = "k" })
 
 local warned = {}
 -- Last value written per component and field, so per-tick redraws only touch what changed.
@@ -308,6 +310,16 @@ function draw.recolour(colours)
   end
 end
 
+-- Runs fit() each time the game window has another size, which draw.resized says, until c is destroyed.
+function draw.onResize(c, fit)
+  fits[c] = fit
+end
+function draw.resized()
+  for _, fit in pairs(fits) do
+    fit()
+  end
+end
+
 -- Stand-ins draw.new returned for creates the client refused, and whether one was refused in the draw.whole under way.
 local standIns = setmetatable({}, { __mode = "k" })
 local refused = false
@@ -496,7 +508,7 @@ local hooked = {}
 -- they run is let go here, with all that holds. They stay subscribed, since an Unsubscribe inside c's own callback can
 -- close the game.
 local function release(c)
-  parents[c], named[c], repaints[c] = nil, nil, nil
+  parents[c], named[c], repaints[c], fits[c] = nil, nil, nil, nil
   for _, run in ipairs(hooked[c] or {}) do
     run.hook, run.fn = nil, nil
   end

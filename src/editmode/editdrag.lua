@@ -53,6 +53,35 @@ function editdrag.create(edit, typed)
 
   -- Moving ----------------------------------------------------------------------------------------------
 
+  -- The box round the element called name and what moves with it, from its position, or only its own once an edge of
+  -- the window keeps one of those from its place. What closes up without the element, as src/lib/layout's resolve says,
+  -- does not move with it.
+  local function boxRound(name)
+    local at, own = edit.resolved[name], layout.boxOf(edit.elements[name])
+    local box, anchors, home = edit.rectOf(name), util.copy(saved.anchors()), saved.homes()[name]
+    for child, anchor in pairs(saved.anchors()) do
+      if home ~= nil and anchor.target == name and anchor.side == home.side and not anchor.follow then
+        anchors[child] = nil
+      end
+    end
+    for _, child in ipairs(layout.chain(anchors, name)) do
+      local element = edit.elements[child]
+      if element ~= nil and element.inUse ~= false and element.bounds.w > 0 and element.bounds.h > 0 then
+        if element.heldX ~= 0 or element.heldY ~= 0 then
+          return own
+        end
+        box = layout.round(box, edit.rectOf(child))
+      end
+    end
+    return { x = box.x - at.x, y = box.y - at.y, w = box.w, h = box.h }
+  end
+
+  -- x, y, a position for an element, moved as little as keeps around, its boxRound, in the window.
+  local function inWindow(around, x, y)
+    local dx, dy = layout.inside(layout.rect({ x = x, y = y }, around), edit.w, edit.h)
+    return x + dx, y + dy
+  end
+
   -- Starts moving o's element. The move resolves anchors again with o's own set aside, so o follows the cursor.
   local function startMove(o)
     edit.fitWindow()
@@ -75,14 +104,15 @@ function editdrag.create(edit, typed)
       shift = shift,
       ctrl = ctrl,
       from = edit.resolved[o.name],
+      around = boxRound(o.name),
       positions = positions,
       free = free,
       targets = targets,
     }
   end
 
-  -- Places the moved element with its chain for a cursor dx, dy from the press, in whole units, snapping unless
-  -- snapping is off or Shift is held.
+  -- Places the moved element with its chain for a cursor dx, dy from the press, in whole units and all in the window,
+  -- snapping unless snapping is off or Shift is held.
   local function moveBy(dx, dy)
     move.dx, move.dy = dx, dy
     if not move.strayed and math.max(math.abs(dx), math.abs(dy)) > edit.px(CLICK_SLOP) then
@@ -100,10 +130,13 @@ function editdrag.create(edit, typed)
       x, y = snapped.x - b.x, snapped.y - b.y
       lineX, lineY = snapped.guideX, snapped.guideY
     end
-    showGuides(lineX, lineY)
+    local keptX, keptY = inWindow(move.around, x, y)
+    -- Where the window's edge keeps it off a line, that has no guide.
+    showGuides(math.abs(keptX - x) <= 1 and lineX or nil, math.abs(keptY - y) <= 1 and lineY or nil)
+    x, y = keptX, keptY
     move.to = { x = x, y = y, anchorX = from.anchorX, anchorY = from.anchorY }
     move.positions[move.name] = move.to
-    local at = edit.view.resolve(edit.elements, move.positions, move.free, saved.homes())
+    local at = edit.view.resolve(edit.elements, saved, move.positions, move.free)
     edit.view.drawBorders(edit.elements, at)
     for name, o in pairs(edit.overlays.byName) do
       edit.view.place(edit.elements[name], at[name])
@@ -131,10 +164,12 @@ function editdrag.create(edit, typed)
       edit.placeAll()
     end
     anchorAt(to.x, to.y)
-    -- The room for its border and its target's, which a bar in line with that has none of, comes off the gap.
-    local at = edit.resolved[o.name]
-    if at.x ~= to.x or at.y ~= to.y then
-      anchorAt(2 * to.x - at.x, 2 * to.y - at.y)
+    -- The room for its border and its target's, which a bar in line with that has none of, comes off the gap, also
+    -- where the window's edge takes that room up.
+    local at, element = edit.resolved[o.name], o.element
+    local x, y = at.x - element.heldX, at.y - element.heldY
+    if x ~= to.x or y ~= to.y then
+      anchorAt(2 * to.x - x, 2 * to.y - y)
     end
   end
 
@@ -233,7 +268,8 @@ function editdrag.create(edit, typed)
       return
     end
     local from = edit.resolved[o.name]
-    drop(o, { x = from.x + step[1], y = from.y + step[2], anchorX = from.anchorX, anchorY = from.anchorY })
+    local x, y = inWindow(boxRound(o.name), from.x + step[1], from.y + step[2])
+    drop(o, { x = x, y = y, anchorX = from.anchorX, anchorY = from.anchorY })
   end)
   Event.KeyUp.Subscribe("runeuiEditModeKeys", function(e)
     modifiers(e, false)

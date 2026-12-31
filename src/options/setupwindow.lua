@@ -43,7 +43,7 @@ local FIGHTING = "You are in a fight, so the HUD below shows your own. A sample 
 local NOTHING = "Blank shows nothing until you turn on what you want in the options."
 -- What the HUD scale does to the HUD, by what deps.fits() gives.
 local FITS = {
-  off = "Part of the HUD is off your screen",
+  large = "Too large for your screen, try a smaller size",
   covers = "Covers an open window, try a smaller size",
   clear = "Fits around your open windows",
 }
@@ -250,7 +250,7 @@ end
 --
 -- saved                          src/settings/settings
 -- picks                          what src/options/setup holds as picked
--- fits()                         how the HUD sits on the screen, "off", "covers", "clear" or nil
+-- fits()                         how the HUD sits on the screen, "large", "covers", "clear" or nil
 -- sampling()                     whether the HUD shows the sample fight
 -- closed()                       run as Not now or the X closes the window
 -- go(step)                       opens another step

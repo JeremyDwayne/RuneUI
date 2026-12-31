@@ -121,10 +121,19 @@ function minimapicon.create(root, deps, ringed)
     end
   end
 
+  -- toX, toY, a top left of the button's, moved as little as keeps all of it in the window.
+  local function inWindow(toX, toY)
+    local screenW, screenH = draw.window(span)
+    if screenW == nil or screenH == nil then
+      return toX, toY
+    end
+    return clamp(toX, 0, screenW - SIZE), clamp(toY, 0, screenH - SIZE)
+  end
+
   -- The button's top left for a spot on box's border.
   local function onBorder(spot)
     local px, py = minimapicon.point(box, spot / ROUND)
-    return math.floor(px - SIZE / 2 + 0.5), math.floor(py - SIZE / 2 + 0.5)
+    return inWindow(math.floor(px - SIZE / 2 + 0.5), math.floor(py - SIZE / 2 + 0.5))
   end
 
   local function place()
@@ -142,12 +151,8 @@ function minimapicon.create(root, deps, ringed)
     if settings.minimapLock then
       x, y = onBorder(settings.minimapSpot)
     else
-      -- A free button stays inside the window, which may be smaller than when it was dropped.
-      local screenW, screenH = draw.window(span)
-      x, y = settings.minimapX, settings.minimapY
-      if screenW ~= nil and screenH ~= nil then
-        x, y = clamp(x, 0, screenW - SIZE), clamp(y, 0, screenH - SIZE)
-      end
+      -- The window may be smaller than when it was dropped.
+      x, y = inWindow(settings.minimapX, settings.minimapY)
     end
     if x ~= wasX or y ~= wasY then
       -- It goes from under the mouse, as when another profile comes in use.
@@ -169,16 +174,17 @@ function minimapicon.create(root, deps, ringed)
         return
       end
       drag.dragging = true
-      local toX = math.floor(drag.x + dx + 0.5)
-      local toY = math.floor(drag.y + dy + 0.5)
-      drag.lock = false
+      local toX, toY = math.floor(drag.x + dx + 0.5), math.floor(drag.y + dy + 0.5)
+      local t, distance
       if box ~= nil then
-        local t, distance = minimapicon.nearest(box, toX + SIZE / 2, toY + SIZE / 2)
-        if distance <= SNAP then
-          drag.lock = true
-          drag.spot = math.floor(t * ROUND + 0.5) % ROUND
-          toX, toY = onBorder(drag.spot)
-        end
+        t, distance = minimapicon.nearest(box, toX + SIZE / 2, toY + SIZE / 2)
+      end
+      drag.lock = distance ~= nil and distance <= SNAP
+      if drag.lock then
+        drag.spot = math.floor(t * ROUND + 0.5) % ROUND
+        toX, toY = onBorder(drag.spot)
+      else
+        toX, toY = inWindow(toX, toY)
       end
       drag.toX, drag.toY = toX, toY
       moveTo(toX, toY)

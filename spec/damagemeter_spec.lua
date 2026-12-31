@@ -11,10 +11,10 @@ local style = require("src/settings/style")
 local templates = require("src/settings/templates")
 local view = require("src/elements/view")
 
--- The meter placed on a HUD of its own beside a 100 wide player frame, over store's settings. Returns it, those and
--- what places the HUD.
-local function onHud(store)
-  local saved = settings.load(store)
+-- The meter placed on a HUD of its own beside a 100 wide player frame, over store's settings, which know the game
+-- window's size only as height by width gives it. Returns it, those and what places the HUD.
+local function onHud(store, height, width)
+  local saved = settings.load(store, height, width)
   local root = fake.component()
   root.width, root.height = 1710, 1041
   local elements = { player = { layer = fake.component(root), bounds = { x = 0, y = 0, w = 100, h = 40 } } }
@@ -141,6 +141,32 @@ describe("damagemeter", function()
     assert.are.same({ true, history }, { meter.escape(), fake.live(root) })
     assert.are.same({ true, closed }, { meter.escape(), fake.live(root) })
     assert.is_false(meter.escape())
+  end)
+
+  it("stays inside the game window as it is dragged, and moves back from the edge at once", function()
+    local off = { x = 855 - 100, y = -100, anchorX = 0.5, anchorY = 1 }
+    local store = fakeStore({ appearance = { meter = true, meterLocked = false }, layout = { meter = off } })
+    local meter, saved = onHud(store, 1041, 1710)
+    local layer = meter.element.layer
+    local corner = { x = 1710 - 272, y = 1041 - 171 }
+    local function pull(dx, dy)
+      local at = fake.place(layer)
+      mouse.pull(at.x + 60, at.y + 60, at.x + 60 + dx, at.y + 60 + dy, grab.follow)
+    end
+    assert.are.same(corner, fake.place(layer))
+    pull(-30, -20)
+    assert.are.same({ x = corner.x - 30, y = corner.y - 20 }, fake.place(layer))
+    grab.cancel()
+    mouse.up()
+    assert.are.same({ corner, off }, { fake.place(layer), saved.positions().meter })
+    pull(100, 90)
+    assert.are.same(corner, fake.place(layer))
+    mouse.up()
+    assert.are.same({ x = 855 - 272, y = -171, anchorX = 0.5, anchorY = 1 }, saved.positions().meter)
+    assert.are.same(saved.positions(), settings.load(store, 1041, 1710).positions())
+    pull(-1, -1)
+    mouse.up()
+    assert.are.same({ x = corner.x - 1, y = corner.y - 1 }, fake.place(layer))
   end)
 
   it("moves by a drag once its padlock is open, saving its place as it is let go and not on Esc", function()

@@ -97,11 +97,48 @@ local function resolveBare(elements, positions, anchors, homes)
   return layout.resolve(positions, anchors, bounds, homes)
 end
 
--- Makes room between elements, by name, for the borders outerborders.fit gave them, and puts each bar in the stack bars
--- group where the group has it. The rest are what src/lib/layout's resolve took and returned, of which this returns the
--- first two.
-local function settle(elements, anchors, resolved, against, onto)
+-- Moves each of elements, by name, that would pass an edge of the game window, height by width, back inside it, with
+-- what hangs from it. The rest are what src/lib/layout's resolve returned, the first two of which this changes to
+-- match. Gives each element heldX and heldY, how far it had to go itself.
+local function keepInside(elements, resolved, against, onto, height, width)
+  local moved = {}
+  -- How far the element called name goes, { x, y }.
+  local function move(name)
+    if moved[name] ~= nil then
+      return moved[name]
+    end
+    local by = { x = 0, y = 0 }
+    moved[name] = by
+    if onto[name] ~= nil then
+      local target, r = move(onto[name]), against[name]
+      by.x, by.y = target.x, target.y
+      against[name] = { x = r.x + by.x, y = r.y + by.y, w = r.w, h = r.h }
+    end
+    local at, element = resolved[name], elements[name]
+    local box = element ~= nil and layout.boxOf(element)
+    if box then
+      local x, y = 0, 0
+      if box.w > 0 and box.h > 0 then
+        x, y = layout.inside(layout.rect({ x = at.x + by.x, y = at.y + by.y }, box), width, height)
+      end
+      element.heldX, element.heldY = x, y
+      by.x, by.y = by.x + x, by.y + y
+    end
+    -- A place of its own, as at can be the one saved.
+    resolved[name] = { x = at.x + by.x, y = at.y + by.y, anchorX = at.anchorX, anchorY = at.anchorY }
+    return by
+  end
+  for name in pairs(elements) do
+    move(name)
+  end
+end
+
+-- Makes room between elements, by name, for the borders outerborders.fit gave them, keeps them in the game window, and
+-- puts each bar in the stack bars group where the group has it. saved is src/settings/settings, and the rest are what
+-- src/lib/layout's resolve took and returned, of which this returns the first two.
+local function settle(elements, saved, anchors, resolved, against, onto)
   outerborders.spread(elements, anchors, resolved, against, onto)
+  keepInside(elements, resolved, against, onto, saved.hudWindow())
   local group = elements[bardefs.GROUP]
   if group ~= nil then
     local anchor = anchors[bardefs.GROUP]
@@ -110,21 +147,29 @@ local function settle(elements, anchors, resolved, against, onto)
   return resolved, against
 end
 
--- Where elements, by name, go: src/lib/layout's resolve, with room for their borders.
-function view.resolve(elements, positions, anchors, homes)
-  return settle(elements, anchors, resolveBare(elements, positions, anchors, homes))
+-- Makes room for the borders of elements, a list of ones outside the HUD placed one under another by anchors.
+function view.spread(elements, positions, anchors)
+  outerborders.spread(elements, anchors, resolveBare(elements, positions, anchors, {}))
 end
 
--- The box of each of elements, by name, that is on the screen, { x, y, w, h } from the window's bottom middle. resolved
--- is view.resolve's.
+-- Where elements, by name, go as saved, src/settings/settings, says: src/lib/layout's resolve, with room for their
+-- borders and all of each in the game window. positions and anchors take the place of the saved ones when given.
+function view.resolve(elements, saved, positions, anchors)
+  positions, anchors = positions or saved.positions(), anchors or saved.anchors()
+  return settle(elements, saved, anchors, resolveBare(elements, positions, anchors, saved.homes()))
+end
+
+-- The box of each of elements, by name, that is on the screen, { x, y, w, h } from the window's bottom middle, and
+-- whether an edge of the window keeps one from its place. resolved is view.resolve's.
 function view.shown(elements, resolved)
-  local boxes = {}
+  local boxes, held = {}, false
   for name, element in pairs(elements) do
     if element.inUse ~= false and not element.layer.hidden and element.bounds.w > 0 then
       boxes[#boxes + 1] = layout.rect(resolved[name], layout.boxOf(element))
+      held = held or element.heldX ~= 0 or element.heldY ~= 0
     end
   end
-  return boxes
+  return boxes, held
 end
 
 -- How often view.arrange places everything again at most: a row whose lines turn moves those that hang from it, which
@@ -146,9 +191,9 @@ local function stackRows(elements, resolved, against)
 end
 
 -- Fits elements, by name, to the widths they follow and places them at positions resolved from src/lib/layout anchors
--- against their bounds, with the borders round them, all as saved, src/settings/settings, says. Called at load and on a
--- tick where an element's bounds or border changed. Returns the resolved positions and, by name, the rect each anchored
--- element was placed against.
+-- against their bounds, with the borders round them, all as saved, src/settings/settings, says, and none past an edge
+-- of the game window. Called at load and on a tick where an element's bounds or border, or the window, changed. Returns
+-- the resolved positions and, by name, the rect each anchored element was placed against.
 function view.arrange(elements, saved)
   local positions, anchors, homes = saved.positions(), saved.anchors(), saved.homes()
   widthfit.fit(elements, anchors, homes, saved.matchOf)
@@ -164,7 +209,7 @@ function view.arrange(elements, saved)
     resolved, against, onto = resolveBare(elements, positions, anchors, homes)
   end
   outerborders.fit(elements, saved)
-  settle(elements, anchors, resolved, against, onto)
+  settle(elements, saved, anchors, resolved, against, onto)
   outerborders.draw(elements, resolved)
   for name, element in pairs(elements) do
     view.place(element, resolved[name])

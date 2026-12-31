@@ -56,7 +56,7 @@ function previewstage.borders(elements, names, saved, gap)
     anchors[i] = gap and i > 1 and { target = i - 1, side = "bottom", gap = gap, offset = 0 } or nil
   end
   outerborders.fit(elements, saved, named)
-  view.resolve(elements, positions, anchors, {})
+  view.spread(elements, positions, anchors)
 end
 
 -- Moves elements so that what each shows, with its border, starts at the { x, y } of the same place in at.

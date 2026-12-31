@@ -11,13 +11,15 @@ Press **Tour** in the toolbar for a walk through it in five cards. Each one ligh
 
 | To | Do this |
 | --- | --- |
-| Move a part | Drag it. It snaps to the parts near it, and to the grid. |
+| Move a part | Drag it. It snaps to the parts near it, and to the grid, and stops at the edge of the game window with all that is anchored to it. |
 | Change the grid | **Grid** in the toolbar sets how far apart its lines are, from 4 to 128 pixels. The two thicker lines cross at the middle of the screen. |
 | Move it freely | Hold Shift as you drag, or press **Snap on** in the toolbar to turn snapping off. |
 | Move it by one pixel | Shift click it, then press H, J, K or L for left, down, up or right. |
 | Put back what you are dragging | Press Esc. |
 | Reach a part under another | Ctrl+Shift click there. A list of the parts at that spot lets you hide the ones in the way while you work. |
 | Start over | Press **Reset positions**, which places every part clear of the game windows you have open, Defensives in rows of 5, and forgets the widths you picked. Your other settings stay. |
+
+Every part stays inside the game window. In a smaller window, one that would be past its edge moves in, and goes back to its place once the window has room for it.
 
 ## Anchor one part to another
 

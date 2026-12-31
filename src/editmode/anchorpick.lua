@@ -241,7 +241,9 @@ function anchorpick.create(edit)
         b = (across ~= 0 or down ~= 0) and element.around or b
         at.x, at.y = at.x + across, at.y + down
       end
-      dashedAt(landing, at.x + b.x, at.y + b.y, b.w, b.h)
+      local r = layout.rect(at, b)
+      local across, down = layout.inside(r, edit.w, edit.h)
+      dashedAt(landing, r.x + across, r.y + down, r.w, r.h)
     end
   end
 

@@ -449,11 +449,11 @@ describe("setup", function()
     end
   end)
 
-  it("says when part of the HUD is off the screen at the scale picked", function()
+  it("says when the HUD is too large for the screen at the scale picked", function()
     opened(nil, { w = 800, h = 1041 })
-    assert.is_false(says("off your screen"))
+    assert.is_false(says("Too large for your screen"))
     scale(200)
-    assert.is_true(says("off your screen"))
+    assert.is_true(says("Too large for your screen"))
   end)
 
   it("starts a new install at the scale that clears the game's windows, and says so until one is covered", function()

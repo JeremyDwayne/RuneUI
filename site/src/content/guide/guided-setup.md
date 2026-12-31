@@ -7,7 +7,7 @@ order: 2
 
 The first time you play a character with RuneUI, a small window sets it up in three steps. Each choice changes the HUD behind the window at once, and nothing is saved until you press Save and next.
 
-1. **Choose a preset.** Or pick a profile you already have. **HUD scale**, under the presets, makes the whole HUD larger or smaller. The line beside it says whether the HUD fits around the game windows you have open or covers one.
+1. **Choose a preset.** Or pick a profile you already have. **HUD scale**, under the presets, makes the whole HUD larger or smaller. The line beside it says whether the HUD fits around the game windows you have open, covers one, or is too large for your screen.
 2. **Choose a style.** Colours, a font, a text size and a name for the profile. **Save and next** saves it.
 3. **Place the parts.** [Edit mode](/guide/edit-mode/) opens with a short tour of how to move them. **Finish** on its last card closes edit mode, and **Skip tour** leaves it open to look around by yourself. After Blank, which has no parts yet, the options open instead.
 

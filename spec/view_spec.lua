@@ -6,6 +6,7 @@ local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local grab = require("src/ui/grab")
 local labels = require("src/settings/labels")
+local layout = require("src/lib/layout")
 local savedammo = require("src/settings/savedammo")
 local savedappearance = require("src/settings/savedappearance")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
@@ -121,6 +122,46 @@ describe("view", function()
     end
     return elements
   end
+
+  it("keeps every part inside the game window with what hangs from it, and puts it back once that has room", function()
+    local elements = hud()
+    local saved = settings.load(fakeStore(), H, W)
+    elements.rotation.update(readyTiles(4))
+    elements.major.update(readyTiles(3))
+    local function at(x, y)
+      return { x = x, y = y, anchorX = 0.5, anchorY = 1 }
+    end
+    saved.setAnchor("rotation", nil)
+    saved.setAnchor("major", nil)
+    saved.setPosition("rotation", at(W, -H))
+    saved.setPosition("major", at(-W, 0))
+    saved.setAnchor("boss", hangs("major", "bottom"))
+    -- Where each part shows in a window h by w, all of it inside.
+    local function boxes(h, w)
+      saved.setWindow(h, w)
+      local resolved, all = view.arrange(elements, saved), {}
+      for name, element in pairs(elements) do
+        all[name] = layout.rect(resolved[name], layout.boxOf(element))
+        if all[name].w > 0 then
+          assert.are.same({ 0, 0 }, { layout.inside(all[name], w, h) }, name)
+        end
+      end
+      return all
+    end
+    local rotation = boxes(H, W).rotation
+    assert.are.equal(W / 2, rotation.x + rotation.w)
+    -- One more icon keeps it at the edge, and a steady tick writes nothing.
+    elements.rotation.update(readyTiles(5))
+    local before = boxes(H, W)
+    local wider = before.rotation
+    assert.is_true(wider.w > rotation.w)
+    assert.are.equal(W / 2, wider.x + wider.w)
+    fake.writes = 0
+    boxes(H, W)
+    assert.are.equal(0, fake.writes)
+    boxes(400, 700)
+    assert.are.same(before, boxes(H, W))
+  end)
 
   it("keeps a buff row's first ten icons still, and its next line in sight and clear of what it hangs from", function()
     -- By row, what it hangs from or its height over the window's bottom, and whether its next line goes up.
