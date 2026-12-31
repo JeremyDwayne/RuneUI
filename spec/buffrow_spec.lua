@@ -163,6 +163,24 @@ describe("buffrow", function()
     assert.are.equal(two, #fake.created)
   end)
 
+  it("draws the picture of a buff that comes back after others went, or after its row showed bars", function()
+    local row = buffRow(nil, nil, "combatBuffs")
+    local function pictures(count, timers)
+      local models, shown = {}, 0
+      for i = 1, count do
+        models[i] = { sprite = 9000 + i, text = "9", left = 9, full = 20, fill = 0.4 }
+      end
+      row.update(models, timers)
+      fake.find(function(c, d)
+        shown = shown + ((d.sprite or 0) > 9000 and fake.shown(c) and 1 or 0)
+      end)
+      return shown
+    end
+    assert.are.same({ 4, 1, 4, 0, 3 }, { pictures(4), pictures(1), pictures(4), pictures(0), pictures(3) })
+    pictures(3, timerbars.read({ show = "bars" }))
+    assert.are.equal(3, pictures(3))
+  end)
+
   it("makes no client writes when a buff row redraws unchanged icons, with or without bars", function()
     for _, timers in ipairs({ timerbars.read(nil), UNDER }) do
       local row = buffRow()

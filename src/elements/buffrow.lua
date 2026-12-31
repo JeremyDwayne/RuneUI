@@ -156,6 +156,7 @@ local function showBuff(parts, model, shown, text, name, art, edge, drain)
     icontile.label(parts, "stacks", false)
   end
   highlight.show(parts, "outline", mark, marked, width)
+  set(parts.clip, "hidden", false)
   set(parts.icon, "hidden", false)
   draw.icon(parts.icon, pictureOf(model, art))
   zoomicon.place(parts.icon, parts.size - 2 * parts.inset, art)
