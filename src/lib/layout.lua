@@ -380,6 +380,8 @@ end
 
 -- The space layout.beside keeps between a box and the rects it avoids.
 local CLEAR = 8
+-- What a place worked out from sizes that are no whole units, as at another HUD scale, may be off by.
+local SLIP = 1e-6
 
 -- Whether a w by h box at x, y comes within space of r, a rect with a size.
 function layout.touches(x, y, w, h, r, space)
@@ -412,7 +414,7 @@ function layout.beside(at, w, h, avoid, area)
   end
   local function clear(x, y)
     for _, r in ipairs(avoid) do
-      if layout.touches(x, y, w, h, r, CLEAR) then
+      if layout.touches(x, y, w, h, r, CLEAR - SLIP) then
         return false
       end
     end

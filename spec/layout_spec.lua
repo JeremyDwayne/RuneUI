@@ -306,6 +306,14 @@ describe("layout", function()
     end
   end)
 
+  it("puts a box right beside a rect at sizes that are no whole units, as another HUD scale gives", function()
+    local scale = 1.05
+    local r = { x = 169, y = -356 - 18 / scale, w = 220, h = 40 + 18 / scale }
+    local w, h = 380 / scale, 159 / scale
+    local _, y = layout.beside({ x = 279, y = r.y }, w, h, { r }, { x = -914, y = -1028, w = 1828, h = 1028 })
+    assert.are.near(r.y - h - 8, y, 1e-6)
+  end)
+
   it("offers every element outside the dragged one's chain as a snap target", function()
     local rects = fullBounds()
     for _, name in ipairs(bardefs.STACKS) do
