@@ -10,9 +10,17 @@ picture: nameplate
 
 The nameplate over your target shows its name, its health and the debuffs you track. It takes the place of the game's target panel, so it needs **Hide game target panel** on. On a very tall boss, such as the Arch-Glacor, it sits on the boss's body instead of over its head.
 
-- **Debuff position** puts the debuffs over, under or beside the bar.
-- **Debuffs per row** and **Debuff icon size** set how they fill.
-- **Lifepoints text** shows what is left, a percent, or both.
+**Lifepoints text** shows what is left, a percent, or both. The settings of the debuffs start with Icon:
+
+| Setting | What it does |
+| --- | --- |
+| Icon position | Puts the debuffs over, under or beside the bar. |
+| Icons per row, Icon size, Icon spacing | How they fill. |
+| Icon background, Icon border, Icon duration bar | How each one looks. |
+| Icon expiring border, Icon expiring flash | Marks a debuff about to run out. Both start at None. |
+| Icon duration, Icon stacks, Icon name | Turns each text on or off. Its gear sets the place, inside or outside the icon, the size and the colour. |
+
+Texts outside the icons, on the side of the health bar, move the icons away from it. Give one debuff its own picture, border or texts on the [Buffs and debuffs](/guide/buffs-and-debuffs/) page, and it shows with those here too.
 
 When your target dies, its nameplate and its name go at once, while its body still falls. The game tells RuneUI the lifepoints of your target alone, so an enemy that dies without being your target keeps its name until its body is gone. A boss with a boss bar keeps its name at 0 lifepoints, as some heal from there, and so does any target while the game's target panel is undocked.
 
