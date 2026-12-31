@@ -355,8 +355,8 @@ function tilelook.texture(over, choices, prefix)
   }
 end
 
--- The row for whether the frame called name, such as "boss", has its name on a title bar, for one that can have it. over
--- is src/options/rows makers.
+-- The row for whether the frame called name, such as "boss", has its name on a title bar, for one that can have it. The
+-- rows are made by over, src/options/rows makers.
 function tilelook.title(over, name, appearance)
   return rows.when("Border", outerborder.canTitle(appearance, name), {
     over.pick("Title bar", name .. "Title", TITLES),

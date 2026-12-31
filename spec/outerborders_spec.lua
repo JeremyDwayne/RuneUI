@@ -208,7 +208,7 @@ describe("the outer borders of the HUD", function()
     assert.is_true(canvas.hidden)
   end)
 
-  it("fill their box with no gap between two pieces at any size and HUD scale, with a title bar and without", function()
+  it("fill their box with no gap, and colour no pixel twice, at any size and HUD scale", function()
     -- Whether a piece is at x, y, both from the top left of the layer they are on.
     local function covered(pieces, x, y)
       for _, c in ipairs(pieces) do
@@ -218,17 +218,33 @@ describe("the outer borders of the HUD", function()
       end
       return false
     end
+    local function overlap(rects)
+      for i, a in ipairs(rects) do
+        for k = 1, i - 1 do
+          local b = rects[k]
+          if a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h then
+            return true
+          end
+        end
+      end
+      return false
+    end
+    local tried =
+      { { 0.5, 1 }, { 0.8, 2 }, { 0.85 }, { 1 }, { 1.35 }, { 1.95 }, { 1, 1 }, { 1, 7 }, { 1, 8 }, { 1.35, 8 } }
     for _, border in ipairs(outerborder.LIST) do
       local plain = tileborder.OUTER[border.id]
-      for _, each in ipairs({ { 0.85 }, { 1 }, { 1.35 }, { 1.95 }, { 1, 1 }, { 1, 7 }, { 1, 8 }, { 1.35, 8 } }) do
+      for _, each in ipairs(tried) do
         local scale, size = each[1], each[2] or plain.size
         for _, titled in ipairs({ false, true }) do
           local layer = draw.new(ui.Layer, root)
           draw.scale(layer, scale)
-          gameframe.create(layer).fit({ x = 0, y = 0, w = 203, h = 61 }, tileborder.outer(border.id, size), titled)
+          local coloured = tileborder.outer(border.id, size, 0xff0000)
+          gameframe.create(layer).fit({ x = 0, y = 0, w = 203, h = 61 }, coloured, titled)
           local pieces, xs, ys = {}, { 0, layer.width - 1 }, { 0, layer.height - 1 }
           for _, c in ipairs(fake.created) do
-            if fake.parentOf(c) == layer then
+            if fake.parentOf(c) == layer and c.painted then
+              assert.is_false(overlap(c.rects), table.concat({ border.id, scale, size }, " "))
+            elseif fake.parentOf(c) == layer then
               pieces[#pieces + 1] = c
               for _, x in ipairs({ c.x - 1, c.x + c.width }) do
                 xs[#xs + 1] = x >= 0 and x < layer.width and x or nil

@@ -100,6 +100,12 @@ local function placed(piece, key, times, inset)
   return piece[key] and whole(piece[key] * times) + inset
 end
 
+-- How long piece is by key, its w or h, at times as large, from near in from its edge. Its ends round the way those of
+-- the pieces beside it do. Nil for one as long as there is room for.
+local function length(piece, key, near, times)
+  return piece[key] and whole((near + piece[key]) * times) - whole(near * times)
+end
+
 -- Builds piece on layer, on its right side for mirrored, times as large as it says. Returns fit(w, h, inset), which
 -- puts it where it goes inset, { side, top, foot }, into a box that big, the component to destroy and the one to tint.
 local function build(layer, piece, mirrored, times)
@@ -122,8 +128,8 @@ local function build(layer, piece, mirrored, times)
       left, right = right, left
     end
     local top, bottom = placed(piece, "top", times, inset.top), placed(piece, "bottom", times, inset.foot)
-    local across = placed(piece, "w", times, 0) or math.max(0, w - left - right)
-    local down = placed(piece, "h", times, 0) or math.max(0, h - top - bottom)
+    local across = length(piece, "w", piece.left or piece.right, times) or math.max(0, w - left - right)
+    local down = length(piece, "h", piece.top or piece.bottom, times) or math.max(0, h - top - bottom)
     local x, y = left or w - right - across, top or h - bottom - down
     -- A layer rounds its size on its own, which would leave a gap beside it.
     x, y, across, down = draw.snap(layer, x, y, across, down)
@@ -137,21 +143,35 @@ local function build(layer, piece, mirrored, times)
   return fit, outside, c
 end
 
--- Paints rgb on canvas over the art of a w by h box, from its clear edge, clear wide, to the fill, which starts inset
--- in, with cut pixels off the corners.
+-- Paints rgb on canvas over the art of a w by h box, once at each pixel, from its clear edge, clear wide, to the fill,
+-- which starts inset in, with its corners cut by cut.
 local function wash(canvas, w, h, clear, inset, cut, rgb)
   local rgba, pixel = draw.rgba(rgb), draw.px(canvas, 1)
-  local across, foot, under = w - 2 * clear, h - clear, cut * pixel
-  for step = 0, cut - 1 do
-    local off, y = (cut - step) * pixel, step * pixel
-    paint.rect(canvas, clear + off, y, across - 2 * off, pixel, rgba)
-    paint.rect(canvas, clear + off, foot - y - pixel, across - 2 * off, pixel, rgba)
+  local function edges(...)
+    local at = { ... }
+    for i, units in ipairs(at) do
+      at[i] = draw.pixels(canvas, units)
+    end
+    return table.unpack(at)
   end
-  paint.rect(canvas, clear, under, across, inset.top - under, rgba)
-  paint.rect(canvas, clear, h - inset.foot, across, inset.foot - clear - under, rgba)
-  for _, x in ipairs({ clear, w - inset.side }) do
-    paint.rect(canvas, x, inset.top, inset.side - clear, h - inset.top - inset.foot, rgba)
+  -- The edges of the art and those of the fill, in pixels.
+  local left, right, foot = edges(clear, w - clear, h - clear)
+  local fillLeft, fillTop, fillRight, fillFoot = edges(inset.side, inset.top, w - inset.side, h - inset.foot)
+  local function box(x, y, toX, toY)
+    if toX > x and toY > y then
+      paint.rect(canvas, x * pixel, y * pixel, (toX - x) * pixel, (toY - y) * pixel, rgba)
+    end
   end
+  cut = math.min(edges(cut), fillTop, foot - fillFoot)
+  for y = 0, cut - 1 do
+    local off = cut - y
+    box(left + off, y, right - off, y + 1)
+    box(left + off, foot - y - 1, right - off, foot - y)
+  end
+  box(left, cut, right, fillTop)
+  box(left, fillFoot, right, foot - cut)
+  box(left, fillTop, fillLeft, fillFoot)
+  box(fillRight, fillTop, right, fillFoot)
 end
 
 -- A frame on layer, one of its own, that shows nothing until frame.fit.
@@ -199,7 +219,9 @@ function gameframe.create(layer)
     for _, fit in ipairs(round) do
       fit(w, h, NO_INSET)
     end
-    local inset = { side = size + clear + (pieces.side or 0), top = size, foot = size + clear }
+    -- At least a pixel of the art shows at every scale.
+    local seen = math.max(size, draw.px(layer, 1))
+    local inset = { side = seen + clear + (pieces.side or 0), top = seen, foot = seen + clear }
     for _, fit in ipairs(inner) do
       fit(w, h, inset)
     end
@@ -211,8 +233,7 @@ function gameframe.create(layer)
     draw.size(over, w, h)
     if tint ~= nil and draw.stale(over, w, h, tint) then
       over:Clear()
-      local cut = draw.pixels(layer, whole((pieces.cut or 0) * times))
-      wash(over, w, h, clear, inset, cut, colour.with(tint, whole(WASH * share)))
+      wash(over, w, h, clear, inset, whole((pieces.cut or 0) * times), colour.with(tint, whole(WASH * share)))
     end
   end
 
