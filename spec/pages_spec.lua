@@ -664,11 +664,13 @@ describe("options pages", function()
     for _, at in ipairs(parts) do
       plate = at.page.id == "plates" and at.part.id == "target" and at.part or plate
     end
-    for _, side in ipairs({ "top", "bottom" }) do
-      for _, at in ipairs({ 2, 8 }) do
-        saved.setAppearance("targetPlateIcon", 56)
+    saved.setAppearance("targetPlateIcon", 56)
+    for _, side in ipairs({ "top", "bottom", "left", "right" }) do
+      -- The time over or under them, or inside with a line for each.
+      for _, at in ipairs({ 2, 8, 5 }) do
         saved.setAppearance("targetPlateSide", side)
-        saved.setElementLabel("targetPlateTime", "outside", true)
+        saved.setAppearance("targetPlatePer", at == 5 and 1 or 10)
+        saved.setElementLabel("targetPlateTime", "outside", at ~= 5)
         saved.setElementLabel("targetPlateTime", "place", at)
         local layer = fake.component()
         plate.preview(layer, { w = 866, h = 102, ctx = ctx, part = plate, say = function() end, over = over }).show()

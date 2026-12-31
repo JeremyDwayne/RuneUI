@@ -12,8 +12,8 @@ local util = require("src/lib/util")
 
 local platespreview = {}
 
--- The space between the two names, and what the target's nameplate takes over its text, with the space to its debuffs.
-local SPREAD, PLATE_ROOM = 60, targetplate.TEXT_ROOM + 6
+-- The space between the two names, between the target's nameplate and its debuffs, and the smallest those draw.
+local SPREAD, PLATE_GAP, LEAST = 60, 6, 12
 -- The names each part shows, with the src/settings/style look's kind each draws as.
 local NAMES = {
   players = { { name = "Oakhelm", kind = "player" }, { name = "Mirelle", kind = "player" } },
@@ -43,8 +43,8 @@ local function names(layer, stage, shown)
   end
 end
 
--- The target's nameplate, in the middle with its debuffs over or under it, whose icons draw smaller where they and the
--- texts outside them have no room.
+-- The target's nameplate with its debuffs, in the middle, their icons smaller where they and the texts outside them
+-- have no room.
 local function target(layer, stage)
   local ctx, texts = stage.ctx, bufftexts.create({ name = "targetPlate" })
   local foot = nil
@@ -60,19 +60,27 @@ local function target(layer, stage)
   })
   return function()
     local look = util.copy(ctx.hudLook())
-    local plateH, side = look.plates.target.size + PLATE_ROOM, look.plates.target.debuffs.side
-    local own = look.buffRows.targetPlate.size
-    if side == "top" or side == "bottom" then
-      texts.setLook(look)
-      texts.sizeTo(own)
-      local text = texts.of(nil)
-      local size, above, below = labels.strip({ text.time, text.stacks, text.name }, own, stage.h - plateH)
-      look.buffRows = util.copy(look.buffRows)
-      look.buffRows.targetPlate = { size = size }
-      local top = (stage.h - plateH - above - size - below) // 2
-      foot = side == "bottom" and top + plateH or stage.h - top
+    local debuffs, own = look.plates.target.debuffs, look.buffRows.targetPlate.size
+    local plateH = look.plates.target.size + targetplate.TEXT_ROOM
+    local side, lines = debuffs.side, math.max(1, math.ceil(#DEBUFFS / debuffs.icons.iconsPer))
+    local over, spaces = side == "top" or side == "bottom", (lines - 1) * debuffs.icons.iconGap
+    texts.setLook(look)
+    texts.sizeTo(own)
+    local text = texts.of(nil)
+    -- What the lines of icons take of the height, with the texts over the first and under the last.
+    local room = over and stage.h - plateH - PLATE_GAP or stage.h
+    local tall, above, below = labels.strip({ text.time, text.stacks, text.name }, lines * own + spaces, room)
+    local size = math.max(LEAST, (tall - spaces) // lines)
+    look.buffRows = util.copy(look.buffRows)
+    look.buffRows.targetPlate, tall = { size = size }, lines * size + spaces
+    local top = (room - above - tall - below) // 2
+    if side == "top" then
+      foot = stage.h - top
+    elseif side == "bottom" then
+      foot = top + plateH
     else
-      foot = (stage.h + plateH) // 2
+      -- The last line is level with the bar.
+      foot = top + above + tall - size // 2 + plateH // 2
     end
     shown.setLook(look)
     shown.update(frames.target(samplefight.TARGET))

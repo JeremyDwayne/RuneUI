@@ -20,7 +20,7 @@ The nameplate over your target shows its name, its health and the debuffs you tr
 | Icon expiring border, Icon expiring flash | Marks a debuff about to run out. Both start at None. |
 | Icon duration, Icon stacks, Icon name | Turns each text on or off. Its gear sets the place, inside or outside the icon, the size and the colour. |
 
-A time or stacks outside the icons, on the side of the health bar, moves the icons away from it. A long name beside them can still reach over it. Give one debuff its own picture, border or texts on the [Buffs and debuffs](/guide/buffs-and-debuffs/) page, and it shows with those here too.
+A time or stacks outside the icons, on the side of the health bar, moves the icons away from it. A long name beside them, or a text that one debuff alone has outside, can still reach over it. Give one debuff its own picture, border or texts on the [Buffs and debuffs](/guide/buffs-and-debuffs/) page, and it shows with those here too.
 
 When your target dies, its nameplate and its name go at once, while its body still falls. The game tells RuneUI the lifepoints of your target alone, so an enemy that dies without being your target keeps its name until its body is gone. A boss with a boss bar keeps its name at 0 lifepoints, as some heal from there, and so does any target while the game's target panel is undocked.
 
