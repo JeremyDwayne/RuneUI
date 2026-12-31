@@ -155,17 +155,6 @@ function previewstage.create(parent, w, shown)
     draw.set(middle, "content", grid.columns(w) == 1 and short or words)
   end
 
-  local picture = part.preview(layer, {
-    w = w - 2,
-    h = h - at.top - 2,
-    down = at.down,
-    ctx = shown.ctx,
-    part = part,
-    say = stage.say,
-    over = inside(0),
-  })
-  stage.cancel, stage.close = picture.cancel or nothing, picture.close or nothing
-
   local lit, buttons = shown.lit, {}
   local function paint()
     draw.set(backdrop, "rgb", BACKDROPS[lit].rgb)
@@ -185,6 +174,18 @@ function previewstage.create(parent, w, shown)
   buttons.dark = option("Dark", w - edge - 2 * BUTTON_W, false)
   buttons.light = option("Light", w - edge - BUTTON_W, true)
   paint()
+
+  -- After the buttons, which the lists of a cooldown bar open over.
+  local picture = part.preview(layer, {
+    w = w - 2,
+    h = h - at.top - 2,
+    down = at.down,
+    ctx = shown.ctx,
+    part = part,
+    say = stage.say,
+    over = inside(0),
+  })
+  stage.cancel, stage.close = picture.cancel or nothing, picture.close or nothing
 
   local function wordsNow()
     return status.of(shown.ctx, shown.page, part, marked)

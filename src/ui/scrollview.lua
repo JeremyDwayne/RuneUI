@@ -47,13 +47,20 @@ function scrollview.create(parent, w, h, allH, step)
     moved(at)
   end
 
+  -- Scrolls to where the scrollbar asks, but for a turn of the wheel in the middle of a drag of something on it.
+  local function asked(to)
+    if draw.held == nil or bar.isHeld() then
+      scrollTo(to)
+    end
+  end
+
   function box.start(options)
     fields, holds, moved = options.fields or fields, options.holds or holds, options.moved or function() end
     if not scrolls then
       moved(0)
       return
     end
-    bar = scrollbar.create(view, w + BAR_GAP, 0, shownH, scrollTo, step)
+    bar = scrollbar.create(view, w + BAR_GAP, 0, shownH, asked, step)
     bar.wheel(back)
     bar.wheelOver(box.body)
     for _, hold in ipairs(holds) do

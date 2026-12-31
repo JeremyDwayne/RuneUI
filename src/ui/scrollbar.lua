@@ -70,6 +70,7 @@ end
 -- wheelOver(layer)         scrolls by the wheel over the controls on layer that do not scroll by it themselves
 -- grip(layer, x, y)        builds the thumb's grab areas on layer, where the scrollbar sits at x, y. Run it after
 --                          building everything they must sit above, and before the first set
+-- isHeld()                 whether the thumb is being dragged
 -- cancel()                 lets go of a held thumb
 -- destroy()                frees what grip built on the screen layer, as destroying the owner's window does not
 function scrollbar.create(parent, x, y, h, onScroll, step)
@@ -195,6 +196,9 @@ function scrollbar.create(parent, x, y, h, onScroll, step)
       hold.add(grip)
       wheel(grip.edge)
       wheel(hold.area)
+    end,
+    isHeld = function()
+      return heldAt ~= nil
     end,
     cancel = function()
       hold.cancel()

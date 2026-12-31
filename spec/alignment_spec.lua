@@ -155,6 +155,35 @@ local function cut(where, count)
   return found
 end
 
+-- How tall an entry of a game list is about, and the most of them that show at once.
+local ENTRY_H, ENTRIES = 20, 8
+
+-- What takes a click where a list opens and is over it, as the client draws what was built later over an open list.
+local function covering(where)
+  local lists, hits, found = {}, {}, {}
+  for _, c in ipairs(fake.created) do
+    local kind = fake.shown(c) and kindOf(c)
+    if kind and kind ~= "text" and rig.inView(c) then
+      local hit = { c = c, at = fake.place(c), name = c.label or c.content or kind }
+      hits[#hits + 1] = hit
+      lists[#lists + 1] = c.entries ~= nil and hit or nil
+    end
+  end
+  for _, list in ipairs(lists) do
+    local at, w = list.at, list.c.width
+    local top = at.y + list.c.height
+    local bottom = top + math.min(ENTRIES, #list.c.entries) * ENTRY_H
+    for _, hit in ipairs(hits) do
+      local on = hit.at
+      local isUnder = on.y < bottom and on.y + hit.c.height > top and on.x < at.x + w and on.x + hit.c.width > at.x
+      if isUnder and fake.above(hit.c, list.c) then
+        found[#found + 1] = ("%s: %q is over an open list"):format(where, hit.name)
+      end
+    end
+  end
+  return found
+end
+
 -- What on the options window is past its edge among what was made after the first count components, but for what the
 -- layers it is on cut off, as on a page that scrolls.
 local function outside(where, count)
@@ -244,6 +273,7 @@ describe("what the player sets RuneUI with", function()
       local function lookAtPart()
         show()
         look(where, 0)
+        add(covering(where))
         for _, rows in pairs(each.part.sections(icon)) do
           rows = form.live(rows)
           add(uneven(where, rows))
@@ -269,7 +299,7 @@ describe("what the player sets RuneUI with", function()
     end
   end
 
-  it("lines up on every page and in every popup, or is well apart, at every size of the window", function()
+  it("lines up on every page and in every popup, with nothing over a list, at every size of the window", function()
     atEachSize(lookAtPages)
   end)
 

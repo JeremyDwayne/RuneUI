@@ -120,6 +120,21 @@ describe("picklist", function()
     assert.is_true(samples.chosen(samples.label("Bar 20")))
   end)
 
+  it("is no wider than the window, with a name that has no room for all of it cut", function()
+    local list = picklist.create(screen(), { w = 240, h = 600 })
+    local long = "Deep Sea Fishing additional catch chance"
+    local entries = { { id = "long", label = long, note = "88" }, { id = "short", label = "Porter", note = "2" } }
+    list.open({ x = 20, y = 10, w = 200, h = 26 }, entries, {})
+    local name = fake.find(function(c)
+      return fake.shown(c) and (c.content or ""):find("^Deep Sea .*%.%.$") ~= nil
+    end)
+    local layer = fake.parentOf(fake.parentOf(name))
+    assert.are.same({ 240, true }, { layer.width + 4, samples.label("Porter") ~= nil })
+    list = picklist.create(screen(), { w = 600, h = 600 })
+    list.open({ x = 20, y = 10, w = 200, h = 26 }, entries, {})
+    assert.is_not_nil(samples.label(long))
+  end)
+
   it(
     "scrolls a row at a time as its thumb is dragged, never back and forth, with the cursor off the list too",
     function()

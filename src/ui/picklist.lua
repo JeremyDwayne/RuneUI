@@ -50,9 +50,9 @@ function picklist.box(parent, x, y, w, h, onClick)
   end
 end
 
--- A list on parent, a layer over the window whose size is room. closed, optional, runs as it closes. Returns { isOpen,
--- close, open(at, entries, options), show(entries) }: open lists entries under the box at, { x, y, w, h }, and show
--- lists others in the open one.
+-- A list on parent, a layer over the window whose size is room, or over the game for nil. closed, optional, runs as it
+-- closes. Returns { isOpen, close, open(at, entries, options), show(entries) }: open lists entries under the box at,
+-- { x, y, w, h }, and show lists others in the open one.
 --
 -- An entry is { id, label, note } and, each optional, picture { icon, initials, background }, press() in place of
 -- options.pick for one that is no choice, rename(), copy() and remove(), moves, whether it can be dragged, and inner,
@@ -123,6 +123,11 @@ function picklist.create(parent, room, closed)
     return options.move ~= nil and item.press == nil and listdrag.TEXT_X or PAD
   end
 
+  -- What the note, and the tick or marks, of an entry take at its right.
+  local function after(item)
+    return (item.note and NOTE_W or 0) + marksWidth(item)
+  end
+
   local function fill(row, item)
     local chosen = not item.heading and item.press == nil and item.id == options.chosen
     controls.paintChosen(row.bg, row.face, chosen, W.panel)
@@ -132,8 +137,9 @@ function picklist.create(parent, room, closed)
       draw.set(row.tile, "rgb", picture.background)
       draw.iconOrInitials(row.icon, row.initials, picture)
     end
-    draw.pos(row.label, labelX(item), 0)
-    draw.set(row.label, "content", item.label)
+    local x = labelX(item)
+    draw.pos(row.label, x, 0)
+    draw.set(row.label, "content", textfit.windowCut(item.label, row.w - x - after(item) - PAD, draw.POINTS.body))
     draw.set(row.label, "rgb", (item.heading or item.press) and W.accent or W.text)
     for _, action in ipairs(ACTIONS) do
       row.marks[action].hide(item[action] == nil)
@@ -150,8 +156,7 @@ function picklist.create(parent, room, closed)
   local function width()
     local w = 0
     for _, item in ipairs(entries) do
-      local after = (item.note and NOTE_W or 0) + marksWidth(item)
-      w = math.max(w, labelX(item) + textfit.windowWidth(item.label, draw.POINTS.body) + after + 2 * PAD)
+      w = math.max(w, labelX(item) + textfit.windowWidth(item.label, draw.POINTS.body) + after(item) + 2 * PAD)
     end
     return w
   end
@@ -177,6 +182,7 @@ function picklist.create(parent, room, closed)
     local rows = math.min(#entries, options.most or (room.h - at.y - at.h - 2 * EDGE) // ROW)
     local scrolls = #entries > rows
     local w = math.max(at.w, width() + (scrolls and MARK or 0))
+    w = room and math.min(room.w, w) or w
     local layer = box.open(nil, w, rows * ROW + 2 * EDGE, at)
     local area = { x = EDGE, y = EDGE, w = w - 2 * EDGE, rows = rows }
     list = rowlist.create(layer, area, ROW, scrolls, build, fill, options.move and {

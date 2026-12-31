@@ -87,11 +87,6 @@ end
 function cooldownstrip.create(layer, stage)
   local ctx, part = stage.ctx, stage.part
   local strip = iconstrip.create(layer, stage, drawer(layer, stage))
-  local lists = {}
-  for i, picker in ipairs(part.icons.pickers) do
-    local x, right = left(i), math.min(left(i + 1) - grid.GAP, stage.w - INSET)
-    lists[i] = controls.choices(stage.over, x, INSET, right - x, LIST_H, picker.choices, picker.set)
-  end
   local clear = controls.button(stage.over, "Clear", 0, INSET, CLEAR_W, LIST_H, "dark", function()
     ctx.confirm({
       title = "Clear " .. part.label .. "?",
@@ -103,6 +98,12 @@ function cooldownstrip.create(layer, stage)
   local copy = controls.button(stage.over, "Copy action bar", 0, INSET, COPY_W, LIST_H, "dark", function()
     ctx.find(part.icons.find(true))
   end)
+  -- After what they open over.
+  local lists = {}
+  for i, picker in ipairs(part.icons.pickers) do
+    local x, right = left(i), math.min(left(i + 1) - grid.GAP, stage.w - INSET)
+    lists[i] = controls.choices(stage.over, x, INSET, right - x, LIST_H, picker.choices, picker.set)
+  end
   return {
     show = function(icon)
       strip.show(icon)

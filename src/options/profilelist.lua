@@ -32,7 +32,7 @@ local HELP = "Click a profile to use it. Drag its dots to move it or put it in a
 local scrolled = 0
 
 -- Draws the list on parent from top, w wide and count rows tall, with New group under it. ctx is the page's. Returns
--- { show(), cancel(), close() }, as a src/options/pages body does.
+-- { show(), cancel(), close() }, as a src/options/pages body does, with area, a src/ui/rowlist's.
 function profilelist.create(parent, top, w, count, ctx)
   local list = ctx.saved.profiles()
   local groups, active = list.groups, list.active()
@@ -112,21 +112,28 @@ function profilelist.create(parent, top, w, count, ctx)
     local takes = group.name == into
     local rgb, thick = takes and W.ring or W.bronze, takes and 3 or 1
     local lineY = ROW // 2 - thick // 2
-    -- The name is in the middle whatever the note, which is over the end of the second line.
-    local nameW = textfit.windowWidth(group.name, draw.POINTS.body)
-    local side = (row.lineEnd - INNER_X - nameW) // 2 - GAP
-    local note = group.closed and textfit.windowCut(inside(group), side - GAP, draw.POINTS.small) or ""
-    local coveredW = group.closed and textfit.windowWidth(note, draw.POINTS.small) + GAP or 0
-    draw.set(row.title, "content", group.name)
+    -- The name is in the middle, or as far left of it as the note needs, which is over the end of the second line.
+    local room, body, small = row.lineEnd - INNER_X, draw.POINTS.body, draw.POINTS.small
+    local name = textfit.windowCut(group.name, room, body)
+    local free = math.max(0, room - textfit.windowWidth(name, body))
+    local words = group.closed and inside(group) or ""
+    local left = clamp(free - textfit.windowWidth(words, small) - GAP, 0, free // 2)
+    local right = free - left
+    local note = group.closed and textfit.windowCut(words, right - GAP, small) or ""
+    local coveredW = group.closed and textfit.windowWidth(note, small) + GAP or 0
+    local beforeW, afterW = math.max(0, left - GAP), math.max(0, right - GAP)
+    draw.set(row.title, "content", name)
     draw.set(row.title, "rgb", takes and W.ring or W.accent)
+    draw.pos(row.title, INNER_X + left - free // 2, 0)
     draw.set(row.note, "content", note)
-    draw.pos(row.note, row.lineEnd - noteW, 0)
+    draw.pos(row.note, INNER_X, 0)
+    draw.size(row.note, room, ROW)
     draw.set(row.before, "rgb", rgb)
     draw.pos(row.before, INNER_X, lineY)
-    draw.size(row.before, side, thick)
+    draw.size(row.before, beforeW, thick)
     draw.set(row.after, "rgb", rgb)
-    draw.pos(row.after, row.lineEnd - side, lineY)
-    draw.size(row.after, side - coveredW, thick)
+    draw.pos(row.after, row.lineEnd - afterW, lineY)
+    draw.size(row.after, math.max(0, afterW - coveredW), thick)
   end
 
   local function fill(row, item)
@@ -148,6 +155,7 @@ function profilelist.create(parent, top, w, count, ctx)
     draw.pos(row.name, group ~= nil and INNER_X or TEXT_X, 0)
     draw.set(row.note, "content", item.id == active and "In use" or "")
     draw.pos(row.note, row.w - PAD - noteW, 0)
+    draw.size(row.note, noteW, ROW)
   end
 
   controls.heading(parent, "Profiles", 0, top, w)
@@ -194,7 +202,7 @@ function profilelist.create(parent, top, w, count, ctx)
     end
   end
 
-  local l = {}
+  local l = { area = rows.area }
 
   -- Returns false once the list has come to need a scrollbar or to need none, for the page to be built again.
   function l.show()
