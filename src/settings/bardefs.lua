@@ -2,6 +2,7 @@
 -- Pure data that src/settings/style and src/settings/savedresourcebars share.
 local labeldefs = require("src/lib/labeldefs")
 local showrules = require("src/track/showrules")
+local textures = require("src/data/textures")
 local tileborder = require("src/settings/tileborder")
 
 local bardefs = {}
@@ -201,9 +202,10 @@ local STACK_HEIGHT = 10
 local HUD_BORDER = { resource = true, castbar = true }
 
 -- The settings name's bar starts with: on, its showrules rule, size and colour, and what its kind adds. border is a
--- src/settings/tileborder and texture an id, or either is "hud" to follow Global settings, and labels holds each of the
--- kind's LABELS settings by id. changeWhen, changeAt and changeColour turn the bar another colour below, or at or
--- above, a percent or number of stacks. timerColour and cooldownColour are an ammo's earned buff's and its cooldown's.
+-- src/settings/tileborder, texture the id of its shading and barTexture that of the picture over it, at
+-- barTextureStrength percent. Any of the three is "hud" to follow Global settings. labels holds each of the kind's
+-- LABELS settings by id. changeWhen, changeAt and changeColour turn the bar another colour below, or at or above, a
+-- percent or number of stacks. timerColour and cooldownColour are an ammo's earned buff's and its cooldown's.
 function bardefs.defaults(name)
   local def = bardefs.BY_NAME[name]
   local rule = showrules.read(def.style and { styles = { [def.style] = true } })
@@ -221,6 +223,7 @@ function bardefs.defaults(name)
   end
   if def.kind ~= "stacks" then
     bar.texture = def.role == "small" and "flat" or "hud"
+    bar.barTexture, bar.barTextureStrength = "hud", textures.START
   end
   if def.kind == "cast" then
     bar.font = "hud"

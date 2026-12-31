@@ -23,7 +23,8 @@ local CONTROL_W, CONTROL_H = controls.W, controls.H
 local GEAR, GEAR_GAP = 24, 2
 -- The heights of a row and of a heading, and the space over a heading that comes under rows, with which it is as tall
 -- as a row, so that the rows of two columns stay level.
-local ROW_H, HEAD_H, HEAD_GAP = 28, 24, 4
+form.ROW_H, form.HEAD_GAP = 28, 4
+local ROW_H, HEAD_H, HEAD_GAP = form.ROW_H, 24, form.HEAD_GAP
 -- The sides of a combat style's icon on its toggle and on its swatch.
 local TOGGLE_ICON, SWATCH_ICON = 22, 16
 local STYLE_ICONS = {
@@ -74,8 +75,9 @@ local function styleIcon(parent, style, x, y, w, side)
 end
 
 -- How each kind of row draws its control: build(parent, x, y, cell, popups) builds it and returns show(value) and, for
--- a slider, close(), run before it is destroyed. cell.row is the row it shows at the time. side(row) is that of
--- a square one, w the width of one wider than the rest, and opens marks a list that opens over the rows under it.
+-- one with a text field, a table with that as field, the slider itself for a src/ui/slider. cell.row is the row it
+-- shows at the time. side(row) is that of a square one, w the width of one wider than the rest, and opens marks a list
+-- that opens over the rows under it.
 local KINDS = {}
 
 KINDS.tick = {
@@ -97,10 +99,11 @@ KINDS.number = {
     end, cell.row.fontOf and function(n)
       return cell.row.fontOf(n)
     end)
-    return function(n)
+    local function show(n)
       stepper.limit(cell.row.limits.min, cell.row.limits.max)
       stepper.show(n)
     end
+    return show, stepper
   end,
 }
 
@@ -110,7 +113,7 @@ KINDS.slider = {
     local made = slider.withBox(parent, x, y, cell.row.limits, function(n)
       cell.row.set(n)
     end)
-    return made.show, made.close
+    return made.show, made
   end,
 }
 
@@ -215,12 +218,13 @@ KINDS.field = {
         known = cell.row.get()
       end
     end)
-    return function(value)
+    local function show(value)
       if value ~= known then
         known = value
         draw.set(field, "content", value)
       end
     end
+    return show, { field = field }
   end,
 }
 
@@ -234,14 +238,21 @@ KINDS.note = {
 -- The heights of the rows taller than the rest: a place picker's, and a help row's, which is two lines of small text.
 local TALL = { places = placepicker.size("tags") + 6, help = 36 }
 
--- Where each of rows goes down from y, { top, h }, and where the last ends.
+-- Where each of rows goes down from y, { top, h }, and where the last ends. A heading is whole rows under the one
+-- before it, so that a page scrolled by whole rows cuts none in two after a taller one.
 local function places(rows, y)
-  local out = {}
+  local out, last = {}, nil
   for i, row in ipairs(rows) do
-    local heading = row.kind == "heading"
-    local top = y + (heading and i > 1 and HEAD_GAP or 0)
-    out[i] = { top = top, h = heading and HEAD_H or TALL[row.kind] or ROW_H }
-    y = top + out[i].h
+    local top, h = y, TALL[row.kind] or ROW_H
+    if row.kind == "heading" then
+      top, h = i > 1 and y + HEAD_GAP or y, HEAD_H
+      if last ~= nil then
+        top = last + math.ceil((top - last) / ROW_H) * ROW_H
+      end
+      last = top
+    end
+    out[i] = { top = top, h = h }
+    y = top + h
   end
   return out, y
 end
@@ -258,22 +269,27 @@ end
 
 -- Draws rows, a form.live list, down parent from x, y, w wide. popups, as src/options/rowpopups' forFormAt gives it,
 -- opens what is behind a gear or a colour, and marked, optional, is the id or label of a row to mark, whose gold edge
--- goes a pixel past the rows. Returns { fits(rows), show(rows), close() }: fits says whether rows look as those built
--- do but for their values, show draws such rows, and close is run before the form is destroyed.
+-- goes a pixel past the rows. Returns the functions below with sliders, its src/ui/slider ones, fields, its text fields
+-- as src/ui/scrollview takes them, and marked, where the row marked goes down parent, { top, h }, or nil.
 function form.create(parent, x, y, w, rows, popups, marked)
-  local cells, opening, closes, at = {}, {}, {}, places(rows, y)
+  local cells, opening, at = {}, {}, places(rows, y)
+  local built = { sliders = {}, fields = {}, marked = nil }
 
   -- Shades every other row under a heading, and then the one marked, whose edge covers a line of those beside it.
   local function shade()
-    local alt, found = false, nil
+    local alt = false
     for i, row in ipairs(rows) do
       if row.kind == "heading" then
         alt = false
       else
         draw.rect(parent, alt and W.rowAlt or W.row, x, at[i].top, w, at[i].h)
-        alt, found = not alt, marked ~= nil and (row.id or row.label) == marked and at[i] or found
+        alt = not alt
+        if marked ~= nil and (row.id or row.label) == marked then
+          built.marked = at[i]
+        end
       end
     end
+    local found = built.marked
     if found ~= nil then
       draw.inside(parent, W.accent, x, found.top, w, found.h, -1)
       draw.rect(parent, W.pick, x, found.top, w, found.h)
@@ -294,7 +310,12 @@ function form.create(parent, x, y, w, rows, popups, marked)
       local side = kind.side and kind.side(row)
       local left, controlY = x + w - (side or kind.w or CONTROL_W), ty + (h - (side or CONTROL_H)) // 2
       local function build()
-        cell.show, closes[#closes + 1] = kind.build(parent, left, controlY, cell, popups)
+        local made
+        cell.show, made = kind.build(parent, left, controlY, cell, popups)
+        if made ~= nil then
+          built.fields[#built.fields + 1] = { field = made.field, top = ty, h = h }
+          built.sliders[#built.sliders + 1] = made.hold and made
+        end
       end
       if kind.opens then
         opening[#opening + 1] = build
@@ -328,8 +349,7 @@ function form.create(parent, x, y, w, rows, popups, marked)
     opening[i]()
   end
 
-  local built = {}
-
+  -- Whether others look as the rows built do but for their values.
   function built.fits(others)
     if #others ~= #cells then
       return false
@@ -342,6 +362,7 @@ function form.create(parent, x, y, w, rows, popups, marked)
     return true
   end
 
+  -- Draws others, which fit.
   function built.show(others)
     for i, cell in ipairs(cells) do
       cell.row = others[i]
@@ -355,9 +376,10 @@ function form.create(parent, x, y, w, rows, popups, marked)
     end
   end
 
+  -- Run before parent is destroyed.
   function built.close()
-    for _, close in ipairs(closes) do
-      close()
+    for _, each in ipairs(built.sliders) do
+      each.close()
     end
   end
 

@@ -4,6 +4,8 @@
 local grows = require("src/lib/grows")
 local labels = require("src/settings/labels")
 local rows = require("src/options/rows")
+local style = require("src/settings/style")
+local tilelook = require("src/options/tilelook")
 local timerbars = require("src/settings/timerbars")
 
 local timerrows = {}
@@ -54,6 +56,7 @@ function timerrows.style(ctx, source)
     end),
     buffs and rows.when("Colour by", source.get("colourBy") == "style", { rows.onGlobal(ctx, "Combat style colours") })
       or false,
+    tilelook.texture(timer, style.OWN_TEXTURES),
     timer.tick("Show icon", "icon"),
   }
 end

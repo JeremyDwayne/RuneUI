@@ -23,6 +23,7 @@ Only you see the tags. They are never saved or sent.
 | Width, Height | The size of each frame. |
 | Grow direction, Wrap | The way the frames fill, and how many go in a line. |
 | Lifepoints colour | One colour, or one that changes with health. |
+| Bar texture | A picture from the game over the bars' colour, and how strongly it shows. |
 | Lifepoints text | The amount, a percent, or only a status such as Far. |
 | Role tags | Where tags sit, how many show, and their size. |
 | Show self | Leaves you in or out of the frames. |

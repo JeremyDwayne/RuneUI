@@ -7,6 +7,7 @@ local labels = require("src/settings/labels")
 local party = require("src/track/party")
 local styling = require("src/settings/style")
 local tagplaces = require("src/lib/tagplaces")
+local textures = require("src/data/textures")
 local tileborder = require("src/settings/tileborder")
 local util = require("src/lib/util")
 
@@ -35,6 +36,8 @@ local SCHEMA = {
   colour = fields.colour(styling.BAR_COLOURS),
   healthColour = fields.healthColour(styling.BAR_COLOURS),
   border = tileborder.field("hud"),
+  barTexture = fields.option(styling.OWN_TEXTURES),
+  barTextureStrength = fields.strict(textures.STRENGTH),
   font = fields.option(styling.OWN_FONTS),
   edge = fields.option(styling.OWN_EDGES),
   textColour = fields.colour(styling.OWN_TEXT_COLOURS),

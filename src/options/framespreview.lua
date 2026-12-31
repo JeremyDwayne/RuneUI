@@ -2,6 +2,7 @@
 -- the boss's on its own, and the symbols of each combat mode.
 local bossmodel = require("src/track/bossmodel")
 local frames = require("src/track/frames")
+local layout = require("src/lib/layout")
 local previewstage = require("src/options/previewstage")
 local samplefight = require("src/track/samplefight")
 local tooltip = require("src/ui/tooltip")
@@ -48,7 +49,7 @@ function framespreview.create(layer, stage)
   }
 end
 
--- The boss's frame in the sample fight.
+-- The boss's frame in the sample fight, narrower where the strip has less room than it takes.
 function framespreview.boss(layer, stage)
   local view, saved = stage.ctx.view, stage.ctx.saved
   local frame, model = view.bossFrame(layer, tooltip.NONE), bossmodel.create()
@@ -57,7 +58,15 @@ function framespreview.boss(layer, stage)
       frame.setLook(stage.ctx.hudLook())
       frame.fit(stage.ctx.fitOf("boss"))
       frame.update(model.update(samplefight.BOSS, saved.appearance().bossLifepoints, samplefight.BOSS_TIMER))
-      previewstage.borders({ frame }, { "boss" }, saved)
+      local function past()
+        previewstage.borders({ frame }, { "boss" }, saved)
+        return layout.boxOf(frame).w - stage.w
+      end
+      local over = past()
+      if over > 0 then
+        frame.fit(frame.lead.w - over)
+        past()
+      end
       previewstage.line({ frame }, stage, 0, false)
     end,
   }
@@ -77,7 +86,10 @@ function framespreview.modes(layer, stage)
         symbols.update(MODES[i], true)
       end
       previewstage.line(shown, stage, 3 * GAP, true)
-      stage.say("Auto Revolution on single or multiple targets, Revolution, Classic, Manual with auto retaliate off")
+      stage.say(
+        "Auto Revolution on single or multiple targets, Revolution, Classic, Manual with auto retaliate off",
+        "Auto, Auto on many, Revolution, Classic, Manual"
+      )
     end,
   }
 end

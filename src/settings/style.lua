@@ -7,6 +7,7 @@ local buffrows = require("src/data/buffrows")
 local colour = require("src/lib/colour")
 local outerborder = require("src/settings/outerborder")
 local party = require("src/track/party")
+local textures = require("src/data/textures")
 local tileborder = require("src/settings/tileborder")
 
 local style = {}
@@ -78,16 +79,19 @@ style.TEXT_COLOURS = {
   { id = "auto", label = "Auto", rgb = 0xffffff },
 }
 -- A bar's shading: one flat colour, or a gradient from top to bottom or across the bar.
-style.TEXTURES = {
+style.SHADINGS = {
   { id = "flat", label = "Flat" },
   { id = "vertical", label = "Vertical" },
   { id = "horizontal", label = "Horizontal" },
 }
--- The fonts, edges, text colours and shading of an element that can take its own or follow the HUD's.
+-- The picture over a bar's colour and shading.
+style.TEXTURES = { { id = "none", label = "None" }, table.unpack(textures.LIST) }
+-- The fonts, edges, text colours, shading and textures of an element that can take its own or follow the HUD's.
 local HUD = { id = "hud", label = "Inherit (Global)" }
 style.OWN_FONTS = { HUD, table.unpack(style.FAMILIES) }
 style.OWN_EDGES = { HUD, table.unpack(style.EDGES) }
 style.OWN_TEXT_COLOURS = { HUD, table.unpack(style.TEXT_COLOURS) }
+style.OWN_SHADINGS = { HUD, table.unpack(style.SHADINGS) }
 style.OWN_TEXTURES = { HUD, table.unpack(style.TEXTURES) }
 
 -- What an element draws with while its own setting is own and the global one is hud.
@@ -323,6 +327,23 @@ local function highlights(appearance)
   return out
 end
 
+-- The texture over a bar, a src/data/textures one or nil for none, and its strength in percent, by the barTexture
+-- settings of record, whose names start with prefix when given. One that follows Global settings takes those of hud, an
+-- appearance or a style.look.
+function style.textureOf(record, hud, prefix)
+  local field = prefix and prefix .. "BarTexture" or "barTexture"
+  if record[field] == "hud" then
+    record, field = hud, "barTexture"
+  end
+  return style.find(textures.LIST, record[field]), record[field .. "Strength"]
+end
+
+-- look with that texture and its strength.
+local function textured(look, ...)
+  look.texture, look.textureStrength = style.textureOf(...)
+  return look
+end
+
 -- Each resource bar's look by name; see style.look. A stack bar's whole casts take the next hit highlight's colour
 -- until it has its own, and the cast bar in Combat style has no rgb but the opacity of each cast's.
 local function barLooks(bars, appearance, equippedStyle)
@@ -338,7 +359,7 @@ local function barLooks(bars, appearance, equippedStyle)
       width = bar.width,
       height = bar.height,
       rgb = rgb(bar.colour, def.rgb),
-      texture = ownOr(bar.texture, appearance.texture),
+      shading = ownOr(bar.texture, appearance.texture),
       border = ownOr(bar.border, appearance.hudBorder),
       shape = bar.shape,
       labels = bar.labels,
@@ -360,7 +381,7 @@ local function barLooks(bars, appearance, equippedStyle)
     if bar.changeWhen ~= nil then
       look.change = { when = bar.changeWhen, at = bar.changeAt, rgb = rgb(bar.changeColour, bardefs.CHANGED) }
     end
-    looks[def.name] = look
+    looks[def.name] = textured(look, bar, appearance)
   end
   return looks
 end
@@ -431,7 +452,7 @@ local function partyLooks(tiers, appearance, equippedStyle)
   for id, tier in pairs(tiers) do
     local edge = style.find(style.EDGES, ownOr(tier.edge, appearance.edge))
     local text, auto = style.textRgb(ownOr(tier.textColour, appearance.textColour))
-    looks[id] = {
+    looks[id] = textured({
       rgb = style.barRgb("partyColour", tier.colour, equippedStyle),
       health = style.healthLook(tier.healthColour, function(value)
         return style.barRgb("partyColour", value, equippedStyle)
@@ -445,7 +466,7 @@ local function partyLooks(tiers, appearance, equippedStyle)
       auto = auto,
       border = ownOr(tier.border, appearance.hudBorder),
       outer = outerborder.of(tier.border, appearance.hudBorder),
-    }
+    }, tier, appearance)
   end
   return looks
 end
@@ -475,7 +496,7 @@ end
 -- A look's plates: how the names of the players, the enemies and the bosses among them draw, then the target's
 -- nameplate.
 local function plateLooks(appearance)
-  local target = plateLook(appearance, "target")
+  local target = textured(plateLook(appearance, "target"), appearance, appearance, "targetPlate")
   target.step = target.size - style.ROLES.body
   target.fonts = roleFonts(target.family, target.step)
   -- The lifepoints text, one of frames.PLATE_LIFEPOINTS.
@@ -627,25 +648,28 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     prayer = style.barRgb("prayerColour", appearance.prayerColour, equippedStyle),
     -- Each unit frame's healthLook.
     health = { player = healthLook("player"), target = healthLook("target") },
-    texture = appearance.texture,
+    shading = appearance.texture,
+    -- What style.textureOf gives a list of timer bars that follows Global settings.
+    barTexture = appearance.barTexture,
+    barTextureStrength = appearance.barTextureStrength,
     -- The src/settings/tileborder that every part follows, and in frames each unit frame's, or "game" for the game's.
     hudBorder = appearance.hudBorder,
     frames = {
-      player = {
+      player = textured({
         width = appearance.playerWidth,
         height = appearance.playerHeight,
         prayer = appearance.prayerHeight,
         border = ownOr(appearance.playerBorder, appearance.hudBorder),
         reversed = appearance.playerReversed,
-      },
-      target = {
+      }, appearance, appearance, "player"),
+      target = textured({
         width = appearance.targetWidth,
         height = appearance.targetHeight,
         border = ownOr(appearance.targetBorder, appearance.hudBorder),
         reversed = appearance.targetReversed,
-      },
+      }, appearance, appearance, "target"),
       -- Its health takes the game's colours, so nothing here says those.
-      boss = {
+      boss = textured({
         width = appearance.bossWidth,
         height = appearance.bossHeight,
         icon = appearance.bossIcon,
@@ -658,7 +682,7 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
         order = { background = appearance.bossOrderBackground, border = appearance.bossOrderBorder, room = 1 },
         border = ownOr(appearance.bossBorder, appearance.hudBorder),
         reversed = appearance.bossReversed,
-      },
+      }, appearance, appearance, "boss"),
     },
     -- The outer border and title bar of each frame, the target's nameplate and the damage meter.
     outers = outers,

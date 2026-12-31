@@ -229,6 +229,21 @@ describe("icon strip", function()
     assert.are.equal(20, saved.buffTimers("combatBuffs").iconGap)
   end)
 
+  it("draws the icons a page of one column has room for, and says how many it leaves", function()
+    for i = 1, 100 do
+      saved.addAbility("major", "magic", "MAGIC_K" .. i)
+    end
+    saved.setWindowSize(1, 13)
+    r.window.open("cooldowns")
+    rig.frame()
+    local icons = rig.icons()
+    assert.is_true(rig.shows(("Drag to reorder. The list above has %d more."):format(#keys() - #icons)))
+    -- Under the bar's lists and the line of buttons, and over the words.
+    for _, icon in ipairs(icons) do
+      assert.is_true(icon.x >= 10 and icon.x + icon.width <= 316 and icon.y >= 58 and icon.y + icon.height <= 110)
+    end
+  end)
+
   it("draws the timer bars it has room to name, the one being set among them, and says how many it leaves", function()
     for i = 1, 20 do
       saved.addAbility("major", "magic", "MAGIC_K" .. i)

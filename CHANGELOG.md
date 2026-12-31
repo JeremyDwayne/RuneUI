@@ -8,7 +8,8 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 
 - Guided setup. A new character picks a preset, the HUD scale, colours, a font and a text size, while the HUD behind the window shows each choice on a sample fight. It makes way for a real fight.
 - Profiles. Keep several setups, sort them into groups, and start one from Endgame, Leveling, Essentials or Skilling. Each character goes back to the one it last used. Export packs a whole profile into one line of text, which works as a backup, as later versions import it too.
-- One options window for everything. Each part of RuneUI has a page with a switch, a preview that says why the part is not on the screen now, and its settings in the same places. Search settings finds any of them by name.
+- One options window for everything. Each part of RuneUI has a page with a switch, a preview that says why the part is not on the screen now, and its settings in the same places. Search settings finds any of them by name, and a page too long for the window scrolls.
+- Resize the options window. Drag either bottom corner, and its pages rearrange to show 1 to 4 columns of settings. The narrowest lists its pages at the top in place of the sidebar. It starts at 3 columns.
 - Apply to, Reset and Reset HUD. Apply to copies the groups of settings you tick to other frames or bars like it. Reset puts them back for one part, and Reset HUD for each part of the HUD you tick.
 - HUD scale. One slider, from 50% to 200%, sizes everything RuneUI draws over the game. A new install starts at what fits its game window, such as 135% on a 4K screen. The options window has a slider of its own, beside its X.
 - Match width. Any part you can resize can follow the width of another, and a bar of icons sizes its icons to fit.
@@ -43,7 +44,8 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 
 - Blue and orange. One of the setup's colour choices, easier to tell apart than red and green with colour blindness.
 - Themes. Pick Game windows, Stone and gold, Old school or 2012 combat bar on the Global settings page, and the game's own window frames go around the HUD. Names can go on a title bar. Default is the plain look.
-- Borders. Every frame, bar and icon can have a border of its own colour, up to 8 pixels, with square or rounded corners. A frame or a bar can have the border of one of the themes too, picked from the same list.
+- Borders. Every frame, bar and icon can have a border of its own colour, up to 8 pixels, with square or rounded corners. A frame or a bar can have the border of one of the themes too, picked from the same list, in its own colour and size.
+- Bar textures. Lay weathered stone, chainmail or one of 13 other pictures from the game over the colour of your bars, as strongly as you pick. Bars have none until you pick one, and each frame, nameplate and bar that takes one can have its own.
 - Opacity on every colour. An icon's background at 0% leaves the bare icon.
 - Tooltips look like the game's ability tooltip. The frames, resource bars, cast bar and ammo have one too, while you hold Shift.
 
@@ -130,4 +132,4 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 ### The code
 
 - The borders and title bars of the themes are sprites the game's own windows and action bar use, by name, drawn behind the HUD's parts. src/elements/gameframe.lua lists them.
-- src is in folders by layer, which main.lua lists at its top, and CONTRIBUTING.md says how it fits together. The one new image is resources/ring.png, the minimap button's rim, made for RuneUI.
+- src is in folders by layer, which main.lua lists at its top, and CONTRIBUTING.md says how it fits together. The one new image is resources/ring.png, the minimap button's rim, made for RuneUI. The bar textures are pictures the game already has, and src/data/textures.lua lists all 15.

@@ -173,6 +173,94 @@ describe("profiles page", function()
     assert.are.equal("Default [Bossing Zuk Raksha] [Skills]", rows())
   end)
 
+  it("cuts a name too long for its row at two columns", function()
+    list.add("Zamorak Necromancy 2000")
+    for columns, shows in pairs({ [2] = false, [3] = true }) do
+      r.saved.setWindowSize(columns, 13)
+      r.window.open("profiles")
+      rig.frame()
+      assert.are.equal(shows, rig.shows("Zamorak Necromancy 2000"))
+    end
+  end)
+
+  it("scrolls down to what else it does at one column, with no field out of its place", function()
+    r.saved.setWindowSize(1, 13)
+    r.window.open("profiles")
+    rig.frame()
+    local function field(empty)
+      return fake.find(function(_, d)
+        return d.emptyText == empty
+      end)
+    end
+    local import = "Paste the text a player shared"
+    assert.is_nil(field(import))
+    local at = fake.place(samples.label("New profile from"))
+    mouse.to(at.x, at.y)
+    mouse.wheel(20)
+    rig.frame()
+    assert.is_true(rig.inView(field(import)) and rig.inView(samples.label("Import profile")))
+    -- Using another profile draws the page again where it was.
+    rig.press("Duplicate")
+    assert.is_true(rig.inView(samples.label("Import profile")))
+  end)
+
+  -- Opens the page at one column, its list full but not scrolling, and scrolls it past the first two profiles.
+  local function scrollPast()
+    for i = 1, 2 do
+      list.add("Lone " .. i)
+    end
+    r.saved.setWindowSize(1, 13)
+    r.window.open("profiles")
+    rig.frame()
+    local at = fake.place(samples.label("Lone 1"))
+    mouse.to(at.x + 5, at.y + 5)
+    mouse.wheel(2)
+    rig.frame()
+    assert.is_true(fake.place(samples.label("Lone 1")).y < at.y - 2 * 28)
+  end
+
+  it("moves the profile whose dots are pressed once the top of the list is scrolled away", function()
+    scrollPast()
+    rig.dragRow("Zuk", 28)
+    assert.are.equal("Default Lone 1 Lone 2 [Bossing Raksha Zuk] [Skills]", rows())
+  end)
+
+  it("scrolls the page at one column with the wheel over the dots of a profile too", function()
+    scrollPast()
+    local row = rig.row("Zuk")
+    local at = fake.place(row)
+    mouse.to(at.x + 10, at.y + 14)
+    mouse.wheel(1)
+    rig.frame()
+    assert.is_true(fake.place(row).y < at.y)
+  end)
+
+  it("goes on with the drag of a profile at one column as the wheel turns, with the page where it was", function()
+    scrollPast()
+    local at = fake.place(rig.row("Zuk"))
+    rig.holdRow("Zuk", 28)
+    mouse.wheel(1)
+    rig.frame()
+    mouse.up()
+    rig.frame()
+    assert.are.equal("Default Lone 1 Lone 2 [Bossing Raksha Zuk] [Skills]", rows())
+    assert.are.same({ x = at.x, y = at.y + 28 }, fake.place(rig.row("Zuk")))
+  end)
+
+  it("says all of what is in a closed group at one column, with its name whole beside it", function()
+    list.rename(list.active(), "Vorago duo mage")
+    list.groups.put(list.entry(list.active()), "Skills")
+    list.groups.rename(list.groups.list()[2], "PvM")
+    r.saved.setWindowSize(1, 13)
+    r.window.open("profiles")
+    rig.frame()
+    click("PvM")
+    assert.is_true(rig.shows("PvM", "Vorago duo mage in use"))
+    for _, c in ipairs(fake.created) do
+      assert.is_true((c.width or 0) >= 0)
+    end
+  end)
+
   it("stays scrolled as it was once a profile further down is used", function()
     for i = 1, 20 do
       list.add("Spare " .. i)

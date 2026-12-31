@@ -325,7 +325,8 @@ function castbar.create(root)
   bar = barshell.create(layer, "castbar", function(newOwn, look, newWidth, margin)
     own, width = newOwn, newWidth
     resize(width, own.height, margin)
-    fill.setTexture(own.texture)
+    fill.setShading(own.shading)
+    fill.setTexture(own.texture, own.textureStrength)
     if current ~= nil then
       fill.setColour(castRgb(current))
     end

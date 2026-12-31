@@ -1,5 +1,5 @@
 -- The options window's sidebar: the profile in use over the list of pages, each page of a module with the tick that
--- turns the module on or off.
+-- turns the module on or off. A window too narrow for it has a box that opens the pages as a list instead.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local partheader = require("src/options/partheader")
@@ -66,6 +66,30 @@ function modulelist.create(parent, h, groups, openProfiles, pick)
         row.check.show(row.page.switch.get())
       end
     end
+  end
+end
+
+-- Draws a box at x on parent, w wide, that names the page shown and opens the list of the pages of groups. open(box,
+-- entries, options) opens a src/ui/picklist under box. pick(id) runs as a page is clicked. Returns show(chosen), chosen
+-- being the id of the page shown.
+function modulelist.fold(parent, x, w, groups, open, pick)
+  local entries, names, shown = {}, {}, nil
+  for _, group in ipairs(groups) do
+    if group.heading ~= nil then
+      entries[#entries + 1] = { heading = true, label = group.heading }
+    end
+    for _, page in ipairs(group.pages) do
+      entries[#entries + 1] = { id = page.id, label = page.label, tick = page.switch }
+      names[page.id] = page.label
+    end
+  end
+  local box = { x = x, y = tabstrip.Y, w = w, h = controls.H }
+  local name = picklist.box(parent, box.x, box.y, box.w, box.h, function()
+    open(box, entries, { chosen = shown, pick = pick })
+  end)
+  return function(chosen)
+    shown = chosen
+    name(names[chosen])
   end
 end
 

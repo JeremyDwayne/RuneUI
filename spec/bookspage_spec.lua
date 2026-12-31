@@ -97,6 +97,22 @@ describe("ability books page", function()
     assert.is_true(rig.shows("Fury", "1 of 1 ticked"))
   end)
 
+  it("lists in as many columns as the page has", function()
+    for count = 1, 4 do
+      r.saved.setWindowSize(count, 13)
+      r.window.open("books", "magic", "combat")
+      rig.frame()
+      list("All spellbooks")
+      local across, columns = {}, 0
+      for _, name in ipairs({ "Fire Bolt", "Ice Rush", "Ice Blitz" }) do
+        local x = fake.place(samples.label(name)).x
+        columns, across[x] = columns + (across[x] and 0 or 1), true
+      end
+      assert.are.equal(math.min(count, 3), columns)
+      list("Ancient Magicks")
+    end
+  end)
+
   it("hides all but a few of what is listed, by a tick or a click beside it", function()
     list("Combat spells")
     list("All spellbooks")

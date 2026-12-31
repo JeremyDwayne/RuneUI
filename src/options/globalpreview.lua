@@ -1,5 +1,5 @@
 -- The preview of the Global settings page: an icon for each way one is lit over adrenaline, then the player's and the
--- target's frames.
+-- target's frames, where there is room for them.
 local ammo = require("src/track/ammo")
 local frames = require("src/track/frames")
 local framespreview = require("src/options/framespreview")
@@ -65,20 +65,22 @@ function globalpreview.create(layer, stage)
       bar.show(frames.resources(samplefight.RESOURCES, ctx.saved.markers()).resource)
       showBoth(ctx)
       previewstage.borders(elements, NAMES, ctx.saved)
-      local player, target = layout.boxOf(both[1]), layout.boxOf(both[2])
       local left, tall = first.w + GAP + second.w, first.h + GAP + layout.boxOf(bar).h
-      local wide = left + 2 * SPREAD + player.w + target.w
+      local shown, wide = previewstage.fitting(both, stage.w - left - SPREAD, SPREAD), left
+      for _, frame in ipairs(shown) do
+        wide = wide + SPREAD + layout.boxOf(frame).w
+      end
       local middle, y = (stage.w - wide) // 2, (stage.h - tall) // 2
       -- Left of Dark and Light where it fits there.
       local x = clamp(stage.w - previewstage.BUTTONS_W - GAP - wide, math.min(GAP, middle), middle)
-      local beside = x + left + SPREAD
-      previewstage.put(elements, {
-        { x = x, y = y },
-        { x = x + first.w + GAP, y = y },
-        { x = x, y = y + first.h + GAP },
-        { x = beside, y = (stage.h - player.h) // 2 },
-        { x = beside + player.w + SPREAD, y = (stage.h - target.h) // 2 },
-      })
+      local at = { { x = x, y = y }, { x = x + first.w + GAP, y = y }, { x = x, y = y + first.h + GAP } }
+      x = x + left + SPREAD
+      for _, frame in ipairs(shown) do
+        local box = layout.boxOf(frame)
+        at[#at + 1] = { x = x, y = (stage.h - box.h) // 2 }
+        x = x + box.w + SPREAD
+      end
+      previewstage.put({ icons, proc, bar, table.unpack(shown) }, at)
     end,
   }
 end

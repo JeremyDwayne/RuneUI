@@ -6,6 +6,7 @@ local grows = require("src/lib/grows")
 local labeldefs = require("src/lib/labeldefs")
 local layout = require("src/lib/layout")
 local tagplaces = require("src/lib/tagplaces")
+local textures = require("src/data/textures")
 local util = require("src/lib/util")
 
 local party = {}
@@ -30,12 +31,15 @@ local FILL = { min = 40, max = 1000 }
 -- The way each tier's grid grows, one of src/lib/grows WAYS: along rows of up to the tier's columns, or down or up
 -- columns of up to its rows. The corner it starts at stays put as the group grows.
 local GRID_DEFAULTS = { grow = "downright" }
--- How each tier's cells look until the player changes them. "hud" follows Global settings' font, edge and text
--- colour, healthColour is a src/lib/healthcolour value once they have one, and lifepoints is one of party.LIFEPOINTS.
+-- How each tier's cells look until the player changes them. "hud" follows Global settings' border, texture, font, edge
+-- and text colour, healthColour is a src/lib/healthcolour value once they have one, and lifepoints is one of
+-- party.LIFEPOINTS.
 local LOOK_DEFAULTS = {
   colour = "default",
   healthColour = false,
   border = "hud",
+  barTexture = "hud",
+  barTextureStrength = textures.START,
   font = "hud",
   edge = "hud",
   textColour = "hud",
@@ -122,9 +126,10 @@ local function leaderOf(title)
 end
 
 -- Drops from model, a tracker's of tier, each cell that does not fit in w by h, with its tags, beside the cells kept
--- before it. The first always stays. Returns the box of those kept with their tags, { x, y, w, h } in the model's box.
+-- before it, and makes the model as large as those. The first always stays. Returns the box of those kept with their
+-- tags, { x, y, w, h } in the model's box.
 function party.fitCells(model, tier, w, h)
-  local cells = {}
+  local cells, wide, tall = {}, 0, 0
   local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
   for _, c in ipairs(model.cells) do
     local set = c.tags or { x = 0, y = 0, w = tier.w, h = tier.h }
@@ -134,9 +139,10 @@ function party.fitCells(model, tier, w, h)
     if #cells == 0 or r - l <= w and b - t <= h then
       cells[#cells + 1] = c
       left, top, right, bottom = l, t, r, b
+      wide, tall = math.max(wide, c.x + tier.w - model.x), math.max(tall, c.y + tier.h - model.y)
     end
   end
-  model.cells = cells
+  model.cells, model.width, model.height = cells, wide, tall
   return { x = left, y = top, w = right - left, h = bottom - top }
 end
 

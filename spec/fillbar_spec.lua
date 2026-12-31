@@ -6,7 +6,7 @@ describe("fillbar", function()
   it("repaints a gradient once when it changes size", function()
     fake.reset()
     local bar = fillbar.create(fake.component(), 0x2f63a8, 0x111111, 1, 1, 100, 20)
-    bar.setTexture("vertical")
+    bar.setShading("vertical")
     bar.setFill(0.5)
     fake.writes = 0
     bar.setBox(1, 1, 200, 30)
@@ -25,7 +25,7 @@ describe("fillbar", function()
 
   it("paints a gradient no further than the fill over a see-through track, which cannot cover the rest", function()
     local bar = fillbar.create(fake.component(), 0x2f63a8, 0x111111, 1, 1, 100, 20)
-    bar.setTexture("vertical")
+    bar.setShading("vertical")
     bar.setTrack(colour.with(0x111111, 0))
     bar.setFill(0.4)
     local canvas, cover = bar.parts[2], bar.parts[3]
@@ -33,6 +33,29 @@ describe("fillbar", function()
     fake.writes = 0
     bar.setFill(0.4)
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("cuts its texture off where the fill ends and paints that again only for a change", function()
+    local bar = fillbar.create(fake.component(), 0x808080, 0x111111, 1, 1, 100, 20)
+    local canvas = bar.parts[4]
+    bar.setFill(0.5)
+    assert.is_false(fake.shown(canvas))
+    local art = { sprite = 7, size = 60, rgb = 0xffffff }
+    bar.setTexture(art, 10)
+    -- Two repeats cover the bar, in its own colour.
+    local tint = tostring(0x808080 << 8 | 26)
+    assert.are.same({ "AddSprite 0 0 60 60 7 " .. tint, "AddSprite 60 0 60 60 7 " .. tint }, canvas.painted)
+    assert.are.same({ 100, 20 }, { canvas.width, canvas.height })
+    assert.are.same({ 1, 50, 20, 0 }, { canvas.parent.x, canvas.parent.width, canvas.parent.height, canvas.x })
+    local clears = canvas.clears
+    bar.setReversed(true)
+    bar.setFill(0.2)
+    assert.are.same({ 81, 20, -80 }, { canvas.parent.x, canvas.parent.width, canvas.x })
+    assert.are.equal(clears, canvas.clears)
+    bar.setColour(0x404040)
+    assert.are.equal(clears + 1, canvas.clears)
+    bar.setTexture(nil, 10)
+    assert.is_false(fake.shown(canvas))
   end)
 
   it("eases to a new fill and stops there, jumping when it has none to ease from", function()

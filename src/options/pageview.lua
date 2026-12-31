@@ -1,6 +1,6 @@
--- The page the options window shows, right of its sidebar: a src/options/tabstrip over the src/options/partheader,
--- src/options/previewstage and src/options/sections of the part picked, with what their lists and buttons do. A part
--- with a body has that in their place.
+-- The page the options window shows: a src/options/tabstrip over the src/options/partheader, src/options/previewstage
+-- and src/options/sections of the part picked, with what their lists and buttons do. A part with a body has that in
+-- their place.
 local draw = require("src/ui/draw")
 local grid = require("src/options/grid")
 local pages = require("src/options/pages")
@@ -15,25 +15,23 @@ local util = require("src/lib/util")
 
 local pageview = {}
 
-local PAD, INNER_W = grid.PAD, grid.W
-local HEADER_Y = tabstrip.H
-local STAGE_Y = HEADER_Y + partheader.H
--- Where the settings start under a preview, and what fills a page with none.
-local SECTIONS_Y, BODY_Y = STAGE_Y + previewstage.H + 6, tabstrip.H + 6
--- The most entries the lists over the preview show at once.
-local MOST_PARTS, MOST_ICONS = 17, 12
+local PAD = grid.PAD
+-- The space over the settings, and over what fills a page with no preview.
+local GAP = 6
+-- The most icons their list shows at once.
+local MOST_ICONS = 12
 
 local function nothing() end
 -- In place of a preview or settings that are not there.
 local NONE = { show = nothing, cancel = nothing, close = nothing, say = nothing, outdated = nothing }
 
--- Reserves the box w by h at x, y on parent. Each call of what this returns clears the box and gives an empty layer
--- for it.
-local function reserve(parent, x, y, w, h)
+-- Reserves a box on parent. Each call of what this returns puts it at x, y sized w by h, clears it and gives an empty
+-- layer for it.
+local function reserve(parent)
   local box, layer = draw.new(ui.Layer, parent), nil
-  draw.pos(box, x, y)
-  draw.size(box, w, h)
-  return function()
+  return function(x, y, w, h)
+    draw.pos(box, x, y)
+    draw.size(box, w, h)
     if layer ~= nil then
       draw.destroy(layer)
     end
@@ -104,18 +102,22 @@ local function buttons(at, shell, say)
   return list
 end
 
--- Has showing, as create takes it, name the page with that id, on the tab and part with those ids when given.
+-- Has showing, as create takes it, name the page with that id, on the tab and part with those ids when given, from the
+-- top and with the settings of the part itself.
 function pageview.turn(showing, pageID, tabID, partID)
   showing.page, showing.tabs[pageID] = pageID, tabID or showing.tabs[pageID]
+  showing.icon, showing.scroll = nil, nil
   if partID ~= nil then
     showing.parts[pageID .. "/" .. tabID] = partID
   end
 end
 
--- Draws the page on content from x, w wide and h tall. shell:
+-- Draws the page on content from x, y, w wide and h tall. shell:
 --
--- showing          what is shown, { page, tabs, parts, lit }: the page's id, the id of the tab shown by page, that of
---                  the part shown by tab, and whether previews are lit
+-- showing          what is shown, { page, tabs, parts, icon, scroll, lit }: the page's id, the id of the tab shown by
+--                  page, that of the part shown by tab, the key of the part's icon whose settings show, or nil for
+--                  those of the part, how far down they are scrolled, or nil for as far as shows the row to mark, and
+--                  whether previews are lit
 -- byID             the pages by id, as src/options/pages gives them
 -- ctx, shared      the src/options/context, and what it was made with
 -- popups           the src/options/rowpopups over the window
@@ -124,41 +126,41 @@ end
 -- shown()          run as another page shows
 --
 -- Returns the functions below.
-function pageview.create(content, x, w, h, shell)
+function pageview.create(content, x, y, w, h, shell)
   local showing, ctx = shell.showing, shell.ctx
+  -- Where a row of settings starts and how wide a line of them is, and whether lists take the place of the tabs.
+  local left, innerW, bottom = x + PAD, w - PAD - grid.RIGHT, y + h
+  local folded = grid.columns(innerW) == 1
   -- What is shown, as src/options/pages describes it.
   local page, tab, part = nil, nil, nil
-  -- The key of the part's icon whose settings show, or nil for those of the part.
-  local icon = nil
   -- The id or label of the row to mark, or nil.
   local marked = nil
   -- What is drawn: the header's redraw, the src/options/previewstage, and the settings or what a part has in place.
   local showHeader, stage, body = nothing, NONE, NONE
-  -- What the next frame builds again: "page" for all of it, "icon" for all but the preview, or nil.
-  local rebuild = nil
+  -- What the header shows, as src/options/partheader takes it, and how far down content it and what is under it start.
+  local header, headerY, stageY, settingsY = nil, 0, 0, 0
+  -- What is built next, by redraw or a frame: "page" for all of it, "icon" for all but the preview, or nil.
+  local rebuild = "page"
   -- What the preview says once that is built, or nil for what it says of itself.
   local refused = nil
   local v = {}
 
   -- Later boxes draw in front, so they are made from the bottom of the page up, for a list to open over what is under
-  -- it. That of the settings is a pixel wider at each side, for the edge of a marked row.
-  local settingsBox = reserve(content, x + PAD - 1, SECTIONS_Y, INNER_W + 2, h - SECTIONS_Y)
-  local bodyBox = reserve(content, x + PAD, BODY_Y, INNER_W, h - BODY_Y)
-  local stageBox = reserve(content, x + PAD, STAGE_Y, INNER_W, previewstage.H)
-  local headerBox = reserve(content, x + PAD, HEADER_Y, INNER_W, partheader.H)
-  local tabsBox = reserve(content, x, 0, w, tabstrip.H)
+  -- it.
+  local settingsBox, stageBox, headerBox, tabsBox =
+    reserve(content), reserve(content), reserve(content), reserve(content)
 
   -- Shows the page with that id, on the tab and part with those ids when given, marking the row whose id or label is
   -- toMark, and with the settings of the part's icon called key in place of its own when that is given. The next frame
   -- builds it, as what was clicked goes with the page shown now.
   function v.show(pageID, tabID, partID, toMark, key)
     pageview.turn(showing, pageID, tabID, partID)
-    icon, marked, rebuild = key, toMark, "page"
+    showing.icon, marked, rebuild = key, toMark, "page"
   end
 
   -- Shows the settings of the icon called key of the part shown, or of the part for nil.
   function v.pick(key)
-    icon, marked, rebuild = key, nil, rebuild or "icon"
+    showing.icon, showing.scroll, marked, rebuild = key, nil, nil, rebuild or "icon"
   end
 
   -- Shows the settings as they are saved, with why on the preview, when one that was picked could not be.
@@ -221,7 +223,6 @@ function pageview.create(content, x, w, h, shell)
     end
     shell.dropList.open(box, entries(), {
       chosen = part.id,
-      most = MOST_PARTS,
       move = ofTab.move and function(id, to)
         ofTab.move(id, to)
         shell.dropList.show(entries())
@@ -232,60 +233,81 @@ function pageview.create(content, x, w, h, shell)
     })
   end
 
-  -- Opens the list of profiles under box, on the window, for putting another in use.
-  function v.listProfiles(box)
-    local profiles, listed = ctx.saved.profiles(), {}
-    for i, profile in ipairs(profiles.list()) do
-      listed[i] = { id = profile.id, label = profile.name, heading = profile.group }
-    end
-    local options = { chosen = profiles.active(), most = MOST_PARTS, pick = ctx.pickProfile }
-    shell.dropList.open(box, partlists.parts({}, listed), options)
-  end
-
-  local function onWindow(box)
-    return { x = x + PAD + box.x, y = HEADER_Y + box.y, w = box.w, h = box.h }
+  -- box, { x, y, w, h } on what starts at top, on the window.
+  local function onWindow(box, top)
+    return { x = left + box.x, y = top + box.y, w = box.w, h = box.h }
   end
 
   local function buildHeader()
-    local layer = headerBox()
-    if part.body ~= nil then
+    if header == nil then
       showHeader = nothing
       return
     end
-    showHeader = partheader.create(layer, {
-      part = part,
-      icon = icon,
-      listed = #pages.parts(tab) > 1 or tab.add ~= nil,
-      note = tab.note,
-      buttons = buttons({ page = page, tab = tab, part = part, icon = icon }, shell, stage.say),
-      parts = function(box)
-        listParts(onWindow(box))
-      end,
-      icons = function(box)
-        shell.dropList.open(onWindow(box), partlists.icons(part.icons), {
-          chosen = icon,
-          most = MOST_ICONS,
-          pick = v.pick,
-        })
-      end,
-    })
+    header.icon = showing.icon
+    header.buttons = buttons({ page = page, tab = tab, part = part, icon = showing.icon }, shell, stage.say)
+    showHeader = partheader.create(headerBox(left, headerY, innerW, stageY - headerY), innerW, header)
   end
 
   -- Builds the settings, or what a part has in place of them. What a part of the other kind left goes too.
   local function buildBody()
     body.close()
-    local settingsLayer, bodyLayer = settingsBox(), bodyBox()
     if part.body ~= nil then
-      body = part.body(bodyLayer, INNER_W, h - BODY_Y, ctx)
+      local top = headerY + GAP
+      -- As wide as the page, for a scrollbar at its right.
+      body = part.body(settingsBox(left, top, innerW + grid.RIGHT, bottom - top), innerW, bottom - top, ctx)
       body.show()
       return
     end
-    local popups = shell.popups.forFormAt(x + PAD - 1, SECTIONS_Y)
-    local built = sections.create(settingsLayer, 1, part.sections(icon), popups, marked)
-    body = { cancel = nothing, close = built.close }
+    -- A pixel further left, for the edge of a marked row.
+    local layer = settingsBox(left - 1, settingsY, 1 + innerW + grid.RIGHT, bottom - settingsY)
+    local popups = shell.popups.forFormAt(left - 1, settingsY)
+    local rows, from = part.sections(showing.icon), { marked = marked, scroll = showing.scroll }
+    local built = sections.create(layer, 1, innerW, bottom - settingsY, rows, popups, from, function(to)
+      showing.scroll = to
+    end)
+    body = { cancel = built.cancel, close = built.close }
     function body.show()
-      return built.show(part.sections(icon))
+      return built.show(part.sections(showing.icon))
     end
+  end
+
+  -- Draws the tabs, or the lists of them and of the parts of the one shown, where there is more than one of either.
+  -- Returns where what goes under them starts.
+  local function buildTabs(listed)
+    local function turn(id)
+      v.show(page.id, id)
+    end
+    if not folded then
+      tabstrip.create(tabsBox(x, y, w, tabstrip.H), w, page.tabs, tab.id, turn)
+      return y + tabstrip.H
+    end
+    local lists = {}
+    if #page.tabs > 1 then
+      local entries = {}
+      for i, each in ipairs(page.tabs) do
+        entries[i] = { id = each.id, label = each.label }
+      end
+      lists[1] = {
+        name = tab.label,
+        open = function(box)
+          shell.dropList.open(onWindow(box, y), entries, { chosen = tab.id, pick = turn })
+        end,
+      }
+    end
+    if listed then
+      lists[#lists + 1] = {
+        name = part.label,
+        open = function(box)
+          listParts(onWindow(box, y))
+        end,
+      }
+    end
+    if #lists == 0 then
+      tabsBox(left, y, 0, 0)
+      return y
+    end
+    tabstrip.lists(tabsBox(left, y, innerW, tabstrip.H), innerW, lists)
+    return y + tabstrip.H
   end
 
   -- Finds the page, tab and part to show, then draws the tabs and the preview.
@@ -294,14 +316,33 @@ function pageview.create(content, x, w, h, shell)
     tab = pages.find(page.tabs, showing.tabs[page.id]) or page.tabs[1]
     local parts = pages.parts(tab)
     part = pages.find(parts, showing.parts[page.id .. "/" .. tab.id]) or parts[1]
-    tabstrip.create(tabsBox(), w, page.tabs, tab.id, function(id)
-      v.show(page.id, id)
-    end)
+    local listed = #parts > 1 or tab.add ~= nil
+    headerY = buildTabs(listed)
     stage.close()
-    stage = NONE
-    local layer = stageBox()
-    if part.sections ~= nil then
-      stage = previewstage.create(layer, INNER_W, {
+    stage, header = NONE, nil
+    if part.body ~= nil then
+      headerBox(left, headerY, 0, 0)
+      stageBox(left, headerY, 0, 0)
+    else
+      header = {
+        part = part,
+        listed = listed and not folded,
+        note = tab.note,
+        parts = function(box)
+          listParts(onWindow(box, headerY))
+        end,
+        icons = function(box)
+          shell.dropList.open(onWindow(box, headerY), partlists.icons(part.icons), {
+            chosen = showing.icon,
+            most = MOST_ICONS,
+            pick = v.pick,
+          })
+        end,
+      }
+      stageY = headerY + partheader.height(innerW, header)
+      local stageH = previewstage.height(innerW, part)
+      settingsY = stageY + stageH + GAP - sections.TOP
+      stage = previewstage.create(stageBox(left, stageY, innerW, stageH), innerW, {
         ctx = ctx,
         page = page,
         part = part,
@@ -324,7 +365,7 @@ function pageview.create(content, x, w, h, shell)
     buildHeader()
     buildBody()
     showHeader()
-    stage.show(icon)
+    stage.show(showing.icon)
     if refused ~= nil then
       stage.say(refused)
       refused = nil
@@ -336,7 +377,7 @@ function pageview.create(content, x, w, h, shell)
   function v.redraw()
     if rebuild == nil and pages.find(pages.parts(tab), part.id) == nil then
       rebuild = "page"
-    elseif rebuild == nil and icon ~= nil and util.indexOf(part.icons.list(), icon) == nil then
+    elseif rebuild == nil and showing.icon ~= nil and util.indexOf(part.icons.list(), showing.icon) == nil then
       v.pick(nil)
     end
     if rebuild ~= nil then
@@ -344,7 +385,7 @@ function pageview.create(content, x, w, h, shell)
       return
     end
     showHeader()
-    stage.show(icon)
+    stage.show(showing.icon)
     if body.show() == false then
       buildBody()
     end

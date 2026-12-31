@@ -203,6 +203,19 @@ function rig.shows(...)
   return true
 end
 
+-- Whether all of c, a text of the page shown, is on what its layers leave of it.
+function rig.inView(c)
+  local at, on = fake.place(c), fake.parentOf(c)
+  while on ~= nil do
+    local box = fake.place(on)
+    if (on.height or 0) > 0 and (at.y < box.y or at.y + c.height > box.y + on.height) then
+      return false
+    end
+    on = fake.parentOf(on)
+  end
+  return fake.shown(c)
+end
+
 -- Every shown component for which matches(c) holds, in the order each was made.
 function rig.all(matches)
   local found = {}
@@ -263,12 +276,12 @@ end
 -- What takes the clicks on the icons over a page, in order: each src/ui/grab handle but those of a list, a scrollbar
 -- and the slider for the window's size.
 function rig.icons()
-  local title = fake.parentOf(samples.label("Window size"))
+  local window = fake.parentOf(samples.label("RuneUI"))
   return rig.all(function(c)
     return fake.hasHook(c, "ONRELEASE")
       and fake.hasHook(c, "ONMOUSEOVER")
       and not fake.hasHook(c, "ONSCROLLWHEEL")
-      and fake.parentOf(c) ~= title
+      and fake.parentOf(fake.parentOf(c)) ~= window
       and c.x > 0
   end)
 end

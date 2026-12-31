@@ -127,7 +127,7 @@ describe("style.look", function()
     )
     assert.are.same({ "noto", "flat", bars.familiarLife.labels }, {
       follows.familiarLife.family,
-      follows.familiarLife.texture,
+      follows.familiarLife.shading,
       follows.familiarLife.labels,
     })
     local cast = bars.castbar
@@ -153,6 +153,25 @@ describe("style.look", function()
     local tiers = samples.withSelf(party.TIER_DEFAULTS, { border = blue })
     local own = { hudBorder = red, playerBorder = "game", targetPlateBorder = blue }
     assert.are.same({ { "game", red, blue }, { blue, red, blue }, blue }, borders(own, bars, tiers))
+  end)
+
+  it("gives a bar with no texture of its own Global settings' and its strength, and none to one set to None", function()
+    -- The label and strength of the player's, the adrenaline bar's, a duo's and the target nameplate's.
+    local function worn(changes, bars, tiers)
+      local out = samples.look(changes, bars, tiers)
+      local found = {}
+      for i, look in ipairs({ out.frames.player, out.bars.resource, out.party.duo, out.plates.target }) do
+        found[i] = look.texture and look.texture.label .. " " .. look.textureStrength or "None"
+      end
+      return found
+    end
+    assert.are.same({ "None", "None", "None", "None" }, worn({}))
+    local global = { barTexture = "worn", barTextureStrength = 20 }
+    assert.are.same({ "Weathered 20", "Weathered 20", "Weathered 20", "Weathered 20" }, worn(global))
+    local own = { barTexture = "worn", playerBarTexture = "ice", playerBarTextureStrength = 40 }
+    own.targetPlateBarTexture = "none"
+    local tiers = samples.withSelf(party.TIER_DEFAULTS, { barTexture = "fur" })
+    assert.are.same({ "Ice 40", "None", "Fur 10", "None" }, worn(own, { resource = { barTexture = "none" } }, tiers))
   end)
 
   it("leaves Combat style to each channel on the cast bar, and takes the worn style's on any other bar", function()

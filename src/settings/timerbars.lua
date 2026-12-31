@@ -10,6 +10,7 @@ local alerts = require("src/settings/alerts")
 local fields = require("src/settings/fields")
 local grows = require("src/lib/grows")
 local style = require("src/settings/style")
+local textures = require("src/data/textures")
 local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
 
@@ -56,6 +57,9 @@ local SCHEMA = {
   barsPer = fields.number(timerbars.PER, 5),
   colour = fields.colour(timerbars.COLOURS, "default"),
   colourBy = fields.option(timerbars.COLOUR_BY, "style"),
+  -- The texture over each bar, and its strength in percent.
+  barTexture = fields.option(style.OWN_TEXTURES, "hud"),
+  barTextureStrength = fields.strict(textures.STRENGTH, textures.START),
   longest = fields.bool(true),
   background = fields.colour({ "default" }, "default"),
   border = tileborder.field("default"),

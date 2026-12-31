@@ -1,5 +1,5 @@
--- What the lists over a page's preview hold, as src/ui/picklist entries: the parts of a tab with what can be done to
--- each, and the icons of a bar.
+-- What the options window's lists hold, as src/ui/picklist entries: the parts of a tab with what can be done to each,
+-- the icons of a bar, and the profiles.
 local partlists = {}
 
 -- parts, those of tab, with the one that adds another last. actions is what the entries run: { add(), rename(part),
@@ -48,6 +48,15 @@ function partlists.icons(icons)
     }
   end
   return entries
+end
+
+-- The profiles, those of profiles, a src/settings/profiles list, each group under its name.
+function partlists.profiles(profiles)
+  local listed = {}
+  for i, profile in ipairs(profiles.list()) do
+    listed[i] = { id = profile.id, label = profile.name, heading = profile.group }
+  end
+  return partlists.parts({}, listed)
 end
 
 return partlists

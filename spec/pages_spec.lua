@@ -4,6 +4,7 @@ local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
 local gameids = require("src/data/gameids")
+local grid = require("src/options/grid")
 local looks = require("src/settings/style")
 local outerborder = require("src/settings/outerborder")
 local pages = require("src/options/pages")
@@ -538,9 +539,11 @@ describe("options pages", function()
     function()
       saved.setTheme("stone")
       for _, at in ipairs(parts) do
-        if listed(at.part.sections().style or {}).Border ~= nil then
+        for columns = 1, listed(at.part.sections().style or {}).Border and 4 or 0 do
+          local where = at.part.id .. " " .. columns
           local layer, from = fake.component(), #fake.created
-          local stage = { w = 866, h = 102, ctx = ctx, part = at.part, say = function() end, over = fake.component() }
+          local stage = { w = grid.width(columns) - 2, h = 102, down = 0, ctx = ctx, part = at.part }
+          stage.say, stage.over = function() end, fake.component()
           at.part.preview(layer, stage).show()
           local count = 0
           for i = from + 1, #fake.created do
@@ -549,12 +552,13 @@ describe("options pages", function()
               local border = fake.parentOf(c)
               count = count + 1
               local foot = at.part.icons and 84 or stage.h
-              assert.is_true(border.y >= 0 and border.y + border.height <= foot, at.part.id)
-              assert.is_true(border.x >= 0 and border.x + border.width <= stage.w, at.part.id)
+              assert.is_true(border.y >= 0 and border.y + border.height <= foot, where)
+              assert.is_true(border.x >= 0 and border.x + border.width <= stage.w, where)
             end
           end
-          -- The icons, the ammo icon, adrenaline and both frames on Global settings.
-          assert.is_true(count >= (at.part.id == "global" and 5 or 1), at.part.id .. " " .. count)
+          -- The icons, the ammo icon, adrenaline and, where there is room, both frames on Global settings.
+          local least = at.part.id == "global" and (columns > 2 and 5 or 3) or 1
+          assert.is_true(count >= least, where .. " " .. count)
         end
       end
     end
@@ -598,8 +602,11 @@ describe("options pages", function()
     "has no colour for the boss's health, which keeps the game's, but a border, a size and a look for its icons",
     function()
       local boss, target = part("boss").sections(), part("target").sections()
-      assert.are.same({ "Lifepoints colour", "Border", "Reverse fill" }, select(2, listed(target.style)))
-      assert.are.same({ "Border", "Reverse fill", "Icon background", "Icon border" }, select(2, listed(boss.style)))
+      assert.are.same({ "Lifepoints colour", "Bar texture", "Border", "Reverse fill" }, select(2, listed(target.style)))
+      assert.are.same(
+        { "Bar texture", "Border", "Reverse fill", "Icon background", "Icon border" },
+        select(2, listed(boss.style))
+      )
       assert.are.same(
         { "Match width", "Width", "Height", "Icon size", "Icon spacing", "Icon position" },
         select(2, listed(boss.layout))
@@ -826,6 +833,7 @@ describe("options pages", function()
         local picture = at.part.preview(fake.component(), {
           w = 866,
           h = 102,
+          down = 0,
           ctx = ctx,
           part = at.part,
           say = function() end,

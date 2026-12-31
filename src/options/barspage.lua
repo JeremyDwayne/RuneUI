@@ -111,7 +111,10 @@ local function bar(ctx, name)
           marks.number("Threshold marker", "threshold", savedappearance.MARKER),
           marks.number("Ultimate marker", "ultimate", savedappearance.MARKER),
         },
-        (fill or cast) and own.pick("Bar texture", "texture", style.OWN_TEXTURES),
+        (fill or cast) and {
+          own.pick("Bar shading", "texture", style.OWN_SHADINGS),
+          tilelook.texture(own, style.OWN_TEXTURES),
+        },
         tilelook.box(own, "border", appearance.hudBorder, { side = record().height }),
       },
       text = texts(),

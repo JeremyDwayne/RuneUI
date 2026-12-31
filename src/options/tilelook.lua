@@ -1,12 +1,13 @@
 -- The options rows for how icons look: their background and border, and the border and flash that mark a buff or debuff
 -- missing or running out. Those of a cooldown bar, a buff row, the ammo icon and a single icon are all made here, and
--- so is the border of every frame and bar.
+-- so are the border and the texture of every frame and bar.
 local alerts = require("src/settings/alerts")
 local boxborder = require("src/elements/boxborder")
 local colour = require("src/lib/colour")
 local outerborder = require("src/settings/outerborder")
 local rows = require("src/options/rows")
 local style = require("src/settings/style")
+local textures = require("src/data/textures")
 local tileborder = require("src/settings/tileborder")
 local util = require("src/lib/util")
 
@@ -332,6 +333,19 @@ function tilelook.prefixed(over, prefix, more)
     over.set(name(field), value, unsaved)
   end
   return source
+end
+
+-- The rows for the texture over a bar and, once it has one of its own, how strongly that shows. over is
+-- src/options/rows makers, choices style.TEXTURES or OWN_TEXTURES, and prefix what the names of the fields start with,
+-- nil for nothing.
+function tilelook.texture(over, choices, prefix)
+  local field = prefix and prefix .. "BarTexture" or "barTexture"
+  return {
+    over.pick("Bar texture", field, choices),
+    rows.when("Bar texture", style.find(textures.LIST, over.get(field)) ~= nil, {
+      over.number("Texture strength", field .. "Strength", textures.STRENGTH, { kind = "slider" }),
+    }),
+  }
 end
 
 -- The row for the border of a frame or a bar, inside its edge or an outer one, saved as field of over, src/options/rows

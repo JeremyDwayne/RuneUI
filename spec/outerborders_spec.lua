@@ -191,19 +191,13 @@ describe("the outer borders of the HUD", function()
       end
       return count
     end
-    local w, h = canvas.width, canvas.height
-    for _, each in ipairs({ { 2, 2 }, { 4, 0 }, { w - 3, 2 }, { 2, h - 5 }, { 1, 30 }, { 5, 3 }, { w // 2, h // 2 } }) do
+    local w, h, middle = canvas.width, canvas.height, canvas.width // 2
+    local bare = { { 2, 2 }, { 4, 0 }, { w - 3, 2 }, { 2, h - 5 }, { 1, 30 }, { 5, 3 }, { middle, h // 2 } }
+    for _, each in ipairs(bare) do
       assert.are.equal(0, at(table.unpack(each)), table.concat(each, " "))
     end
-    for _, each in ipairs({
-      { 2, 3 },
-      { 5, 0 },
-      { 4, 30 },
-      { w - 3, 3 },
-      { w // 2, 2 },
-      { w // 2, h - 3 },
-      { 5, h - 3 },
-    }) do
+    local coloured = { { 2, 3 }, { 5, 0 }, { 4, 30 }, { w - 3, 3 }, { middle, 2 }, { middle, h - 3 }, { 5, h - 3 } }
+    for _, each in ipairs(coloured) do
       assert.are.equal(1, at(table.unpack(each)), table.concat(each, " "))
     end
     -- The same again paints nothing, and with no colour it is away.

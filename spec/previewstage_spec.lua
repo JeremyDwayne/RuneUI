@@ -28,6 +28,25 @@ describe("previewstage.line", function()
     assert.are.equal(344 // 2 - 50, element.layer.x)
   end)
 
+  it("shows as many as fit side by side, with the one being set among them", function()
+    local ring = previewstage.ring(fake.component())
+    local function shown(widths, chosen)
+      local elements, out = {}, {}
+      for i, w in ipairs(widths) do
+        elements[i] = { layer = fake.component(), bounds = { x = 0, y = 0, w = w, h = 40 } }
+      end
+      previewstage.line(elements, STAGE, 4, true, ring, chosen)
+      for i, element in ipairs(elements) do
+        out[i] = not element.layer.hidden and element.layer.x
+      end
+      return out
+    end
+    assert.are.same({ 20, 174 }, shown({ 150, 150 }, 2))
+    assert.are.same({ 72, false }, shown({ 200, 200 }, 1))
+    assert.are.same({ false, 72 }, shown({ 200, 200 }, 2))
+    assert.are.same({ 18, false, 222 }, shown({ 200, 200, 104 }, 1))
+  end)
+
   it("puts what fits in the middle", function()
     assert.are.same({ 31 }, tops({ { x = 0, y = -10, w = 300, h = 40 } }))
     assert.are.same({ 19, 53 }, tops({ { x = 0, y = 0, w = 300, h = 30 }, { x = 0, y = 0, w = 300, h = 30 } }))

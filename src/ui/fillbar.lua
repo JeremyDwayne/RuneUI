@@ -1,4 +1,5 @@
 -- The part of a bar that fills: lifepoints, prayer, adrenaline, a cast or a stack bar.
+local bartexture = require("src/ui/bartexture")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local paint = require("src/ui/paint")
@@ -10,10 +11,11 @@ fillbar.EASE = 0.4
 -- How far a gradient's ends go toward white and toward black.
 local LIGHTEN, DARKEN = 0.15, 0.35
 
--- A fill in rgb over a track in trackRgb, width by height at x, y on parent, flat until setTexture gives it a gradient
--- of src/settings/savedappearance TEXTURES. Returns the functions below, with parts, its components, for a fade.
+-- A fill in rgb over a track in trackRgb, width by height at x, y on parent, flat until setShading gives it a gradient
+-- of src/settings/style SHADINGS, and with no texture over that until setTexture. Returns the functions below, with
+-- parts, its components, for a fade.
 --
--- The gradient is drawn once per texture on a canvas, and a cover in the track's colour hides the empty part, so a new
+-- The gradient is drawn once per shading on a canvas, and a cover in the track's colour hides the empty part, so a new
 -- fill moves one component. A see-through track covers nothing, so there the gradient is drawn again for each new fill,
 -- no further than that.
 function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
@@ -23,7 +25,10 @@ function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
   draw.pos(canvas, x, y)
   draw.size(canvas, width, height)
   local cover = draw.rect(parent, trackRgb, x, y, width, height)
-  local texture = "flat"
+  local over = bartexture.create(parent)
+  local shading = "flat"
+  -- The src/data/textures one over the fill, nil for none, and its strength in percent.
+  local texture, strength = nil, nil
   -- Whether the fill starts at the right end, so the bar empties from the left.
   local reversed = false
   -- The fill drawn, the one it eases from and to, and the seconds left until it gets there.
@@ -33,7 +38,7 @@ function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
   -- The width the gradient is drawn to, nil until it is and once it needs another.
   local painted = nil
 
-  -- Draws the gradient w wide for the texture and colour, unless it is.
+  -- Draws the gradient w wide for the shading and colour, unless it is.
   local function paintTo(w)
     if w == painted then
       return
@@ -44,7 +49,7 @@ function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
       return
     end
     local light, dark = colour.mix(rgb, 0xffffff, LIGHTEN), colour.mix(rgb, 0x000000, DARKEN)
-    if texture == "vertical" then
+    if shading == "vertical" then
       paint.down(canvas, 0, 0, w, height, draw.rgba(light), draw.rgba(dark))
     else
       local start, stop = draw.rgba(dark), draw.rgba(colour.mix(dark, light, w / width))
@@ -53,13 +58,15 @@ function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
   end
 
   local function redraw()
-    local gradient = texture ~= "flat"
+    local gradient = shading ~= "flat"
     local covers = colour.opacity(trackRgb) == 100
     local filled = fill and (fill >= 1 and width or draw.trim(parent, width * fill))
     draw.set(solid, "hidden", gradient or fill == nil)
     draw.set(canvas, "hidden", not gradient or fill == nil)
     draw.set(cover, "hidden", not gradient or fill == nil or filled == width or not covers)
+    over.set(texture, strength, rgb, x, y, width, height)
     if fill == nil then
+      over.fill(x, 0)
       return
     end
     local fillX = reversed and x + width - filled or x
@@ -72,9 +79,10 @@ function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
       draw.pos(solid, fillX, y)
       draw.width(solid, filled)
     end
+    over.fill(fillX, filled)
   end
 
-  local bar = { parts = { solid, canvas, cover } }
+  local bar = { parts = { solid, canvas, cover, over.canvas } }
 
   -- Shows a fill from 0 to 1, or hides the bar for nil.
   function bar.setFill(value)
@@ -110,12 +118,25 @@ function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
     redraw()
   end
 
-  function bar.setTexture(value)
-    if value == texture then
+  function bar.setShading(value)
+    if value == shading then
       return
     end
-    texture = value
+    shading = value
     repaint()
+  end
+
+  -- Draws art, a src/data/textures one or nil for none, over the fill at percent.
+  function bar.setTexture(art, percent)
+    if art ~= texture or percent ~= strength then
+      texture, strength = art, percent
+      redraw()
+    end
+  end
+
+  -- What a fill in value looks like on average with the texture over it.
+  function bar.tone(value)
+    return texture and colour.under(value, texture.rgb, strength) or value
   end
 
   -- Whether the fill starts at the right end, false until set.
@@ -153,7 +174,7 @@ function fillbar.create(parent, rgb, trackRgb, x, y, width, height)
     y = newY
     width = w
     height = h
-    for _, part in ipairs(bar.parts) do
+    for _, part in ipairs({ solid, canvas, cover }) do
       draw.pos(part, x, y)
       draw.size(part, w, h)
     end

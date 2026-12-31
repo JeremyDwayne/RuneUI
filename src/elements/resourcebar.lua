@@ -54,7 +54,7 @@ function resourcebar.create(root, name)
     elseif text.column == 1 then
       right = text.x + text.w * PERCENT_ON_FILL
     end
-    local dark = text.rgb == nil and shown.auto and colour.dark(rgb) and fillShown * width >= right
+    local dark = text.rgb == nil and shown.auto and colour.dark(fill.tone(rgb)) and fillShown * width >= right
     hudparts.styleFont(label, text.font, shown, dark, text.rgb)
     for i, marker in ipairs(last and last.markers or {}) do
       hudparts.shadeMark(markers[i], fillShown >= marker.at)
@@ -80,7 +80,8 @@ function resourcebar.create(root, name)
     pos(track, edge, edge)
     draw.size(track, w - 2 * edge, h - 2 * edge)
     fill.setBox(edge, edge, w - 2 * edge, h - 2 * edge)
-    fill.setTexture(own.texture)
+    fill.setShading(own.shading)
+    fill.setTexture(own.texture, own.textureStrength)
     text = hudparts.resolve(own.labels.value, look, role, own.family)
     local spot = { w = w - 2 * LABEL_PAD, h = text.points + 4, padX = LABEL_PAD, padY = 0 }
     text.x, text.w, text.column = hudparts.placeLabel(label, text.setting, spot, margin, margin, w, h)

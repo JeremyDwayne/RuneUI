@@ -10,6 +10,8 @@ picture: nameplate
 
 The nameplate over your target shows its name, its health and the debuffs you track. It takes the place of the game's target panel, so it needs **Hide game target panel** on. On a very tall boss, such as the Arch-Glacor, it sits on the boss's body instead of over its head.
 
+**Bar texture** lays a picture from the game over the bar's colour.
+
 **Lifepoints text** shows what is left, a percent, or both. The settings of the debuffs start with Icon:
 
 | Setting | What it does |

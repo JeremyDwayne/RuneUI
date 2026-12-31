@@ -1,7 +1,7 @@
 -- The preview of a bar of icons, for telling what is on it: it draws them in their borders with no text, time or bar
 -- over them. A click shows the settings of one, a drag moves it along the bar or swaps two, and the "+" after the last
--- adds more. Timer bars show only as many as have room for their names, with the one being set among them. The part of
--- the bar has icons,
+-- adds more. It draws as many as there is room for, timer bars with their names, and the one being set among them. The
+-- part of the bar has icons,
 --
 -- { list(), name(key), picture(key),     what is on it, each by the key its settings are saved under, with its name
 --                                        and its small picture, { icon, initials, background }
@@ -37,15 +37,16 @@ local LINE_REACH, LINE_W = 4, 2
 local EMPTY = "Nothing on this bar yet. Click the + to add to it."
 local PICKED = "Changes show on every bar with this icon."
 
--- How big count icons and the "+" after them can be in a box w by h, up to size, how many go in a line, and the icon
--- spacing they take, up to gap, less only where the smallest do not fit. gaps is the bar's.
+-- How big count icons and the "+" after them can be in a box w by h, up to size, how many go in a line, the icon
+-- spacing they take, up to gap, less only where the smallest do not fit, and how many fit. gaps is the bar's.
 local function fit(count, size, gap, gaps, w, h)
   local side = math.min(size, LARGEST)
   while true do
     local beside, under = gaps(side, gap)
     local per = (w + beside) // (side + beside)
-    if side <= SMALLEST and gap <= 0 or per * ((h + under) // (side + under)) > count then
-      return side, per, gap
+    local most = per * ((h + under) // (side + under)) - 1
+    if side <= SMALLEST and gap <= 0 or most >= count then
+      return side, per, gap, most
     elseif side > SMALLEST then
       side = side - 1
     else
@@ -168,8 +169,9 @@ function iconstrip.create(layer, stage, bar)
       stage.say(PICKED)
     else
       local one = bar.timers().show == "bars" and "a bar" or "an icon"
+      local drag, change = "Drag to reorder.", " Click " .. one .. " to change it."
       local more = left > 0 and " The list above has " .. left .. " more." or ""
-      stage.say("Drag to reorder. Click " .. one .. " to change it." .. more)
+      stage.say(drag .. change .. more, drag .. (left > 0 and more or change))
     end
   end
 
@@ -232,30 +234,28 @@ function iconstrip.create(layer, stage, bar)
     drag.place(tile)
   end
 
-  -- Draws the icons in all, the keys of the bar's, in the middle of the strip, or as timer bars those with room.
+  -- Draws those of all, the keys of the bar's icons, that have room in the middle of the strip, icon among them.
   local function lay(all, icon)
-    local keys, timers = all, bar.timers()
+    local timers, gap = bar.timers(), bar.gap()
     local outer = outerborder.ofElement(ctx.saved, stage.part.id)
     local reach = outer and outerborder.reach(outer).side or 0
     -- The room inside the outer border.
     local roomW, roomH = boxW - 2 * reach, BOX_H - 2 * reach
-    -- The size of each, the space beside it and under it, and how many go in a line.
-    local w, h, beside, under, per
-    local gap = bar.gap()
-    skipped = 0
+    -- The size of each, the space beside it and under it, how many go in a line and how many in all, less one for the
+    -- "+".
+    local w, h, beside, under, per, most
     if timers.show == "bars" then
       beside, under = timerlist.BESIDE, timerlist.GAP
       per = math.min(math.ceil((#all + 1) / BAR_LINES), (roomW + beside) // (BAR_LEAST + beside))
       w = math.min(BAR_W, timers.width, (roomW + beside) // per - beside)
       h = math.min(BAR_H, timers.height, (roomH - under) // BAR_LINES)
-      -- One place is the "+"'s.
-      local most = per * BAR_LINES - 1
-      skipped = math.max(0, (util.indexOf(all, icon) or 0) - most)
-      keys = { table.unpack(all, skipped + 1, skipped + most) }
+      most = per * BAR_LINES - 1
     else
-      w, per, gap = fit(#keys, bar.size(), gap, bar.gaps, roomW, roomH)
+      w, per, gap, most = fit(#all, bar.size(), gap, bar.gaps, roomW, roomH)
       h, beside, under = w, bar.gaps(w, gap)
     end
+    skipped = math.max(0, (util.indexOf(all, icon) or 0) - most)
+    local keys = { table.unpack(all, skipped + 1, skipped + most) }
     bar.show(keys, w, h, per, gap)
     local b, o = bar.element.bounds, bar.element.origin
     -- The "+" goes on the end of the only line, or starts another under a full one.
@@ -267,7 +267,7 @@ function iconstrip.create(layer, stage, bar)
     elseif #keys % per == 0 then
       tall = b.h + under + h
     end
-    local x, y = SIDE + (boxW - long) // 2, TOP + (BOX_H - tall) // 2
+    local x, y = SIDE + (boxW - long) // 2, TOP + stage.down + (BOX_H - tall) // 2
     -- Its outer border goes round the "+" too.
     bar.element.framed = { x = b.x, y = b.y, w = long, h = tall }
     previewstage.borders({ bar.element }, { stage.part.id }, ctx.saved)

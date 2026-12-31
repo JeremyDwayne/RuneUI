@@ -16,8 +16,9 @@ Click the RuneUI button on the minimap to open the options. Global settings hold
 | Ribbon | Show, Fade or Hide the game's ribbon while your mouse is off it. It always shows in full under the mouse, and while the game's interface is unlocked. |
 | Minimap button | Shows the RuneUI button on the minimap. |
 | Hide tooltips of hidden bars | Keeps the game's tooltips away while your mouse is over an action bar at 0%, or over a buff bar, debuff bar, target panel, boss bar or boss timer that RuneUI hides. |
-| Bar texture | Flat, or shaded from top to bottom or side to side. |
-| Border | The border around bars and frames: Rounded, Square, that of a theme, or None. The gear sets the colour and size of a plain one. |
+| Bar shading | Flat, or shaded from top to bottom or side to side. |
+| Bar texture, Texture strength | A picture from the game over the colour of your bars, such as Weathered or Chainmail, and how clearly it shows. |
+| Border | The border around bars and frames: Rounded, Square, that of a theme, or None. The gear sets its colour and size. |
 | Combat style colours | The colour each style uses wherever you pick Combat style as a colour. |
 | Active buff, Proc, Ready, Queued or pressed | How an icon lights up for each. |
 | Revolution mark | The colour of the loop on cooldown icons that revolution uses, and of the S or M on Auto Revolution's symbol until you give that its own. |
@@ -45,7 +46,19 @@ A new install starts at the **HUD scale** that fits its game window, such as 135
 
 It is one setting for every profile, so a profile someone shares with you comes in at your own scale.
 
-**Window size**, the slider beside the X, sizes the options window itself.
+## Size the options window
+
+- Drag either bottom corner to show more or fewer settings at once. The window takes 1 to 4 columns, and a dashed outline shows the size you get when you let go. Press Esc while you drag to keep the size you had.
+- With 1 column the sidebar becomes a list at the top left, which still turns each page on or off by its tick. The tabs of a page and the bars or frames on it become lists too.
+- **Window size**, the slider beside the X, makes everything in the window larger or smaller.
+
+A page too long for the window scrolls. On a game window too small for the size you picked, the options open as large as fits. The size is one setting for every profile.
+
+## Give your bars a texture
+
+Pick one of 15 under **Bar texture**. It covers the filled part of a bar, in the bar's colour and over its shading. It starts at a strength of 10%, so raise **Texture strength** if you can hardly see it. The dark ones, such as Water and Ribs, also darken a bar as you raise it.
+
+The unit frames, party frames, target nameplate, adrenaline, cast bar, familiar's bars and timer bars take it. Each has a **Bar texture** of its own, to pick another one or None. Stack bars, the global cooldown and the damage meter have no texture.
 
 ## Find a setting
 

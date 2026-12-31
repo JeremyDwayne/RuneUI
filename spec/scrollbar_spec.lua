@@ -41,6 +41,25 @@ describe("scrollbar", function()
 
   before_each(fake.reset)
 
+  it("leaves the mouse what is under the part of its thumb that a layer it is in cuts off", function()
+    local root = fake.component()
+    root.width, root.height = 1710, 1041
+    local under, clicked = draw.hitArea(draw.rect(root, 0, 300, 140, 216, 60)), false
+    draw.on(under, "ONCLICK", function()
+      clicked = true
+    end)
+    local page = draw.new(ui.Layer, root)
+    draw.pos(page, 300, 100)
+    draw.size(page, 216, 40)
+    local bar = scrollbar.create(page, 200, 0, 96, function() end)
+    bar.grip(page, 200, 0)
+    bar.set(0, 192)
+    mouse.to(508, 125)
+    mouse.to(508, 145)
+    mouse.down()
+    assert.is_true(clicked)
+  end)
+
   it("scrolls by its arrows, a click beside its thumb, the wheel, and a drag wherever the mouse goes", function()
     local view = create()
     local function click(y)

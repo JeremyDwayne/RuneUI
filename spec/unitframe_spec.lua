@@ -201,6 +201,19 @@ describe("unitframe", function()
     assert.are.equal(0xffffff, rgb("Aviansie"))
   end)
 
+  it("draws Auto text light over a bright fill that a dark texture darkens, and dark again without it", function()
+    local elements = frames()
+    local on = samples.labels({ playerPrayer = { on = true } })
+    local function rgbs(texture)
+      local colours = { playerColour = 0xffea00, prayerColour = 0xffea00, labels = on, prayerHeight = 14 }
+      colours.barTexture, colours.barTextureStrength = texture, 100
+      view.setLook(elements, look(colours))
+      return { label("Jeremy").rgb, label("960").rgb }
+    end
+    assert.are.same({ 0xffffff, 0xffffff }, rgbs("water"))
+    assert.are.same({ colour.DARK_TEXT, colour.DARK_TEXT }, rgbs("none"))
+  end)
+
   it("places each label where it is set, aligned to its place, and darkens it once the fill reaches its box", function()
     local elements = frames()
     local moved = samples.labels({ targetName = { place = 6, x = -55 }, targetValue = { colour = "white" } })

@@ -1,9 +1,9 @@
 -- The party grid: one cell per group member from a src/track/party model, each a lifepoints fill in its group size's
--- colour and the HUD's bar texture, with the leader's icon, and the member's name and their lifepoints as a number
--- where its group size's labels put them. A low Raid cell is one line. Tags draw over every cell, as those outside
--- their own can reach the next, and cover what is under them, which never moves for them. Cells take no clicks, and
--- hovering one shows the member's name, every tag and their lifepoints, or what the game's group window says of one who
--- is offline or on another world.
+-- colour and texture, with the leader's icon, and the member's name and their lifepoints as a number where its group
+-- size's labels put them. A low Raid cell is one line. Tags draw over every cell, as those outside their own can reach
+-- the next, and cover what is under them, which never moves for them. Cells take no clicks, and hovering one shows the
+-- member's name, every tag and their lifepoints, or what the game's group window says of one who is offline or on
+-- another world.
 local partyframe = {}
 
 local boxborder = require("src/elements/boxborder")
@@ -247,7 +247,8 @@ function partyframe.create(root, tooltip)
       p.oneLine = oneLine
       fit(p, name, number, own.border)
       fitTags(p, over, c.tags, id.Font[own.tagFont])
-      p.fill.setTexture(look.texture)
+      p.fill.setShading(look.shading)
+      p.fill.setTexture(own.texture, own.textureStrength)
     end
     if refit or p.named ~= c.name then
       p.named, p.shownName = c.name, textfit.cut(c.name, p.nameBox.w, name.points)
@@ -384,7 +385,7 @@ function partyframe.create(root, tooltip)
     return rowBoxes
   end
 
-  -- Takes a src/settings/style look for each group size's colours and text, and the fill texture. The bounds never
+  -- Takes a src/settings/style look for each group size's colours, texture and text, and the shading. The bounds never
   -- change with it.
   function grid.setLook(newLook)
     if newLook ~= look then

@@ -11,8 +11,8 @@ local copydialog = {}
 local W = draw.WINDOW
 local LEFT = ui.AlignMode.TOPLEFT
 local PAD, ROW_PAD, CHECK, HEAD_H, ROW_H = panel.PAD, controls.ROW_PAD, controls.CHECK, 24, 28
--- The most rows a list shows at once.
-local MOST = 10
+-- The most rows a list shows at once, and one over another where they do not fit side by side.
+local MOST, MOST_STACKED = 10, 6
 local ALL = { label = "All" }
 
 -- Whether every item of list is ticked.
@@ -38,12 +38,12 @@ function copydialog.create(parent, room)
   end)
   local dialog = { isOpen = box.isOpen, close = box.close }
 
-  -- Builds list's ticks at x, y on layer, rows of them w wide in all. ticked() runs after each change.
+  -- Builds list's ticks at x, y on layer, rows of them showing, w wide. ticked() runs after each change.
   local function addList(layer, list, x, y, w, rows, ticked)
     if list.heading ~= nil then
       controls.heading(layer, list.heading, x + ROW_PAD, y - HEAD_H, w - ROW_PAD)
     end
-    local area, shaded = { x = x, y = y, w = w, rows = math.min(rows, #list.items) }, false
+    local area, shaded = { x = x, y = y, w = w, rows = rows }, false
     list.rows = rowlist.create(layer, area, ROW_H, #list.items > rows, function(row, rowW)
       row.bg = draw.hitArea(draw.rect(row.layer, shaded and W.rowAlt or W.row, 0, 0, rowW, ROW_H))
       shaded = not shaded
@@ -68,17 +68,23 @@ function copydialog.create(parent, room)
     list.rows.show(list.items)
   end
 
-  -- Opens a dialog w wide with a list of ticks for each of opened, { items, chosen, heading } side by side, chosen
-  -- being the set of ids ticked and heading optional. A button reading action closes it and runs run while every list
-  -- has a tick.
+  -- Opens a dialog w wide with a list of ticks for each of opened, { items, chosen, heading } side by side, or one
+  -- under another in a window that is narrower, chosen being the set of ids ticked and heading optional. A button
+  -- reading action closes it and runs run while every list has a tick.
   local function open(title, w, opened, action, run)
     dialog.close()
-    local rows, columnW = 0, (w - PAD) // #opened - PAD
-    for _, list in ipairs(opened) do
-      rows = math.min(MOST, math.max(rows, #list.items))
+    local stacked, headH = w > room.w, opened[1].heading and HEAD_H or 0
+    w = math.min(w, room.w - 2 * PAD)
+    local across = stacked and 1 or #opened
+    local columnW = (w - PAD) // across - PAD
+    -- Where each list goes, and the buttons under them.
+    local spots, buttonY = {}, PAD
+    for i, list in ipairs(opened) do
+      local rows = math.min(stacked and MOST_STACKED or MOST, #list.items)
+      local top = (stacked and buttonY or PAD) + headH
+      spots[i] = { x = PAD + (stacked and 0 or (i - 1) * (columnW + PAD)), y = top, rows = rows }
+      buttonY = math.max(buttonY, top + rows * ROW_H + PAD)
     end
-    local listY = PAD + (opened[1].heading and HEAD_H or 0)
-    local buttonY = listY + rows * ROW_H + PAD
     local layer = box.open(title, w, buttonY + controls.H + PAD)
     local buttons
     local function ready()
@@ -97,7 +103,7 @@ function copydialog.create(parent, room)
     end
     lists = opened
     for i, list in ipairs(lists) do
-      addList(layer, list, PAD + (i - 1) * (columnW + PAD), listY, columnW, rows, ticked)
+      addList(layer, list, spots[i].x, spots[i].y, columnW, spots[i].rows, ticked)
     end
     local function finish()
       if ready() then
