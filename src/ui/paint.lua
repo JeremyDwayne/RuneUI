@@ -44,6 +44,32 @@ function paint.line(canvas, fromX, fromY, toX, toY, thickness, rgba)
   pcall(canvas.AddLine, canvas, fromX, fromY, toX, toY, thickness, rgba)
 end
 
+-- A ring in rgb as wide as thickness just inside a side by side box, each pixel as opaque as the ring covers of it,
+-- which keeps its edges smooth. Lines cannot draw one, as they leave gaps where they meet at an angle.
+function paint.ring(canvas, side, thickness, rgb)
+  local unit = draw.px(canvas, 1)
+  side, thickness = scaling.whole(canvas, side), scaling.whole(canvas, thickness)
+  local middle = (side - 1) / 2
+  -- How much of the pixel at column and row the ring covers, in percent.
+  local function covered(column, row)
+    local out = math.sqrt((column - middle) ^ 2 + (row - middle) ^ 2)
+    local off = math.abs(out - (side - thickness) / 2)
+    return math.floor(clamp((thickness + 1) / 2 - off, 0, 1) * 100 + 0.5)
+  end
+  for row = 0, side - 1 do
+    local from = 0
+    for column = 1, side do
+      local percent = covered(from, row)
+      if column == side or covered(column, row) ~= percent then
+        if percent > 0 then
+          rect(canvas, from * unit, row * unit, (column - from) * unit, unit, draw.rgba(colour.with(rgb, percent)))
+        end
+        from = column
+      end
+    end
+  end
+end
+
 -- A box running from one colour at its left, or its top, to another.
 function paint.across(canvas, x, y, w, h, from, to)
   x, y, w, h = pixels(canvas, x, y, w, h)

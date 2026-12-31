@@ -45,12 +45,6 @@ local function grown(b, reach)
   }
 end
 
--- The box round two rects.
-local function round(a, b)
-  local x, y = math.min(a.x, b.x), math.min(a.y, b.y)
-  return { x = x, y = y, w = math.max(a.x + a.w, b.x + b.w) - x, h = math.max(a.y + a.h, b.y + b.h) - y }
-end
-
 -- How far element's border goes past side of its bounds.
 local function roomOn(element, side)
   local a, b = element.around, element.bounds
@@ -89,7 +83,7 @@ function outerborders.fit(elements, saved, names)
     element.lines = name == bardefs.GROUP or bardefs.BY_NAME[name] ~= nil or saved.cooldownBar(name) ~= nil
     if outer ~= nil and hasRoom(element) then
       local reach, first = outerborder.reach(outer, element.titled), element.bounds.first
-      element.around = round(element.bounds, grown(heldOf(element), reach))
+      element.around = layout.round(element.bounds, grown(heldOf(element), reach))
       element.around.first = first and grown(first, reach)
       element.outerBox = element.around
     end
@@ -207,7 +201,7 @@ local function goRound(element, at, parts)
   local box
   for i, each in ipairs(parts.boxes) do
     if draw.shows(parts.layers[i]) then
-      box = box and round(box, each) or each
+      box = box and layout.round(box, each) or each
     end
   end
   box = box or parts.boxes[1]

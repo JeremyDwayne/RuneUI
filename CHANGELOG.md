@@ -4,9 +4,10 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 
 ## New for players
 
-- Guided setup. A new character picks one of four presets, Endgame, Leveling, Essentials or Skilling, or a Blank HUD, then the HUD's size, colours and font.
+- Guided setup. A new character picks one of four presets, Endgame, Leveling, Essentials or Skilling, or a Blank HUD, then the HUD's size, colours and font. It ends in edit mode with a tour of five cards.
 - Profiles. Keep several, started from a preset, a copy or Blank, and each character goes back to the one it last used. One exports as a line of text, to share or keep as a backup.
 - Options window. Rebuilt with search, previews and the same layout on every page. Drag a corner to resize it.
+- Preset places. Presets and Reset positions put the HUD around the game windows open, such as the chat and action bars. A new install also starts smaller where they leave little room.
 - HUD scale. One slider sizes everything RuneUI draws over the game, from 50% to 200%.
 - Cooldown bars. Make as many as you want, where 1.0.0 had seven. They also hold spells, prayers, curses, familiar buttons and items, and can copy an action bar.
 - Buff bars. Add your own, as icons or timer bars, for any combat or skilling buff.
@@ -23,6 +24,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 ## Changed
 
 - Names over players show within 30 tiles, one on each tile, where every player in view had one. Your group's show at any distance.
+- Familiar bars start off in every preset. A profile you already have keeps them.
 - The Hidden interfaces page is gone. Each of its settings is with the part of RuneUI that replaces that interface.
 - Your settings carry over. The boss frame, enemy names, target nameplate, combat mode symbols, extra action button timer and minimap button start on, and each can be turned off.
 
@@ -46,7 +48,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - The boss frame, kill timer and target nameplate show what the game's own versions show, and stand in for them. Time left on target debuffs is worked out from the player's own casts and throws.
 - The group window's rows and buttons sit under the party cells and sidebar, as in 1.0.0, so every click is on the game's own.
 - The game's hover tooltips are hidden while the mouse is over a bar that cannot be seen.
-- New reads: NPCs in view, backpack, ability books, skill levels, unlocks and quests, active prayers, selected spell, combat mode, auto retaliate, camera, ignore list, boss bar and timer, Metrics damage total and the key pressed. It also counts the characters in the chat line, to tell typing from a keybind, and keeps none of them.
+- New reads: the place and size of open game windows, only as RuneUI places its HUD around them, NPCs in view, backpack, ability books, skill levels, unlocks and quests, active prayers, selected spell, combat mode, auto retaliate, camera, ignore list, boss bar and timer, Metrics damage total and the key pressed. It also counts the characters in the chat line, to tell typing from a keybind, and keeps none of them.
 - New saves: names of NPCs the player hid, and boss fights. Characters are told apart by a hash of their name. Nothing about other players is saved.
 - An imported profile is only read as settings, never run.
 - New right click entries change only RuneUI's settings: hide or show a nameplate, hide a buff, the prayer filter, and shortcuts on the minimap button.

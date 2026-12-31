@@ -2,7 +2,8 @@
 -- them all, and wires its parts: src/editmode/editgrid the grid, src/editmode/editoverlays the outlines,
 -- src/editmode/editdrag their drags, src/editmode/anchorpick their anchors, src/editmode/widthlist what their widths
 -- follow, src/editmode/overlappanel the list of overlapping displays, src/editmode/stackpanel the stack bars,
--- src/editmode/popups where the popups of those and of an anchor sit, and src/editmode/edittoolbar the toolbar.
+-- src/editmode/popups where the popups of those and of an anchor sit, src/editmode/edittoolbar the toolbar, and
+-- src/editmode/edittour the tour of all this.
 local anchormenu = require("src/editmode/anchormenu")
 local anchorpick = require("src/editmode/anchorpick")
 local bardefs = require("src/settings/bardefs")
@@ -11,13 +12,13 @@ local editdrag = require("src/editmode/editdrag")
 local editgrid = require("src/editmode/editgrid")
 local editoverlays = require("src/editmode/editoverlays")
 local edittoolbar = require("src/editmode/edittoolbar")
+local edittour = require("src/editmode/edittour")
 local layout = require("src/lib/layout")
 local overlappanel = require("src/editmode/overlappanel")
 local parts = require("src/editmode/parts")
 local popups = require("src/editmode/popups")
 local showrules = require("src/track/showrules")
 local stackpanel = require("src/editmode/stackpanel")
-local util = require("src/lib/util")
 local widthlist = require("src/editmode/widthlist")
 
 local editmode = {}
@@ -25,16 +26,13 @@ local editmode = {}
 local set = draw.set
 local COLOURS = draw.COLOURS
 
--- Whether name is the stack bars group or one of its bars out of it.
-local function isStack(name)
-  return name == bardefs.GROUP or util.indexOf(bardefs.STACKS, name) ~= nil
-end
-
 -- deps: { saved = src/settings/settings, elements = src/elements/view elements by name, view = src/elements/view,
 -- reset = function asking to reset positions, done = function run by the toolbar's Done, changed = function run as edit
 -- mode opens or closes, typed = as src/editmode/editdrag takes it, style = the combat style in hand, barAway =
--- src/hud/combathud's barAway, refresh = function redrawing the HUD }. src/options/options builds edit mode as it
--- opens, since every plugin shares the plugin layer's dynamic ids, and leaving destroys it.
+-- src/hud/combathud's barAway, refresh = function redrawing the HUD, minimap = src/elements/minimapicon,
+-- buttonMenu = function giving the entries of its right click menu }.
+-- src/options/options builds edit mode as it opens, since every plugin shares the plugin layer's dynamic ids, and
+-- leaving destroys it.
 function editmode.create(root, deps)
   local saved = deps.saved
   local elements = deps.elements
@@ -67,6 +65,12 @@ function editmode.create(root, deps)
   end
   function edit.pixels(units)
     return draw.pixels(edit.hud, units)
+  end
+
+  -- r, a rect of the HUD's, in pixels.
+  function edit.inPixels(r)
+    local x, y = edit.pixels(r.x), edit.pixels(r.y)
+    return { x = x, y = y, w = edit.pixels(r.x + r.w) - x, h = edit.pixels(r.y + r.h) - y }
   end
 
   -- What an element is called.
@@ -129,13 +133,14 @@ function editmode.create(root, deps)
       edit.overlays.raise(o)
       edit.overlays.refresh()
     end
-    if o ~= nil and isStack(o.name) then
+    if o ~= nil and bardefs.isStack(o.name) then
       openStackPanel(o)
     elseif stackPanel ~= nil then
       edit.popups.close(stackPanel)
       stackPanel.close()
     end
     edit.overlays.refresh()
+    edit.popups.settle()
   end
 
   -- Opens the overlap panel for name, in place of the stack bars panel.
@@ -154,7 +159,7 @@ function editmode.create(root, deps)
     if own ~= nil and own.element.inUse ~= false then
       return own
     end
-    return isStack(name) and group.element.inUse ~= false and group or nil
+    return bardefs.isStack(name) and group.element.inUse ~= false and group or nil
   end
 
   -- Shows the overlay of each element in use that the overlap panel does not hide. One dragged as its overlay hides
@@ -187,6 +192,7 @@ function editmode.create(root, deps)
       stackPanel.show()
     end
     edit.popups.settle()
+    edit.tour.follow()
   end
   edit.placeAll = mode.placeAll
 
@@ -195,6 +201,12 @@ function editmode.create(root, deps)
     edit.pick.cancel()
     mode.destroy()
     deps.changed()
+  end
+
+  -- What the toolbar's Done and the end of the tour run.
+  function edit.finish()
+    leave()
+    deps.done()
   end
 
   -- What sits under the overlays, then the parts from the bottom up, as what is built later draws on top: the grid,
@@ -217,10 +229,8 @@ function editmode.create(root, deps)
   edit.overlays = editoverlays.create(edit, parts.names(saved))
   edit.pick = anchorpick.create(edit)
   edit.drag = editdrag.create(edit, deps.typed)
-  edit.toolbar = edittoolbar.create(edit, deps.reset, function()
-    leave()
-    deps.done()
-  end)
+  edit.toolbar = edittoolbar.create(edit, deps.reset, edit.finish)
+  edit.tour = edittour.create(edit, deps.minimap, deps.buttonMenu)
   edit.menu = anchormenu.create(root, {
     hover = edit.pick.preview,
     choose = edit.pick.anchor,
@@ -245,6 +255,11 @@ function editmode.create(root, deps)
 
   function mode.editing()
     return editing
+  end
+
+  -- Starts the tour of edit mode.
+  function mode.tour()
+    edit.tour.start()
   end
 
   -- The combat style whose stack bars show, while the stack bars panel is open.
@@ -273,13 +288,13 @@ function editmode.create(root, deps)
   end
 
   -- Esc, with nothing held, closes the list of widths, or cancels a pick or closes the anchor popup, or closes the
-  -- overlap panel, or unlocks a locked element, or else leaves edit mode.
+  -- overlap panel, or unlocks a locked element, or closes the tour, or else leaves edit mode.
   function mode.escape()
     if edit.widths.close() or edit.pick.cancel() or edit.panel.close() then
       return
     elseif edit.locked ~= nil then
       edit.lock(nil)
-    else
+    elseif not edit.tour.close() then
       leave()
     end
   end
@@ -291,7 +306,7 @@ function editmode.create(root, deps)
     end
     editing = false
     edit.widths.close()
-    for _, part in ipairs({ edit.drag, edit.panel, edit.toolbar, edit.menu, stackPanel }) do
+    for _, part in ipairs({ edit.drag, edit.panel, edit.toolbar, edit.tour, edit.menu, stackPanel }) do
       part.destroy()
     end
     draw.destroy(edit.hud)

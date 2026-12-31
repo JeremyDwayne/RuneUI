@@ -5,8 +5,8 @@ local tooltip = {}
 
 local draw = require("src/ui/draw")
 local id = require("src/data/gameids")
+local paragraphs = require("src/ui/paragraphs")
 local style = require("src/settings/style")
-local util = require("src/lib/util")
 
 local set = draw.set
 local rect = draw.rect
@@ -27,37 +27,19 @@ local TIMER = 20
 local NAME_ROW = 20
 -- How far down its first row a name starts, level with the text centred beside it.
 local NAME_TOP = 2
--- One line of text under the top, and the space between two paragraphs.
-local LINE = 17
-local PARAGRAPH_SPACE = 4
+-- One line of text under the top.
+local LINE = paragraphs.LINE
 -- The space above and below a line across it.
 local RULE_ABOVE, RULE_BELOW = 6, 4
 -- The key: its swatch's size and where its label starts.
 local SWATCH_W, SWATCH_H = 14, 10
 local KEY_LABEL_X = 28
--- The client reports no text's width, so these are the characters that surely fit a line of text, and the units a
--- character of a name takes on average, with room to spare.
-local LINE_CHARS = 48
+-- Where src/ui/paragraphs puts the text, and the units a character of a name takes on average, with room to spare.
+local TEXT = { x = TEXT_X, w = TEXT_W, chars = 48, space = 4 }
 local NAME_CHAR = 8.4
 -- Under this scale the client has no smaller font for the text.
 local LEAST_SCALE = 0.75
 local NO_KEY = {}
-
--- How many lines words take, wrapped at chars to a line. Tags such as <col=ffffff> count for nothing.
-local function lineCount(words, chars)
-  local lines, width = 1, 0
-  for word in util.plain(words):gmatch("%S+") do
-    if width == 0 then
-      width = #word
-    elseif width + 1 + #word > chars then
-      lines = lines + 1
-      width = #word
-    else
-      width = width + 1 + #word
-    end
-  end
-  return lines
-end
 
 -- The box x, y, w, h of an item on the layer from, in the units of to. Both layers are straight on a root of the same
 -- size.
@@ -65,14 +47,6 @@ local function boxOn(to, from, x, y, w, h)
   x, y, w, h = draw.snap(from, x, y, w, h)
   local ratio = draw.scaleOf(from) / draw.scaleOf(to)
   return draw.px(to, from.x) + x * ratio, draw.px(to, from.y) + y * ratio, w * ratio, h * ratio
-end
-
--- A label that wraps from the top of its box down, so a line fewer than it has room for leaves the space under it.
-local function wrapping(panel, font, rgb, width)
-  local label = text(panel, font, ui.AlignMode.TOPLEFT, TEXT_X, PAD, width, 0)
-  label:AlignTo(ui.AlignMode.TOPLEFT, ui.AlignMode.TOPLEFT)
-  set(label, "rgb", rgb)
-  return label
 end
 
 local function sprite(panel, x, size)
@@ -86,7 +60,7 @@ end
 local function header(panel)
   local icon, timer = sprite(panel, PAD, ICON), sprite(panel, WIDTH - TEXT_X - TIMER, TIMER)
   set(timer, "sprite", id.Sprite.RS3_ICON_SAND_TIMER)
-  local name = wrapping(panel, FONTS.tipName, COLOURS.tipName, 0)
+  local name = paragraphs.label(panel, FONTS.tipName, COLOURS.tipName, TEXT_X, 0)
   local right = text(panel, FONTS.tipName, ui.AlignMode.BOTTOMRIGHT, TEXT_X, PAD, TEXT_W, NAME_ROW)
   local left = text(panel, FONTS.tipText, ui.AlignMode.TOPLEFT, TEXT_X, 0, TEXT_W, LINE)
   local under = text(panel, FONTS.tipText, ui.AlignMode.BOTTOMRIGHT, TEXT_X, 0, TEXT_W, LINE)
@@ -110,7 +84,7 @@ local function header(panel)
     -- A name too long for the space beside the right end takes more rows.
     local beside = content.right and math.ceil((#content.right + 1) * NAME_CHAR) or 0
     local nameW = TEXT_X + rightW - x - beside
-    local h = NAME_ROW * lineCount(content.title, nameW // NAME_CHAR)
+    local h = NAME_ROW * paragraphs.lines(content.title, nameW // NAME_CHAR)
     draw.pos(name, x, PAD + NAME_TOP)
     draw.size(name, nameW, h)
     draw.pos(left, x, PAD + h)
@@ -120,31 +94,6 @@ local function header(panel)
       h = h + NAME_ROW
     end
     return PAD + math.max(h, content.icon ~= nil and ICON or 0)
-  end
-end
-
--- The description of the tooltip on panel, a label for each paragraph, built as a longer one first needs it. Returns
--- show(parts, y), which lays the paragraphs out from y down and returns where they end.
-local function description(panel)
-  local labels = {}
-  return function(parts, y)
-    for i = 1, math.max(#parts, #labels) do
-      local part, label = parts[i], labels[i]
-      if label == nil then
-        label = wrapping(panel, FONTS.tipText, COLOURS.tipText, TEXT_W)
-        labels[i] = label
-      end
-      set(label, "hidden", part == nil)
-      if part ~= nil then
-        local h = LINE * lineCount(part, LINE_CHARS)
-        y = y + (i > 1 and PARAGRAPH_SPACE or 0)
-        set(label, "content", part)
-        draw.pos(label, TEXT_X, y)
-        draw.size(label, TEXT_W, h)
-        y = y + h
-      end
-    end
-    return y
   end
 end
 
@@ -221,7 +170,8 @@ function tooltip.create(root, shiftOnly)
   for i = 1, 2 do
     rules[i] = { rect(panel, COLOURS.border, 0, 0, 0, 0), rect(panel, COLOURS.border, 0, 0, 0, 0) }
   end
-  local showTop, showText, showKey = header(panel), description(panel), colourKey(panel)
+  local showTop, showKey = header(panel), colourKey(panel)
+  local showText = paragraphs.create(panel, COLOURS.tipText, TEXT)
   local highlight = draw.outline(root, COLOURS.highlight, 2)
   local raised = false
   local tip = {}

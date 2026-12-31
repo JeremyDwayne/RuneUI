@@ -39,8 +39,8 @@ function optionsdialogs.create(root, saved, opening, positionsReset, defaultsRes
     opening()
     dialogs.confirm({
       title = "Reset positions?",
-      body = "Every part of the HUD goes back to its default place, every stack bar into the stack bars group, and "
-        .. "Match width to its default. Your bars and other settings stay.",
+      body = "Every part of the HUD goes to its default place around your open windows, Defensives in rows of 5, every "
+        .. "stack bar into the stack bars group, and Match width to its default. Your other settings stay.",
       confirmLabel = "Reset positions",
       onConfirm = function()
         saved.resetPositions()

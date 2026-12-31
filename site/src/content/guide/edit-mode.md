@@ -5,7 +5,9 @@ group: Start here
 order: 3
 ---
 
-Right click the RuneUI button on the minimap and pick **Edit mode**, or press **Edit mode** at the bottom of the options. Every part that is on shows an outline, so you can place the familiar's bars with no familiar out. Press **Done** to finish, or open the options.
+Right click the RuneUI button on the minimap and pick **Edit mode**, or press **Edit mode** at the bottom of the options. Every part that is on shows an outline, so you can place the target frame with no target. Press **Done** to finish, or open the options.
+
+Press **Tour** in the toolbar for a walk through it in five cards. Each one lights up the part or button it is about, and you can try things on that as you read. **Finish** on the last card closes edit mode too.
 
 | To | Do this |
 | --- | --- |
@@ -15,7 +17,7 @@ Right click the RuneUI button on the minimap and pick **Edit mode**, or press **
 | Move it by one pixel | Shift click it, then press H, J, K or L for left, down, up or right. |
 | Put back what you are dragging | Press Esc. |
 | Reach a part under another | Ctrl+Shift click there. A list of the parts at that spot lets you hide the ones in the way while you work. |
-| Start over | Press **Reset positions**, which also forgets the widths you picked. Your bars and other settings stay. |
+| Start over | Press **Reset positions**, which places every part clear of the game windows you have open, Defensives in rows of 5, and forgets the widths you picked. Your other settings stay. |
 
 ## Anchor one part to another
 

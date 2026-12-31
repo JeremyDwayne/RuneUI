@@ -94,9 +94,11 @@ savedlayout.DEFAULT_ANCHORS = {
 local ADDED = { x = -150, y = -20, step = 24, steps = 6, rowX = -160, rowY = 16 }
 -- The window height DEFAULT_POSITIONS are written for, which places added elements when the window's is unknown.
 local WINDOW_H = 1041
--- The default major bar's top sits this fraction of the window height above its bottom, below the
+-- The default major bar's top sits this many thousandths of the window height above its bottom, below the
 -- player's character, which the camera keeps near the middle of the window at any size.
-local MAJOR_HEIGHT = 0.315
+savedlayout.MAJOR_HEIGHT = 315
+-- One saved in its place.
+local HEIGHT = fields.strict({ min = 1, max = 1000 })
 -- The default sidebar's top sits this fraction of the window height below its top.
 local SIDEBAR_TOP = 0.3
 -- The default boss frame's left side is this fraction of the window width right of its middle, and its top this one of
@@ -217,9 +219,12 @@ local function isDefault(name, anchor)
 end
 
 -- The upkeep buffs' anchor in place of their default while the player frame and the cooldown bars are both off: under
--- the last bar in the middle of the HUD, the familiar's where anchors has them under Defensives, else the cast bar.
+-- the last bar in the middle of the HUD, the familiar's where anchors has them under Defensives or the cast bar, else
+-- that one.
 local function upkeepUnder(anchors)
-  local target = isDefault("familiarLife", anchors.familiarLife) and "familiarPoints" or "castbar"
+  local life = anchors.familiarLife
+  local under = life ~= nil and life.target == "castbar" and life.side == "bottom"
+  local target = (under or isDefault("familiarLife", life)) and "familiarPoints" or "castbar"
   return { target = target, side = "bottom", align = "center", gap = 4, offset = 0 }
 end
 
@@ -277,15 +282,16 @@ local function readPositions(saved)
   return positions
 end
 
--- DEFAULT_POSITIONS raised or lowered together so the major bar sits MAJOR_HEIGHT of windowHeight above the
+-- DEFAULT_POSITIONS raised or lowered together so the major bar sits majorHeight, MAJOR_HEIGHT when nil, above the
 -- bottom, with the sidebar on the left edge of a window windowWidth wide, the boss frame up right of its middle and the
 -- party grid a quarter of it in, centred down it or higher to clear the Conjures bar. With no window size they are
 -- DEFAULT_POSITIONS as written.
-function savedlayout.start(windowHeight, windowWidth)
+function savedlayout.start(windowHeight, windowWidth, majorHeight)
   if windowHeight == nil then
     return savedlayout.DEFAULT_POSITIONS
   end
-  local shift = -math.floor(windowHeight * MAJOR_HEIGHT + 0.5) - savedlayout.DEFAULT_POSITIONS.major.y
+  local up = math.floor(windowHeight * ((majorHeight or savedlayout.MAJOR_HEIGHT) / 1000) + 0.5)
+  local shift = -up - savedlayout.DEFAULT_POSITIONS.major.y
   local out = {}
   for name, pos in pairs(savedlayout.DEFAULT_POSITIONS) do
     out[name] = spot(pos.x, pos.y + shift)
@@ -304,7 +310,8 @@ end
 -- Loads the layout from store, dropping malformed values. windowHeight and windowWidth, the game window's size
 -- in the HUD's units, place the default HUD and what is kept from an edge; specs leave them out.
 function savedlayout.load(store, windowHeight, windowWidth)
-  local defaults = savedlayout.start(windowHeight, windowWidth)
+  local majorHeight = HEIGHT.check(util.tableOr(store.get("start")).height)
+  local defaults = savedlayout.start(windowHeight, windowWidth, majorHeight)
   local positions = readPositions(store.get("layout"))
   local anchors = readAnchors(store.get("anchors"), positions)
   local places = readPlaces(store.get("stackPlaces"))
@@ -319,7 +326,15 @@ function savedlayout.load(store, windowHeight, windowWidth)
   -- Gives the window another size in the HUD's units, as the HUD's scale or the window changes.
   function s.setWindow(height, width)
     windowHeight, windowWidth = height, width
-    defaults = savedlayout.start(height, width)
+    defaults = savedlayout.start(height, width, majorHeight)
+  end
+
+  -- Has the default HUD start with the major bar's top up over the bottom of the window, whatever size that comes to
+  -- have, or where it does by itself with nil.
+  function s.startAt(up)
+    majorHeight = up and HEIGHT.check(math.floor(1000 * up / windowHeight + 0.5))
+    store.set("start", { height = majorHeight })
+    s.setWindow(windowHeight, windowWidth)
   end
 
   -- Saves every element's place and anchor.
@@ -417,6 +432,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
     positions = {}
     anchors = copyAnchors(savedlayout.DEFAULT_ANCHORS)
     places = { perStyle = false, styles = {}, home = copyAnchor(anchors[STACKS]) }
+    s.startAt(nil)
     s.saveLayout()
     savePlace()
   end
@@ -556,18 +572,6 @@ function savedlayout.load(store, windowHeight, windowWidth)
     positions[name] = nil
     s.saveLayout()
     leaveTarget(name)
-  end
-
-  -- Puts back under name, a bar a reset brought back, what starts under it and took its anchor as it was deleted.
-  function s.returnElement(name)
-    local anchor = anchors[name]
-    for child, default in pairs(savedlayout.DEFAULT_ANCHORS) do
-      local now = anchors[child]
-      if default.target == name and now and anchor and now.target == anchor.target and now.side == anchor.side then
-        anchors[child] = copyAnchor(default)
-      end
-    end
-    store.set("anchors", anchors)
   end
 
   -- Whether edit mode snaps drags and draws its grid.

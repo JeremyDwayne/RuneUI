@@ -6,6 +6,7 @@
 -- the options or edit mode, put the settings back as they were and count the character as set up. Leaving the game does
 -- not, so the setup opens again at the next login.
 local draw = require("src/ui/draw")
+local layout = require("src/lib/layout")
 local profiles = require("src/settings/profiles")
 local setuplooks = require("src/settings/setuplooks")
 local setupwindow = require("src/options/setupwindow")
@@ -24,8 +25,8 @@ local CLEAR = 12
 -- busy()                   whether the options or edit mode are open
 -- refresh()                redraws the HUD, after a setting changed
 -- reload()                 redraws and places it, after other settings were loaded
--- saveDone(move)           run once a profile was put in use, with move to open edit mode
--- mark(on)                 rings the minimap button
+-- saveDone(opens)          run once a profile was put in use, with what opens then: "tour", edit mode and its tour,
+--                          "options", or nil for neither
 function setup.create(root, deps)
   local saved = deps.saved
   local s = {}
@@ -50,21 +51,25 @@ function setup.create(root, deps)
   -- the setup's window, which draws at 100%.
   local function shown()
     local resolved = deps.view.resolve(deps.elements, saved.positions(), saved.anchors(), saved.homes())
-    local boxes, scale = deps.view.shown(deps.elements, resolved), saved.hudScale() / 100
-    for _, b in ipairs(boxes) do
-      b.x, b.y, b.w, b.h = b.x * scale, b.y * scale, b.w * scale, b.h * scale
-    end
+    local boxes = layout.scaled(deps.view.shown(deps.elements, resolved), saved.hudScale() / 100)
     return boxes, tonumber(root.width) or setupwindow.W, tonumber(root.height) or setupwindow.H
   end
 
+  -- How the HUD sits on the screen, a src/options/setupwindow note's name: "off" where part of it is outside, "covers"
+  -- over a window the game has open, "clear" beside them, and nil with no window open or nothing shown.
   local function fits()
     local boxes, w, h = shown()
+    local windows = saved.openWindows()
+    local covers = false
     for _, b in ipairs(boxes) do
       if b.x < -w / 2 or b.x + b.w > w / 2 or b.y < -h or b.y + b.h > 0 then
-        return false
+        return "off"
+      end
+      for _, r in ipairs(windows) do
+        covers = covers or layout.touches(b.x, b.y, b.w, b.h, r, 0)
       end
     end
-    return true
+    return covers and "covers" or #windows > 0 and #boxes > 0 and "clear" or nil
   end
 
   -- The middle of the screen, or higher to clear the parts of the HUD under the window.
@@ -106,7 +111,6 @@ function setup.create(root, deps)
       position = window.position()
       window.destroy()
       window = nil
-      deps.mark(false)
     end
   end
 
@@ -126,7 +130,6 @@ function setup.create(root, deps)
     end,
     closed = function()
       position, window = window.position(), nil
-      deps.mark(false)
       finish()
     end,
     pickTemplate = function(template)
@@ -162,14 +165,16 @@ function setup.create(root, deps)
       open = false
       saved.useProfile(picks.profile)
       startOver()
-      deps.saveDone(false)
+      deps.saveDone()
     end,
-    save = function(move)
+    save = function()
+      -- Blank has no parts to move yet, only options to turn on.
+      local opens = picks.template == templates.BLANK and "options" or "tour"
       drop()
       open = false
       saved.keepTrial(util.title(picks.name, profiles.NAME_MAX) or picks.template.name)
       startOver()
-      deps.saveDone(move)
+      deps.saveDone(opens)
     end,
   }
 
@@ -177,7 +182,6 @@ function setup.create(root, deps)
     controls.picks = picks
     local whole = draw.whole(function()
       window = setupwindow.open(root, step, position, controls)
-      deps.mark(step == 3)
     end)
     if not whole then
       log("cannot open the guided setup: the plugin layer has no ids left")
@@ -198,6 +202,7 @@ function setup.create(root, deps)
       return
     end
     open, fighting = true, deps.inCombat()
+    templates.fitInstall(saved)
     load()
     position = position or place()
     build()

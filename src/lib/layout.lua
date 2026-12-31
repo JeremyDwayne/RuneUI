@@ -22,6 +22,21 @@ function layout.rect(pos, bounds)
   return { x = pos.x + bounds.x, y = pos.y + bounds.y, w = bounds.w, h = bounds.h }
 end
 
+-- The box round two rects.
+function layout.round(a, b)
+  local x, y = math.min(a.x, b.x), math.min(a.y, b.y)
+  return { x = x, y = y, w = math.max(a.x + a.w, b.x + b.w) - x, h = math.max(a.y + a.h, b.y + b.h) - y }
+end
+
+-- rects, a list, each scale times as large and as far away.
+function layout.scaled(rects, scale)
+  local out = {}
+  for i, r in ipairs(rects) do
+    out[i] = { x = r.x * scale, y = r.y * scale, w = r.w * scale, h = r.h * scale }
+  end
+  return out
+end
+
 -- The part of an element's bounds that its position or anchor places: first, the box of its first icon or line, for one
 -- that grows from there, else the whole.
 function layout.placedPart(bounds)
@@ -371,6 +386,8 @@ end
 
 -- The space layout.beside keeps between a box and the rects it avoids.
 local CLEAR = 8
+-- What a place worked out from sizes that are no whole units, as at another HUD scale, may be off by.
+local SLIP = 1e-6
 
 -- Whether a w by h box at x, y comes within space of r, a rect with a size.
 function layout.touches(x, y, w, h, r, space)
@@ -403,7 +420,7 @@ function layout.beside(at, w, h, avoid, area)
   end
   local function clear(x, y)
     for _, r in ipairs(avoid) do
-      if layout.touches(x, y, w, h, r, CLEAR) then
+      if layout.touches(x, y, w, h, r, CLEAR - SLIP) then
         return false
       end
     end

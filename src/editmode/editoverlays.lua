@@ -117,11 +117,11 @@ local function above(edit, o)
 end
 
 -- The shared header and the locked element's white outline, built after every overlay so none covers them. Returns
--- { owner, place(), take(o), covers(o) }: owner is the overlay that has it, the locked one or else the last one
--- hovered, place shows it there, take gives it to overlay o, or to none for nil, and covers says whether o goes without
--- its own.
+-- { owner, w, place(), take(o), covers(o) }: owner is the overlay that has it, the locked one or else the last one
+-- hovered, w its width there, place shows it there, take gives it to overlay o, or to none for nil, and covers says
+-- whether o goes without its own.
 local function sharedHeader(edit)
-  local shared = { owner = nil }
+  local shared = { owner = nil, w = 0 }
   local front = draw.new(ui.Layer, edit.hud)
   local frontEdge = draw.outline(front, COLOURS.highlight, 2)
   set(front, "hidden", true)
@@ -181,6 +181,7 @@ local function sharedHeader(edit)
     draw.place(layer, x, y, o.at.anchorX, o.at.anchorY)
     at.w = placeWidth(o)
     fill(own, o, at.w)
+    shared.w = o.headerW + at.w
     at.x = math.floor(o.at.anchorX * edit.pixels(edit.w)) + x + o.headerW
     at.y = math.floor(o.at.anchorY * edit.pixels(edit.h)) + y
   end
@@ -196,6 +197,7 @@ local function sharedHeader(edit)
       set(each.header.layer, "hidden", shared.covers(each))
     end
     shared.place()
+    edit.tour.follow()
   end
 
   on(own.button, "ONCLICK", function(_, x)
@@ -281,6 +283,7 @@ function editoverlays.create(edit, names)
         overlays.place(o, edit.resolved[name])
       end
     end
+    edit.tour.follow()
   end
 
   -- Shows o, or hides it with its hit areas and the shared header over it.
@@ -298,11 +301,9 @@ function editoverlays.create(edit, names)
   -- The box name's element shows in, with the header above it when there is one, from the window's bottom center.
   function overlays.box(name)
     local r, o = edit.rectOf(name), overlays.byName[name]
-    if not above(edit, o) then
-      return r
-    end
-    local up = edit.px(TAG_H + 2)
-    return { x = r.x, y = r.y - up, w = math.max(r.w, edit.px(o.headerW)), h = r.h + up }
+    local up = above(edit, o) and edit.px(TAG_H + 2) or 0
+    local w = edit.px(o == shared.owner and shared.w or o.headerW)
+    return { x = r.x, y = r.y - up, w = math.max(r.w, w), h = r.h + up }
   end
 
   -- Gives o the shared header, which the next refresh shows.

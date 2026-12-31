@@ -143,21 +143,17 @@ function menus.hide(deps)
   }
 end
 
--- Edit mode and the ribbon's switches: out of combat fading, action bar fading and hiding the button. deps: { icon =
--- src/elements/minimapicon, options = src/options/options, ribbon = src/options/ribbon, saved =
--- src/settings/settings, add }.
+-- The minimap button's: edit mode, out of combat fading, action bar fading and hiding the button, as src/options/ribbon
+-- lists them. deps: { icon = src/elements/minimapicon, options = src/options/options, ribbon = src/options/ribbon,
+-- saved = src/settings/settings, add }.
 function menus.minimap(deps)
   return {
     ready = function(e)
-      if not deps.icon.hovered then
+      if not deps.icon.hovered() then
         return
       end
-      if not deps.options.editing() then
-        deps.add(e, "Edit mode", deps.options.edit)
-      end
-      local appearance = deps.saved.appearance()
-      for _, switch in ipairs(deps.ribbon.SWITCHES) do
-        deps.add(e, deps.ribbon.menuText(switch, appearance), deps.options.flip, switch)
+      for _, entry in ipairs(deps.ribbon.menu(deps.saved.appearance())) do
+        deps.add(e, entry.text, entry.switch and deps.options.flip or deps.options.edit, entry.switch)
       end
     end,
   }

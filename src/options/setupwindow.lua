@@ -1,5 +1,6 @@
--- The guided setup's window, one step at a time: what the HUD shows, how it looks, and saving it. It draws what is
--- picked and hands each pick to src/options/setup, which puts it on the HUD behind. Built again for each step.
+-- The guided setup's window, one step at a time: what the HUD shows, then how it looks and the name it is saved under.
+-- It draws what is picked and hands each pick to src/options/setup, which puts it on the HUD behind. Built again for
+-- each step. The tour of edit mode is the last step, once the window is gone.
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
@@ -35,21 +36,18 @@ local CHOICE_H, CHOICE_STEP, NOTE_X = 36, 42, 138
 -- from the end of their choice they end.
 local SWATCH, SWATCH_GAP, OWN_SWATCH, SWATCH_INSET = 18, 2, 26, 9
 local BUTTON_H, BUTTON_Y = 28, 374
-local TIP_H, TIP_STEP = 30, 32
 
 local SAMPLE = "The HUD below shows a sample fight. A padlock marks what this character has not unlocked, which stays "
   .. "off your HUD until it is."
 local FIGHTING = "You are in a fight, so the HUD below shows your own. A sample fight takes its place once it ends."
 local NOTHING = "Blank shows nothing until you turn on what you want in the options."
-local TOO_BIG = "Part of the HUD is off your screen"
-local EASIEST = "Blue and orange are the easiest to tell apart with red-green colour blindness."
--- What to do, then what it opens or shows.
-local TIPS = {
-  { "Click the RuneUI button on the minimap", "Options" },
-  { "Right click it, then Edit mode", "Move, resize and anchor each part" },
-  { "Hold Shift and hover over the HUD", "What each part is" },
-  { "Guided setup in the options", "This window again" },
+-- What the HUD scale does to the HUD, by what deps.fits() gives.
+local FITS = {
+  off = "Part of the HUD is off your screen",
+  covers = "Covers an open window, try a smaller size",
+  clear = "Fits around your open windows",
 }
+local EASIEST = "Blue and orange are the easiest to tell apart with red-green colour blindness."
 
 local function text(parent, content, x, y, w, h, rgb, font)
   local t = draw.windowText(parent, font or FONTS.body, LEFT, x, y, w, h)
@@ -127,7 +125,7 @@ STEPS[1] = function(content, deps)
   local inset, sizeY = (CHOICE_H - controls.H) // 2, 341
   local controlX = RIGHT - inset - slider.W
   text(content, "HUD scale", PAD, sizeY, 80, slider.H, COLOURS.accent)
-  local tooBig = text(content, TOO_BIG, PAD + 86, sizeY, controlX - PAD - 86, slider.H)
+  local fits = text(content, "", PAD + 86, sizeY, controlX - PAD - 86, slider.H)
   local size = slider.withBox(content, controlX, sizeY, savedscale.HUD, deps.pickScale)
   local forward = controls.gameButton(content, "Next", RIGHT - 120, BUTTON_Y, 120, BUTTON_H, function()
     if picks.profile ~= nil then
@@ -149,14 +147,14 @@ STEPS[1] = function(content, deps)
     end
     local blank = picks.profile == nil and picks.template == templates.BLANK
     draw.set(about, "content", blank and NOTHING or deps.sampling() and SAMPLE or FIGHTING)
-    draw.set(tooBig, "hidden", deps.fits())
+    draw.set(fits, "content", FITS[deps.fits()] or "")
     size.show(saved.hudScale())
     draw.set(forward, "label", picks.profile ~= nil and "Use profile" or "Next")
   end,
     size.close
 end
 
--- How it looks: its colours, font and text size.
+-- How it looks, its colours, font and text size, and its name.
 STEPS[2] = function(content, deps)
   local picks, saved = deps.picks, deps.saved
   text(content, "Choose a style", PAD, 10, WIDTH, 26, nil, FONTS.seconds)
@@ -214,6 +212,15 @@ STEPS[2] = function(content, deps)
   end, function(n)
     return style.fontsAt(saved.appearance().font, n)
   end)
+  local controlX, nameY = PAD + w - controls.W, lineY + controls.H + 11
+  text(content, "Profile name", PAD, nameY, controlX - PAD, controls.H, COLOURS.accent)
+  local name = controls.inputField(content, controlX, nameY, controls.W, controls.H, profiles.NAME_MAX)
+  draw.set(name, "content", picks.name or picks.template.name)
+  controls.onEdit(name, function(_, reason, contents)
+    if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
+      picks.name = contents
+    end
+  end)
   buttons(content, {
     {
       "Back",
@@ -222,16 +229,9 @@ STEPS[2] = function(content, deps)
         deps.go(1)
       end,
     },
-    {
-      "Next",
-      120,
-      function()
-        deps.go(3)
-      end,
-    },
+    { picks.template == templates.BLANK and "Save" or "Save and next", 120, deps.save },
   })
-  local fontX = PAD + w - controls.W
-  local fonts = controls.choices(content, fontX, lineY, controls.W, controls.H, style.FAMILIES, function(picked)
+  local fonts = controls.choices(content, controlX, lineY, controls.W, controls.H, style.FAMILIES, function(picked)
     deps.pickText("font", picked)
   end)
   function redraw()
@@ -246,62 +246,16 @@ STEPS[2] = function(content, deps)
   return redraw, popup.close, popup
 end
 
--- Saving it under a name, and where to find things later.
-STEPS[3] = function(content, deps)
-  local picks = deps.picks
-  text(content, "Save the profile", PAD, 10, WIDTH, 26, nil, FONTS.seconds)
-  text(content, "Name", PAD, 50, 60, controls.H, COLOURS.accent)
-  local name = controls.inputField(content, PAD + 60, 50, 260, controls.H, profiles.NAME_MAX)
-  draw.set(name, "content", picks.name or picks.template.name)
-  controls.onEdit(name, function(_, reason, contents)
-    if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
-      picks.name = contents
-    end
-  end)
-  text(content, "Once it is saved", PAD, 100, WIDTH, 20, COLOURS.accent)
-  for i, tip in ipairs(TIPS) do
-    local y = 126 + (i - 1) * TIP_STEP
-    draw.rect(content, COLOURS.line, PAD, y, WIDTH, TIP_H)
-    draw.inside(content, COLOURS.row, PAD, y, WIDTH, TIP_H)
-    text(content, tip[1], PAD + 12, y, 310, TIP_H)
-    text(content, tip[2], PAD + 328, y, WIDTH - 334, TIP_H, COLOURS.mutedText)
-  end
-  buttons(content, {
-    {
-      "Back",
-      100,
-      function()
-        deps.go(2)
-      end,
-    },
-    {
-      "Save and move parts",
-      170,
-      function()
-        deps.save(true)
-      end,
-    },
-    {
-      "Save",
-      110,
-      function()
-        deps.save(false)
-      end,
-    },
-  })
-  return function() end
-end
-
 -- Opens the window on parent, showing the step with that number, its top left at position, { x, y }. deps:
 --
 -- saved                          src/settings/settings
 -- picks                          what src/options/setup holds as picked
--- fits()                         whether the whole HUD is on the screen
+-- fits()                         how the HUD sits on the screen, "off", "covers", "clear" or nil
 -- sampling()                     whether the HUD shows the sample fight
 -- closed()                       run as Not now or the X closes the window
 -- go(step)                       opens another step
 -- pickTemplate(template), pickProfile(id), pickScale(percent), pickLook(id, own), pickText(field, value),
--- useProfile(), save(move)       run by the controls
+-- useProfile(), save()           run by the controls
 --
 -- Returns the functions below with the popupwindow's position.
 function setupwindow.open(parent, step, position, deps)
@@ -311,7 +265,7 @@ function setupwindow.open(parent, step, position, deps)
       close()
     end
   end
-  local title = "Set up RuneUI, " .. step .. " of " .. #STEPS
+  local title = "Set up RuneUI, " .. step .. " of " .. #STEPS + 1
   local win = popupwindow.create(parent, title, setupwindow.W, setupwindow.H, function()
     release()
     deps.closed()

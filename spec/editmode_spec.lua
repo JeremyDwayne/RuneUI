@@ -1634,7 +1634,7 @@ describe("edit mode", function()
       end
       return out
     end
-    local buttons = { "box 574", "Reset positions 574", "box 701", "Done 701" }
+    local buttons = { "box 720", "box 721", "Tour 720", "box 574", "Reset positions 574", "box 701", "Done 701" }
     assert.are.same(buttons, from(540))
     pickSmall(elements.major)
     assert.are.same({ "box 689", "Cancel 689" }, from(540))

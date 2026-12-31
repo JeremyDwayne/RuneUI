@@ -337,8 +337,6 @@ describe("what the player sets RuneUI with", function()
     look("the setup, 1", 0)
     rig.press("Next")
     look("the setup, 2", 0)
-    rig.press("Next")
-    look("the setup, 3", 0)
   end
 
   it("lines up in every dialog, at every size of the window", function()

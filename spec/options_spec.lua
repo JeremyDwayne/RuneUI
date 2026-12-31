@@ -292,16 +292,24 @@ describe("options", function()
     panel()
     local function texts()
       local list = {}
-      for i, switch in ipairs(ribbon.SWITCHES) do
-        list[i] = ribbon.menuText(switch, r.saved.appearance())
+      for i, entry in ipairs(ribbon.menu(r.saved.appearance())) do
+        list[i] = entry.text
       end
       return list
     end
-    assert.are.same({ "Turn on out of combat fading", "Turn off action bar fading", "Hide minimap button" }, texts())
+    assert.are.same(
+      { "Edit mode", "Turn on out of combat fading", "Turn off action bar fading", "Hide minimap button" },
+      texts()
+    )
+    -- The client builds the menu every frame, so its list is made once.
+    assert.are.equal(ribbon.menu(r.saved.appearance()), ribbon.menu(r.saved.appearance()))
     for _, switch in ipairs(ribbon.SWITCHES) do
       r.window.flip(switch)
     end
-    assert.are.same({ "Turn off out of combat fading", "Turn on action bar fading", "Show minimap button" }, texts())
+    assert.are.same(
+      { "Edit mode", "Turn off out of combat fading", "Turn on action bar fading", "Show minimap button" },
+      texts()
+    )
     assert.are.same({ true, false, 3 }, { ticked("Out of combat"), ticked("Action bar fading"), seen.refreshed })
   end)
 

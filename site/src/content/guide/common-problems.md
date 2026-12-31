@@ -25,6 +25,10 @@ Open that part's page in the options. The corner of its preview says whether it 
 
 Lower **HUD scale** on the [Global settings](/guide/global-settings/) page or Interface scaling in the game's settings, or move the part back in edit mode.
 
+## The HUD covers the chat, action bars or backpack
+
+Press **Reset positions** in edit mode, which places every part clear of the game windows you have open. If a window is still covered, lower **HUD scale** and press it again.
+
 ## The HUD is too small or too large
 
 Change **HUD scale** on the Global settings page. It sizes the whole HUD at once.

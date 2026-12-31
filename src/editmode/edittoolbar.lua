@@ -1,5 +1,5 @@
 -- Edit mode's toolbar at the top of the window: a snap toggle, the spacing of the grid, Reset positions and Done over a
--- one line hint, or the anchor pick's prompt with Cancel.
+-- one line hint with the button of the tour, or the anchor pick's prompt with Cancel.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local savedlayout = require("src/settings/savedlayout")
@@ -41,6 +41,9 @@ function edittoolbar.create(edit, onReset, onDone)
   local hintEdge = rect(layer, COLOURS.border, 0, H - 1, W, HINT_H + 1)
   local hintBg = hitArea(rect(layer, COLOURS.panel, 1, H, W - 2, HINT_H - 1))
   local hint = note(ui.AlignMode.CENTRE, 1, H, W - 2, HINT_H - 1, HINT)
+  local tour = controls.button(layer, "Tour", W - 60, H + 1, 54, HINT_H - 3, "edged", function()
+    edit.tour.start()
+  end)
   local title = text(layer, FONTS.body, ui.AlignMode.TOPLEFT, 14, 1, 80, H - 2)
   set(title, "content", "Edit mode")
   local snapToggle = hitArea(rect(layer, COLOURS.button, 98, 7, 86, 30))
@@ -103,6 +106,7 @@ function edittoolbar.create(edit, onReset, onDone)
       hintBg,
       hint,
     }, picking)
+    tour.group.set("hidden", picking)
     draw.hideAll({ prompt, escHint, cancel.bg, cancel.label }, not picking)
   end
 

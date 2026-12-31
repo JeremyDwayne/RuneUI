@@ -7,7 +7,8 @@
 --
 -- fades marks an action bar's or the ribbon's, which src/game/actionbars and src/game/gameribbon can fade as a whole.
 -- held marks one whose alpha RuneUI holds elsewhere, which takes no opacity and no style of its own. covered marks one
--- whose own solid rows hide its background but for gaps, which keeps the game's background colour.
+-- whose own solid rows hide its background but for gaps, which keeps the game's background colour. menu marks one with
+-- tabs that the player opens for a moment, over the others.
 local id = require("src/data/gameids")
 
 -- stylua: ignore
@@ -89,8 +90,8 @@ local frames = {
   { name = "ACTIVITY_PROGRESS_BAR_WINDOW", label = "Activity progress bar", window = "ACTIVITY_PROGRESS_BAR", background = "ACTIVITY_PROGRESS_BAR_WINDOW_BACKGROUND", border = "ACTIVITY_PROGRESS_BAR_WINDOW_BORDER" },
   { name = "PLAYER_INSPECT_WINDOW", label = "Player inspect", window = "PLAYER_INSPECT_WINDOW", background = "PLAYER_INSPECT_WINDOW_BACKGROUND", border = "PLAYER_INSPECT_WINDOW_BORDER" },
   { name = "LOOT_INVENTORY_WINDOW", label = "Loot inventory", window = "LOOT_INVENTORY_WINDOW", background = "LOOT_INVENTORY_WINDOW_BACKGROUND", border = "LOOT_INVENTORY_WINDOW_BORDER" },
-  { name = "PARENT_WINDOW", label = "Settings and menus", window = "PARENT_WINDOW_LAYER", background = "PARENT_WINDOW_BACKGROUND", border = "PARENT_WINDOW_BORDER", tabs = "PARENT_WINDOW_TAB_BACKGROUND" },
-  { name = "PARENT_RESIZEABLE_WINDOW", label = "Resizable menus", window = "PARENT_RESIZEABLE_WINDOW_LAYER", background = "PARENT_RESIZEABLE_WINDOW_BACKGROUND", border = "PARENT_RESIZEABLE_WINDOW_BORDER", tabs = "PARENT_RESIZEABLE_WINDOW_TAB_BACKGROUND" },
+  { name = "PARENT_WINDOW", label = "Settings and menus", window = "PARENT_WINDOW_LAYER", background = "PARENT_WINDOW_BACKGROUND", border = "PARENT_WINDOW_BORDER", tabs = "PARENT_WINDOW_TAB_BACKGROUND", menu = true },
+  { name = "PARENT_RESIZEABLE_WINDOW", label = "Resizable menus", window = "PARENT_RESIZEABLE_WINDOW_LAYER", background = "PARENT_RESIZEABLE_WINDOW_BACKGROUND", border = "PARENT_RESIZEABLE_WINDOW_BORDER", tabs = "PARENT_RESIZEABLE_WINDOW_TAB_BACKGROUND", menu = true },
   { name = "GROUP_INVITE_WINDOW", label = "Group invite", of = "GROUP_INVITE", window = "BESPOKE_WINDOW", background = "BESPOKE_WINDOW_BACKGROUND", border = "BESPOKE_WINDOW_BORDER" },
   { name = "FULLMODAL_WINDOW", label = "Full modal", window = "FULLMODAL_WINDOW", background = "FULLMODAL_WINDOW_BACKGROUND", border = "FULLMODAL_WINDOW_BORDER" },
   { name = "MOVEABLE_MODAL_OVERLAY", label = "Movable modal", window = "MOVEABLE_MODAL_OVERLAY", background = "MOVEABLE_MODAL_OVERLAY_BACKGROUND", border = "MOVEABLE_MODAL_OVERLAY_BORDER" },

@@ -61,9 +61,21 @@ local SWITCHES = {
 
 ribbon.SWITCHES = SWITCHES
 
--- What a switch's entry on the minimap button's right click menu reads for an appearance.
-function ribbon.menuText(switch, appearance)
-  return switch.on(appearance) and switch.turnOff or switch.turnOn
+local menu = { { text = "Edit mode" } }
+for i, switch in ipairs(SWITCHES) do
+  menu[i + 1] = { switch = switch }
+end
+
+-- The entries of the minimap button's right click menu for an appearance, each { text, switch }: edit mode, which has
+-- no switch, then each of SWITCHES. The list is the same one each time, as the client builds the menu every frame.
+function ribbon.menu(appearance)
+  for _, entry in ipairs(menu) do
+    local switch = entry.switch
+    if switch ~= nil then
+      entry.text = switch.on(appearance) and switch.turnOff or switch.turnOn
+    end
+  end
+  return menu
 end
 
 -- Turns a switch on when it is off and off when it is on, saving it.
