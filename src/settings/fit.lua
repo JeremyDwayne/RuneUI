@@ -7,8 +7,8 @@ local savedscale = require("src/settings/savedscale")
 local fit = {}
 
 -- What hangs from the Major bar, from the middle of its top, with a template's sizes or 1.0.0's wider frames: the bars
--- with the buffs over them, then the player frame and the target frame, each with what sits over it and two debuffs
--- under it.
+-- with the buffs over them and the familiar's under them when on, then the player frame and the target frame, each with
+-- what sits over it and two debuffs under it.
 local AROUND = {
   { x = -190, y = -84, w = 380, h = 256 },
   { x = -470, y = -39, w = 280, h = 164 },

@@ -61,8 +61,11 @@ describe("templates", function()
         local hides = modules.hides(on, s.appearance(), {})
         return table.concat(out, " "), hides.buffs or hides.debuffs
       end
-      assert.are.same({ "", true }, { without("Endgame") })
-      assert.are.same({ "nameplates enemyNames meter overload", true }, { without("Leveling") })
+      assert.are.same({ "familiarLife familiarPoints", true }, { without("Endgame") })
+      assert.are.same(
+        { "nameplates enemyNames meter familiarLife familiarPoints overload", true },
+        { without("Leveling") }
+      )
       assert.are.same({
         "party combatBuffs upkeepBuffs playerDebuffs nameplates enemyNames meter familiarLife familiarPoints "
           .. "Utility Defensives Conjures Defensives buffs overload",

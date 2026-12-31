@@ -24,6 +24,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 ## Changed
 
 - Names over players show within 30 tiles, one on each tile, where every player in view had one. Your group's show at any distance.
+- Familiar bars start off in every preset. A profile you already have keeps them.
 - The Hidden interfaces page is gone. Each of its settings is with the part of RuneUI that replaces that interface.
 - Your settings carry over. The boss frame, enemy names, target nameplate, combat mode symbols, extra action button timer and minimap button start on, and each can be turned off.
 

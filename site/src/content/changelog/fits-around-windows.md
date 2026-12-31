@@ -14,6 +14,7 @@ On a small screen, or with the game's default layout, our presets used to start 
 - Utility and Defensives moved from under the cast bar to over the target frame
 - The more action bars you have open, the higher the HUD starts
 - New installs start at a smaller HUD scale when there is little room, such as on a 1080p laptop
+- The bars for your familiar's lifepoints and special move points start off. Turn them on in **Resource bars**, under Familiar
 
 **Guided setup**
 - A line beside **HUD scale** says whether the HUD fits around your windows or covers one

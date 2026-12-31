@@ -5,7 +5,7 @@ group: Start here
 order: 3
 ---
 
-Right click the RuneUI button on the minimap and pick **Edit mode**, or press **Edit mode** at the bottom of the options. Every part that is on shows an outline, so you can place the familiar's bars with no familiar out. Press **Done** to finish, or open the options.
+Right click the RuneUI button on the minimap and pick **Edit mode**, or press **Edit mode** at the bottom of the options. Every part that is on shows an outline, so you can place the target frame with no target. Press **Done** to finish, or open the options.
 
 Press **Tour** in the toolbar for a walk through it in four cards. Each one lights up the part it is about, and you can try things on that part as you read.
 

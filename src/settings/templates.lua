@@ -188,16 +188,12 @@ end
 -- Essentials: Leveling with only the unit frames, the main resource bars, the Major and Rotation bars and the target's
 -- debuffs, which leaves the game its own buff bars and group window.
 local ESSENTIALS_OFF = { "party", "combatBuffs", "upkeepBuffs", "playerDebuffs" }
-local ESSENTIALS_RESOURCE_BARS_OFF = { "familiarLife", "familiarPoints" }
 -- The Utility, Defensives and Conjures cooldown bars.
 local ESSENTIALS_COOLDOWN_BARS_OFF = { "utility", "custom1", "custom2" }
 local function essentials(s)
   leveling(s)
   for _, module in ipairs(ESSENTIALS_OFF) do
     modules.set(s, module, false)
-  end
-  for _, name in ipairs(ESSENTIALS_RESOURCE_BARS_OFF) do
-    s.setResourceBar(name, "on", false)
   end
   for _, name in ipairs(ESSENTIALS_COOLDOWN_BARS_OFF) do
     s.setCooldownBar(name, "on", false)
@@ -315,16 +311,18 @@ function templates.place(s, windowHeight, windowWidth, windows)
   put("meter", meter, { x = windowWidth / 2, y = -windowHeight / 2 })
 end
 
--- What every template starts from before its own changes: LOOK, the cooldown bars, the familiar's bars shaded as the
--- HUD's with its special move points green, dark buff icons, the elder overload's named, the debuffs on the player and
--- the target as timer bars as wide as their frames, and every party size showing the player's own cell.
+-- What every template starts from before its own changes: LOOK, the cooldown bars, the familiar's bars off, and once on
+-- shaded as the HUD's with its special move points green, dark buff icons, the elder overload's named, the debuffs on
+-- the player and the target as timer bars as wide as their frames, and every party size showing the player's own cell.
 local function base(s)
   for field, value in pairs(LOOK) do
     s.setAppearance(field, value)
   end
   cooldownBars(s)
-  s.setResourceBar("familiarLife", "texture", "hud")
-  s.setResourceBar("familiarPoints", "texture", "hud")
+  for _, name in ipairs({ "familiarLife", "familiarPoints" }) do
+    s.setResourceBar(name, "on", false)
+    s.setResourceBar(name, "texture", "hud")
+  end
   s.setResourceBar("familiarPoints", "colour", "green")
   for _, row in ipairs(buffrows) do
     s.setBuffTimer(row.name, "background", GREY)
