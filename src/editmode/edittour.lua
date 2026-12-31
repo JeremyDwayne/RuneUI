@@ -1,6 +1,7 @@
--- Edit mode's tour, a card for each thing there is to know: moving a part, its anchor, moving it by a pixel, and
--- finishing. A shade over everything but the part a card is about, which has a white outline, takes the clicks on the
--- rest, and the part can be tried out meanwhile. The card for a kind of part the profile has none of is left out.
+-- Edit mode's tour, a card for each thing there is to know: moving a part, its anchor, moving it by a pixel, the
+-- minimap button, and finishing, which closes edit mode too. A shade over everything but what a card is about, which
+-- has a white outline or ring, takes the clicks on the rest, and what it is about can be tried out meanwhile. A card
+-- about something that does not show is left out.
 local bardefs = require("src/settings/bardefs")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
@@ -23,6 +24,8 @@ local BUTTON_H, BUTTON_GAP = 30, 8
 local SHADE, ROOM = 0.66, 4
 -- Between the toolbar and the card about it.
 local UNDER = 12
+-- The picture of a right click menu: its width, its rows' height and where their text starts.
+local MENU_W, ROW_H, ROW_X = 230, 20, 8
 -- Where a part sits on what it is anchored to, by the anchor's side.
 local SIDES = { left = "left of", right = "right of", top = "above", bottom = "below" }
 
@@ -33,8 +36,8 @@ local function above(edit, name)
 end
 
 -- What each card is about. pick(edit, names) gives the name of the part it shows, from names, those in use in stacking
--- order, or nil to leave the card out, and a card without it is about the toolbar. enter(edit, name) readies the part,
--- and text(edit, name) gives the paragraphs as things stand.
+-- order, or nil to leave the card out. A card without it is about the minimap button where button is true, and else
+-- about the toolbar. enter(edit, name) readies the part, and text(edit, name) gives the paragraphs as things stand.
 local CARDS = {
   {
     title = "Drag a part to move it",
@@ -122,22 +125,36 @@ local CARDS = {
     end,
   },
   {
+    title = "Open RuneUI from the minimap",
+    button = true,
+    text = function(edit)
+      if not edit.saved.appearance().minimapButton then
+        return { "The button is off now. RuneUI's panel on the ribbon turns it back on." }
+      end
+      return {
+        "Click this button to open the options. Drag it along the minimap's edge, or anywhere else.",
+        "Right click it for Edit mode and these switches.",
+      }
+    end,
+  },
+  {
     title = "Start over, or finish",
     text = function(edit)
-      local back = "To come back, right click the RuneUI button on the minimap and pick Edit mode. A left click opens "
-        .. "the options."
-      return {
-        "Reset positions places every part clear of the game windows you have open. Done closes edit mode.",
-        edit.saved.appearance().minimapButton and back or "To come back, pick Edit mode in the options.",
+      local parts = {
+        "Reset positions places every part clear of the game windows you have open. Finish or Done closes edit mode.",
         "Hold Shift and hover over the HUD to see what each part is.",
       }
+      if not edit.saved.appearance().minimapButton then
+        table.insert(parts, 2, "To come back, pick Edit mode in the options.")
+      end
+      return parts
     end,
   },
 }
 
 -- The shade over the window on parent, hidden, in pixels from the window's top left. Returns show(w, h, hole, other),
--- which darkens a window of w by h but for hole, a rect, and outlines that and other, one drawn over the shade, or
--- nil. No hole hides it.
+-- which darkens a window of w by h but for hole, a rect or nil, and outlines that and other, one drawn over the shade,
+-- or nil. No size hides it.
 local function shade(parent)
   local layer = draw.span(parent)
   set(layer, "hidden", true)
@@ -154,10 +171,12 @@ local function shade(parent)
   end
 
   return function(w, h, hole, other)
-    set(layer, "hidden", hole == nil)
-    if hole == nil then
+    set(layer, "hidden", w == nil)
+    if w == nil then
       return
     end
+    draw.hideAll(edge, hole == nil)
+    hole = hole or { x = 0, y = 0, w = 0, h = 0 }
     local left, top = clamp(hole.x, 0, w), clamp(hole.y, 0, h)
     local right, bottom = clamp(hole.x + hole.w, 0, w), clamp(hole.y + hole.h, 0, h)
     side(1, 0, 0, w, top)
@@ -172,11 +191,37 @@ local function shade(parent)
   end
 end
 
--- edit is what src/editmode/editmode shares with its parts, and mark(layer) rings the minimap button on layer, or
--- nothing for nil. Built after what the shade covers and before the anchor popup, which draws over it. Returns
--- { start(), close(), follow(), destroy() }: start shows the first card, close returns whether the tour was open, and
--- follow keeps the shade and the card to the part they are about once anything moved.
-function edittour.create(edit, mark)
+-- A picture of a right click menu on parent. Returns show(entries, y), which draws it with entries, each { text }, from
+-- y down and returns where it ends. None hides it.
+local function menuPicture(parent)
+  local layer = draw.new(ui.Layer, parent)
+  local edge = draw.rect(layer, COLOURS.spotEdge, 0, 0, 0, 0)
+  local face = draw.inside(layer, COLOURS.border, 0, 0, MENU_W, 2)
+  local rows = {}
+  return function(entries, y)
+    set(layer, "hidden", #entries == 0)
+    if #entries == 0 then
+      return y
+    end
+    for i, entry in ipairs(entries) do
+      rows[i] = rows[i]
+        or draw.text(layer, FONTS.tipText, ui.AlignMode.TOPLEFT, ROW_X, 1 + (i - 1) * ROW_H, MENU_W - 2 * ROW_X, ROW_H)
+      set(rows[i], "content", entry.text)
+    end
+    local h = #entries * ROW_H + 2
+    draw.pos(layer, PAD, y)
+    draw.size(layer, MENU_W, h)
+    draw.size(edge, MENU_W, h)
+    draw.size(face, MENU_W - 2, h - 2)
+    return y + h
+  end
+end
+
+-- edit is what src/editmode/editmode shares with its parts, minimap is src/elements/minimapicon, and menu() gives the
+-- entries of its right click menu, each { text }. Built after what the shade covers and before the anchor popup, which
+-- draws over it. Returns { start(), close(), follow(), destroy() }: start shows the first card, close returns whether
+-- the tour was open, and follow keeps the shade and the card to what they are about once anything moved.
+function edittour.create(edit, minimap, menu)
   local tour = {}
   local over = draw.span(edit.root)
   local darken = shade(over)
@@ -191,6 +236,7 @@ function edittour.create(edit, mark)
   local face = draw.hitArea(draw.inside(layer, COLOURS.popup, 0, 0, W, 2))
   local title = draw.text(layer, FONTS.smallSeconds, ui.AlignMode.TOPLEFT, PAD, TITLE_Y, W - 2 * PAD, TITLE_H)
   local write = paragraphs.create(layer, COLOURS.text, TEXT)
+  local picture = menuPicture(layer)
   local count = draw.text(layer, FONTS.body, ui.AlignMode.TOPLEFT, PAD, 0, 60, BUTTON_H)
   local show
 
@@ -206,15 +252,15 @@ function edittour.create(edit, mark)
   local forward = button("Next", 62, "accent", function()
     show(at + 1)
   end)
-  local finish = button("Close tour", 98, "accent", function()
-    tour.close()
-  end)
+  local finish = button("Finish", 74, "accent", edit.finish)
 
   -- Writes the card and fits it to its text.
   local function fill()
     local card, last = cards[at], at == #cards
     set(title, "content", card.about.title)
-    local y = write(card.about.text(edit, card.name), TEXT_Y) + UNDER
+    local y = write(card.about.text(edit, card.name), TEXT_Y)
+    local pictured = card.about.button and edit.saved.appearance().minimapButton
+    y = picture(pictured and menu() or {}, y + (pictured and TEXT.space or 0)) + UNDER
     set(count, "content", at .. " of " .. #cards)
     draw.pos(count, PAD, y)
     local x, hidden = W - PAD, { [finish] = not last, [forward] = last, [back] = at == 1, [skip] = last }
@@ -232,20 +278,41 @@ function edittour.create(edit, mark)
   end
 
   -- What the card is about, a rect in pixels from the window's bottom center, and the anchor popup's while that is open
-  -- on it. Nil while the player has to see the rest of the HUD, to drop a part or to pick what to anchor it to.
+  -- on it. Nil for the minimap button, which is drawn over the shade.
   local function lit()
     local name = cards[at].name
-    if name == nil then
+    if cards[at].about.button then
+      return nil
+    elseif name == nil then
       local bar = edittoolbar.BOX
       return { x = bar.x, y = bar.y - edit.pixels(edit.h), w = bar.w, h = bar.h }
-    elseif edit.pick.name ~= nil or edit.drag.moving() or edit.elements[name].inUse == false then
-      return nil
     end
-    local r, menu = edit.inPixels(edit.overlays.box(name)), edit.popups.box(edit.menu)
+    local r, anchors = edit.inPixels(edit.overlays.box(name)), edit.popups.box(edit.menu)
     if edit.pick.editing == name and edit.pick.gauge ~= nil then
       r = layout.round(r, edit.pick.gauge)
     end
-    return r, menu and edit.inPixels(menu)
+    return r, anchors and edit.inPixels(anchors)
+  end
+
+  -- Whether the player has to see the rest of the HUD, to drop a part or to pick what to anchor it to.
+  local function seesAll()
+    local name = cards[at].name
+    return name ~= nil and (edit.pick.name ~= nil or edit.drag.moving() or edit.elements[name].inUse == false)
+  end
+
+  -- Puts a card about no part beside the minimap button, where it stays once that goes, or under the toolbar. The
+  -- window is w by h pixels.
+  local function place(w, h)
+    if not cards[at].about.button then
+      draw.place(layer, -W // 2, edittoolbar.BOX.y + edittoolbar.BOX.h + UNDER, 0.5, 0)
+      return
+    end
+    local ring = minimap.at()
+    if ring ~= nil then
+      local middle = { x = ring.x + ring.w // 2, y = ring.y + ring.h // 2 }
+      local x, y = layout.beside(middle, W, popup.h, { ring }, { x = 0, y = 0, w = w, h = h })
+      draw.place(layer, x or 0, y or 0, 0, 0)
+    end
   end
 
   function tour.follow()
@@ -258,8 +325,15 @@ function edittour.create(edit, mark)
     local function onShade(r, room)
       return r and { x = r.x + w // 2 - room, y = r.y + h - room, w = r.w + 2 * room, h = r.h + 2 * room }
     end
-    local hole, menu = lit()
-    darken(w, h, onShade(hole, ROOM), onShade(menu, 0))
+    if cards[at].name == nil then
+      place(w, h)
+    end
+    if seesAll() then
+      darken()
+    else
+      local hole, anchors = lit()
+      darken(w, h, onShade(hole, ROOM), onShade(anchors, 0))
+    end
   end
 
   -- Puts away what the card shown now had opened.
@@ -270,7 +344,7 @@ function edittour.create(edit, mark)
     edit.pick.cancel()
     edit.panel.close()
     edit.lock(nil)
-    mark(nil)
+    minimap.mark(nil)
   end
 
   -- The names of the elements in use, in stacking order.
@@ -297,15 +371,14 @@ function edittour.create(edit, mark)
     set(layer, "hidden", false)
     if card.name ~= nil then
       -- Beside the anchor popup, when the card is about that.
-      local menu = edit.popups.box(edit.menu)
+      local anchors = edit.popups.box(edit.menu)
       edit.popups.open(
         popup,
         card.name,
-        menu and { x = menu.x + menu.w, y = menu.y + menu.h // 2 } or above(edit, card.name)
+        anchors and { x = anchors.x + anchors.w, y = anchors.y + anchors.h // 2 } or above(edit, card.name)
       )
-    else
-      draw.place(layer, -W // 2, edittoolbar.BOX.y + edittoolbar.BOX.h + UNDER, 0.5, 0)
-      mark(over)
+    elseif card.about.button then
+      minimap.mark(over, tour.follow)
     end
     tour.follow()
   end
@@ -314,7 +387,7 @@ function edittour.create(edit, mark)
     cards = {}
     for _, card in ipairs(CARDS) do
       local name = card.pick and card.pick(edit, inUse())
-      if name ~= nil or card.pick == nil then
+      if name ~= nil or card.pick == nil and (not card.button or minimap.at() ~= nil) then
         cards[#cards + 1] = { about = card, name = name }
       end
     end
@@ -332,7 +405,7 @@ function edittour.create(edit, mark)
   end
 
   function tour.destroy()
-    mark(nil)
+    minimap.mark(nil)
     draw.destroy(over)
   end
 

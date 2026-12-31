@@ -107,10 +107,10 @@ describe("minimapicon", function()
   it("opens the options on a click, but not while the game's right click menu is open", function()
     local icon, calls, press, _, far = shown()
     press()
-    assert.is_true(icon.hovered)
+    assert.is_true(icon.hovered())
     fake.hook(far, "ONRELEASE")
     -- The cursor is off the button by then, so it no longer counts as hovered.
-    assert.are.same({ 1, false }, { calls.opened, icon.hovered })
+    assert.are.same({ 1, false }, { calls.opened, icon.hovered() })
     fake.mouse.menu = true
     press()
     fake.hook(far, "ONRELEASE")
@@ -125,7 +125,7 @@ describe("minimapicon", function()
       mouse.to(icon.layer.x + 16, icon.layer.y + 16)
       mouse.down()
       mouse.up()
-      assert.are.same({ 1, not covered }, { calls.opened, icon.hovered })
+      assert.are.same({ 1, not covered }, { calls.opened, icon.hovered() })
     end
   end)
 
@@ -150,7 +150,7 @@ describe("minimapicon", function()
     fake.mouse.y = icon.layer.y + 2
     fake.mouse.menu = true
     grab.follow()
-    assert.are.same({ 32, true, 0 }, { far.width, icon.hovered, calls.opened })
+    assert.are.same({ 32, true, 0 }, { far.width, icon.hovered(), calls.opened })
   end)
 
   it("sits on the round backing image, and on a gold edged tile without one", function()
@@ -203,41 +203,48 @@ describe("minimapicon", function()
     fake.hook(far, "ONRELEASE")
     assert.are.same({ 400, 430 }, { calls.moved[3], calls.moved[4] })
     icon.update(settings({ minimapLock = false, minimapX = 400, minimapY = 430 }), BOX)
-    local over = { icon.hovered, far.hidden }
+    local over = { icon.hovered(), far.hidden }
     icon.update(settings({ minimapLock = false, minimapX = 900, minimapY = 430 }), BOX)
-    assert.are.same({ { true, false }, { false, true } }, { over, { icon.hovered, far.hidden } })
+    assert.are.same({ { true, false }, { false, true } }, { over, { icon.hovered(), far.hidden } })
   end)
 
-  it("draws a ring round the button that moves with it, until it is no longer pointed out", function()
-    local icon, _, press, dragBy = shown({ minimapLock = false, minimapX = 500, minimapY = 300 })
-    local root = fake.parentOf(icon.layer)
-    local before = fake.live(root)
-    icon.mark(root)
-    local ring = fake.created[#fake.created]
-    local function round()
-      local side = ring.width
-      return { ring.x + side // 2 - icon.layer.x, ring.y + side // 2 - icon.layer.y, side > minimapicon.SIZE }
+  it("draws the button again over what covers it, with a ring round it, for as long as it is pointed out", function()
+    local icon, calls = shown({ minimapLock = false, minimapX = 500, minimapY = 300 })
+    local root = fake.parentOf(fake.parentOf(icon.layer))
+    local over = draw.span(root)
+    draw.hitArea(draw.rect(over, 0, 0, 0, 1710, 1041))
+    local before, moves = fake.live(root), 0
+    icon.mark(over, function()
+      moves = moves + 1
+    end)
+    local ring, copy = fake.created[#fake.created - 1], nil
+    for _, c in ipairs(fake.created) do
+      if fake.under(c, over) and c.width == minimapicon.SIZE and fake.hasHook(c, "ONMOUSEOVER") then
+        copy = fake.parentOf(c)
+      end
     end
-    assert.are.same({ 16, 16, true }, round())
-    press()
-    dragBy(-200, 60)
-    assert.are.same({ 16, 16, true }, round())
+    local function at()
+      return { copy.x, copy.y, ring.x, ring.y, ring.width }
+    end
+    assert.are.same({ x = 493, y = 293, w = 46, h = 46 }, icon.at())
+    assert.are.same({ 500, 300, 493, 293, 46 }, at())
+    mouse.to(516, 316)
+    assert.is_true(icon.hovered())
+    mouse.pull(516, 316, 316, 376, grab.follow)
+    assert.are.same({ 300, 360, 293, 353, 46 }, at())
+    mouse.up()
+    assert.are.same({ false, nil, 300, 360 }, calls.moved)
+    icon.update(settings({ minimapLock = false, minimapX = 300, minimapY = 360 }), BOX)
+    assert.are.same({ 1, 300, 300 }, { moves, icon.layer.x, copy.x })
+    -- It hides with the button, as the world map opens or the player turns the button off.
+    draw.hideHud(true, true)
+    assert.is_false(fake.shown(ring))
+    draw.hideHud(false)
+    assert.is_true(fake.shown(ring))
+    icon.update(settings({ minimapButton = false }), BOX)
+    assert.are.same({ false, false }, { fake.shown(ring), fake.shown(copy) })
+    assert.is_nil(icon.at())
     icon.mark(nil)
     assert.are.equal(before, fake.live(root))
-    grab.cancel()
-    -- It hides with the button, as the world map opens or the player turns the button off.
-    icon.mark(root)
-    ring = fake.created[#fake.created]
-    draw.hudLayer(icon.layer, true)
-    local hidden = {}
-    draw.hideHud(true, true)
-    hidden[1] = ring.hidden == true
-    draw.hideHud(false)
-    hidden[2] = ring.hidden == true
-    icon.update(settings({ minimapButton = false }), BOX)
-    hidden[3] = ring.hidden == true
-    icon.update(settings(), BOX)
-    hidden[4] = ring.hidden == true
-    assert.are.same({ true, false, true, false }, hidden)
   end)
 end)

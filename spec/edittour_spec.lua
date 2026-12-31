@@ -3,6 +3,7 @@ local fakeStore = require("spec/support/fake_store")
 local mouse = require("spec/support/mouse")
 local draw = require("src/ui/draw")
 local layout = require("src/lib/layout")
+local minimapicon = require("src/elements/minimapicon")
 local options = require("src/options/options")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
@@ -14,11 +15,12 @@ local TITLES = {
   "Drag a part to move it",
   "Click a part to change its anchor",
   "Shift click a part to move it by one pixel",
+  "Open RuneUI from the minimap",
   "Start over, or finish",
 }
 
 -- Edit mode over the HUD of the template called name on a window of w by h at scale percent, with every part out of use
--- when none is true. marked is the layer the minimap button is ringed on.
+-- when none is true. The minimap is in the window's top right corner, and icon is the button on it.
 local function start(name, w, h, scale, none)
   local root = fake.component()
   root:SetSize(w or 1920, h or 1080)
@@ -40,13 +42,28 @@ local function start(name, w, h, scale, none)
     element.inUse = not none
   end
   local t = { root = root, saved = saved, elements = elements }
+  local minimap = { x = root.width - 230, y = 20, w = 210, h = 210 }
+  t.icon = minimapicon.create(hud, {
+    open = function()
+      t.window.open()
+    end,
+    box = function()
+      return minimap
+    end,
+    moved = function(lock, spot, x, y)
+      t.moved = { lock, spot, x, y }
+    end,
+  })
+  function t.refresh()
+    t.icon.update(saved.appearance(), minimap)
+  end
+  t.refresh()
   t.window = options.create(
     root,
     rig.deps(root, saved, {
       elements = elements,
-      markMinimap = function(over)
-        t.marked = over
-      end,
+      minimap = t.icon,
+      refresh = t.refresh,
     })
   )
   t.idle = fake.live(root)
@@ -127,29 +144,37 @@ end
 describe("the tour of edit mode", function()
   before_each(fake.reset)
 
-  it("goes through its cards with Next and Back, and leaves edit mode open once it is closed", function()
-    local t = start("Leveling")
-    assert.are.same({}, titles())
-    fake.press("Tour")
-    for i, title in ipairs(TITLES) do
-      assert.are.same({ { title }, true }, { titles(), shows(i .. " of 4") })
-      assert.are.same({ i > 1, i < 4, i < 4, i == 4 }, {
-        shows("Back"),
-        shows("Skip tour"),
-        shows("Next"),
-        shows("Close tour"),
-      })
-      if i < 4 then
+  it(
+    "goes through its cards with Next and Back, leaves edit mode open once skipped and closes it at the end",
+    function()
+      local t = start("Leveling")
+      assert.are.same({}, titles())
+      fake.press("Tour")
+      for i, title in ipairs(TITLES) do
+        assert.are.same({ { title }, true }, { titles(), shows(i .. " of 5") })
+        assert.are.same({ i > 1, i < 5, i < 5, i == 5 }, {
+          shows("Back"),
+          shows("Skip tour"),
+          shows("Next"),
+          shows("Finish"),
+        })
+        if i < 5 then
+          fake.press("Next")
+        end
+      end
+      fake.press("Back")
+      assert.are.same({ TITLES[4] }, titles())
+      fake.press("Skip tour")
+      assert.are.same({ {}, true, false }, { titles(), t.window.editing(), shows("Target locked") })
+      fake.press("Tour")
+      for _ = 1, 4 do
         fake.press("Next")
       end
+      fake.press("Finish")
+      assert.are.same({ {}, false }, { titles(), t.window.editing() })
+      assert.are.equal(t.idle, fake.live(t.root))
     end
-    fake.press("Back")
-    assert.are.same({ TITLES[3] }, titles())
-    fake.press("Skip tour")
-    assert.are.same({ {}, true, false }, { titles(), t.window.editing(), shows("Target locked") })
-    fake.press("Done")
-    assert.are.equal(t.idle, fake.live(t.root))
-  end)
+  )
 
   it("lights the part each card is about, with its header and what the card opened, and blocks the rest", function()
     local t = start("Leveling")
@@ -171,6 +196,8 @@ describe("the tour of edit mode", function()
       assert.are_not.equal(0.66, mouse.top(at.x + 4, at.y + 4).alpha)
       fake.press("Next")
     end
+    assert.are.equal("shade", under(t, "major"))
+    fake.press("Next")
     assert.are.equal("shade", under(t, "major"))
     fake.press("Reset positions")
     assert.is_true(shows("Reset positions?"))
@@ -262,9 +289,15 @@ describe("the tour of edit mode", function()
   end)
 
   it("leaves out the card for each kind of part there is none of", function()
-    start("Blank", nil, nil, nil, true)
+    local t = start("Blank", nil, nil, nil, true)
     fake.press("Tour")
-    assert.are.same({ { TITLES[4] }, true, false }, { titles(), shows("1 of 1"), shows("Back") })
+    assert.are.same({ { TITLES[4] }, true, false }, { titles(), shows("1 of 2"), shows("Back") })
+    fake.press("Skip tour")
+    t.saved.setAppearance("minimapButton", false)
+    t.refresh()
+    fake.press("Tour")
+    assert.are.same({ { TITLES[5] }, true }, { titles(), shows("1 of 1") })
+    assert.is_true(shows("To come back, pick Edit mode in the options."))
   end)
 
   it("closes on Esc before edit mode does, and after what a card opened", function()
@@ -281,31 +314,57 @@ describe("the tour of edit mode", function()
     assert.are.same({ { 0, true }, { 0, false } }, { esc(), esc() })
   end)
 
-  it("rings the minimap button on the last card, which says so only while that button is on", function()
+  it("lights the minimap button in a ring on its card, beside its right click menu, and has it work there", function()
     local t = start("Leveling")
-    fake.press("Tour")
-    for _ = 1, 3 do
-      assert.is_nil(t.marked)
-      fake.press("Next")
+    local function open()
+      fake.press("Tour")
+      for _ = 1, 3 do
+        fake.press("Next")
+      end
     end
-    local function says(words)
-      return fake.find(function(_, d)
-        return tostring(d.content):find(words, 1, true) ~= nil
-      end) ~= nil
+    -- What the mouse finds on the button: whether that is not the shade, and whether its right click menu comes.
+    local function onButton()
+      local at = t.icon.at()
+      mouse.to(at.x + at.w / 2, at.y + at.h / 2)
+      return { mouse.top(fake.mouse.x, fake.mouse.y).alpha ~= 0.66, t.icon.hovered() }
     end
-    assert.are.same({ true, true }, { fake.under(t.marked, t.root), says("RuneUI button on the minimap") })
-    fake.press("Back")
-    assert.is_nil(t.marked)
-    fake.press("Next")
-    fake.press("Done")
-    assert.is_nil(t.marked)
+    open()
+    assert.are.same({ true, true }, onButton())
+    for _, entry in ipairs({ "Edit mode", "Turn on out of combat fading", "Hide minimap button" }) do
+      assert.is_true(shows(entry), entry)
+    end
+    -- A drag puts it elsewhere, and the card goes along.
+    local before = boxOf(cardLayer())
+    mouse.pull(fake.mouse.x, fake.mouse.y, 400, 600, frame, 40)
+    mouse.up()
+    assert.are.same({ false, 384, 584 }, { t.moved[1], t.moved[3], t.moved[4] })
+    t.saved.setAppearance("minimapLock", false)
+    t.saved.setAppearance("minimapX", 384)
+    t.saved.setAppearance("minimapY", 584)
+    t.refresh()
+    assert.are.same({ true, true }, onButton())
+    local card = boxOf(cardLayer())
+    assert.are.same(
+      { true, false },
+      { card.x < before.x, layout.touches(card.x, card.y, card.w, card.h, t.icon.at(), 0) }
+    )
+    -- Its menu can turn it off.
     t.saved.setAppearance("minimapButton", false)
-    t.window.edit()
-    fake.press("Tour")
-    for _ = 1, 3 do
-      fake.press("Next")
-    end
-    assert.is_false(says("RuneUI button on the minimap"))
+    t.refresh()
+    assert.is_true(shows("The button is off now. RuneUI's panel on the ribbon turns it back on."))
+    assert.is_false(shows("Hide minimap button"))
+    t.saved.setAppearance("minimapButton", true)
+    t.refresh()
+    -- A click opens the options, which close edit mode and the tour.
+    onButton()
+    mouse.down()
+    mouse.up()
+    assert.are.same({ {}, true }, { titles(), shows("Global settings") })
+    local live = fake.live(t.root)
+    fake.press("Edit mode")
+    open()
+    fake.press("Done")
+    assert.are.same({ {}, live }, { titles(), fake.live(t.root) })
   end)
 
   it("keeps each card in the window, clear of its part and the anchor popup, at other sizes and scales", function()
@@ -332,13 +391,14 @@ describe("the tour of edit mode", function()
   end)
 
   it("makes no writes on a steady tick with a card open", function()
-    start("Leveling")
+    local t = start("Leveling")
     fake.press("Tour")
-    for i = 1, 4 do
+    for i = 1, 5 do
       fake.writes = 0
       fake.fire("Draw", {})
+      t.refresh()
       assert.are.same({ i, 0 }, { i, fake.writes })
-      if i < 4 then
+      if i < 5 then
         fake.press("Next")
       end
     end

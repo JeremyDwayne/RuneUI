@@ -435,7 +435,7 @@ describe("cooldownbars", function()
       view = view,
       label = function() end,
       changed = function() end,
-      mark = function() end,
+      minimap = { mark = function() end },
     })
     mode.open()
     mode.destroy()

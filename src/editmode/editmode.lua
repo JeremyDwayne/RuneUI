@@ -29,7 +29,8 @@ local COLOURS = draw.COLOURS
 -- deps: { saved = src/settings/settings, elements = src/elements/view elements by name, view = src/elements/view,
 -- reset = function asking to reset positions, done = function run by the toolbar's Done, changed = function run as edit
 -- mode opens or closes, typed = as src/editmode/editdrag takes it, style = the combat style in hand, barAway =
--- src/hud/combathud's barAway, refresh = function redrawing the HUD, mark = src/elements/minimapicon's mark }.
+-- src/hud/combathud's barAway, refresh = function redrawing the HUD, minimap = src/elements/minimapicon,
+-- buttonMenu = function giving the entries of its right click menu }.
 -- src/options/options builds edit mode as it opens, since every plugin shares the plugin layer's dynamic ids, and
 -- leaving destroys it.
 function editmode.create(root, deps)
@@ -202,6 +203,12 @@ function editmode.create(root, deps)
     deps.changed()
   end
 
+  -- What the toolbar's Done and the end of the tour run.
+  function edit.finish()
+    leave()
+    deps.done()
+  end
+
   -- What sits under the overlays, then the parts from the bottom up, as what is built later draws on top: the grid,
   -- the outlines of hidden displays, a clear hit area over the window for edit.catchClicks, and the shade over the HUD
   -- while picking.
@@ -222,11 +229,8 @@ function editmode.create(root, deps)
   edit.overlays = editoverlays.create(edit, parts.names(saved))
   edit.pick = anchorpick.create(edit)
   edit.drag = editdrag.create(edit, deps.typed)
-  edit.toolbar = edittoolbar.create(edit, deps.reset, function()
-    leave()
-    deps.done()
-  end)
-  edit.tour = edittour.create(edit, deps.mark)
+  edit.toolbar = edittoolbar.create(edit, deps.reset, edit.finish)
+  edit.tour = edittour.create(edit, deps.minimap, deps.buttonMenu)
   edit.menu = anchormenu.create(root, {
     hover = edit.pick.preview,
     choose = edit.pick.anchor,

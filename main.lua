@@ -456,7 +456,7 @@ optionsWindow = options.create(top, {
   targetDocked = adapter.targetDocked,
   refresh = refresh,
   inCombat = mayBeInCombat,
-  markMinimap = minimapIcon.mark,
+  minimap = minimapIcon,
   configured = showHud,
   reloadHud = reloadHud,
   -- What Esc closes before the options window takes it.

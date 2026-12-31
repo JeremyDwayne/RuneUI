@@ -24,8 +24,8 @@ local DRAG_START = 3
 -- Redraws, one each server tick, between reads of the minimap's box while the button rides its border.
 local BOX_WAIT = 5
 local SIZE = minimapicon.SIZE
--- The ring round the button while icon.mark points it out: how far out it sits, its lines' thickness and how many.
-local RING, RING_LINE, RING_SIDES = 5, 3, 32
+-- The ring round the button icon.mark draws: how far out it reaches and how wide it is.
+local RING, RING_LINE = 7, 2
 
 -- The point t of the way round box's border, { x, y, w, h }, clockwise from its top left corner.
 function minimapicon.point(box, t)
@@ -69,8 +69,9 @@ end
 
 -- A button on root. deps: { image = the plugin's icon resource, or nil for a letter, ring = that of the round
 -- backing, or nil for a gold edged tile, open = function run by a click, box = function returning the minimap's { x,
--- y, w, h }, or nil, moved = function(lock, spot, x, y) saving where a drag left the button }.
-function minimapicon.create(root, deps)
+-- y, w, h }, or nil, moved = function(lock, spot, x, y) saving where a drag left the button }. ringed puts a white ring
+-- round it, for icon.mark.
+function minimapicon.create(root, deps, ringed)
   local span = draw.span(root)
   draw.scale(span, 1)
   local layer = draw.new(ui.Layer, span)
@@ -91,8 +92,9 @@ function minimapicon.create(root, deps)
   hudparts.logo(layer, deps.image, SIZE, ICON)
   set(layer, "hidden", true)
 
-  -- hovered is whether the mouse is on the button.
-  local icon = { layer = layer, hovered = false }
+  local icon = { layer = layer }
+  -- Whether the mouse is on the button.
+  local hovered = false
   local settings = nil
   local box = nil
   -- Where the button sits, and a press on it: { x, y } as it began, whether it has become a drag, and { lock,
@@ -101,8 +103,15 @@ function minimapicon.create(root, deps)
   local drag = nil
   local hold
 
-  -- The white ring round the button while it is pointed out, or nil.
   local ring = nil
+  if ringed then
+    ring = draw.new(ui.Canvas, span)
+    draw.size(ring, SIZE + 2 * RING, SIZE + 2 * RING)
+    paint.ring(ring, SIZE + 2 * RING, RING_LINE, draw.COLOURS.text)
+    draw.hudLayer(span, true)
+  end
+  -- The button icon.mark draws over this one, or nil, and what runs as that may have moved.
+  local marked, whenMoved = nil, nil
 
   -- Puts the button's top left, and the ring round it, at toX, toY.
   local function moveTo(toX, toY)
@@ -125,7 +134,7 @@ function minimapicon.create(root, deps)
       set(ring, "hidden", not shown)
     end
     if not shown then
-      icon.hovered = false
+      hovered = false
       hold.cancel()
       return
     end
@@ -149,7 +158,7 @@ function minimapicon.create(root, deps)
 
   hold = grab.over(layer, {
     hover = function(over)
-      icon.hovered = over ~= nil
+      hovered = over ~= nil
     end,
     press = function()
       drag = { x = x, y = y, dragging = false }
@@ -201,6 +210,21 @@ function minimapicon.create(root, deps)
     if drag == nil then
       place()
     end
+    if marked ~= nil then
+      marked.update(settings, box)
+      whenMoved()
+    end
+  end
+
+  -- Whether the mouse is on the button, for the right click menu.
+  function icon.hovered()
+    return hovered or marked ~= nil and marked.hovered()
+  end
+
+  -- Where the button is with room for its ring, { x, y, w, h }, or nil while it does not show.
+  function icon.at()
+    local side = SIZE + 2 * RING
+    return draw.shows(layer) and { x = x - RING, y = y - RING, w = side, h = side } or nil
   end
 
   local wait, version = 0, nil
@@ -215,32 +239,17 @@ function minimapicon.create(root, deps)
     end
   end
 
-  -- Draws a white ring round the button so the player can find it, on over, a layer at 100% that covers the window, or
-  -- takes it away for nil. It hides with the button, as the world map opens too.
-  function icon.mark(over)
-    if ring ~= nil then
-      draw.destroy(ring)
-      ring = nil
+  -- Draws the button again on over, a layer that covers the window, with a white ring round it, so the player can find
+  -- it over what covers this one. It works as this one does, and hides with it. moved() runs as it may have moved. Nil
+  -- takes it away.
+  function icon.mark(over, moved)
+    if marked ~= nil then
+      marked.destroy()
+      marked = nil
     end
-    if over == nil then
-      return
-    end
-    ring = draw.new(ui.Canvas, over)
-    draw.hudLayer(ring, true)
-    local side = SIZE + 2 * RING
-    draw.size(ring, side, side)
-    local middle, radius = side / 2, side / 2 - RING_LINE
-    local function point(i)
-      local angle = i / RING_SIDES * 2 * math.pi
-      return math.floor(middle + radius * math.cos(angle) + 0.5), math.floor(middle + radius * math.sin(angle) + 0.5)
-    end
-    for i = 1, RING_SIDES do
-      local fromX, fromY = point(i - 1)
-      local toX, toY = point(i)
-      paint.line(ring, fromX, fromY, toX, toY, RING_LINE, draw.opaque(draw.COLOURS.text))
-    end
-    if drag == nil then
-      place()
+    if over ~= nil then
+      marked, whenMoved = minimapicon.create(over, deps, true), moved
+      marked.update(settings, box)
     end
   end
 

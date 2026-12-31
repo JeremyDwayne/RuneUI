@@ -18,7 +18,7 @@ local options = {}
 -- reloadHud()         redraws and places it, after another profile was put in use
 -- configured()        run as the window or edit mode opens or closes
 -- inCombat()          whether the player is in a fight
--- markMinimap(over)   src/elements/minimapicon's mark
+-- minimap             src/elements/minimapicon
 -- readItem            as src/options/itemindex takes it
 -- escape()            optional, run on Esc with nothing held, and true when it took the key
 -- typed()             optional, how many characters wait in chat
@@ -62,7 +62,10 @@ function options.create(root, deps)
       style = deps.tracker.style,
       barAway = deps.barAway,
       refresh = deps.refresh,
-      mark = deps.markMinimap,
+      minimap = deps.minimap,
+      buttonMenu = function()
+        return ribbon.menu(saved.appearance())
+      end,
     })
     editMode.open(name)
   end

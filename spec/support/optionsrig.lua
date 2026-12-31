@@ -78,7 +78,10 @@ function rig.deps(root, saved, changes)
     inCombat = function()
       return false
     end,
-    markMinimap = function() end,
+    minimap = {
+      mark = function() end,
+      at = function() end,
+    },
     configured = function() end,
     reloadHud = function() end,
   }
