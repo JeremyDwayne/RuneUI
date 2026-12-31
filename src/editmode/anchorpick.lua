@@ -29,8 +29,9 @@ local MEASURE = { ends = 16, w = 48, h = 18, least = 4, inset = 80 }
 local measureText = nil
 
 -- Draws on canvas the gap between r and t, rects in pixels anchored to one another on side: a line across it with an
--- end on each, and saved, its size at 100%. Hides it for a gap too small to hold one.
-local function measure(canvas, r, t, side, gap, saved)
+-- end on each, clear past the edge of the upper or left one, and saved, its size at 100%. Hides it for a gap too small
+-- to hold one.
+local function measure(canvas, r, t, side, clear, gap, saved)
   local m = MEASURE
   set(canvas, "hidden", gap < m.least)
   if gap < m.least then
@@ -48,7 +49,7 @@ local function measure(canvas, r, t, side, gap, saved)
   if across then
     local w = math.max(gap, m.w)
     local x = (w - gap) // 2
-    draw.place(canvas, (side == "left" and r.x + r.w or t.x + t.w) - x, along, 0.5, 1)
+    draw.place(canvas, (side == "left" and r.x + r.w or t.x + t.w) + clear - x, along, 0.5, 1)
     draw.size(canvas, w, m.ends + 2 + m.h)
     paint.rect(canvas, x, 0, gap, m.ends, BLACK)
     paint.rect(canvas, x, 0, 2, m.ends, WHITE)
@@ -60,7 +61,7 @@ local function measure(canvas, r, t, side, gap, saved)
   end
   local h = math.max(gap, m.h)
   local y = (h - gap) // 2
-  draw.place(canvas, along, (side == "top" and r.y + r.h or t.y + t.h) - y, 0.5, 1)
+  draw.place(canvas, along, (side == "top" and r.y + r.h or t.y + t.h) + clear - y, 0.5, 1)
   draw.size(canvas, m.ends + 2 + m.w, h)
   paint.rect(canvas, 0, y, m.ends, gap, BLACK)
   paint.rect(canvas, 0, y, m.ends, 2, WHITE)
@@ -160,9 +161,10 @@ function anchorpick.create(edit)
       return
     end
     edit.menu.show(edit.label(name), edit.label(anchor.target), anchor)
-    local r = layout.rect(edit.resolved[name], layout.placedPart(edit.elements[name].bounds))
-    local target = edit.against[name] or edit.rectOf(anchor.target)
-    measure(gauge, inPixels(r), inPixels(target), anchor.side, edit.pixels(anchor.gap), anchor.gap)
+    local element = edit.elements[name]
+    local r = layout.rect(edit.resolved[name], layout.placedPart(element.bounds))
+    local target, clear = edit.against[name] or edit.rectOf(anchor.target), edit.pixels(element.clear)
+    measure(gauge, inPixels(r), inPixels(target), anchor.side, clear, edit.pixels(anchor.gap), anchor.gap)
   end
 
   -- Has name pick another element to anchor to.
@@ -221,12 +223,20 @@ function anchorpick.create(edit)
     set(landing, "hidden", spot == nil)
     if spot ~= nil then
       local name = subject()
-      local b, current = edit.elements[name].bounds, saved.anchors()[name]
+      local element, current = edit.elements[name], saved.anchors()[name]
       local anchor = { side = spot.side, align = spot.align, gap = current and current.gap or 0, offset = 0 }
-      local target = current and edit.against[name] or edit.rectOf(pick.target or current.target)
-      local placed = layout.placedPart(b)
-      local x, y = layout.place(anchor, target, placed.w, placed.h)
-      dashedAt(landing, x + b.x - placed.x, y + b.y - placed.y, b.w, b.h)
+      local onto = pick.target or element.onto
+      local other = edit.elements[onto]
+      local t = other and layout.rect(edit.resolved[onto], other.bounds)
+      local b, placed = element.bounds, layout.placedPart(element.bounds)
+      local x, y = layout.place(anchor, current and edit.against[name] or t, placed.w, placed.h)
+      local at = { x = x - placed.x, y = y - placed.y }
+      if other ~= nil then
+        local across, down = edit.view.apart(element, other, spot.side, layout.rect(at, b), t)
+        b = (across ~= 0 or down ~= 0) and element.around or b
+        at.x, at.y = at.x + across, at.y + down
+      end
+      dashedAt(landing, at.x + b.x, at.y + b.y, b.w, b.h)
     end
   end
 

@@ -43,7 +43,8 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 ### Look
 
 - Blue and orange. One of the setup's colour choices, easier to tell apart than red and green with colour blindness.
-- Borders. Every frame, bar and icon can have a border of its own colour, up to 8 pixels, with square or rounded corners.
+- Themes. Pick Game windows, Stone and gold, Old school or 2012 combat bar on the Global settings page, and the game's own window frames go around the HUD. Names can go on a title bar, set for all frames or for one. Default is the plain look.
+- Borders. Every frame, bar and icon can have a border of its own colour, up to 8 pixels, with square or rounded corners. A frame or a bar can have the border of one of the themes too, picked from the same list, in its own colour and size.
 - Bar textures. Lay weathered stone, chainmail or one of 13 other pictures from the game over the colour of your bars, as strongly as you pick. Bars have none until you pick one, and each frame, nameplate and bar that takes one can have its own.
 - Opacity on every colour. An icon's background at 0% leaves the bare icon.
 - Tooltips look like the game's ability tooltip. The frames, resource bars, cast bar and ammo have one too, while you hold Shift.
@@ -130,4 +131,5 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 
 ### The code
 
+- The borders and title bars of the themes are sprites the game's own windows and action bar use, by name, drawn behind the HUD's parts. src/elements/gameframe.lua lists them.
 - src is in folders by layer, which main.lua lists at its top, and CONTRIBUTING.md says how it fits together. The one new image is resources/ring.png, the minimap button's rim, made for RuneUI. The bar textures are pictures the game already has, and src/data/textures.lua lists all 15.

@@ -25,6 +25,10 @@ local WIDTHS = savedappearance.METER_WIDTH
 local ROWS = savedappearance.METER_ROWS
 local PAD, GAP, TRACK, TILE_EDGE = meterrows.PAD, meterrows.GAP, meterrows.TRACK, meterrows.TILE_EDGE
 local HEADER_H = 18
+-- Where the panel starts under the title bar of its outer border: with the middle of its header in the middle of that.
+local function underTitle(title)
+  return PAD + HEADER_H // 2 + title.up - title.h // 2
+end
 local TOTALS_H = 28
 local TOTALS_Y = PAD + HEADER_H + 2
 local MISSING_Y = TOTALS_Y + 2
@@ -167,6 +171,9 @@ function meter.create(root, deps)
 
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
   local element = { layer = layer, bounds = bounds, inUse = false, resize = {}, setListOpen = button.setOpen }
+  -- What its outer border goes round: all of it, or under a title bar all but the top.
+  local panel = { x = 0, y = 0, w = 0, h = 0 }
+  element.framed = panel
   local look = nil
   local warning = nil
   local settings = nil
@@ -258,9 +265,12 @@ function meter.create(root, deps)
     local abilities = listed and fight and model.abilities or NO_ABILITIES
     local moved = hudparts.setBounds(element, 0, 0, w, h)
     size(layer, w, h)
-    local edge = border.place(0, 0, w, h, look.meter.border)
-    pos(fill, edge, edge)
-    size(fill, w - 2 * edge, h - 2 * edge)
+    local title = look.outers.meter.title
+    local top = title and underTitle(title) or 0
+    panel.y, panel.w, panel.h = top, w, h - top
+    local edge = border.place(0, top, w, h - top, look.meter.border)
+    pos(fill, edge, top + edge)
+    size(fill, w - 2 * edge, h - top - 2 * edge)
     set(fill, "rgb", look.meter.background)
     set(line, "hidden", not listed)
     set(line, "rgb", look.meter.line)
@@ -363,7 +373,9 @@ function meter.create(root, deps)
     look = newLook
     local small = id.Font[look.fonts.small]
     for _, head in ipairs(heads) do
-      head.style = hudparts.resolve(look.labels[head.id], look, head.role)
+      local title = head.label == name and hudparts.titleOf(look, "meter", head.id) or nil
+      head.style = hudparts.resolve(look.labels[head.id], look, head.role, title and title.family)
+      head.style.rgb = head.style.rgb or title and title.rgb
       set(head.label, "font", id.Font[head.style.font])
       if head.label ~= rate then
         set(head.label, "rgb", head.style.rgb or meter.TEXT_RGB[head.id])

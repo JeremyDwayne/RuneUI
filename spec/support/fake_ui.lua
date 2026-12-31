@@ -31,6 +31,8 @@ local function call(method)
       data.alignVertical = b or a
     end
     if method == "SetPos" then
+      -- It may refuse a nil anchor as it does a nil alignment.
+      assert(select("#", ...) == 0 or (...) ~= nil, "sol: no matching function call takes these arguments")
       data.x, data.y = a, b
       data.anchorX, data.anchorY = ...
     end

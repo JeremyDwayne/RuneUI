@@ -13,7 +13,10 @@
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local grid = require("src/options/grid")
+local layout = require("src/lib/layout")
+local outerborders = require("src/elements/outerborders")
 local status = require("src/options/status")
+local view = require("src/elements/view")
 
 local previewstage = {}
 
@@ -29,6 +32,10 @@ previewstage.EDGE, previewstage.CONTROL_H = 8, 22
 local DOWN = previewstage.CONTROL_H + 6
 -- The width of Dark and of Light, which start where the button over them does.
 local BUTTON_W = 48
+-- How much of the strip's right side Dark and Light take.
+previewstage.BUTTONS_W = previewstage.EDGE + 2 * BUTTON_W
+-- Where an element that a previewstage.line has yet to put is.
+local NOWHERE = { x = 0, y = 0 }
 -- The ring round the element a page sets, and the space between them.
 local RING, RING_GAP = 2, 2
 
@@ -39,21 +46,42 @@ function previewstage.ring(layer)
   return draw.outline(layer, W.ring, RING)
 end
 
--- Moves element, a src/elements/view one, so that what it shows starts at x, y on its preview.
-function previewstage.put(element, x, y)
-  local b, o = element.bounds, element.origin or { x = 0, y = 0 }
-  draw.pos(element.layer, x - b.x - o.x, y - b.y - o.y)
+-- Gives elements, a list of src/elements/view ones, the outer borders of the parts called names, one for each or one
+-- for all, as saved says. Those a previewstage.line puts gap apart under one another share one as they do on the HUD,
+-- and with no gap each has its own.
+function previewstage.borders(elements, names, saved, gap)
+  local positions, anchors, named = {}, {}, {}
+  for i in ipairs(elements) do
+    positions[i], named[i] = NOWHERE, names[i] or names[1]
+    anchors[i] = gap and i > 1 and { target = i - 1, side = "bottom", gap = gap, offset = 0 } or nil
+  end
+  outerborders.fit(elements, saved, named)
+  view.resolve(elements, positions, anchors, {})
+end
+
+-- Moves elements so that what each shows, with its border, starts at the { x, y } of the same place in at.
+function previewstage.put(elements, at)
+  local places = {}
+  for i, element in ipairs(elements) do
+    local box = layout.boxOf(element)
+    places[i] = { x = at[i].x - box.x, y = at[i].y - box.y, anchorX = 0, anchorY = 0 }
+  end
+  outerborders.draw(elements, places)
+  for i, element in ipairs(elements) do
+    view.place(element, places[i])
+  end
 end
 
 -- Hides those of elements, src/elements/view ones, that do not fit side by side, gap apart, in room, but never kept,
 -- one of them or nil. Returns the others, in order.
 function previewstage.fitting(elements, room, gap, kept)
-  local left, shown = room - (kept and kept.bounds.w or -gap), {}
+  local left, shown = room - (kept and layout.boxOf(kept).w or -gap), {}
   for _, element in ipairs(elements) do
-    local fits = element == kept or gap + element.bounds.w <= left
+    local w = layout.boxOf(element).w
+    local fits = element == kept or gap + w <= left
     if fits then
       shown[#shown + 1] = element
-      left = element == kept and left or left - gap - element.bounds.w
+      left = element == kept and left or left - gap - w
     end
     draw.set(element.layer, "hidden", not fits)
   end
@@ -65,13 +93,13 @@ end
 -- show, with that one, or else the first, always among them. A line still too long for stage fills it, with that one as
 -- near its middle as that allows.
 function previewstage.line(elements, stage, gap, across, ring, chosen)
-  local room, long, middle = across and stage.w or stage.h, -gap, 0
+  local room, long, middle, at = across and stage.w or stage.h, -gap, 0, {}
   local around, kept = ring and RING + RING_GAP or 0, elements[chosen or 1]
   if across then
     elements = previewstage.fitting(elements, room - 2 * around, gap, kept)
   end
   for _, element in ipairs(elements) do
-    local b = element.bounds
+    local b = layout.boxOf(element)
     if element == kept then
       -- The one its anchor places, where it shows more than that.
       local first = b.first or b
@@ -84,20 +112,21 @@ function previewstage.line(elements, stage, gap, across, ring, chosen)
   if long > room then
     along = clamp(room // 2 - middle, room - long - around, around)
   end
-  for _, element in ipairs(elements) do
-    local b = element.bounds
+  for i, element in ipairs(elements) do
+    local b = layout.boxOf(element)
     local x, y = (stage.w - b.w) // 2, (stage.h - b.h) // 2
     if across then
       x = along
     else
       y = along
     end
-    previewstage.put(element, x, y)
+    at[i] = { x = x, y = y }
     if ring ~= nil and element == kept then
       draw.placeOutline(ring, x - RING_GAP, y - RING_GAP, b.w + 2 * RING_GAP, b.h + 2 * RING_GAP)
     end
     along = along + gap + (across and b.w or b.h)
   end
+  previewstage.put(elements, at)
 end
 
 -- Where what is on the strip for part goes on a page w wide: { h, top, down, buttonsY, cornerY, wordsY }, its height,
@@ -141,6 +170,8 @@ function previewstage.create(parent, w, shown)
     return layer
   end
   local layer = inside(at.top)
+  -- The outer borders go behind every element.
+  draw.setBack(layer, draw.span(layer))
   local function line(align, y)
     local words = draw.windowText(parent, draw.FONTS.small, align, PAD, y, w - 2 * PAD, LINE_H)
     draw.set(words, "isShadowed", false)

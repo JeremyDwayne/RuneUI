@@ -3,6 +3,7 @@
 local alerts = require("src/settings/alerts")
 local autohide = require("src/settings/autohide")
 local globalpreview = require("src/options/globalpreview")
+local outerborder = require("src/settings/outerborder")
 local rows = require("src/options/rows")
 local savedappearance = require("src/settings/savedappearance")
 local savedscale = require("src/settings/savedscale")
@@ -63,6 +64,12 @@ function globalpage.create(ctx)
     local appearance = saved.appearance()
     local mode = appearance.outOfCombat
     return {
+      theme = {
+        hudRows.pick("Theme", "theme", outerborder.THEMES, { set = ctx.saves("setTheme") }),
+        rows.when("Theme", outerborder.titles(appearance), {
+          hudRows.pick("Title bars", "titles", outerborder.TITLES),
+        }),
+      },
       layout = {
         {
           kind = "slider",

@@ -2,6 +2,7 @@
 -- the boss's on its own, and the symbols of each combat mode.
 local bossmodel = require("src/track/bossmodel")
 local frames = require("src/track/frames")
+local layout = require("src/lib/layout")
 local previewstage = require("src/options/previewstage")
 local samplefight = require("src/track/samplefight")
 local tooltip = require("src/ui/tooltip")
@@ -17,6 +18,9 @@ local MODES = {
   { mode = "classic", retaliates = true },
   { mode = nil, retaliates = false },
 }
+
+-- The names of the elements framespreview.pair makes.
+framespreview.PAIR = { "player", "target" }
 
 -- Both frames on layer, for view, src/elements/view. Returns { player, target } and show(ctx), which draws them by the
 -- settings of ctx, a src/options/context.
@@ -39,6 +43,7 @@ function framespreview.create(layer, stage)
   return {
     show = function()
       showBoth(stage.ctx)
+      previewstage.borders(both, framespreview.PAIR, stage.ctx.saved)
       previewstage.line(both, stage, GAP, true, ring, stage.part.id == "player" and 1 or 2)
     end,
   }
@@ -53,8 +58,14 @@ function framespreview.boss(layer, stage)
       frame.setLook(stage.ctx.hudLook())
       frame.fit(stage.ctx.fitOf("boss"))
       frame.update(model.update(samplefight.BOSS, saved.appearance().bossLifepoints, samplefight.BOSS_TIMER))
-      if frame.bounds.w > stage.w then
-        frame.fit(frame.lead.w - (frame.bounds.w - stage.w))
+      local function past()
+        previewstage.borders({ frame }, { "boss" }, saved)
+        return layout.boxOf(frame).w - stage.w
+      end
+      local over = past()
+      if over > 0 then
+        frame.fit(frame.lead.w - over)
+        past()
       end
       previewstage.line({ frame }, stage, 0, false)
     end,

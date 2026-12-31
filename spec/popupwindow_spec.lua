@@ -2,6 +2,7 @@ local fake = require("spec/support/fake_ui")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local grab = require("src/ui/grab")
+local names = require("spec/support/names")
 local popupwindow = require("src/ui/popupwindow")
 local windowpalette = require("src/settings/windowpalette")
 
@@ -22,6 +23,16 @@ end
 local function press(title, x, y)
   fake.mouse.x, fake.mouse.y = x, y
   fake.hook(title, "ONCLICK", x - title.x, y - title.y)
+end
+
+-- Whether sprite, a name or the number of one in spec/support/names, is a piece of the game's window frame.
+local function isFrame(sprite)
+  for name, number in pairs(names.id.Sprite) do
+    if number == sprite then
+      sprite = name
+    end
+  end
+  return tostring(sprite):find("RS3_MODAL_WINDOW", 1, true) ~= nil
 end
 
 describe("popupwindow", function()
@@ -113,7 +124,7 @@ describe("popupwindow", function()
     local window = open()
     local area, mirrored = 0, {}
     for _, c in ipairs(fake.created) do
-      if fake.parentOf(c) == window.root and tostring(c.sprite):find("RS3_MODAL_WINDOW", 1, true) then
+      if fake.parentOf(c) == window.root and isFrame(c.sprite) then
         assert.is_true(c.x >= 0 and c.y >= 0 and c.x + c.width <= 400 and c.y + c.height <= 300)
         area = area + c.width * c.height
         if c.isFlippedHorizontally then

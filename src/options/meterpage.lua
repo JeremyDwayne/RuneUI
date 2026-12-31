@@ -29,7 +29,8 @@ function meterpage.create(ctx)
           hudRows.colour("Background", "meterBackground", style.PLATE_COLOURS, function(value)
             return style.barRgb("meterBackground", value)
           end),
-          tilelook.box(hudRows, "meterBorder", nil, { start = tileborder.METER }),
+          tilelook.box(hudRows, "meterBorder", nil, { start = tileborder.METER, outer = saved.appearance().hudBorder }),
+          tilelook.title(hudRows, "meter", saved.appearance()),
         }),
       },
       text = {

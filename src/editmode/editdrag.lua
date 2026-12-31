@@ -56,14 +56,13 @@ function editdrag.create(edit, typed)
   -- Starts moving o's element. The move resolves anchors again with o's own set aside, so o follows the cursor.
   local function startMove(o)
     edit.fitWindow()
-    local positions, free, bounds, rects = util.copy(edit.resolved), {}, {}, {}
+    local positions, free, rects = util.copy(edit.resolved), {}, {}
     for name, anchor in pairs(saved.anchors()) do
       if name ~= o.name then
         free[name] = anchor
       end
     end
     for name, element in pairs(edit.elements) do
-      bounds[name] = element.bounds
       if element.inUse ~= false then
         rects[name] = edit.rectOf(name)
       end
@@ -78,7 +77,6 @@ function editdrag.create(edit, typed)
       from = edit.resolved[o.name],
       positions = positions,
       free = free,
-      bounds = bounds,
       targets = targets,
     }
   end
@@ -92,7 +90,7 @@ function editdrag.create(edit, typed)
     local x, y = math.floor(from.x + dx + 0.5), math.floor(from.y + dy + 0.5)
     local lineX, lineY = nil, nil
     if saved.snap() and not shift then
-      local b = move.bounds[move.name]
+      local b = layout.boxOf(edit.elements[move.name])
       local box = { x = x + b.x, y = y + b.y, w = b.w, h = b.h }
       local lines = edit.grid.lines()
       local snapped = layout.snap(box, move.targets, math.min(edit.px(SNAP_RANGE), lines.step / 2), lines)
@@ -102,7 +100,8 @@ function editdrag.create(edit, typed)
     showGuides(lineX, lineY)
     move.to = { x = x, y = y, anchorX = from.anchorX, anchorY = from.anchorY }
     move.positions[move.name] = move.to
-    local at = edit.view.resolve(edit.elements, move.positions, move.free, saved.homes(), move.bounds)
+    local at = edit.view.resolve(edit.elements, move.positions, move.free, saved.homes())
+    edit.view.drawBorders(edit.elements, at)
     for name, o in pairs(edit.overlays.byName) do
       edit.view.place(edit.elements[name], at[name])
       edit.overlays.place(o, at[name])
@@ -113,16 +112,27 @@ function editdrag.create(edit, typed)
   -- placed against, as a target with no size or none built places it against its own target's edge.
   local function drop(o, to)
     local anchor = saved.anchors()[o.name]
-    if anchor ~= nil then
-      local target = edit.against[o.name] or edit.rectOf(anchor.target)
-      local captured =
-        layout.capture(layout.rect(to, layout.placedPart(o.element.bounds)), target, anchor.side, anchor.align)
+    if anchor == nil then
+      saved.setPosition(o.name, to)
+      edit.placeAll()
+      return
+    end
+    local placed = layout.placedPart(o.element.bounds)
+    local target = edit.against[o.name] or edit.rectOf(anchor.target)
+    -- Anchors it for its placed part to be at x, y.
+    local function anchorAt(x, y)
+      local rect = { x = x + placed.x, y = y + placed.y, w = placed.w, h = placed.h }
+      local captured = layout.capture(rect, target, anchor.side, anchor.align)
       captured.target, captured.follow = anchor.target, anchor.follow
       saved.setAnchor(o.name, captured)
-    else
-      saved.setPosition(o.name, to)
+      edit.placeAll()
     end
-    edit.placeAll()
+    anchorAt(to.x, to.y)
+    -- The room for its border and its target's, which a bar in line with that has none of, comes off the gap.
+    local at = edit.resolved[o.name]
+    if at.x ~= to.x or at.y ~= to.y then
+      anchorAt(2 * to.x - at.x, 2 * to.y - at.y)
+    end
   end
 
   local function stopMove()

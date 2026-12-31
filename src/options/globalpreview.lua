@@ -4,6 +4,7 @@ local ammo = require("src/track/ammo")
 local frames = require("src/track/frames")
 local framespreview = require("src/options/framespreview")
 local id = require("src/data/gameids")
+local layout = require("src/lib/layout")
 local previewstage = require("src/options/previewstage")
 local samplefight = require("src/track/samplefight")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
@@ -12,6 +13,9 @@ local tooltip = require("src/ui/tooltip")
 local globalpreview = {}
 
 local GAP, SPREAD, SIZE = 6, 18, 36
+-- The parts whose outer borders the icons, the ammo icon, the bar and the frames have. The icons follow the one set
+-- here.
+local NAMES = { "hud", "ammoIcon", "resource", table.unpack(framespreview.PAIR) }
 -- An ability that is ready, one whose buff runs, one that is queued and that revolution presses, and one whose effect
 -- runs out.
 local TILES = {
@@ -45,6 +49,7 @@ function globalpreview.create(layer, stage)
   icons.configure(savedcooldownbars.bar({ size = SIZE, perRow = #TILES, readyBorder = true }))
   local bar = ctx.view.resourceBar(layer, "resource")
   local both, showBoth = framespreview.pair(layer, ctx.view)
+  local elements = { icons, proc, bar, both[1], both[2] }
   return {
     show = function()
       local look, settings = ctx.hudLook(), setmetatable({ size = SIZE }, { __index = ctx.saved.ammo().icon })
@@ -52,25 +57,30 @@ function globalpreview.create(layer, stage)
       icons.update(TILES, 0, samplefight.GLOBAL)
       proc.setLook(look)
       proc.update(ammo.SAMPLE_EARNED, settings, true, true)
-      local left = icons.bounds.w + GAP + SIZE
+      previewstage.borders({ icons, proc }, NAMES, ctx.saved)
+      local first, second = layout.boxOf(icons), layout.boxOf(proc)
       bar.setLook(look)
-      bar.fit(left)
+      -- As wide as the icons over it, whose borders go as far past them as its own does.
+      bar.fit(icons.bounds.w + GAP + second.w)
       bar.show(frames.resources(samplefight.RESOURCES, ctx.saved.markers()).resource)
       showBoth(ctx)
-      local tall = SIZE + GAP + bar.bounds.h
+      previewstage.borders(elements, NAMES, ctx.saved)
+      local left, tall = first.w + GAP + second.w, first.h + GAP + layout.boxOf(bar).h
       local shown, wide = previewstage.fitting(both, stage.w - left - SPREAD, SPREAD), left
       for _, frame in ipairs(shown) do
-        wide = wide + SPREAD + frame.bounds.w
+        wide = wide + SPREAD + layout.boxOf(frame).w
       end
-      local x, y = (stage.w - wide) // 2, (stage.h - tall) // 2
-      previewstage.put(icons, x, y)
-      previewstage.put(proc, x + left - SIZE, y)
-      previewstage.put(bar, x, y + SIZE + GAP)
+      local middle, y = (stage.w - wide) // 2, (stage.h - tall) // 2
+      -- Left of Dark and Light where it fits there.
+      local x = clamp(stage.w - previewstage.BUTTONS_W - GAP - wide, math.min(GAP, middle), middle)
+      local at = { { x = x, y = y }, { x = x + first.w + GAP, y = y }, { x = x, y = y + first.h + GAP } }
       x = x + left + SPREAD
       for _, frame in ipairs(shown) do
-        previewstage.put(frame, x, (stage.h - frame.bounds.h) // 2)
-        x = x + frame.bounds.w + SPREAD
+        local box = layout.boxOf(frame)
+        at[#at + 1] = { x = x, y = (stage.h - box.h) // 2 }
+        x = x + box.w + SPREAD
       end
+      previewstage.put({ icons, proc, bar, table.unpack(shown) }, at)
     end,
   }
 end

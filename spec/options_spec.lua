@@ -137,17 +137,17 @@ describe("options", function()
     assert.are.equal(y, rig.row("Default").y)
   end)
 
-  it("keeps an open colour popup's rows to those its colour has, as the game's own border has none", function()
+  it("has a gear for the border of a frame but for one with no colour or size", function()
     local r = rig.create()
     r.window.open("frames")
-    rig.click("Border")
-    local shown = {}
-    for i, choice in ipairs({ "Game frame", "White" }) do
-      fake.hook(samples.chip(choice), "ONCLICK", 1, 1)
-      rig.frame()
-      shown[i] = rig.shows("Border size", "Corners")
+    local gears = {}
+    for i, choice in ipairs({ "Stone and gold", "Square", "Game frame", "None" }) do
+      rig.pick("Border", choice)
+      gears[i] = #samples.onRow("Border", function(c)
+        return fake.hasHook(c, "ONCLICK")
+      end)
     end
-    assert.are.same({ false, true }, shown)
+    assert.are.same({ 1, 1, 0, 0 }, gears)
   end)
 
   it("writes a border's size in its popup as it draws, in a frame with no room for all of it", function()
@@ -218,12 +218,14 @@ describe("options", function()
     r.saved.newProfile()
     panel()
     local area, from = fake.component(), nil
-    grab.hold(area, {
-      press = function() end,
-      cancel = function()
-        from = r.saved.profiles().active()
-      end,
-    })
+    grab
+      .hold(area, {
+        press = function() end,
+        cancel = function()
+          from = r.saved.profiles().active()
+        end,
+      })
+      .rest(0, 0, 10, 10)
     fake.hook(area, "ONCLICK", 1, 1)
     fake.press("Default")
     assert.are.same({ 2, 1 }, { from, r.saved.profiles().active() })

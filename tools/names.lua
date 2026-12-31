@@ -28,6 +28,7 @@ local DATA = {
   "elements/unitframe",
   "elements/modesymbols",
   "elements/cooldowntile",
+  "elements/gameframe",
   "ui/form",
   "hud/bookmenu",
   "options/globalpreview",

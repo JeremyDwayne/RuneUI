@@ -5,6 +5,7 @@ local bossmodel = require("src/track/bossmodel")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local fillbar = require("src/ui/fillbar")
+local outerborder = require("src/settings/outerborder")
 local textfit = require("src/lib/textfit")
 local tileborder = require("src/settings/tileborder")
 local util = require("src/lib/util")
@@ -261,6 +262,21 @@ describe("bossframe", function()
     assert.is_false(fake.shown(timer))
   end)
 
+  it("puts the name and the kill timer on the title bar of its outer border, and what is round it past that", function()
+    local frame, show = boss()
+    local titled = look({ hudBorder = tileborder.OUTER.window, titles = "boss" })
+    local title = titled.outers.boss.title
+    show(500, { phase = "Phase: 3" }, nil, { text = "01:24", rgb = 0xffffff })
+    local under = label("Phase: 3").y - frame.origin.y
+    frame.setLook(titled)
+    for _, text in ipairs({ "Zamorak", "01:24" }) do
+      local shown = label(text)
+      assert.are.equal(title.h / 2 - title.up, shown.y - frame.origin.y + shown.height / 2, text)
+    end
+    assert.is_true(label("01:24").x + label("01:24").width < frame.origin.x + 300)
+    assert.are.equal(under + outerborder.reach(tileborder.OUTER.window).foot, label("Phase: 3").y - frame.origin.y)
+  end)
+
   it("draws the icons as the game does, with nothing round or behind them, until they have a look", function()
     local _, show = boss()
     show(500, { icons = { { sprite = POISON } } })
@@ -447,6 +463,32 @@ describe("bossframe", function()
           assert.is_true((c.width or 0) >= 0 and (c.height or 0) >= 0, table.concat(size, " by "))
         end
       end
+    end
+  end)
+
+  it("has its outer border round the bars alone, and away while only the timer shows", function()
+    local outer = { hudBorder = tileborder.OUTER.gilded, titles = "boss" }
+    local frame, show = boss(outer)
+    local timer = { text = "01:24", rgb = 0xffffff }
+    show(500, nil, nil, timer)
+    local one = frame.framed.h
+    assert.are.same({ frame.width(), false }, { frame.framed.w, frame.bare })
+    assert.is_true(show(500, { second = { name = "Vorkath", colour = RED, value = 300, max = 1000 } }, nil, timer))
+    assert.is_true(frame.framed.h > one)
+    assert.is_true(show(nil, nil, nil, timer))
+    assert.is_true(frame.bare)
+  end)
+
+  it("makes room for a timer nudged off its title bar or larger than that", function()
+    local timer = { text = "01:24", rgb = 0xffffff }
+    for _, nudge in ipairs({ { 0, 0, 12 }, { 60, 0, 12 }, { 0, -70, 12 }, { 0, 0, 27 } }) do
+      fake.reset()
+      local labels = labelled({ bossTimer = { x = nudge[1], y = nudge[2], size = nudge[3] } })
+      local frame, show = boss({ hudBorder = tileborder.OUTER.gilded, titles = "boss", labels = labels })
+      show(500, nil, nil, timer)
+      local text = label("01:24")
+      assert.is_true(text.y >= 0 and text.x + text.width <= frame.layer.width, table.concat(nudge, ","))
+      assert.is_true(text.height >= nudge[3])
     end
   end)
 

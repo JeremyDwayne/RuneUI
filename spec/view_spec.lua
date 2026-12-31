@@ -157,6 +157,23 @@ describe("view", function()
     end
   end)
 
+  it("puts a buff row's next line on the same side with a border of the game's round what it hangs from", function()
+    local elements, saved = hudWith({ "upkeepBuffs" }), settings.load(fakeStore(), H, W)
+    elements.upkeepBuffs.update(TWELVE, saved.buffTimers("upkeepBuffs"))
+    saved.setAnchor("player", nil)
+    saved.setPosition("player", { x = 0, y = -700, anchorX = 0.5, anchorY = 1 })
+    for gap = 0, 160, 4 do
+      saved.setAnchor("upkeepBuffs", hangs("player", "top", gap))
+      local firsts = {}
+      for i, theme in ipairs({ "default", "gilded" }) do
+        saved.setTheme(theme)
+        view.arrange(elements, saved)
+        firsts[i] = elements.upkeepBuffs.bounds.first.y - elements.upkeepBuffs.bounds.y
+      end
+      assert.are.equal(firsts[1], firsts[2], gap)
+    end
+  end)
+
   it("places what hangs from a buff row at once as the row's lines turn", function()
     local elements, saved = hudWith({ "upkeepBuffs", "combatBuffs" }), settings.load(fakeStore(), H, W)
     local function arrange()
@@ -470,6 +487,19 @@ describe("view.meter", function()
     assert.are.same({ 0, 0, 1, tileborder.METER.colour }, drawn())
     assert.are.same({ 0, 0, 4, 0xffffff }, drawn(tileborder.new(0xffffff, 4, false)))
     assert.are.equal("none", drawn(tileborder.new(0xffffff, 0, false)))
+  end)
+
+  it("starts under the title bar of an outer border, whose own background and edge show in place of its own", function()
+    local meter = placedMeter()
+    local h = meter.bounds.h
+    meter.setLook(look({ meterBorder = tileborder.OUTER.gilded, titles = "boss" }))
+    local framed = meter.framed
+    assert.is_true(framed.y > 0)
+    assert.are.same({ h, h }, { meter.bounds.h, framed.y + framed.h })
+    assert.is_nil(fake.find(function(c, d)
+      local panel = d.rects and d.rects[1] and d.rects[1].w == 272 or d.fill and d.width == 272 and d.alpha ~= 0
+      return d.parent == meter.layer and panel and fake.shown(c)
+    end))
   end)
 
   it("shows the game through a see-through background, with no black under it", function()

@@ -63,6 +63,7 @@ local function iconSections(ctx)
         end,
       }),
       tilelook.rows({
+        hud = ctx.saved.appearance().hudBorder,
         follow = {
           background = { id = "default", label = "Default" },
           border = rows.INHERIT_GLOBAL,

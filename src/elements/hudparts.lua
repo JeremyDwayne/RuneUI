@@ -90,6 +90,14 @@ end
 -- The look an element shows until it is given one.
 hudparts.DEFAULT_LOOK = style.look(savedappearance.defaults(), nil)
 
+-- The title bar in look for part, one of its outers, that its label called labelID goes on, a
+-- src/settings/outerborder's, or nil. A label the player moved from where it starts stays there.
+function hudparts.titleOf(look, part, labelID)
+  local now, first = look.labels[labelID], hudparts.DEFAULT_LOOK.labels[labelID]
+  local moved = now.place ~= first.place or (now.outside == true) ~= (first.outside == true)
+  return not moved and look.outers[part].title or nil
+end
+
 -- Writes the font name font, a text colour and look's edge to a draw.edgedText label, or to a draw.text one, which
 -- takes a shadow for an outline its font does not have. dark draws Auto's dark text with a light edge and no shadow;
 -- rgb overrides the look's text colour. Every write skips an unchanged value.
@@ -160,6 +168,13 @@ end
 -- that, as a layer clips what it holds, and for spill, nil for 0, how far they reach past it unnudged.
 function hudparts.margin(layer, settings, spill)
   return hudparts.whole(layer, labels.reach(settings) + (spill or 0))
+end
+
+-- How far over what a border holds a text tall high starts on title, one of src/settings/outerborder's, and how tall
+-- its box is: the title bar's, or its own over the middle of that.
+function hudparts.onTitle(title, tall)
+  local h = math.max(title.h, tall)
+  return title.up + (h - title.h) // 2, h
 end
 
 -- How far text, a hudparts.resolve drawn tall high, reaches past an icon that has room for it inside its border.

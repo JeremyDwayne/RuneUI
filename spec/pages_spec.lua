@@ -1,12 +1,19 @@
 -- Every setting of src/options/pages, found by walking the rows its parts give.
 local fake = require("spec/support/fake_ui")
+local controls = require("src/ui/controls")
+local draw = require("src/ui/draw")
 local form = require("src/ui/form")
+local gameids = require("src/data/gameids")
+local grid = require("src/options/grid")
+local looks = require("src/settings/style")
+local outerborder = require("src/settings/outerborder")
 local pages = require("src/options/pages")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
 local search = require("src/options/search")
 local sections = require("src/options/sections")
 local settingsearch = require("src/options/settingsearch")
+local textfit = require("src/lib/textfit")
 local tileborder = require("src/settings/tileborder")
 local util = require("src/lib/util")
 
@@ -224,6 +231,10 @@ describe("options pages", function()
         "minimapX",
         "minimapY",
         "outOfCombatPick",
+        "plainBorder",
+        "plainFont",
+        "plainTitles",
+        "theme",
       },
       setCooldownBar = { "keys", "labels", "shared", "styles", "timers", "title" },
       -- What only the timer bars of buffs and debuffs have.
@@ -359,10 +370,6 @@ describe("options pages", function()
     saved.setCooldownBarTimer("major", "show", "bars")
     assert.are.equal("Display mode", names("icon size", "major"))
     assert.are.equal("Display mode", names("position", "major"))
-    -- A bar too thin for rounded corners has none to set.
-    assert.are.equal("", names("corners", "globalbar"))
-    saved.setResourceBar("globalbar", "height", 8)
-    assert.are.equal("Border", names("corners", "globalbar"))
     assert.are.equal("Ability name", names("custom name", "major"))
     assert.are.equal("Show icon", names("background", "major"))
   end)
@@ -371,66 +378,248 @@ describe("options pages", function()
     local function border(icon)
       return (listed(part("combatBuffs").sections(icon).style)).Border
     end
-    border().set("red")
-    local red = border().rgbOf("red")
-    assert.are.equal(red, border(101).rgbOf(border(101).get()))
-    border(101).gear()[1].set(4)
-    border(101).set("white")
-    border().set("gold")
+    -- What is behind the gear of that, by its names.
+    local function behind(icon)
+      return (listed(border(icon).gear()))
+    end
+    -- The colour it draws in, its own or not.
+    local function colour(icon)
+      local row = behind(icon)["Border colour"]
+      return row.rgbOf(row.get())
+    end
+    behind()["Border colour"].set("red")
+    assert.are.equal(colour(), colour(101))
+    behind(101)["Border size"].set(4)
+    behind(101)["Border colour"].set("white")
+    behind()["Border colour"].set("gold")
     assert.are.same({ 0xffffff, 4 }, { saved.buffIcon(101).border.colour, saved.buffIcon(101).border.width })
     border(101).set(border(101).choices[1].id)
-    assert.are.equal(border().rgbOf("gold"), border(101).rgbOf(border(101).get()))
+    assert.are.equal(colour(), colour(101))
   end)
 
-  it("gives every frame and bar one Border, with its size and corners behind it", function()
-    -- The Border of the part called id, with the size and the corners behind its gear.
+  it("says a part with the plain black line follows the border of the theme", function()
+    local function border(id)
+      return (listed(part(id).sections().style)).Border
+    end
+    saved.setTheme("gilded")
+    saved.setAppearance("playerBorder", tileborder.HUD.square)
+    for _, id in ipairs({ "major", "combatBuffs", "player", "meter" }) do
+      local row = border(id)
+      local follow = row.choices[1].id
+      assert.are.equal(follow, row.get(), id)
+      -- The gear has the colour and size of the border it follows, which stay so until one changes.
+      local behind = listed(row.gear())
+      local before = behind["Border colour"].get()
+      behind["Border colour"].set(0x3b82f6, true)
+      assert.are.equal("gilded", row.get(), id)
+      behind["Border colour"].set(before, true)
+      behind["Border size"].set(behind["Border size"].get())
+      assert.are.equal(follow, row.get(), id)
+      -- A plain line picked is the part's own, black too.
+      for _, shape in ipairs({ "square", "rounded" }) do
+        row.set(shape)
+        listed(row.gear())["Border colour"].set(0x000000)
+        assert.are.equal(shape, row.get(), id)
+      end
+      row.set(follow)
+      assert.are.equal(follow, row.get(), id)
+    end
+    -- One the part starts with reads as it was picked, and turns the colour that shows once it is rounded.
+    local row = border("player")
+    row.set("square")
+    assert.are.equal(0x000000, listed(row.gear())["Border colour"].get())
+    row.set("rounded")
+    assert.are.equal(tileborder.HUD.rounded, saved.appearance().playerBorder)
+    -- A debuff's comes back to its own orange from the game's art.
+    border("targetDebuffs").set("square")
+    assert.are.equal(tileborder.DEBUFF.colour, saved.buffTimers("targetDebuffs").border.colour)
+    assert.are.equal(tileborder.OUTER.gilded, outerborder.ofFrame(saved.appearance(), "meter"))
+  end)
+
+  it("has a part inherit still after a colour dragged for its border is cancelled", function()
+    local row = listed(part("player").sections().style).Border
+    local colour = listed(row.gear())["Border colour"]
+    local before = colour.get()
+    colour.set(0x123456, true)
+    assert.are.equal(0x123456, saved.appearance().playerBorder.colour)
+    colour.set(before, true)
+    assert.are.equal("hud", saved.appearance().playerBorder)
+    -- A step down from the least size changes nothing either.
+    listed(row.gear())["Border size"].set(1)
+    assert.are.equal("hud", saved.appearance().playerBorder)
+  end)
+
+  it("gives every frame and bar one Border, with a plain line's colour and size behind it", function()
+    -- The Border of the part called id, with the rows its gear shows by their names.
     local function border(id)
       local row = listed(part(id).sections().style).Border
-      return row, table.unpack(util.flat(row.gear()))
-    end
-    -- The widest it can be set and whether it can be rounded, false for one that waits on another setting.
-    local function room(id)
-      local _, size, corners = border(id)
-      return { not size.idle and size.limits.max, not corners.idle }
+      return row, (listed(row.gear()))
     end
     local function offers(id)
       local out = {}
-      for i = 1, 3 do
-        out[i] = border(id).choices[i].label
+      for i, choice in ipairs(border(id).choices) do
+        out[i] = choice.label
       end
-      return out
+      return table.concat(out, ", ")
     end
-    assert.are.same({ "Inherit (Global)", "None", "Game frame" }, offers("player"))
-    assert.are.same({ "Inherit (Global)", "None", "White" }, offers("souls"))
-    assert.are.same({ "None", "Default", "White" }, offers("meter"))
-    local row, size, corners = border("player")
-    assert.are.same({ 8, true }, room("player"))
-    row.set("red")
-    size.set(5)
-    corners.set(false)
+    local ART = "Game window, Stone and gold, Old school, Silver"
+    assert.are.equal("Inherit (Global), None, Rounded, Square, Game frame, " .. ART, offers("player"))
+    assert.are.equal("Inherit (Global), None, Rounded, Square, " .. ART, offers("souls"))
+    assert.are.equal("None, Rounded, Square, " .. ART, offers("meter"))
+    local row, behind = border("player")
+    behind["Border colour"].set("red")
+    behind["Border size"].set(5)
+    row.set("square")
     local function own()
       return saved.appearance().playerBorder
     end
-    assert.are.equal(tileborder.new(row.rgbOf("red"), 5, false), own())
-    assert.are.equal("red", row.get())
+    local red = behind["Border colour"].rgbOf("red")
+    assert.are.equal(tileborder.new(red, 5, false), own())
+    assert.are.same({ "square", "red" }, { row.get(), behind["Border colour"].get() })
     row.set("none")
-    assert.are.equal(tileborder.new(row.rgbOf("red"), 0, false), own())
+    assert.are.equal(tileborder.new(red, 0, false), own())
     row.set("game")
     assert.are.same({ "game", "game" }, { own(), row.get() })
-    assert.are.same({ false, false }, room("player"))
     row.set("hud")
     assert.are.equal("hud", own())
     -- One wider than fits says how wide it draws, and keeps its width for a larger frame.
-    row, size = border("player")
-    row.set("red")
-    size.set(8)
+    behind["Border size"].set(8)
     saved.setAppearance("playerHeight", 20)
-    row, size = border("player")
-    row.set("blue")
-    assert.are.same({ 4, 8 }, { size.get(), own().width })
-    -- A thin bar has room for a thin square line alone.
+    behind = select(2, border("player"))
+    behind["Border colour"].set("blue")
+    assert.are.same({ 4, 8 }, { behind["Border size"].get(), own().width })
+    -- A thin bar has room for a thin line alone, and the same list, as its page would be built again for another while
+    -- the player types a height.
+    local list = offers("souls")
     saved.setResourceBar("souls", "height", 5)
-    assert.are.same({ 1, false }, room("souls"))
+    row, behind = border("souls")
+    row.set("square")
+    assert.are.equal(list, offers("souls"))
+    assert.is_nil(behind["Border size"])
+  end)
+
+  it("offers the borders of the game's art wherever a border goes round a part, and none for a single icon", function()
+    -- How many of them part's Border, as label names it, lists, each with its own colour and size behind the gear.
+    local function takes(each, label)
+      local taken = 0
+      for _, choice in ipairs(outerborder.LIST) do
+        local row = listed(each.sections().style)[label]
+        local listedAs = looks.find(row.choices, choice.id)
+        if listedAs ~= nil then
+          assert.are.equal(choice, listedAs)
+          row.set(choice.id)
+          row = listed(each.sections().style)[label]
+          local behind, order = listed(row.gear())
+          local colour = behind["Border colour"]
+          assert.are.same({ choice.id, "Border colour", "Border size" }, { row.get(), order[1], order[2] }, each.id)
+          assert.are.same({ "default", choice.rgb }, { colour.get(), colour.rgbOf("default") }, each.id)
+          colour.set("red")
+          behind["Border size"].set(6)
+          assert.are.same({ choice.id, "red", 6 }, { row.get(), colour.get(), behind["Border size"].get() }, each.id)
+          -- The colour its art reads as is one over the art too, which Default takes off again.
+          for _, value in ipairs({ choice.rgb, "default" }) do
+            colour.set(value)
+            assert.are.equal(value, colour.get(), each.id)
+          end
+          taken = taken + 1
+        end
+      end
+      return taken
+    end
+    for _, at in ipairs(parts) do
+      local rows = listed(at.part.sections and at.part.sections().style or {})
+      if rows.Border ~= nil then
+        assert.are.equal(#outerborder.LIST, takes(at.part, "Border"), at.part.id)
+      end
+      if rows["Icon border"] ~= nil then
+        assert.are.equal(0, takes(at.part, "Icon border"), at.part.id)
+      end
+    end
+    -- One that inherits it from its bar has nothing of it to change.
+    saved.setTheme("stone")
+    local major = part("major")
+    local icon = listed(major.sections(major.icons.list()[1]).style).Border
+    assert.are.same({ "bar", {} }, { icon.get(), (listed(icon.gear())) })
+  end)
+
+  it("lets each frame have its title bar or not, while its border and its name leave room for one", function()
+    local function title(id)
+      return listed(part(id).sections().style)["Title bar"]
+    end
+    -- What brings the boss's back, which the search offers for it.
+    local function waitsOn()
+      for _, row in ipairs(util.flat(part("boss").sections().style)) do
+        if row.label == "Title bar" then
+          return row.idle
+        end
+      end
+    end
+    assert.are.same({ nil, "Border" }, { title("boss"), waitsOn() })
+    saved.setTheme("stone")
+    for _, id in ipairs({ "player", "target", "boss", "meter" }) do
+      local row = title(id)
+      assert.are.equal("hud", row.get(), id)
+      for _, choice in ipairs({ "on", "off" }) do
+        row.set(choice)
+        assert.are.equal(choice == "on", select(2, outerborder.ofFrame(saved.appearance(), id)) ~= nil, id)
+      end
+    end
+    saved.setElementLabel("bossName", "on", false)
+    assert.are.same({ nil, "Name text" }, { title("boss"), waitsOn() })
+  end)
+
+  it(
+    "draws the border of a theme round each part inside its preview, clear of the words under a strip of icons",
+    function()
+      saved.setTheme("stone")
+      for _, at in ipairs(parts) do
+        for columns = 1, listed(at.part.sections().style or {}).Border and 4 or 0 do
+          local where = at.part.id .. " " .. columns
+          local layer, from = fake.component(), #fake.created
+          local stage = { w = grid.width(columns) - 2, h = 102, down = 0, ctx = ctx, part = at.part }
+          stage.say, stage.over = function() end, fake.component()
+          at.part.preview(layer, stage).show()
+          local count = 0
+          for i = from + 1, #fake.created do
+            local c = fake.created[i]
+            if c.sprite == gameids.Sprite.RS3_LEGACY_CHILD_CONTENT_TILE and fake.shown(c) then
+              local border = fake.parentOf(c)
+              count = count + 1
+              local foot = at.part.icons and 84 or stage.h
+              assert.is_true(border.y >= 0 and border.y + border.height <= foot, where)
+              assert.is_true(border.x >= 0 and border.x + border.width <= stage.w, where)
+            end
+          end
+          -- The icons, the ammo icon, adrenaline and, where there is room, both frames on Global settings.
+          local least = at.part.id == "global" and (columns > 2 and 5 or 3) or 1
+          assert.is_true(count >= least, where .. " " .. count)
+        end
+      end
+    end
+  )
+
+  it("sets a theme in one pick, with title bars offered once a border can hold them", function()
+    local function theme()
+      return listed(part("global").sections().theme)
+    end
+    assert.are.same({ "Theme" }, select(2, theme()))
+    theme().Theme.set("gilded")
+    assert.are.same({ "gilded", "all" }, { theme().Theme.get(), theme()["Title bars"].get() })
+    assert.are.equal("gilded", listed(part("global").sections().style).Border.get())
+  end)
+
+  it("offers no choice that the game cuts short in its list", function()
+    -- The arrow and the space round the text.
+    local room = controls.W - 40
+    for _, at in ipairs(parts) do
+      for _, rows in pairs(at.part.sections()) do
+        for _, row in ipairs(util.flat(rows)) do
+          for _, choice in ipairs(row.kind == "pick" and row.choices or {}) do
+            assert.is_true(textfit.windowWidth(choice.label, draw.POINTS.row) <= room, choice.label)
+          end
+        end
+      end
+    end
   end)
 
   it("leaves out the damage meter's own background and border while it matches the windows", function()
@@ -463,11 +652,11 @@ describe("options pages", function()
 
   it("starts the boss's icons with no background or border, and takes one picked off again", function()
     local style = listed(part("boss").sections().style)
-    for _, label in ipairs({ "Icon background", "Icon border" }) do
+    for label, picked in pairs({ ["Icon background"] = "white", ["Icon border"] = "rounded" }) do
       local row = style[label]
       assert.are.equal("none", row.get())
-      row.set("white")
-      assert.are.equal("white", row.get())
+      row.set(picked)
+      assert.are.equal(picked, row.get())
       row.set("none")
       assert.are.equal("none", row.get())
     end
@@ -486,12 +675,12 @@ describe("options pages", function()
 
   it("sets the box of the boss's order numbers behind their gear", function()
     local order = listed(listed(part("boss").sections().text)["Icon order number"].gear())
-    assert.are.same({ 0x000000, "white" }, { order.Background.get(), order.Border.get() })
+    assert.are.same({ 0x000000, "square" }, { order.Background.get(), order.Border.get() })
+    assert.are.same({ "white", 1 }, { order["Border colour"].get(), order["Border size"].get() })
     order.Background.set("gold")
     order.Border.set("none")
     local look = ctx.hudLook().frames.boss
     assert.are.same({ order.Background.rgbOf("gold"), 0 }, { look.order.background, look.order.border.width })
-    assert.are.same({ "Border size", "Corners" }, select(2, listed(order.Border.gear())))
   end)
 
   it("puts a boss text at the square picked, on the bar or off it", function()
@@ -619,13 +808,16 @@ describe("options pages", function()
     assert.are.equal("", plateTexts()["Custom name"].get())
   end)
 
-  it("has Default give the line its shape starts with, the shape changed in the same popup too", function()
+  it("has Default give the line its shape starts with", function()
     local row = listed(part("global").sections().style).Border
-    util.flat(row.gear())[2].set(false)
-    row.set("red")
-    row.set("default")
-    assert.are.equal(tileborder.HUD.square, saved.appearance().hudBorder)
-    assert.are.equal("default", row.get())
+    for _, shape in ipairs({ "square", "rounded" }) do
+      row.set(shape)
+      local colour = listed(row.gear())["Border colour"]
+      assert.are.equal("default", colour.get())
+      colour.set("red")
+      colour.set("default")
+      assert.are.equal(tileborder.HUD[shape], saved.appearance().hudBorder)
+    end
   end)
 
   it("says a text's colour comes from Global settings only where it does", function()

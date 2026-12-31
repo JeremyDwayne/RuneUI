@@ -80,7 +80,7 @@ function editmode.create(root, deps)
 
   -- The box name's element shows in, from the window's bottom center.
   function edit.rectOf(name)
-    return layout.rect(edit.resolved[name], elements[name].bounds)
+    return layout.rect(edit.resolved[name], layout.boxOf(elements[name]))
   end
 
   -- Reads the window's size, drawing the grid again and fitting what takes clicks on empty space when it changed.

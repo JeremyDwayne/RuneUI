@@ -2,6 +2,7 @@ local fake = require("spec/support/fake_ui")
 local draw = require("src/ui/draw")
 local fakeStore = require("spec/support/fake_store")
 local labels = require("src/settings/labels")
+local outerborder = require("src/settings/outerborder")
 local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
@@ -391,6 +392,28 @@ describe("targetplate", function()
     end
     assert.are.equal(0x3a8dde, border("hudBorder", tileborder.new(0x3a8dde, 2, false)))
     assert.are.equal(0xffffff, border("targetPlateBorder", tileborder.new(0xffffff, 4, false, true)))
+  end)
+
+  it("keeps its icons clear of an outer border, which goes round the bar", function()
+    local plate, client = create()
+    client.saved.setAppearance("targetPlateSide", "bottom")
+    -- How far under the bar its icons start, and how far its border goes past it on the left, nil for none.
+    local function past(border)
+      client.saved.setAppearance("targetPlateBorder", border)
+      plate.setLook(style.look(client.saved.appearance()))
+      plate.update(target())
+      plate.debuffs({ { sprite = 30098, text = "12", left = 12, fill = 1 } }, client.saved.buffTimers("targetDebuffs"))
+      plate.follow()
+      local bar, icons = label("Aviansie").parent, label("12").parent
+      local corner = fake.find(function(c, d)
+        return d.sprite == id.Sprite.RS3_LEGACY_MAIN_MODAL_TOP_CORNER and fake.shown(c)
+      end)
+      return fake.place(icons).y - bar.y - bar.height, corner and bar.x - fake.place(corner).x
+    end
+    local plain = past(tileborder.HUD.square)
+    local reach = outerborder.reach(tileborder.OUTER.stone).side
+    assert.are.same({ plain + reach, reach }, { past(tileborder.OUTER.stone) })
+    assert.are.same({ plain }, { past(tileborder.HUD.square) })
   end)
 
   it("writes nothing on a steady tick and frame", function()

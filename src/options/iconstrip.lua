@@ -13,6 +13,8 @@ local dragdrop = require("src/ui/dragdrop")
 local draw = require("src/ui/draw")
 local editor = require("src/lib/editor")
 local labels = require("src/settings/labels")
+local layout = require("src/lib/layout")
+local outerborder = require("src/settings/outerborder")
 local previewstage = require("src/options/previewstage")
 local tileicon = require("src/settings/tileicon")
 local timerlist = require("src/elements/timerlist")
@@ -35,14 +37,14 @@ local LINE_REACH, LINE_W = 4, 2
 local EMPTY = "Nothing on this bar yet. Click the + to add to it."
 local PICKED = "Changes show on every bar with this icon."
 
--- How big count icons and the "+" after them can be in a box w wide, up to size, how many go in a line, the icon
+-- How big count icons and the "+" after them can be in a box w by h, up to size, how many go in a line, the icon
 -- spacing they take, up to gap, less only where the smallest do not fit, and how many fit. gaps is the bar's.
-local function fit(count, size, gap, gaps, w)
+local function fit(count, size, gap, gaps, w, h)
   local side = math.min(size, LARGEST)
   while true do
     local beside, under = gaps(side, gap)
     local per = (w + beside) // (side + beside)
-    local most = per * ((BOX_H + under) // (side + under)) - 1
+    local most = per * ((h + under) // (side + under)) - 1
     if side <= SMALLEST and gap <= 0 or most >= count then
       return side, per, gap, most
     elseif side > SMALLEST then
@@ -235,16 +237,21 @@ function iconstrip.create(layer, stage, bar)
   -- Draws those of all, the keys of the bar's icons, that have room in the middle of the strip, icon among them.
   local function lay(all, icon)
     local timers, gap = bar.timers(), bar.gap()
+    local outer = outerborder.ofElement(ctx.saved, stage.part.id)
+    local reach = outer and outerborder.reach(outer).side or 0
+    -- The room inside the outer border.
+    local roomW, roomH = boxW - 2 * reach, BOX_H - 2 * reach
     -- The size of each, the space beside it and under it, how many go in a line and how many in all, less one for the
     -- "+".
     local w, h, beside, under, per, most
     if timers.show == "bars" then
       beside, under = timerlist.BESIDE, timerlist.GAP
-      per = math.min(math.ceil((#all + 1) / BAR_LINES), (boxW + beside) // (BAR_LEAST + beside))
-      w, h = math.min(BAR_W, timers.width, (boxW + beside) // per - beside), math.min(BAR_H, timers.height)
+      per = math.min(math.ceil((#all + 1) / BAR_LINES), (roomW + beside) // (BAR_LEAST + beside))
+      w = math.min(BAR_W, timers.width, (roomW + beside) // per - beside)
+      h = math.min(BAR_H, timers.height, (roomH - under) // BAR_LINES)
       most = per * BAR_LINES - 1
     else
-      w, per, gap, most = fit(#all, bar.size(), gap, bar.gaps, boxW)
+      w, per, gap, most = fit(#all, bar.size(), gap, bar.gaps, roomW, roomH)
       h, beside, under = w, bar.gaps(w, gap)
     end
     skipped = math.max(0, (util.indexOf(all, icon) or 0) - most)
@@ -261,7 +268,11 @@ function iconstrip.create(layer, stage, bar)
       tall = b.h + under + h
     end
     local x, y = SIDE + (boxW - long) // 2, TOP + stage.down + (BOX_H - tall) // 2
-    previewstage.put(bar.element, x, y)
+    -- Its outer border goes round the "+" too.
+    bar.element.framed = { x = b.x, y = b.y, w = long, h = tall }
+    previewstage.borders({ bar.element }, { stage.part.id }, ctx.saved)
+    local around = layout.boxOf(bar.element)
+    previewstage.put({ bar.element }, { { x = x + around.x - b.x, y = y + around.y - b.y } })
     count, boxes = 0, {}
     for i, key in ipairs(keys) do
       local box = bar.element.box(i)

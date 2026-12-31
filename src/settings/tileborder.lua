@@ -8,9 +8,11 @@ local util = require("src/lib/util")
 local tileborder = {}
 
 tileborder.WIDTH = { min = 0, max = 8 }
+tileborder.SIZE = { min = 1, max = tileborder.WIDTH.max }
 
 local width = fields.strict(tileborder.WIDTH).check
--- The borders in use by a number made of their parts.
+local thick = fields.strict(tileborder.SIZE).check
+-- The borders in use by a number made of their parts, or for tileborder.outer a string of them.
 local made = setmetatable({}, { __mode = "v" })
 
 function tileborder.new(colour, w, outside, rounded)
@@ -28,6 +30,25 @@ tileborder.HUD = {
   rounded = tileborder.new(0xa6a6a6, 1, false, true),
   square = tileborder.new(0x000000, 1, false, false),
 }
+
+-- The HUD's square border inside a src/settings/outerborder, whose id is its outer. The art of that is size pixels wide
+-- and coloured in tint, nil for as the game has it.
+function tileborder.outer(outer, size, tint)
+  local key = table.concat({ outer, size, tint }, " ")
+  local border = made[key]
+  if border == nil then
+    border = { colour = 0x000000, width = 1, outside = false, rounded = false }
+    border.outer, border.size, border.tint = outer, size, tint
+    made[key] = border
+  end
+  return border
+end
+
+-- Each of those as it starts, by its id.
+tileborder.OUTER = {}
+for outer, size in pairs({ window = 2, gilded = 3, stone = 4, silver = 3 }) do
+  tileborder.OUTER[outer] = tileborder.outer(outer, size)
+end
 -- What a debuff's icon has until the player picks another. A debuff's border always has the dark line outside it.
 tileborder.DEBUFF = tileborder.new(0xff8a1f, 1, false, false)
 -- What the damage meter has until the player picks another.
@@ -66,6 +87,10 @@ function tileborder.check(value)
     return WORDS[value]
   end
   value = util.tableOr(value)
+  local plain = tileborder.OUTER[value.outer]
+  if plain ~= nil then
+    return tileborder.outer(plain.outer, thick(value.size) or plain.size, fields.rgb(value.tint))
+  end
   local colour, w = fields.rgb(value.colour), width(value.width)
   return colour and w and tileborder.new(colour, w, value.outside == true, value.rounded == true) or nil
 end

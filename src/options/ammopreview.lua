@@ -55,6 +55,7 @@ function ammopreview.create(layer, stage)
       else
         update(ctx.saved.ammo().text, look)
       end
+      previewstage.borders(shown, { stage.part.id }, ctx.saved)
       previewstage.line(shown, { w = stage.w, h = stage.h + above - below }, GAP, true)
     end,
   }

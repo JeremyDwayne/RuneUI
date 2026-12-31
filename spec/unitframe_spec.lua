@@ -235,6 +235,27 @@ describe("unitframe", function()
     assert.are.same({ colour.DARK_TEXT, 0xffffff }, { label("Aviansie").rgb, label("6,800 | 76%").rgb })
   end)
 
+  it("puts the name on the title bar of an outer border, in its colour, until the player moves it", function()
+    local elements = frames()
+    local titled = { hudBorder = tileborder.OUTER.gilded, titles = "all" }
+    -- How far the name's middle is under the bar's top, and its colour.
+    local function name(labels)
+      titled.labels = labels
+      view.setLook(elements, look(titled))
+      local shown = label("Jeremy")
+      return shown.y - elements.player.origin.y + shown.height / 2, shown.rgb
+    end
+    local title = look(titled).outers.player.title
+    assert.are.same({ title.h / 2 - title.up, title.rgb }, { name() })
+    -- One larger than the title bar stays in the middle of it, to within half a pixel.
+    local large = name(samples.labels({ playerName = { size = 27 } }))
+    assert.is_true(math.abs(large - (title.h / 2 - title.up)) <= 0.5)
+    assert.is_true(label("Jeremy").y >= 0)
+    assert.is_true(name(samples.labels({ playerName = { place = 6 } })) > 0)
+    titled.titles = "boss"
+    assert.is_true(name() > 0)
+  end)
+
   it("recolours a frame once as its health changes, not as the bar eases, and never on a steady tick", function()
     local elements = frames()
     local value = samples.byHealth({ { 100, "black" }, { 20, "red" } })

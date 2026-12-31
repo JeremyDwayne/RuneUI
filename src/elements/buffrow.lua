@@ -395,9 +395,10 @@ function buffrow.create(root, def, tooltip, info, colour, art)
   -- Shows src/track/bufftimes models by timers, the row's src/settings/timerbars record: as icons, with a bar under
   -- each while it says so, or as a src/elements/timerlist. timers also says which way the icons grow, and their
   -- background and border. entries lists what an added row holds each by, a sprite or an ability key, and edges the
-  -- borders of its debuffs by kind. Returns whether bounds changed.
+  -- borders of its debuffs by kind. Hides the row with none to show. Returns whether bounds changed.
   function row.update(models, timers, entries, edges)
     current, shown.count = models, math.min(#models, def.most or #models)
+    set(layer, "hidden", shown.count == 0)
     local bars = timers ~= nil and timers.iconBar
     shown.bars, shown.timers, shown.entries, shown.edges = bars, timers, entries, edges
     shown.background = timerbars.tile(timers, "background")

@@ -11,6 +11,7 @@ local fields = require("src/settings/fields")
 local frames = require("src/track/frames")
 local labeldefs = require("src/lib/labeldefs")
 local labels = require("src/settings/labels")
+local outerborder = require("src/settings/outerborder")
 local styling = require("src/settings/style")
 local tagplaces = require("src/lib/tagplaces")
 local textures = require("src/data/textures")
@@ -72,11 +73,18 @@ savedappearance.RECENT_COLOURS = 5
 -- Each appearance field with its default, under the id of the src/settings/resetmodules module that puts it back.
 savedappearance.FIELDS = {
   style = {
+    -- The theme last picked, and what it set in place of what Global settings had, by PLAIN.
+    theme = fields.option(outerborder.THEMES, "default"),
+    plainBorder = tileborder.field(tileborder.HUD.rounded),
+    plainTitles = fields.option(outerborder.TITLES, "none"),
+    plainFont = fields.option(styling.FAMILIES, "museo"),
     -- Every bar's shading, then the picture over that and its strength in percent.
     texture = fields.option(styling.SHADINGS, "vertical"),
     barTexture = fields.option(styling.TEXTURES, "none"),
     barTextureStrength = fields.strict(textures.STRENGTH, textures.START),
     hudBorder = tileborder.field(tileborder.HUD.rounded),
+    -- Which parts have their name on a title bar, in a src/settings/outerborder.
+    titles = fields.option(outerborder.TITLES, "none"),
     font = fields.option(styling.FAMILIES, "museo"),
     textStep = fields.strict(TEXT_STEP, 0),
     edge = fields.option(styling.EDGES, "shadow"),
@@ -268,6 +276,10 @@ for frame, part in pairs({ player = "frames", target = "frames", boss = "frames"
   savedappearance.FIELDS[part][frame .. "BarTexture"] = fields.option(styling.OWN_TEXTURES, "hud")
   savedappearance.FIELDS[part][frame .. "BarTextureStrength"] = fields.strict(textures.STRENGTH, textures.START)
 end
+-- Whether each of these has its name on a title bar, such as bossTitle, over what titles says.
+for name, part in pairs({ player = "frames", target = "frames", boss = "frames", meter = "meter" }) do
+  savedappearance.FIELDS[part][name .. "Title"] = fields.option({ "hud", "on", "off" }, "hud")
+end
 -- Whether each buff row shows, such as combatBuffs, and its icon size, such as combatBuffsIcon.
 for _, row in ipairs(buffrows) do
   savedappearance.FIELDS.buffs[row.name] = fields.bool(true)
@@ -284,6 +296,8 @@ for kind, default in pairs({
   plates[kind .. "PlateTextSize"] = fields.strict(savedappearance.TEXT_SIZE, default.size)
   plates[kind .. "PlateEdge"] = fields.option(styling.EDGES, "shadow")
 end
+-- The field that keeps what each one a theme sets was before it.
+local PLAIN = { hudBorder = "plainBorder", titles = "plainTitles", font = "plainFont" }
 -- Every field by name.
 local FIELDS = {}
 for _, group in pairs(savedappearance.FIELDS) do
@@ -409,6 +423,22 @@ function savedappearance.load(store)
       appearance.outOfCombatPick = value
     end
     return edit.put("appearance", appearance, field, value, preview)
+  end
+
+  -- Puts theme id of src/settings/outerborder's in use. What the last one set goes back to what it was before that,
+  -- unless the player has changed it since, where another colour or size for the theme's border is no change of border.
+  function s.setTheme(id)
+    for field, value in pairs(styling.find(outerborder.THEMES, appearance.theme).sets) do
+      local now = appearance[field]
+      if now == value or field == "hudBorder" and now.outer == value.outer then
+        s.setAppearance(field, appearance[PLAIN[field]])
+      end
+    end
+    for field, value in pairs(styling.find(outerborder.THEMES, id).sets) do
+      s.setAppearance(PLAIN[field], appearance[field])
+      s.setAppearance(field, value)
+    end
+    s.setAppearance("theme", id)
   end
 
   -- Saves one field of label id, or with preview shows it, and returns whether it changed, as edits.put.

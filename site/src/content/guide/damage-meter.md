@@ -25,6 +25,6 @@ Click the button at the top right of the meter for your last 50 boss fights on t
 | Rate text | DPM or DPS. |
 | Ability breakdown | Shows or hides the bar for each ability. |
 | Match window skins | Gives the meter the frame colour, background colour and opacity of your [window skins](/guide/window-skins/). While skins are off, it takes the game's own brown. |
-| Background, Border | The meter's own colours, while it does not match your windows. Lower the background's opacity to see the game through it. |
+| Background, Border | The meter's own colours, while it does not match your windows. Lower the background's opacity to see the game through it. The border can be that of a [theme](/guide/global-settings/#pick-a-theme), and **Title bar** then turns its title bar on or off. |
 | Rows | How many abilities show. |
 | Out of combat | Shows, fades or hides the meter when the HUD fades. |
