@@ -1,4 +1,5 @@
 local alerts = require("src/settings/alerts")
+local bossmodel = require("src/track/bossmodel")
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local fit = require("src/settings/fit")
@@ -7,6 +8,7 @@ local layout = require("src/lib/layout")
 local modules = require("src/data/modules")
 local profiles = require("src/settings/profiles")
 local profilestring = require("src/settings/profilestring")
+local samplefight = require("src/track/samplefight")
 local samples = require("spec/support/samples")
 local savedbuffrows = require("src/settings/savedbuffrows")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
@@ -126,6 +128,28 @@ describe("templates", function()
         for i, window in ipairs(table.move(open, 1, #open, 4, fit.around(-at.major.y))) do
           assert.is_false(layout.touches(x, y, box[1], box[2], window, 0), name .. " " .. i)
         end
+      end
+    end
+  end)
+
+  it("leaves the boss frame room for its kill timer and icons, and for a width of the player's own", function()
+    for _, screen in ipairs({ { 700, 1240, 300 }, { 1080, 1920, 600 } }) do
+      fake.reset()
+      local h, w, width = table.unpack(screen)
+      local s = settings.load(fakeStore(), h, w, function()
+        return windows.boxes(windows.DEFAULT, h, w)
+      end)
+      s.setAppearance("bossWidth", width)
+      s.resetPositions()
+      local root = fake.component()
+      local frame = view.bossFrame(root, view.tooltip(root), function()
+        return {}
+      end)
+      frame.setLook(style.look(s.appearance(), nil, s.resourceBars(), s.partyTiers()))
+      frame.update(bossmodel.create().update(samplefight.BOSS, "short", samplefight.BOSS_TIMER))
+      local at, b = s.positions().boss, frame.bounds
+      for i, window in ipairs(select(3, s.hudRoom())) do
+        assert.is_false(layout.touches(at.x + b.x, at.y + b.y, b.w, b.h, window, 0), width .. " " .. i)
       end
     end
   end)

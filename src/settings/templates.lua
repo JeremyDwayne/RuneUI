@@ -258,10 +258,11 @@ local ANCHORS = {
 }
 -- How many icons of Defensives fit in a row beside Utility.
 local DEFENSIVES_ROW = 5
--- The most that each part with a place of its own takes, but for the meter.
+-- The most that each part with a place of its own takes, but for the meter. The boss frame's w is that of the kill
+-- timer beside it, on top of the width in the appearance's field named wide.
 local FREE = {
   { name = "sidebar", w = 80, h = 260 },
-  { name = "boss", w = 300, h = 64 },
+  { name = "boss", wide = "bossWidth", w = 54, h = 70 },
   { name = "party", w = 120, h = 292 },
 }
 -- The damage meter's height, and where it sits, right of the target frame, in a window with room for it there.
@@ -303,9 +304,9 @@ function templates.place(s, windowHeight, windowWidth, windows)
     end
   end
   for _, part in ipairs(FREE) do
-    local at = s.positions()[part.name]
-    local box = { x = at.x, y = at.y, w = part.w, h = part.h }
-    put(part.name, box, { x = at.x + part.w / 2, y = at.y + part.h / 2 })
+    local at, w = s.positions()[part.name], part.w + (s.appearance()[part.wide] or 0)
+    local box = { x = at.x, y = at.y, w = w, h = part.h }
+    put(part.name, box, { x = at.x + w / 2, y = at.y + part.h / 2 })
   end
   local meter = { x = METER.x, y = METER.y, w = s.appearance().meterWidth, h = METER_H }
   put("meter", meter, { x = windowWidth / 2, y = -windowHeight / 2 })
