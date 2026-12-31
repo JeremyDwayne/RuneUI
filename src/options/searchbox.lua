@@ -17,7 +17,7 @@ local LIST_W = 3 * grid.STEP - grid.GAP
 -- it. groups and show are as settingsearch.finder takes them. opening() runs before the list opens, to let go of what
 -- the mouse is on, as no click on something else came first. Returns the src/options/finder that lists what is found.
 function searchbox.create(under, parent, room, groups, show, opening)
-  local field, right = nil, room.w - grid.PAD
+  local field, right = nil, room.w - grid.RIGHT
   local results = finder.create(under, room, function()
     draw.set(field, "content", "")
   end)

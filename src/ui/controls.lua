@@ -338,8 +338,9 @@ local STEP_W = 24
 controls.FADED = 0.45
 
 -- A "- number +" stepper at x, y on parent, of the size every control has: a numberField between two game buttons that
--- move the number by step from low to high. save(n) takes each new one. Returns { show(n), fade(faded), limit(low,
--- high) }: show puts n in the field, fade dims it all while its setting has no effect, and limit is the numberField's.
+-- move the number by step from low to high. save(n) takes each new one. Returns { field, show(n), fade(faded),
+-- limit(low, high) }: show puts n in the field, fade dims it all while its setting has no effect, and field and limit
+-- are the numberField's.
 -- fontOf(n), optional, is the font the client has for text of size n. Several sizes share one, so the buttons skip to
 -- the next size that looks different, and one with none left is dimmed.
 function controls.stepper(parent, x, y, low, high, step, save, fontOf)
@@ -375,6 +376,7 @@ function controls.stepper(parent, x, y, low, high, step, save, fontOf)
     draw.set(field.field, "alpha", dimmed and controls.FADED or 1)
   end
   return {
+    field = field.field,
     limit = function(from, to)
       low, high = from, to
       field.limit(from, to)

@@ -48,6 +48,30 @@ describe("options page", function()
     assert.is_false(samples.chosen(samples.label("Prayer bar height")))
   end)
 
+  it("scrolls to every setting of a page too long for the window, and stays there as one is changed", function()
+    local function seen(label)
+      return rig.inView(samples.label(label))
+    end
+    r.window.open("global")
+    local last = "Expiring flash"
+    -- With no texture they all fit.
+    assert.is_true(seen(last))
+    rig.pick("Bar texture", "Weathered")
+    assert.are.same({ true, false }, { seen("Bar texture"), seen(last) })
+    local at = fake.place(samples.label("Bar texture"))
+    mouse.to(at.x, at.y)
+    mouse.wheel(1)
+    assert.is_true(seen(last))
+    rig.pick("Bar texture", "Ribs")
+    rig.pick("Out of combat", "Fade")
+    assert.is_true(seen(last))
+    -- What the search finds shows wherever it is.
+    rig.press("Unit frames")
+    rig.type("Search settings", last)
+    rig.press("Open")
+    assert.is_true(seen(last))
+  end)
+
   it("lays out a colour's popup again a frame after it starts to change with health", function()
     r.window.open("frames")
     rig.frame()

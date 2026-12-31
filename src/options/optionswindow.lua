@@ -24,7 +24,7 @@ local optionswindow = {}
 
 -- The size inside the frame: the sidebar beside a page, over the footer.
 local LIST_W, FOOTER_H = modulelist.W, 36
-local W, H = LIST_W + grid.W + 2 * grid.PAD, 584
+local W, H = LIST_W + grid.PAD + grid.W + grid.RIGHT, 584
 local ROOM = { w = W, h = H }
 local BODY_H = H - FOOTER_H
 local WIDTH, HEIGHT = W + 2 * popupwindow.BORDER, H + popupwindow.TITLE_H + popupwindow.BORDER
@@ -163,7 +163,7 @@ function optionswindow.create(root, deps)
   local function footer(content)
     local y, setupW = BODY_H + (FOOTER_H - controls.H) // 2, modulelist.ROW_W
     controls.button(content, "Guided setup", modulelist.PAD, y, setupW, controls.H, "dark", deps.guidedSetup)
-    controls.buttonLine(content, W - grid.PAD, y, {
+    controls.buttonLine(content, W - grid.RIGHT, y, {
       { label = "Done", press = w.close },
       { label = "Reset HUD", press = deps.resetDefaults },
       {

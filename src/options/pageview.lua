@@ -19,7 +19,7 @@ local PAD, INNER_W = grid.PAD, grid.W
 local HEADER_Y = tabstrip.H
 local STAGE_Y = HEADER_Y + partheader.H
 -- Where the settings start under a preview, and what fills a page with none.
-local SECTIONS_Y, BODY_Y = STAGE_Y + previewstage.H + 6, tabstrip.H + 6
+local SECTIONS_Y, BODY_Y = STAGE_Y + previewstage.H + 6 - sections.TOP, tabstrip.H + 6
 -- The most entries the lists over the preview show at once.
 local MOST_PARTS, MOST_ICONS = 17, 12
 
@@ -132,6 +132,8 @@ function pageview.create(content, x, w, h, shell)
   local icon = nil
   -- The id or label of the row to mark, or nil.
   local marked = nil
+  -- How far down the settings are scrolled, or nil for as far as shows that row.
+  local scroll = nil
   -- What is drawn: the header's redraw, the src/options/previewstage, and the settings or what a part has in place.
   local showHeader, stage, body = nothing, NONE, NONE
   -- What the next frame builds again: "page" for all of it, "icon" for all but the preview, or nil.
@@ -141,8 +143,8 @@ function pageview.create(content, x, w, h, shell)
   local v = {}
 
   -- Later boxes draw in front, so they are made from the bottom of the page up, for a list to open over what is under
-  -- it. That of the settings is a pixel wider at each side, for the edge of a marked row.
-  local settingsBox = reserve(content, x + PAD - 1, SECTIONS_Y, INNER_W + 2, h - SECTIONS_Y)
+  -- it. That of the settings starts a pixel further left, for the edge of a marked row, and ends past their scrollbar.
+  local settingsBox = reserve(content, x + PAD - 1, SECTIONS_Y, 1 + INNER_W + grid.RIGHT, h - SECTIONS_Y)
   local bodyBox = reserve(content, x + PAD, BODY_Y, INNER_W, h - BODY_Y)
   local stageBox = reserve(content, x + PAD, STAGE_Y, INNER_W, previewstage.H)
   local headerBox = reserve(content, x + PAD, HEADER_Y, INNER_W, partheader.H)
@@ -153,12 +155,12 @@ function pageview.create(content, x, w, h, shell)
   -- builds it, as what was clicked goes with the page shown now.
   function v.show(pageID, tabID, partID, toMark, key)
     pageview.turn(showing, pageID, tabID, partID)
-    icon, marked, rebuild = key, toMark, "page"
+    icon, marked, scroll, rebuild = key, toMark, nil, "page"
   end
 
   -- Shows the settings of the icon called key of the part shown, or of the part for nil.
   function v.pick(key)
-    icon, marked, rebuild = key, nil, rebuild or "icon"
+    icon, marked, scroll, rebuild = key, nil, nil, rebuild or "icon"
   end
 
   -- Shows the settings as they are saved, with why on the preview, when one that was picked could not be.
@@ -281,8 +283,11 @@ function pageview.create(content, x, w, h, shell)
       return
     end
     local popups = shell.popups.forFormAt(x + PAD - 1, SECTIONS_Y)
-    local built = sections.create(settingsLayer, 1, part.sections(icon), popups, marked)
-    body = { cancel = nothing, close = built.close }
+    local from = { marked = marked, scroll = scroll }
+    local built = sections.create(settingsLayer, 1, h - SECTIONS_Y, part.sections(icon), popups, from, function(to)
+      scroll = to
+    end)
+    body = { cancel = built.cancel, close = built.close }
     function body.show()
       return built.show(part.sections(icon))
     end

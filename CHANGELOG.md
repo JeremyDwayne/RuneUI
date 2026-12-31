@@ -8,7 +8,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 
 - Guided setup. A new character picks a preset, the HUD scale, colours, a font and a text size, while the HUD behind the window shows each choice on a sample fight. It makes way for a real fight.
 - Profiles. Keep several setups, sort them into groups, and start one from Endgame, Leveling, Essentials or Skilling. Each character goes back to the one it last used. Export packs a whole profile into one line of text, which works as a backup, as later versions import it too.
-- One options window for everything. Each part of RuneUI has a page with a switch, a preview that says why the part is not on the screen now, and its settings in the same places. Search settings finds any of them by name.
+- One options window for everything. Each part of RuneUI has a page with a switch, a preview that says why the part is not on the screen now, and its settings in the same places. Search settings finds any of them by name, and a page too long for the window scrolls.
 - Apply to, Reset and Reset HUD. Apply to copies the groups of settings you tick to other frames or bars like it. Reset puts them back for one part, and Reset HUD for each part of the HUD you tick.
 - HUD scale. One slider, from 50% to 200%, sizes everything RuneUI draws over the game. A new install starts at what fits its game window, such as 135% on a 4K screen. The options window has a slider of its own, beside its X.
 - Match width. Any part you can resize can follow the width of another, and a bar of icons sizes its icons to fit.

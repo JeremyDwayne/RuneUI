@@ -421,7 +421,7 @@ local function under(c, layer)
   return false
 end
 
--- What draw.on runs for each component, a list of { fn }.
+-- What draw.on runs for each component, a list of { hook, fn }.
 local hooked = {}
 
 -- Lets go of c, and has its hooks run nothing more. The client keeps the callbacks of a destroyed component, so what
@@ -430,7 +430,7 @@ local hooked = {}
 local function release(c)
   parents[c], named[c], repaints[c] = nil, nil, nil
   for _, run in ipairs(hooked[c] or {}) do
-    run.fn = nil
+    run.hook, run.fn = nil, nil
   end
   hooked[c] = nil
 end
@@ -841,7 +841,7 @@ function draw.on(c, hook, fn)
   if standIns[c] then
     return
   end
-  local run = { fn = hook == "ONCLICK" and clicked(fn) or fn }
+  local run = { hook = hook, fn = hook == "ONCLICK" and clicked(fn) or fn }
   hooked[c] = hooked[c] or {}
   table.insert(hooked[c], run)
   c:Subscribe(ui.Hook[hook], function(...)
@@ -849,6 +849,20 @@ function draw.on(c, hook, fn)
       run.fn(...)
     end
   end)
+end
+
+-- The components under layer that draw.on has listen to one of hooks, each a key, for all of them to listen to another.
+function draw.listening(layer, hooks)
+  local found = {}
+  for c, runs in pairs(hooked) do
+    for _, run in ipairs(under(c, layer) and runs or {}) do
+      if hooks[run.hook] then
+        found[#found + 1] = c
+        break
+      end
+    end
+  end
+  return found
 end
 
 -- Mouse reports the display's own pixels, a multiple of the client's on a high-DPI one. pressAt sets the multiple from

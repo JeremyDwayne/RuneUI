@@ -12,13 +12,13 @@ local TRACK_H = 6
 local HANDLE_W, HANDLE_H = 12, 16
 local TICK_W, TICK_H = 2, 5
 -- The width of a slider.withBox's box, and the space between the two.
-local BOX_W, BOX_GAP = 52, 8
+local BOX_W, BOX_GAP = 44, 8
 -- The size of a slider.withBox.
 slider.W, slider.H = BOX_W + BOX_GAP + controls.W, controls.H
 
 -- A slider w by h at x, y on parent over limits, { min, max, step }. showing(n) runs as it shows n, also during a drag,
--- and pick(n) as one ends on another percent than it began at. Returns { show(n), close() }: close comes before parent
--- is destroyed, and puts back a drag under way.
+-- and pick(n) as one ends on another percent than it began at. Returns { show(n), close(), hold }: close comes before
+-- parent is destroyed, and puts back a drag under way, and hold is its src/ui/grab hold.
 function slider.create(parent, x, y, w, h, limits, showing, pick)
   local reach, range = w - HANDLE_W, math.max(1, limits.max - limits.min)
   local middle = h // 2
@@ -97,15 +97,17 @@ function slider.create(parent, x, y, w, h, limits, showing, pick)
       end
     end,
     close = hold.destroy,
+    hold = hold,
   }
 end
 
 -- A slider at x, y on parent, slider.W by slider.H, right of a box that shows its percent and takes a typed one.
--- pick(n) runs for each percent dragged to or typed. Returns { show(n), close() } as slider.create does.
+-- pick(n) runs for each percent dragged to or typed. Returns what slider.create does with field, the box's input field.
 function slider.withBox(parent, x, y, limits, pick)
   local box = controls.numberField(parent, x, y, BOX_W, slider.H, limits.min, limits.max, pick, limits.step, "%")
   local left = x + BOX_W + BOX_GAP
   local bar = slider.create(parent, left, y, controls.W, slider.H, limits, box.show, pick)
+  bar.field = box.field
   return bar
 end
 

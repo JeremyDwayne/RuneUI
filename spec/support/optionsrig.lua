@@ -203,6 +203,19 @@ function rig.shows(...)
   return true
 end
 
+-- Whether all of c, a text of the page shown, is on what its layers leave of it.
+function rig.inView(c)
+  local at, on = fake.place(c), fake.parentOf(c)
+  while on ~= nil do
+    local box = fake.place(on)
+    if (on.height or 0) > 0 and (at.y < box.y or at.y + c.height > box.y + on.height) then
+      return false
+    end
+    on = fake.parentOf(on)
+  end
+  return fake.shown(c)
+end
+
 -- Every shown component for which matches(c) holds, in the order each was made.
 function rig.all(matches)
   local found = {}
