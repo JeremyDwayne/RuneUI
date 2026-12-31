@@ -11,11 +11,11 @@ Want RuneUI to look more like RuneScape? Pick a theme, and the game's own window
 
 **Themes**
 - Pick Game windows, Stone and gold, Old school or 2012 combat bar at the top of Global settings
-- Stone and gold puts your name, your target's and the boss's on title bars. The others do so for the boss and the damage meter. Old school also uses the RuneScape font
+- The boss and the damage meter get title bars, and in Stone and gold so do you and your target. Old school also uses the RuneScape font
 - Bars stacked at the same width share one border, and the parts next to them make room for it
 - Nothing changes until you pick one, and Default puts back the border and font you had
 
 **Game borders**
-- The border of each theme is also in the Border list of every frame, bar and nameplate, so one part can have it alone
+- Border is now one list on every page: None, Rounded, Square, or the border of a theme, so one part can have it alone. The colour and size of a plain one are behind its gear
 - A part whose border you gave a colour keeps it in any theme
 - Title bars, under Theme, sets which frames have one, or turns them off

@@ -48,7 +48,7 @@ end
 
 -- The src/options/tilelook sources of icons, whose labels say so, as a border here is otherwise a frame's, and of the
 -- box of a badge on an icon, whose border stays inside it.
-local NAMED, BOXED = { named = true, follow = {} }, { onBar = true, follow = {} }
+local NAMED, BOXED = { named = true, follow = {} }, { onBar = true, flat = true, follow = {} }
 
 -- A frame's part. name, "player", "target" or "boss", starts the names of its fields. A boss's health keeps the game's
 -- colours, so its part has none to set.

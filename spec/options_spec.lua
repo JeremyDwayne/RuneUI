@@ -137,17 +137,17 @@ describe("options", function()
     assert.are.equal(y, rig.row("Default").y)
   end)
 
-  it("keeps an open colour popup's rows to those its colour has, as the game's own border has none", function()
+  it("has a gear for the border of a frame only while that is a plain line", function()
     local r = rig.create()
     r.window.open("frames")
-    rig.click("Border")
-    local shown = {}
-    for i, choice in ipairs({ "Game frame", "White" }) do
-      fake.hook(samples.chip(choice), "ONCLICK", 1, 1)
-      rig.frame()
-      shown[i] = rig.shows("Border size", "Corners")
+    local gears = {}
+    for i, choice in ipairs({ "Stone and gold", "Square", "Game frame" }) do
+      rig.pick("Border", choice)
+      gears[i] = #samples.onRow("Border", function(c)
+        return fake.hasHook(c, "ONCLICK")
+      end)
     end
-    assert.are.same({ false, true }, shown)
+    assert.are.same({ 0, 1, 0 }, gears)
   end)
 
   it("writes a border's size in its popup as it draws, in a frame with no room for all of it", function()

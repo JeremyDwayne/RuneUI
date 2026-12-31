@@ -10,10 +10,10 @@ local outerborder = {}
 local OUTER = tileborder.OUTER
 -- Each as a choice of border, whose rgb is its art's own and value what is saved for it.
 outerborder.LIST = {
-  { id = "window", label = "Game window", rgb = 0x6b5334, value = OUTER.window },
-  { id = "gilded", label = "Stone and gold", rgb = 0xb08d57, value = OUTER.gilded },
-  { id = "stone", label = "Old school", rgb = 0x7a6d5a, value = OUTER.stone },
-  { id = "silver", label = "Silver", rgb = 0xb4b8bc, value = OUTER.silver },
+  { id = "window", label = "Game window" },
+  { id = "gilded", label = "Stone and gold" },
+  { id = "stone", label = "Old school" },
+  { id = "silver", label = "Silver" },
 }
 
 -- The setting that holds the border of each part whose border is in a src/settings/savedappearance, with Global

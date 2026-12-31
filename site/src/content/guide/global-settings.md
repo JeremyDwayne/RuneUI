@@ -17,7 +17,7 @@ Click the RuneUI button on the minimap to open the options. Global settings hold
 | Minimap button | Shows the RuneUI button on the minimap. |
 | Hide tooltips of hidden bars | Keeps the game's tooltips away while your mouse is over an action bar at 0%, or over a buff bar, debuff bar, target panel, boss bar or boss timer that RuneUI hides. |
 | Bar texture | Flat, or shaded from top to bottom or side to side. |
-| Border | Colour, size and corners of the border around bars and frames, or the border of a theme. |
+| Border | The border around bars and frames: Rounded, Square, that of a theme, or None. The gear sets the colour and size of a plain one. |
 | Combat style colours | The colour each style uses wherever you pick Combat style as a colour. |
 | Active buff, Proc, Ready, Queued or pressed | How an icon lights up for each. |
 | Revolution mark | The colour of the loop on cooldown icons that revolution uses, and of the S or M on Auto Revolution's symbol until you give that its own. |
@@ -35,9 +35,9 @@ A theme sets Border and Title bars on this page in one pick. Default puts back t
 | Old school | The old stone windows, with the RuneScape font | Boss and meter |
 | 2012 combat bar | The silver edge of the first action bar | Boss and meter |
 
-Every part that follows this page, or has a plain black line, takes the border. One you gave a colour of its own keeps that. A name you turned off or moved elsewhere has no title bar. Bars stacked at the same width share one border, and what is next to them moves to make room. If that takes the lowest bars off a short window, lower **HUD scale** or drag your Rotation bar up in edit mode.
+Every part that follows this page, or already had a plain black line, takes the border. One you pick a border or a colour for keeps it. A name you turned off or moved elsewhere has no title bar. Bars stacked at the same width share one border, and what is next to them moves to make room. If that takes the lowest bars off a short window, lower **HUD scale** or drag your Rotation bar up in edit mode.
 
-To give one part a border of the game's alone, pick it in the **Border** list on that part's page.
+To give one part a border of its own, pick it in the **Border** list on that part's page: None, Rounded, Square, or one of the game's. The gear beside it sets the colour and size of a plain one.
 
 ## Size the HUD
 

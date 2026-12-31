@@ -43,7 +43,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 
 - Blue and orange. One of the setup's colour choices, easier to tell apart than red and green with colour blindness.
 - Themes. Pick Game windows, Stone and gold, Old school or 2012 combat bar on the Global settings page, and the game's own window frames go around the HUD. Names can go on a title bar. Default is the plain look.
-- Borders. Every frame, bar and icon can have a border of its own colour, up to 8 pixels, with square or rounded corners. A frame or a bar can have the border of one of the themes too.
+- Borders. Every frame, bar and icon can have a border of its own colour, up to 8 pixels, with square or rounded corners. A frame or a bar can have the border of one of the themes too, picked from the same list.
 - Opacity on every colour. An icon's background at 0% leaves the bare icon.
 - Tooltips look like the game's ability tooltip. The frames, resource bars, cast bar and ammo have one too, while you hold Shift.
 

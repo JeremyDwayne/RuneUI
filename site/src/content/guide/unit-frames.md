@@ -14,7 +14,7 @@ Your frame shows your lifepoints over your prayer. The target's shows its name a
 | Match width | Follows the width of the part it is anchored to, or of any other part you pick, such as your Rotation bar. |
 | Prayer bar height | How much of your frame the prayer bar takes. |
 | Lifepoints colour | One colour, your combat style's, or a colour that changes with health. |
-| Border | The colour, size and corners of the border, the border of a [theme](/guide/global-settings/#pick-a-theme), the game's own frame, or none. |
+| Border | Rounded, Square, the border of a [theme](/guide/global-settings/#pick-a-theme), the game's own frame, or None. The gear sets the colour and size of a plain one. |
 | Reverse fill | Empties the bar from the left, so the target's can mirror yours. |
 | Name text, Lifepoints text, Prayer text | Turns each on or off, and sets its place, size and format, such as 12.2K / 15.6K or a percent. |
 
