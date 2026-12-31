@@ -12,6 +12,7 @@ local draw = require("src/ui/draw")
 local fillbar = require("src/ui/fillbar")
 local hudparts = require("src/elements/hudparts")
 local id = require("src/data/gameids")
+local outerborder = require("src/settings/outerborder")
 local paint = require("src/ui/paint")
 local party = require("src/track/party")
 local style = require("src/settings/style")
@@ -210,7 +211,9 @@ function partyframe.create(root, tooltip)
   local tier = party.TIER_DEFAULTS.party
   local bounds = { x = 0, y = 0, w = tier.w, h = 5 * (tier.h + party.GAP) - party.GAP }
   -- The origin moves in as the layer makes room for tags outside the cells.
-  local grid = { layer = layer, bounds = bounds, origin = { x = 0, y = 0 } }
+  -- tier is the id of the size shown or last shown, whose border the grid has. Over the game's own window, which has a
+  -- border, that is nil.
+  local grid = { layer = layer, bounds = bounds, origin = { x = 0, y = 0 }, tier = "party" }
   local cells = {}
   local current, cellW = NO_CELLS, nil
   local look = DEFAULT_LOOK
@@ -295,8 +298,6 @@ function partyframe.create(root, tooltip)
   -- or origin changed.
   function grid.update(model)
     set(layer, "hidden", model.hidden)
-    -- Over the game's own window, which has a border, it takes none.
-    grid.tier = not model.overRows and model.tier or nil
     current = model.cells or NO_CELLS
     -- The client sends no leave for a cell that hides under the mouse, as when a member leaves or the world map
     -- opens.
@@ -308,6 +309,7 @@ function partyframe.create(root, tooltip)
       return false
     end
     cellW = model.w
+    grid.tier = not model.overRows and model.tier or nil
     for i, c in ipairs(current) do
       if cells[i] == nil then
         cells[i] = buildCell(under)
@@ -319,9 +321,11 @@ function partyframe.create(root, tooltip)
       draw.hideAll(cells[i].all, true)
     end
     set(note, "hidden", not model.closed)
-    pos(note, model.x, model.y + model.height + 2)
+    local outer = grid.tier and look.party[grid.tier].outer
+    local clear = 2 + (outer and outerborder.reach(outer).foot or 0)
+    pos(note, model.x, model.y + model.height + clear)
     for _, each in ipairs({ layer, under, over }) do
-      size(each, math.max(model.boxW, model.x + NOTE_W), model.boxH + 2 + NOTE_H)
+      size(each, math.max(model.boxW, model.x + NOTE_W), model.boxH + clear + NOTE_H)
     end
     if hover.index ~= nil then
       showTooltip(hover.index)

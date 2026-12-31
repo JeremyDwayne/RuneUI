@@ -171,6 +171,9 @@ function meter.create(root, deps)
 
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
   local element = { layer = layer, bounds = bounds, inUse = false, resize = {}, setListOpen = button.setOpen }
+  -- What its outer border goes round: all of it, or under a title bar all but the top.
+  local panel = { x = 0, y = 0, w = 0, h = 0 }
+  element.framed = panel
   local look = nil
   local warning = nil
   local settings = nil
@@ -264,7 +267,7 @@ function meter.create(root, deps)
     size(layer, w, h)
     local title = look.outers.meter.title
     local top = title and underTitle(title) or 0
-    element.framed = title and { x = 0, y = top, w = w, h = h - top } or nil
+    panel.y, panel.w, panel.h = top, w, h - top
     local edge = border.place(0, top, w, h - top, look.meter.border)
     pos(fill, edge, top + edge)
     size(fill, w - 2 * edge, h - top - 2 * edge)

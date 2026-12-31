@@ -444,6 +444,7 @@ local function partyLooks(tiers, appearance, equippedStyle)
       text = text,
       auto = auto,
       border = ownOr(tier.border, appearance.hudBorder),
+      outer = outerborder.of(tier.border, appearance.hudBorder),
     }
   end
   return looks

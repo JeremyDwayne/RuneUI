@@ -520,8 +520,12 @@ function draw.destroy(layer)
   hudLayers[layer], steady[layer] = nil, nil
   roots = setmetatable({}, { __mode = "k" })
   for _, beside in ipairs({ floats, behinds }) do
-    if beside[layer] ~= nil then
-      beside[layer]:Destroy()
+    local other = beside[layer]
+    if other ~= nil then
+      for _, with in ipairs(shownWith[other] or {}) do
+        showing[with][other] = nil
+      end
+      other:Destroy()
       beside[layer] = nil
     end
   end

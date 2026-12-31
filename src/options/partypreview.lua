@@ -61,8 +61,8 @@ function partypreview.create(layer, stage)
       grid.setLook(ctx.hudLook())
       grid.update(model)
       previewstage.borders({ grid }, { "party" }, ctx.saved)
-      local around = layout.boxOf(grid)
-      local x, y = (stage.w - box.w) // 2 - box.x, (stage.h - box.h) // 2 - box.y
+      local around, o = layout.boxOf(grid), grid.origin
+      local x, y = (stage.w - box.w) // 2 - box.x + o.x, (stage.h - box.h) // 2 - box.y + o.y
       previewstage.put({ grid }, { { x = x + around.x, y = y + around.y } })
     end,
   }

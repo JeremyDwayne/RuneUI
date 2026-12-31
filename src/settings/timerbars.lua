@@ -77,10 +77,10 @@ end
 
 -- The background or border, by field, that a buff row's record, nil for none, gives its icons. Default reads as
 -- src/settings/tileicon's, with a black square border whatever Global settings picks, or as a debuff's border when
--- debuff is true.
+-- debuff is true, and so does an outer one, which goes round the row.
 function timerbars.tile(record, field, debuff)
   local value = record and record[field] or "default"
-  if value ~= "default" then
+  if value ~= "default" and not (field == "border" and value.outer) then
     return value
   end
   return debuff and field == "border" and tileborder.DEBUFF or tileicon.default(field, tileborder.HUD.square)

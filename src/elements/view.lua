@@ -42,6 +42,8 @@ view.combatMode = modesymbols.create
 view.stackGroup = stackgroup.create
 view.BUFF_ROWS = buffrow.ROWS
 view.bordersChanged = outerborders.changed
+view.apart = outerborders.apart
+view.drawBorders = outerborders.draw
 
 local RESOURCE_BARS = {
   global = globalbar.create,
@@ -89,22 +91,31 @@ function view.place(element, at)
   end
 end
 
--- src/lib/layout's resolve for elements, by name, with each bar in the stack bars group where the group puts it.
--- bounds are the elements' boxes when nil.
-function view.resolve(elements, positions, anchors, homes, bounds)
-  if bounds == nil then
-    bounds = {}
-    for name, element in pairs(elements) do
-      bounds[name] = layout.boxOf(element)
-    end
+-- src/lib/layout's resolve for elements, by name, in their bounds.
+local function resolveBare(elements, positions, anchors, homes)
+  local bounds = {}
+  for name, element in pairs(elements) do
+    bounds[name] = element.bounds
   end
-  local resolved, against = layout.resolve(positions, anchors, bounds, homes)
+  return layout.resolve(positions, anchors, bounds, homes)
+end
+
+-- Makes room between elements, by name, for the borders outerborders.fit gave them, and puts each bar in the stack bars
+-- group where the group has it. The rest are what src/lib/layout's resolve took and returned, of which this returns the
+-- first two.
+local function settle(elements, anchors, resolved, against, onto)
+  outerborders.spread(elements, anchors, resolved, against, onto)
   local group = elements[bardefs.GROUP]
   if group ~= nil then
     local anchor = anchors[bardefs.GROUP]
     group.settle(elements, resolved, anchor and anchor.align)
   end
   return resolved, against
+end
+
+-- Where elements, by name, go: src/lib/layout's resolve, with room for their borders.
+function view.resolve(elements, positions, anchors, homes)
+  return settle(elements, anchors, resolveBare(elements, positions, anchors, homes))
 end
 
 -- The box of each of elements, by name, that is on the screen, { x, y, w, h } from the window's bottom middle. resolved
@@ -124,13 +135,13 @@ end
 local TURNS = 4
 
 -- Has the lines of each buff row among elements, by name, go where they are in sight and clear of what it hangs from.
--- resolved and against are view.resolve's. Returns whether a row's bounds changed.
+-- resolved and against are src/lib/layout's. Returns whether a row's bounds changed.
 local function stackRows(elements, resolved, against)
   local moved = false
   for name, element in pairs(elements) do
     if element.stack ~= nil then
       local _, h = draw.window(element.layer)
-      local line = layout.rect(resolved[name], layout.placedPart(layout.boxOf(element)))
+      local line = layout.rect(resolved[name], layout.placedPart(element.bounds))
       moved = h ~= nil and element.stack(layout.clearWay(line, against[name], h)) or moved
     end
   end
@@ -138,7 +149,7 @@ local function stackRows(elements, resolved, against)
 end
 
 -- Fits elements, by name, to the widths they follow and places them at positions resolved from src/lib/layout anchors
--- against their boxes, with the borders round them, all as saved, src/settings/settings, says. Called at load and on a
+-- against their bounds, with the borders round them, all as saved, src/settings/settings, says. Called at load and on a
 -- tick where an element's bounds or border changed. Returns the resolved positions and, by name, the rect each anchored
 -- element was placed against.
 function view.arrange(elements, saved)
@@ -148,14 +159,15 @@ function view.arrange(elements, saved)
   if group ~= nil then
     group.pack(elements)
   end
-  local resolved, against
-  for turn = 0, TURNS do
-    outerborders.fit(elements, anchors, homes, saved)
-    resolved, against = view.resolve(elements, positions, anchors, homes)
-    if turn == TURNS or not stackRows(elements, resolved, against) then
+  local resolved, against, onto = resolveBare(elements, positions, anchors, homes)
+  for _ = 1, TURNS do
+    if not stackRows(elements, resolved, against) then
       break
     end
+    resolved, against, onto = resolveBare(elements, positions, anchors, homes)
   end
+  outerborders.fit(elements, saved)
+  settle(elements, anchors, resolved, against, onto)
   outerborders.draw(elements, resolved)
   for name, element in pairs(elements) do
     view.place(element, resolved[name])

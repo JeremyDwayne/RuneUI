@@ -76,7 +76,7 @@ function bossframe.create(root, tooltip, info)
   -- The origin moves in as the layer makes room for what is left of the bar and over it.
   local frame = { layer = layer, bounds = { x = 0, y = 0, w = 0, h = 0 }, origin = { x = 0, y = 0 } }
   -- The boss's own bar, then the others by what they show, "second" or an extra one's number, each built as it is first
-  -- needed, as the icons and the texts by id are. The outer border goes round the bars alone.
+  -- needed, as the icons and the texts by id are.
   local main = unitframe.boss(layer)
   frame.framed = { x = 0, y = 0, w = 0, h = 0 }
   frame.lead, frame.width = main.bounds, main.width
@@ -235,19 +235,18 @@ function bossframe.create(root, tooltip, info)
     end
   end
 
-  -- Puts the timer among all, textsNow's, on the title bar of the outer border, at its right. Returns it for
-  -- showTexts, and the rest of texts, or nil and all of them while it has no place there.
-  local function takeTimer(all)
-    local title, rest, timer = hudparts.titleOf(shown, "boss", "bossTimer"), {}, nil
-    for _, text in ipairs(all) do
+  -- Takes the timer out of placed, textsNow's, and puts it on the title bar of the outer border, at its right. Returns
+  -- it for showTexts, and how far its nudge has it past the bar, or nil and 0 while it has no place there.
+  local function takeTimer(placed)
+    local title = hudparts.titleOf(shown, "boss", "bossTimer")
+    for i, text in ipairs(placed) do
       if title ~= nil and text.id == "bossTimer" then
-        timer, text.column = text, 2
+        text.column = 2
         text.x, text.y, text.h = main.bounds.w - TITLE_PAD - text.w + text.dx, text.dy - title.up, title.h
-      else
-        rest[#rest + 1] = text
+        return table.remove(placed, i), math.max(0, -text.y, text.x + text.w - main.bounds.w)
       end
     end
-    return timer, rest
+    return nil, 0
   end
 
   -- Draws the model in the look. Returns whether the bounds or origin changed.
@@ -260,18 +259,21 @@ function bossframe.create(root, tooltip, info)
     for i = 1, math.max(#model.bars, #bars) do
       foot = showBar(i, looks.extra, model.bars[i], foot)
     end
-    local framed, outer = frame.framed, shown.outers.boss.outer
-    framed.w, framed.h = main.bounds.w, foot - GAP
-    local timer, placed = takeTimer(textsNow())
-    local icons = iconsNow()
+    local outer, bare = shown.outers.boss.outer, model.main == nil
+    local placed, icons = textsNow(), iconsNow()
+    local timer, spill = takeTimer(placed)
     local size = { w = main.bounds.w, h = boss.height, foot = foot }
     size.reach = outer and outerborder.reach(outer, shown.outers.boss.title ~= nil)
     local x, y, w, h = bosslayout.arrange(size, placed, icons)
     placed[#placed + 1] = timer
     -- On whole pixels, so the bar stays where it is as what is round it comes and goes.
-    local out = math.max(margin, main.origin.x)
+    local out = math.max(margin, main.origin.x, spill)
     local originX, originY = out + hudparts.whole(layer, -x), out + hudparts.whole(layer, -y)
     local moved = hudparts.setOrigin(frame, originX, originY)
+    -- The outer border goes round the bars alone, and is away while only the timer shows.
+    local framed = frame.framed
+    moved = moved or framed.w ~= main.bounds.w or framed.h ~= foot - GAP or frame.bare ~= bare
+    framed.w, framed.h, frame.bare = main.bounds.w, foot - GAP, bare
     draw.pos(main.layer, originX - main.origin.x, originY - main.origin.y)
     for _, bar in pairs(bars) do
       draw.pos(bar.layer, originX, originY + bar.y)

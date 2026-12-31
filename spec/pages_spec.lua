@@ -1,6 +1,7 @@
 -- Every setting of src/options/pages, found by walking the rows its parts give.
 local fake = require("spec/support/fake_ui")
 local form = require("src/ui/form")
+local gameids = require("src/data/gameids")
 local outerborder = require("src/settings/outerborder")
 local looks = require("src/settings/style")
 local pages = require("src/options/pages")
@@ -225,6 +226,10 @@ describe("options pages", function()
         "minimapX",
         "minimapY",
         "outOfCombatPick",
+        "plainBorder",
+        "plainFont",
+        "plainTitles",
+        "theme",
       },
       setCooldownBar = { "keys", "labels", "shared", "styles", "timers", "title" },
       -- What only the timer bars of buffs and debuffs have.
@@ -382,6 +387,33 @@ describe("options pages", function()
     assert.are.equal(border().rgbOf("gold"), border(101).rgbOf(border(101).get()))
   end)
 
+  it("says a part with the plain black line follows the border of the theme", function()
+    local function border(id)
+      return (listed(part(id).sections().style)).Border
+    end
+    saved.setTheme("gilded")
+    for _, id in ipairs({ "major", "combatBuffs" }) do
+      local row = border(id)
+      assert.are.equal(row.choices[1].id, row.get(), id)
+      row.set("white")
+      assert.are.equal("white", row.get(), id)
+    end
+    border("player").set(0x000000)
+    border("player").gear()[1].set(1)
+    border("player").gear()[2][1].set(false)
+    assert.are.equal(tileborder.HUD.square, saved.appearance().playerBorder)
+    assert.are.equal(border("player").choices[1].id, border("player").get())
+    -- The meter starts with a line of its own, so black is a pick there.
+    local gold = border("player").rgbOf(border("player").get())
+    assert.are.same({ "default", gold }, { border("meter").get(), border("meter").rgbOf("default") })
+    assert.are.equal("Border", util.flat(border("meter").gear())[1].idle)
+    border("meter").set(0x000000)
+    assert.is_nil(outerborder.ofFrame(saved.appearance(), "meter"))
+    assert.are_not.equal("default", border("meter").get())
+    border("meter").set("default")
+    assert.are.equal("gilded", outerborder.ofFrame(saved.appearance(), "meter"))
+  end)
+
   it("gives every frame and bar one Border, with its size and corners behind it", function()
     -- The Border of the part called id, with the size and the corners behind its gear.
     local function border(id)
@@ -461,6 +493,35 @@ describe("options pages", function()
       end
     end
   end)
+
+  it(
+    "draws the border of a theme round each part inside its preview, clear of the words under a strip of icons",
+    function()
+      saved.setTheme("stone")
+      for _, at in ipairs(parts) do
+        if listed(at.part.sections().style or {}).Border ~= nil then
+          local layer, from = fake.component(), #fake.created
+          local stage = { w = 866, h = 102, ctx = ctx, part = at.part, say = function() end, over = fake.component() }
+          at.part.preview(layer, stage).show()
+          local count = 0
+          for i = from + 1, #fake.created do
+            local c = fake.created[i]
+            if c.sprite == gameids.Sprite.RS3_LEGACY_CHILD_CONTENT_TILE and fake.shown(c) then
+              local border = fake.parentOf(c)
+              count = count + 1
+              -- The meter's loses a pixel at each end.
+              local over = at.part.id == "meter" and 1 or 0
+              local foot = at.part.icons and 84 or stage.h + over
+              assert.is_true(border.y >= -over and border.y + border.height <= foot, at.part.id)
+              assert.is_true(border.x >= 0 and border.x + border.width <= stage.w, at.part.id)
+            end
+          end
+          -- The icons, the ammo icon, adrenaline and both frames on Global settings.
+          assert.is_true(count >= (at.part.id == "global" and 5 or 1), at.part.id .. " " .. count)
+        end
+      end
+    end
+  )
 
   it("sets a theme in one pick, with title bars offered once a border can hold them", function()
     local function theme()

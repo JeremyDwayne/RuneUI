@@ -108,13 +108,14 @@ end
 
 -- The overlay hit area over element. The damage meter has one of its own there, which takes the wheel.
 local function overlayOf(element)
+  local box = layout.boxOf(element)
   return fake.find(function(c, d)
     return fake.hasHook(c, "ONRELEASE")
       and not fake.hasHook(c, "ONSCROLLWHEEL")
-      and d.width == element.bounds.w
-      and d.height == element.bounds.h
-      and d.x == element.layer.x + element.bounds.x
-      and d.y == element.layer.y + element.bounds.y
+      and d.width == box.w
+      and d.height == box.h
+      and d.x == element.layer.x + box.x
+      and d.y == element.layer.y + box.y
   end)
 end
 
@@ -498,6 +499,24 @@ describe("edit mode", function()
     chooseSpot("top", "left")
     assert.are.same({ player.layer.x, player.layer.y }, shown)
     assert.are.equal(elements.rotation.layer.x - 100, player.layer.x)
+  end)
+
+  it("shows an element with a border of the game's where a hovered spot puts it", function()
+    local elements, saved, window = enterEditMode()
+    saved.setTheme("gilded")
+    window.placeAll()
+    removeAnchor("Rotation, left, 0")
+    local player = elements.player
+    pressLast("Anchor")
+    fake.hook(overlayOf(elements.rotation), "ONCLICK")
+    fake.hook(spotAt("top", "left"), "ONMOUSEOVER")
+    local box = player.around
+    local landing = fake.find(function(_, d)
+      return d.rects ~= nil and d.width == box.w and d.anchorX == 0.5 and d.x ~= player.layer.x + box.x
+    end)
+    local shown = { landing.x, landing.y }
+    chooseSpot("top", "left")
+    assert.are.same({ player.layer.x + box.x, player.layer.y + box.y }, shown)
   end)
 
   -- The box of the open popup titled title, from the window's bottom center.
@@ -1518,6 +1537,43 @@ describe("edit mode", function()
       { target = "rotation", side = "left", align = "center", gap = 1, offset = 1 },
       saved.anchors().player
     )
+  end)
+
+  it("moves a bar by what it is nudged or dragged, in and out of the border it shares", function()
+    local MOVES = { { 0, 40 }, { -5, 0 }, { 0, -31 }, { 5, 6 }, { 0, -52 } }
+    for _, name in ipairs({ "resource", "globalbar", "castbar" }) do
+      fake.reset()
+      local elements, saved, window = enterEditMode()
+      saved.setTheme("gilded")
+      window.placeAll()
+      local layer = elements[name].layer
+      local function moves(across, down, move)
+        local x, y = layer.x, layer.y
+        move()
+        assert.are.same({ x + across, y + down }, { layer.x, layer.y }, name)
+      end
+      shiftClick(elements[name])
+      for _, each in ipairs({ { GameKey.J, 0, 1, 36 }, { GameKey.K, 0, -1, 40 }, { GameKey.L, 1, 0, 5 } }) do
+        for _ = 1, each[4] do
+          moves(each[2], each[3], function()
+            fake.fire("KeyDown", { gameKey = each[1] })
+          end)
+        end
+      end
+      fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+      for _, by in ipairs(MOVES) do
+        local tint = grab(elements[name])
+        moves(by[1], by[2], function()
+          fake.mouse.x, fake.mouse.y = 300 + by[1], 300 + by[2]
+          frame()
+          -- As on a tick where a part's size changes meanwhile.
+          window.placeAll()
+        end)
+        moves(0, 0, function()
+          fake.hook(tint, "ONRELEASE")
+        end)
+      end
+    end
   end)
 
   it("nudges an element hanging from a bar turned off, or an empty buff group, by 1 and back", function()

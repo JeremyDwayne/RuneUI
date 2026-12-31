@@ -69,7 +69,7 @@ function targetplate.create(root, deps)
   local spot
   local gap = ICON_GAP
   -- How far the outer border goes past the bar, 0 without one, and where the bar is.
-  local reach, at = 0, { x = 0, y = 0 }
+  local reach, at = 0, { x = 0, y = 0, anchorX = 0, anchorY = 0 }
   -- The game window's size, in units.
   local windowW, windowH
 

@@ -2,13 +2,14 @@
 -- HUD, or an ammo's bar once for each thing it shows.
 local bardefs = require("src/settings/bardefs")
 local frames = require("src/track/frames")
+local outerborder = require("src/settings/outerborder")
 local previewstage = require("src/options/previewstage")
 local samplefight = require("src/track/samplefight")
 
 local barspreview = {}
 
--- The space between bars, and between those side by side.
-local GAP, ACROSS_GAP = 5, 8
+-- The space between bars, between those in an outer border, which takes room too, and between those side by side.
+local GAP, TIGHT_GAP, ACROSS_GAP = 5, 1, 8
 
 -- The names of the bars that show with the one called name, in the order the HUD stacks them, and whether they are the
 -- familiar's: its two, or adrenaline and the stack bars that are on of name's combat style, or of combat for a bar of
@@ -40,16 +41,18 @@ local function ammoBar(layer, stage, states)
   for i in ipairs(states) do
     bars[i] = ctx.view.resourceBar(layer, name)
   end
-  local widest = stage.w // #states - ACROSS_GAP
   return {
     show = function()
+      local placed = ctx.saved.placedAs(name)
+      local outer = outerborder.ofElement(ctx.saved, placed)
+      local widest = stage.w // #states - ACROSS_GAP - 2 * (outer and outerborder.reach(outer).side or 0)
       ctx.view.setLook(bars, ctx.hudLook())
       for i, bar in ipairs(bars) do
         bar.conceal(false)
         bar.fit(math.min(widest, ctx.fitOf(name) or bar.width()))
         bar.show(states[i])
       end
-      previewstage.borders(bars, { name }, ctx.saved)
+      previewstage.borders(bars, { placed }, ctx.saved)
       previewstage.line(bars, stage, ACROSS_GAP, true)
     end,
   }
@@ -81,8 +84,9 @@ function barspreview.create(layer, stage)
         shown[i].show(models[each])
       end
       bars.globalbar.step(0)
-      previewstage.borders(shown, parts, ctx.saved, not across and GAP or nil)
-      previewstage.line(shown, stage, across and ACROSS_GAP or GAP, across, ring, chosen)
+      local gap = outerborder.ofElement(ctx.saved, parts[chosen]) and TIGHT_GAP or GAP
+      previewstage.borders(shown, parts, ctx.saved, not across and gap or nil)
+      previewstage.line(shown, stage, across and ACROSS_GAP or gap, across, ring, chosen)
     end,
   }
 end

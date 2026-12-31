@@ -26,16 +26,16 @@ Click the RuneUI button on the minimap to open the options. Global settings hold
 
 ## Pick a theme
 
-A theme sets Border and Title bars on this page in one pick. Default is RuneUI's plain look.
+A theme sets Border and Title bars on this page in one pick. Default puts back the border, title bars and font you had before.
 
 | Theme | Border | Title bars |
 | --- | --- | --- |
 | Game windows | The brown edge of the game's windows now | Boss and damage meter |
-| Stone and gold | Dark stone with a gold edge | Every frame |
+| Stone and gold | Dark stone with a gold edge | Your frame, the target's and the boss's, and the damage meter |
 | Old school | The old stone windows, with the RuneScape font | Boss and damage meter |
 | 2012 combat bar | The silver edge of the first action bar | Boss and damage meter |
 
-Every part that follows this page, or has a plain black line, takes the border. One you gave a colour of its own keeps that. Bars stacked at the same width share one border, and what is next to them moves to make room.
+Every part that follows this page, or has a plain black line, takes the border. One you gave a colour of its own keeps that. A name you turned off or moved elsewhere has no title bar. Bars stacked at the same width share one border, and what is next to them moves to make room. If that takes the lowest bars off a short window, lower **HUD scale** or drag your Rotation bar up in edit mode.
 
 To give one part a border of the game's alone, pick it in the **Border** list on that part's page.
 

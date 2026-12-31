@@ -71,6 +71,11 @@ savedappearance.RECENT_COLOURS = 5
 -- Each appearance field with its default, under the id of the src/settings/resetmodules module that puts it back.
 savedappearance.FIELDS = {
   style = {
+    -- The theme last picked, and what it set in place of what Global settings had, by PLAIN.
+    theme = fields.option(outerborder.THEMES, "default"),
+    plainBorder = tileborder.field(tileborder.HUD.rounded),
+    plainTitles = fields.option(outerborder.TITLES, "none"),
+    plainFont = fields.option(styling.FAMILIES, "museo"),
     texture = fields.option(styling.TEXTURES, "vertical"),
     hudBorder = tileborder.field(tileborder.HUD.rounded),
     -- Which parts have their name on a title bar, in a src/settings/outerborder.
@@ -262,6 +267,8 @@ for kind, default in pairs({
   plates[kind .. "PlateTextSize"] = fields.strict(savedappearance.TEXT_SIZE, default.size)
   plates[kind .. "PlateEdge"] = fields.option(styling.EDGES, "shadow")
 end
+-- The field that keeps what each one a theme sets was before it.
+local PLAIN = { hudBorder = "plainBorder", titles = "plainTitles", font = "plainFont" }
 -- Every field by name.
 local FIELDS = {}
 for _, group in pairs(savedappearance.FIELDS) do
@@ -385,17 +392,19 @@ function savedappearance.load(store)
     return edit.put("appearance", appearance, field, value, preview)
   end
 
-  -- Puts theme id of src/settings/outerborder's in use. What the last one set and this one does not goes back to its
-  -- default, unless the player has changed it since.
+  -- Puts theme id of src/settings/outerborder's in use. What the last one set goes back to what it was before that,
+  -- unless the player has changed it since.
   function s.setTheme(id)
-    for field, value in pairs(outerborder.theme(appearance).sets) do
+    for field, value in pairs(styling.find(outerborder.THEMES, appearance.theme).sets) do
       if appearance[field] == value then
-        s.setAppearance(field, nil)
+        s.setAppearance(field, appearance[PLAIN[field]])
       end
     end
     for field, value in pairs(styling.find(outerborder.THEMES, id).sets) do
+      s.setAppearance(PLAIN[field], appearance[field])
       s.setAppearance(field, value)
     end
+    s.setAppearance("theme", id)
   end
 
   -- Saves one field of label id, or with preview shows it, and returns whether it changed, as edits.put.

@@ -65,12 +65,7 @@ function globalpage.create(ctx)
     local mode = appearance.outOfCombat
     return {
       theme = {
-        hudRows.pick("Theme", "hudBorder", outerborder.THEMES, {
-          get = function()
-            return outerborder.theme(saved.appearance()).id
-          end,
-          set = ctx.saves("setTheme"),
-        }),
+        hudRows.pick("Theme", "theme", outerborder.THEMES, { set = ctx.saves("setTheme") }),
         rows.when("Theme", outerborder.titles(appearance), {
           hudRows.pick("Title bars", "titles", outerborder.TITLES),
         }),

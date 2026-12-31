@@ -253,8 +253,12 @@ describe("draw", function()
     assert.is_false(behind.hidden)
     draw.showWith(behind, {})
     assert.is_true(behind.hidden)
+    draw.showWith(behind, { first, second })
     draw.destroy(first)
     assert.are.equal(0, fake.live(back))
+    fake.writes = 0
+    draw.set(second, "hidden", false)
+    assert.are.equal(1, fake.writes)
   end)
 
   -- Lua collects a component no code holds, and the client still draws it.

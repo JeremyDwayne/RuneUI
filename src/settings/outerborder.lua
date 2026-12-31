@@ -16,8 +16,10 @@ outerborder.LIST = {
   { id = "silver", label = "Silver", rgb = 0xb4b8bc, value = OUTER.silver },
 }
 
--- The setting that holds the border of each part whose border is in a src/settings/savedappearance.
+-- The setting that holds the border of each part whose border is in a src/settings/savedappearance, with Global
+-- settings' as "hud".
 local BORDERS = {
+  hud = "hudBorder",
   player = "playerBorder",
   target = "targetBorder",
   boss = "bossBorder",
@@ -29,9 +31,15 @@ local BORDERS = {
 outerborder.TITLES = {
   { id = "none", label = "None" },
   { id = "boss", label = "Boss and meter" },
-  { id = "all", label = "Every frame" },
+  { id = "all", label = "Unit frames and meter" },
 }
-local TITLED = { boss = "boss", meter = "boss", player = "all", target = "all" }
+-- The first of those that each has it with, and its name's label with the place that has to be at.
+local TITLED = {
+  boss = { by = "boss", label = "bossName", place = 4 },
+  meter = { by = "boss", label = "meterName", place = 1 },
+  player = { by = "all", label = "playerName", place = 4 },
+  target = { by = "all", label = "targetName", place = 4 },
+}
 -- What each border's title bar is: how many pixels it adds to the border's top, where its text goes, as how far up from
 -- what the border holds that starts and how tall it is, the colour of a name with none of its own, and its font family,
 -- nil for the HUD's.
@@ -53,16 +61,30 @@ function outerborder.reach(outer, titled)
   return (titled and TITLED_REACH or REACH)[outer]
 end
 
--- The borders that Global settings' outer one goes round: those that follow it, and the plain lines that parts start
--- with, one of which is inside every outer border anyway.
-local FOLLOWS = { hud = true, default = true, [tileborder.HUD.square] = true, [tileborder.METER] = true }
+-- Whether a part whose saved border is own has the outer border of hud, Global settings' own: while it follows that, or
+-- has plain, the line it starts with, nil for the black one that most do.
+function outerborder.follows(own, hud, plain)
+  local follows = own == nil or own == "hud" or own == "default" or own == (plain or tileborder.HUD.square)
+  return follows and hud ~= nil and hud.outer ~= nil
+end
 
--- The outer border of a part whose saved border is own and Global settings' is hud, or nil for none.
-function outerborder.of(own, hud)
-  if own == nil or FOLLOWS[own] then
-    own = hud
+-- The outer border of a part whose saved border is own and Global settings' is hud, or nil for none. plain is as
+-- outerborder.follows has it.
+function outerborder.of(own, hud, plain)
+  if outerborder.follows(own, hud, plain) then
+    return hud.outer
   end
   return own ~= nil and own ~= "game" and own.outer or nil
+end
+
+-- Whether the part called name has a title bar once its border can hold one: not with its name off or somewhere else.
+local function isTitled(appearance, name)
+  local titled, titles = TITLED[name], appearance.titles
+  if titled == nil or titles ~= "all" and titles ~= titled.by then
+    return false
+  end
+  local label = appearance.labels[titled.label]
+  return label.on and not label.outside and label.place == titled.place
 end
 
 -- The border of the part called name, such as "player" or "targetPlate", in a src/settings/savedappearance, nil for
@@ -71,10 +93,9 @@ function outerborder.ofFrame(appearance, name)
   if name == "meter" and appearance.meterMatchWindows then
     return nil
   end
-  local own = outerborder.of(appearance[BORDERS[name]], appearance.hudBorder)
-  local titles = appearance.titles
-  local titled = TITLED[name] ~= nil and (titles == "all" or titles == TITLED[name])
-  return own, titled and TITLE[own] or nil
+  local plain = name == "meter" and tileborder.METER or nil
+  local own = outerborder.of(appearance[BORDERS[name]], appearance.hudBorder, plain)
+  return own, isTitled(appearance, name) and TITLE[own] or nil
 end
 
 -- Whether any part has a border that can hold a title bar.
@@ -122,15 +143,5 @@ outerborder.THEMES = {
   { id = "stone", label = "Old school", sets = { hudBorder = OUTER.stone, titles = "boss", font = "runescape" } },
   { id = "silver", label = "2012 combat bar", sets = { hudBorder = OUTER.silver, titles = "boss" } },
 }
-
--- The theme in use, the one whose border Global settings has.
-function outerborder.theme(appearance)
-  for _, theme in ipairs(outerborder.THEMES) do
-    if theme.sets.hudBorder == appearance.hudBorder then
-      return theme
-    end
-  end
-  return outerborder.THEMES[1]
-end
 
 return outerborder

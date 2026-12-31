@@ -39,7 +39,7 @@ local function sections(ctx, name)
   local text = textrows.over(cooldownicons.texts(ctx, name))
   local textOptions, stacksOptions = timerrows.textOptions(record.timers)
   local background, border = table.unpack(tilelook.rows({
-    row = true,
+    hud = saved.appearance().hudBorder,
     follow = { background = { id = "default", label = "Default" }, border = GLOBAL },
     onBar = not asIcons,
     get = function(field)

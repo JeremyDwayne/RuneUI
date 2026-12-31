@@ -448,6 +448,30 @@ describe("bossframe", function()
     end
   end)
 
+  it("has its outer border round the bars alone, and away while only the timer shows", function()
+    local outer = { hudBorder = tileborder.OUTER.gilded, titles = "boss" }
+    local frame, show = boss(outer)
+    local timer = { text = "01:24", rgb = 0xffffff }
+    show(500, nil, nil, timer)
+    local one = frame.framed.h
+    assert.are.same({ frame.width(), false }, { frame.framed.w, frame.bare })
+    assert.is_true(show(500, { second = { name = "Vorkath", colour = RED, value = 300, max = 1000 } }, nil, timer))
+    assert.is_true(frame.framed.h > one)
+    assert.is_true(show(nil, nil, nil, timer))
+    assert.is_true(frame.bare)
+  end)
+
+  it("makes room for a timer nudged off its title bar", function()
+    local timer = { text = "01:24", rgb = 0xffffff }
+    for _, nudge in ipairs({ { 0, 0 }, { 60, 0 }, { 0, -70 } }) do
+      local labels = labelled({ bossTimer = { dx = nudge[1], dy = nudge[2] } })
+      local frame, show = boss({ hudBorder = tileborder.OUTER.gilded, titles = "boss", labels = labels })
+      show(500, nil, nil, timer)
+      local text = label("01:24")
+      assert.is_true(text.y >= 0 and text.x + text.width <= frame.layer.width, table.concat(nudge, ","))
+    end
+  end)
+
   it("writes nothing while the boss stays as it is", function()
     local round = labelled({
       bossName = { outside = true, place = 6 },

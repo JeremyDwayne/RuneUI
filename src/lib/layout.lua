@@ -113,14 +113,14 @@ end
 
 -- Positions for every element in bounds, each one's shown rect inside its layer by name: anchored ones placed against
 -- their targets' resolved rects, the rest at their entry in positions. Also returns the rect each anchored element was
--- placed against, for capturing its gap and offset back.
+-- placed against, for capturing its gap and offset back, and the name of the element that rect is of.
 --
 -- homes gives, by name, the anchor an element last had. While the element is away from there or shows nothing, what is
 -- anchored to it is placed against the home's own target, which closes the gap it left.
 function layout.resolve(positions, anchors, bounds, homes)
   local out = {}
   local rects = {}
-  local against = {}
+  local against, onto = {}, {}
   local visiting = {}
 
   -- name's bounds, or none for an element placed or anchored but not built, such as an empty buff row.
@@ -137,14 +137,14 @@ function layout.resolve(positions, anchors, bounds, homes)
 
   -- What an element anchored by anchor to target, a rect, is placed against: target, or once target has gone more
   -- than REACH from where its home puts it, or has no depth there, its home target's edge. An anchor on another side
-  -- of target, or one that says follow, keeps to target.
+  -- of target, or one that says follow, keeps to target. Also returns the name of the one it is.
   local function placedAgainst(anchor, target)
     local home = homes ~= nil and homes[anchor.target] or nil
     if home == nil or anchor.follow or home.side ~= anchor.side or boundsOf(home.target) == nil then
-      return target
+      return target, anchor.target
     end
     if visiting[home.target] and out[home.target] == nil then
-      return target
+      return target, anchor.target
     end
     local base = rectOf(home.target, resolveOne(home.target))
     local first = boundsOf(anchor.target).first
@@ -152,9 +152,9 @@ function layout.resolve(positions, anchors, bounds, homes)
     local x, y = layout.place(home, base, at.w, at.h)
     local near = math.abs(at.x - x) <= REACH and math.abs(at.y - y) <= REACH
     if near and (target.h > 0 or math.abs(home.gap) > REACH) then
-      return target
+      return target, anchor.target
     end
-    return edgeOf(base, home)
+    return edgeOf(base, home), home.target
   end
 
   function resolveOne(name)
@@ -168,8 +168,8 @@ function layout.resolve(positions, anchors, bounds, homes)
     end
     visiting[name] = true
     local position = resolveOne(anchor.target)
-    local target = placedAgainst(anchor, rectOf(anchor.target, position))
-    against[name] = target
+    local target, under = placedAgainst(anchor, rectOf(anchor.target, position))
+    against[name], onto[name] = target, under
     local b = layout.placedPart(boundsOf(name))
     local x, y
     -- One with no size takes no gap either, so what is anchored to it meets its target's edge.
@@ -186,7 +186,7 @@ function layout.resolve(positions, anchors, bounds, homes)
   for name in pairs(bounds) do
     resolveOne(name)
   end
-  return out, against
+  return out, against, onto
 end
 
 -- The { side, align, gap, offset } that resolve turns back into child, a rect, against target, a rect.

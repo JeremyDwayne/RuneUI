@@ -27,6 +27,8 @@ previewstage.EDGE, previewstage.CONTROL_H = 8, 22
 local BUTTON_W = 48
 -- How much of the strip's right side Dark and Light take.
 previewstage.BUTTONS_W = previewstage.EDGE + 2 * BUTTON_W
+-- Where an element that a previewstage.line has yet to put is.
+local NOWHERE = { x = 0, y = 0 }
 -- The ring round the element a page sets, and the space between them.
 local RING, RING_GAP = 2, 2
 
@@ -41,12 +43,13 @@ end
 -- for all, as saved says. Those a previewstage.line puts gap apart under one another share one as they do on the HUD,
 -- and with no gap each has its own.
 function previewstage.borders(elements, names, saved, gap)
-  local anchors, named = {}, {}
+  local positions, anchors, named = {}, {}, {}
   for i in ipairs(elements) do
-    named[i] = names[i] or names[1]
+    positions[i], named[i] = NOWHERE, names[i] or names[1]
     anchors[i] = gap and i > 1 and { target = i - 1, side = "bottom", gap = gap, offset = 0 } or nil
   end
-  outerborders.fit(elements, anchors, nil, saved, named)
+  outerborders.fit(elements, saved, named)
+  view.resolve(elements, positions, anchors, {})
 end
 
 -- Moves elements so that what each shows, with its border, starts at the { x, y } of the same place in at.
@@ -54,7 +57,7 @@ function previewstage.put(elements, at)
   local places = {}
   for i, element in ipairs(elements) do
     local box = layout.boxOf(element)
-    places[i] = { x = at[i].x - box.x, y = at[i].y - box.y }
+    places[i] = { x = at[i].x - box.x, y = at[i].y - box.y, anchorX = 0, anchorY = 0 }
   end
   outerborders.draw(elements, places)
   for i, element in ipairs(elements) do

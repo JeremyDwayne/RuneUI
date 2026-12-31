@@ -218,12 +218,14 @@ describe("options", function()
     r.saved.newProfile()
     panel()
     local area, from = fake.component(), nil
-    grab.hold(area, {
-      press = function() end,
-      cancel = function()
-        from = r.saved.profiles().active()
-      end,
-    })
+    grab
+      .hold(area, {
+        press = function() end,
+        cancel = function()
+          from = r.saved.profiles().active()
+        end,
+      })
+      .rest(0, 0, 10, 10)
     fake.hook(area, "ONCLICK", 1, 1)
     fake.press("Default")
     assert.are.same({ 2, 1 }, { from, r.saved.profiles().active() })

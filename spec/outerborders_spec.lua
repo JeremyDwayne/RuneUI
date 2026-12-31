@@ -89,9 +89,51 @@ describe("the outer borders of the HUD", function()
       saved.setMatch(name, false)
       elements[name].fit(240)
     end
+    arrange()
+    local before = between("rotation", "globalbar")
     arrange("gilded")
     assert.are.same({ "player", "resource", "rotation" }, shownBorders())
-    assert.are.equal(GAP + 2 * outerborder.reach("gilded").side, between("rotation", "globalbar"))
+    assert.are.equal(before + 2 * outerborder.reach("gilded").side, between("rotation", "globalbar"))
+  end)
+
+  it("keep a bar in line as far off as its gap says, in one border until it has room for its own", function()
+    draw.set(elements.castbar.layer, "hidden", false)
+    local room = 2 * outerborder.reach("gilded").side
+    for _, each in ipairs({ { 0, 1 }, { 5, 1 }, { room, 1 }, { room + 1, 2 }, { 40, 2 } }) do
+      local gap, borders = table.unpack(each)
+      saved.setAnchor("castbar", { target = "resource", side = "bottom", align = "center", gap = gap, offset = 0 })
+      arrange("gilded")
+      assert.are.equal(gap, between("resource", "castbar"))
+      assert.are.equal(borders + 1, #shownBorders(), gap)
+    end
+  end)
+
+  it("leave a bar with another border out, and share none past it", function()
+    draw.set(elements.castbar.layer, "hidden", false)
+    saved.setResourceBar("resource", "border", tileborder.NONE)
+    arrange("gilded")
+    assert.are.same({ "castbar", "globalbar", "player", "rotation" }, shownBorders())
+  end)
+
+  it("stay with the bars that stay, once the stack bars between them are dragged away or hide", function()
+    elements.souls = view.resourceBar(root, "souls")
+    elements.souls.conceal(false)
+    elements.souls.show({ count = 1, max = 3, gold = 0 })
+    elements.stacks = view.stackGroup(root, function()
+      return { "souls" }
+    end)
+    saved.setAnchor("stacks", { target = "resource", side = "bottom", align = "center", gap = 1, offset = 0 })
+    saved.setAnchor("castbar", { target = "stacks", side = "bottom", align = "center", gap = 1, offset = 0 })
+    arrange("gilded")
+    assert.are.same({ "player", "rotation" }, shownBorders())
+    saved.setPosition("stacks", { x = -900, y = -700, anchorX = 0.5, anchorY = 1 })
+    saved.setAnchor("stacks", nil)
+    arrange("gilded")
+    assert.are.same({ "player", "rotation", "stacks" }, shownBorders())
+    assert.is_true(elements.rotation.frame.layer.width < 500)
+    -- One that hides by its show rule keeps its room.
+    elements.souls.conceal(true)
+    assert.are.same({ "player", "rotation" }, shownBorders())
   end)
 
   it("hide once all they go round is hidden, and write nothing while nothing changes", function()

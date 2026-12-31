@@ -63,21 +63,38 @@ describe("outerborder", function()
     end
   end)
 
-  it("puts back what a theme set once another is picked, but not what the player changed since", function()
+  it("leaves out the title bar of a frame whose name is off or somewhere else", function()
+    saved.setTheme("gilded")
+    local function titled()
+      return select(2, outerborder.ofFrame(saved.appearance(), "player")) ~= nil
+    end
+    assert.is_true(titled())
+    saved.setElementLabel("playerName", "place", 2)
+    assert.is_false(titled())
+    saved.setElementLabel("playerName", "place", nil)
+    saved.setElementLabel("playerName", "on", false)
+    assert.is_false(titled())
+  end)
+
+  it("puts back the player's own look once a theme goes, but for what the player changed since", function()
     local function now()
       local appearance = saved.appearance()
-      return { outerborder.theme(appearance).id, appearance.hudBorder, appearance.titles, appearance.font }
+      return { appearance.theme, appearance.hudBorder, appearance.titles, appearance.font }
     end
+    saved.setAppearance("hudBorder", tileborder.new(0x3366ff, 2, false, false))
+    saved.setAppearance("font", "verdana")
     local first = now()
     saved.setTheme("stone")
     assert.are.same({ "stone", OUTER.stone, "boss", "runescape" }, now())
     saved.setTheme("gilded")
-    assert.are.same({ "gilded", OUTER.gilded, "all", "museo" }, now())
+    assert.are.same({ "gilded", OUTER.gilded, "all", "verdana" }, now())
+    saved = settings.load(store)
     saved.setTheme("default")
     assert.are.same(first, now())
     saved.setTheme("stone")
-    saved.setAppearance("font", "noto")
+    saved.setAppearance("hudBorder", tileborder.NONE)
+    assert.are.same({ "stone", tileborder.NONE, "boss", "runescape" }, now())
     saved.setTheme("default")
-    assert.are.same({ first[1], first[2], first[3], "noto" }, now())
+    assert.are.same({ "default", tileborder.NONE, "none", "verdana" }, now())
   end)
 end)
