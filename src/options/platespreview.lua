@@ -2,9 +2,11 @@
 -- of players, or of a boss and another enemy.
 local bossnames = require("src/track/bossnames")
 local bufftexts = require("src/elements/bufftexts")
+local draw = require("src/ui/draw")
 local frames = require("src/track/frames")
 local id = require("src/data/gameids")
 local labels = require("src/settings/labels")
+local outerborder = require("src/settings/outerborder")
 local plate = require("src/elements/plate")
 local samplefight = require("src/track/samplefight")
 local targetplate = require("src/hud/targetplate")
@@ -53,31 +55,34 @@ local function target(layer, stage)
     on = { targetPlate = true },
     hides = { targetPanel = true },
     info = ctx.buffInfo,
+    -- In pixels, as the game gives the place of its panel.
     place = function()
-      return (stage.w - targetplate.W) // 2, 0, targetplate.W, foot, true
+      local left, w = (stage.w - targetplate.W) // 2, targetplate.W
+      return draw.pixels(layer, left), 0, draw.pixels(layer, w), draw.pixels(layer, foot), true
     end,
     standIn = function() end,
   })
   return function()
     local look = util.copy(ctx.hudLook())
     local debuffs, own = look.plates.target.debuffs, look.buffRows.targetPlate.size
-    local plateH = look.plates.target.size + targetplate.TEXT_ROOM
+    local plateH, outer = look.plates.target.size + targetplate.TEXT_ROOM, look.outers.targetPlate.outer
+    local edge = outer and outerborder.reach(outer).side or 0
     local side, lines = debuffs.side, math.max(1, math.ceil(#DEBUFFS / debuffs.icons.iconsPer))
     local over, spaces = side == "top" or side == "bottom", (lines - 1) * debuffs.icons.iconGap
     texts.setLook(look)
     texts.sizeTo(own)
     local text = texts.of(nil)
     -- What the lines of icons take of the height, with the texts over the first and under the last.
-    local room = over and stage.h - plateH - PLATE_GAP or stage.h
+    local room = over and stage.h - plateH - 2 * edge - PLATE_GAP or stage.h
     local tall, above, below = labels.strip({ text.time, text.stacks, text.name }, lines * own + spaces, room)
     local size = math.max(LEAST, (tall - spaces) // lines)
     look.buffRows = util.copy(look.buffRows)
     look.buffRows.targetPlate, tall = { size = size }, lines * size + spaces
     local top = (room - above - tall - below) // 2
     if side == "top" then
-      foot = stage.h - top
+      foot = stage.h - top - edge
     elseif side == "bottom" then
-      foot = top + plateH
+      foot = top + edge + plateH
     else
       -- The last line is level with the bar.
       foot = top + above + tall - size // 2 + plateH // 2

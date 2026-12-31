@@ -2,6 +2,7 @@ local fakeStore = require("spec/support/fake_store")
 local alerts = require("src/settings/alerts")
 local ids = require("src/data/ids")
 local modules = require("src/data/modules")
+local samples = require("spec/support/samples")
 local savedupgrade = require("src/settings/savedupgrade")
 local settings = require("src/settings/settings")
 local showrules = require("src/track/showrules")
@@ -730,6 +731,16 @@ describe("savedupgrade", function()
       look.labels.targetPlateStacks.size,
       look.labels.targetPlateName.size,
     })
+  end)
+
+  it("gives an earlier profile's nameplate the colours it drew in, which were the target frame's", function()
+    local function load(appearance)
+      local look = settings.load(fakeStore({ upgraded = { version = 29 }, appearance = appearance })).appearance()
+      return { look.targetPlateColour, look.targetPlateHealthColour }
+    end
+    local health = samples.byHealth({ { 100, "gold" }, { 20, 0x123456 } })
+    assert.are.same({ "style", health }, load({ targetColour = "style", targetHealthColour = health }))
+    assert.are.same({ "default", false }, load({ playerColour = "blue" }))
   end)
 
   it("keeps a border the ammo icon had of its own, and gives one with none the default", function()

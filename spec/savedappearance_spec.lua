@@ -75,6 +75,8 @@ describe("savedappearance", function()
       targetPlateBarTexture = "hud",
       targetPlateBarTextureStrength = 10,
       targetPlateHealth = "percent",
+      targetPlateColour = "default",
+      targetPlateHealthColour = false,
       targetPlateSide = "top",
       targetPlateAlign = "left",
       targetPlatePer = 6,

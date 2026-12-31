@@ -222,11 +222,12 @@ describe("setup", function()
     assert.are.equal(h.idle, fake.live(h.root))
   end)
 
-  it("colours the party with the look, and only the player's frame with a colour of their own", function()
+  it("colours the party and nameplate with the look, and only the player's frame with a colour of their own", function()
     local h = opened()
     fake.press("Next")
     local function colours()
       local a = h.saved.appearance()
+      assert.are.equal(a.targetColour, a.targetPlateColour)
       return { a.playerColour, a.targetColour, a.prayerColour, h.saved.partyTiers().raid.colour }
     end
     fake.press("Blue and orange")
