@@ -99,7 +99,10 @@ local function target(ctx)
           hudRows.number("Debuffs per row", "targetPlatePer", savedappearance.PLATE_PER),
           hudRows.number("Debuff icon size", "targetPlateIcon", savedappearance.BUFF_ICON),
         },
-        style = { tilelook.box(hudRows, "targetPlateBorder", appearance.hudBorder, { side = side }) },
+        style = {
+          tilelook.texture(hudRows, style.OWN_TEXTURES, "targetPlate"),
+          tilelook.box(hudRows, "targetPlateBorder", appearance.hudBorder, { side = side }),
+        },
         text = {
           textRows(ctx, "target"),
           hudRows.pick("Lifepoints text", "targetPlateHealth", frames.PLATE_LIFEPOINTS),

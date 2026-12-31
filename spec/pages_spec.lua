@@ -445,8 +445,11 @@ describe("options pages", function()
     "has no colour for the boss's health, which keeps the game's, but a border, a size and a look for its icons",
     function()
       local boss, target = part("boss").sections(), part("target").sections()
-      assert.are.same({ "Lifepoints colour", "Border", "Reverse fill" }, select(2, listed(target.style)))
-      assert.are.same({ "Border", "Reverse fill", "Icon background", "Icon border" }, select(2, listed(boss.style)))
+      assert.are.same({ "Lifepoints colour", "Bar texture", "Border", "Reverse fill" }, select(2, listed(target.style)))
+      assert.are.same(
+        { "Bar texture", "Border", "Reverse fill", "Icon background", "Icon border" },
+        select(2, listed(boss.style))
+      )
       assert.are.same(
         { "Match width", "Width", "Height", "Icon size", "Icon position" },
         select(2, listed(boss.layout))

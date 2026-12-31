@@ -97,6 +97,7 @@ local function unit(ctx, name, label)
       style = {
         not isBoss and hudRows.healthColour("Lifepoints colour", colour, health, style.BAR_COLOURS, rgbOf(colour)),
         isPlayer and hudRows.colour("Prayer colour", "prayerColour", style.BAR_COLOURS, rgbOf("prayerColour")),
+        tilelook.texture(hudRows, style.OWN_TEXTURES, name),
         tilelook.box(hudRows, name .. "Border", appearance.hudBorder, { side = side, game = true }),
         hudRows.tick("Reverse fill", name .. "Reversed"),
         isBoss and boxLook(saved, hudRows, "bossIcon", false),

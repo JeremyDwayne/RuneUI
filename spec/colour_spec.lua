@@ -51,4 +51,9 @@ describe("colour", function()
     -- How see-through the colour is stays with it.
     assert.are.equal(60, colour.opacity(colour.tint(colour.with(art, 60), art)))
   end)
+
+  it("keeps a colour's hue in the tint for a sprite too dark to come out as bright", function()
+    assert.are.equal(0xffaf00, colour.hueTint(0xffb000, 0x333333))
+    assert.are.equal(colour.tint(0x402010, 0x808080), colour.hueTint(0x402010, 0x808080))
+  end)
 end)

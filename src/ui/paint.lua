@@ -54,6 +54,24 @@ function paint.down(canvas, x, y, w, h, from, to)
   canvas:AddGradientV(x, y, w, h, from, to)
 end
 
+-- Fills a w by h canvas with repeats of art, a src/data/textures one, tinted so that its average has rgb's hue, at
+-- strength percent. The last of them go past the canvas, for the layer it is on to clip. Draws nothing where the client
+-- lacks the picture or refuses it.
+function paint.texture(canvas, w, h, art, rgb, strength)
+  canvas:Clear()
+  if art.sprite == nil then
+    return
+  end
+  local opacity = math.floor(colour.opacity(rgb) * strength / 100 + 0.5)
+  local rgba, side = draw.rgba(colour.with(colour.hueTint(rgb, art.rgb), opacity)), art.size
+  for row = 0, math.ceil(h / side) - 1 do
+    for column = 0, math.ceil(w / side) - 1 do
+      local x, y, across, down = pixels(canvas, column * side, row * side, side, side)
+      pcall(canvas.AddSprite, canvas, x, y, across, down, art.sprite, rgba)
+    end
+  end
+end
+
 -- Text by config, a draw.textConfig.
 function paint.text(canvas, x, y, w, h, text, config)
   x, y, w, h = pixels(canvas, x, y, w, h)

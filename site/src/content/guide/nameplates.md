@@ -12,6 +12,7 @@ The nameplate over your target shows its name, its health and the debuffs you tr
 
 - **Debuff position** puts the debuffs over, under or beside the bar.
 - **Debuffs per row** and **Debuff icon size** set how they fill.
+- **Bar texture** lays a picture from the game over the bar's colour.
 - **Lifepoints text** shows what is left, a percent, or both.
 
 When your target dies, its nameplate and its name go at once, while its body still falls. The game tells RuneUI the lifepoints of your target alone, so an enemy that dies without being your target keeps its name until its body is gone. A boss with a boss bar keeps its name at 0 lifepoints, as some heal from there, and so does any target while the game's target panel is undocked.

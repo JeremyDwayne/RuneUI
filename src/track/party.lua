@@ -6,6 +6,7 @@ local grows = require("src/lib/grows")
 local labeldefs = require("src/lib/labeldefs")
 local layout = require("src/lib/layout")
 local tagplaces = require("src/lib/tagplaces")
+local textures = require("src/data/textures")
 local util = require("src/lib/util")
 
 local party = {}
@@ -30,12 +31,15 @@ local FILL = { min = 40, max = 1000 }
 -- The way each tier's grid grows, one of src/lib/grows WAYS: along rows of up to the tier's columns, or down or up
 -- columns of up to its rows. The corner it starts at stays put as the group grows.
 local GRID_DEFAULTS = { grow = "downright" }
--- How each tier's cells look until the player changes them. "hud" follows Global settings' font, edge and text
--- colour, healthColour is a src/lib/healthcolour value once they have one, and lifepoints is one of party.LIFEPOINTS.
+-- How each tier's cells look until the player changes them. "hud" follows Global settings' border, texture, font, edge
+-- and text colour, healthColour is a src/lib/healthcolour value once they have one, and lifepoints is one of
+-- party.LIFEPOINTS.
 local LOOK_DEFAULTS = {
   colour = "default",
   healthColour = false,
   border = "hud",
+  barTexture = "hud",
+  barTextureStrength = textures.START,
   font = "hud",
   edge = "hud",
   textColour = "hud",

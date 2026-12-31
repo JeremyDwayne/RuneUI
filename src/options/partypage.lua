@@ -92,6 +92,7 @@ local function frames(ctx, tier)
       },
       style = {
         own.healthColour("Lifepoints colour", "colour", "healthColour", style.BAR_COLOURS, rgbOf),
+        tilelook.texture(own, style.OWN_TEXTURES),
         tilelook.box(own, "border", saved.appearance().hudBorder, { side = math.min(settings().w, settings().h) }),
       },
       text = {

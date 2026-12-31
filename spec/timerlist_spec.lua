@@ -104,6 +104,27 @@ describe("timerlist", function()
     assert.are.same({ { 22, 178, 0x000000 }, 26 }, { first(tileborder.new(0xff0000, 3, false, true)) })
   end)
 
+  it("lays its texture over each fill, as wide as that is, at a scale that rounds", function()
+    local element = host()
+    draw.scale(element.layer, 1.05)
+    local list = timerlist.create(element)
+    local own = settings({ width = 250, height = 20, style = "thin", barTexture = "worn" })
+    local full = { { icon = 1, name = "Vulnerability", text = "60", left = 60, full = 60, rank = 1 } }
+    list.update(full, 1, own)
+    local canvas = fake.find(function(_, d)
+      return d.painted ~= nil and d.painted[1]:match("^AddSprite")
+    end)
+    local fill = fake.find(function(c, d)
+      return d.rgb == own.rgb and fake.shown(c)
+    end)
+    local clip = canvas.parent
+    assert.are.same({ fill.x, fill.y, fill.width, fill.height }, { clip.x, clip.y, clip.width, clip.height })
+    local before = clip.width
+    list.step(6)
+    assert.is_true(clip.width < before)
+    assert.are.equal(fill.width, clip.width)
+  end)
+
   it("backs a bar's icon with the icon's own background, else the bar's, else the default", function()
     local list = timerlist.create(host())
     local shown = entries()

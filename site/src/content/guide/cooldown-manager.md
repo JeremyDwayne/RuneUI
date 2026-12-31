@@ -38,7 +38,7 @@ The preview shows each icon on the bar with no times, keybinds or stacks over it
 | Start a new bar | Press **New bar** in the list of bars. |
 | Choose when it shows | Under Visibility, pick Always, In combat or With a target, the combat styles, and two-handed or dual wield. |
 | Match another part's width | Pick what to follow from **Match width**. The icons grow or shrink to fill it. |
-| Show timer bars in place of icons | Set **Display mode** to Bars. |
+| Show timer bars in place of icons | Set **Display mode** to Bars. **Bar texture** lays a picture from the game over their colour. |
 
 ## Copy an action bar
 

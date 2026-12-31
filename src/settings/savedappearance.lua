@@ -13,6 +13,7 @@ local labeldefs = require("src/lib/labeldefs")
 local labels = require("src/settings/labels")
 local styling = require("src/settings/style")
 local tagplaces = require("src/lib/tagplaces")
+local textures = require("src/data/textures")
 local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
 local util = require("src/lib/util")
@@ -70,7 +71,10 @@ savedappearance.RECENT_COLOURS = 5
 -- Each appearance field with its default, under the id of the src/settings/resetmodules module that puts it back.
 savedappearance.FIELDS = {
   style = {
-    texture = fields.option(styling.TEXTURES, "vertical"),
+    -- Every bar's shading, then the picture over that and its strength in percent.
+    texture = fields.option(styling.SHADINGS, "vertical"),
+    barTexture = fields.option(styling.TEXTURES, "none"),
+    barTextureStrength = fields.strict(textures.STRENGTH, textures.START),
     hudBorder = tileborder.field(tileborder.HUD.rounded),
     font = fields.option(styling.FAMILIES, "museo"),
     textStep = fields.strict(TEXT_STEP, 0),
@@ -242,6 +246,12 @@ for bar = 1, savedappearance.ACTION_BARS do
 end
 for _, page in ipairs(abilitybooks.PAGES) do
   savedappearance.FIELDS.books[page.field] = fields.bool(false)
+end
+-- The texture over the bars of each unit frame and of the target's nameplate, such as playerBarTexture, and its
+-- strength.
+for frame, part in pairs({ player = "frames", target = "frames", boss = "frames", targetPlate = "nameplates" }) do
+  savedappearance.FIELDS[part][frame .. "BarTexture"] = fields.option(styling.OWN_TEXTURES, "hud")
+  savedappearance.FIELDS[part][frame .. "BarTextureStrength"] = fields.strict(textures.STRENGTH, textures.START)
 end
 -- Whether each buff row shows, such as combatBuffs, and its icon size, such as combatBuffsIcon.
 for _, row in ipairs(buffrows) do

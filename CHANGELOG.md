@@ -42,6 +42,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 
 - Blue and orange. One of the setup's colour choices, easier to tell apart than red and green with colour blindness.
 - Borders. Every frame, bar and icon can have a border of its own colour, up to 8 pixels, with square or rounded corners.
+- Bar textures. Lay weathered stone, chainmail or one of 13 other pictures from the game over the colour of your bars, as strongly as you pick. Bars have none until you pick one, and each frame, nameplate and bar that takes one can have its own.
 - Opacity on every colour. An icon's background at 0% leaves the bare icon.
 - Tooltips look like the game's ability tooltip. The frames, resource bars, cast bar and ammo have one too, while you hold Shift.
 
@@ -127,4 +128,4 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 
 ### The code
 
-- src is in folders by layer, which main.lua lists at its top, and CONTRIBUTING.md says how it fits together. The one new image is resources/ring.png, the minimap button's rim, made for RuneUI.
+- src is in folders by layer, which main.lua lists at its top, and CONTRIBUTING.md says how it fits together. The one new image is resources/ring.png, the minimap button's rim, made for RuneUI. The bar textures are pictures the game already has, and src/data/textures.lua lists all 15.
