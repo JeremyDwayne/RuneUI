@@ -1181,7 +1181,7 @@ describe("cooldownbar", function()
     end
   end)
 
-  it("shows only its ready or its cooling abilities in their own places", function()
+  it("shows only its ready or its cooling abilities in their own places, and hides with none of them", function()
     local tiles = readyTiles(3)
     tiles[2] = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, remaining = 3.6 }
     local function shownAt(abilities)
@@ -1194,9 +1194,12 @@ describe("cooldownbar", function()
           count = count + 1
         end
       end
+      assert.are.equal(count == 0, g.layer.hidden)
       return count
     end
     assert.are.same({ 3, 2, 1 }, { shownAt("all"), shownAt("ready"), shownAt("cooling") })
+    tiles = readyTiles(3)
+    assert.are.same({ 3, 0 }, { shownAt("ready"), shownAt("cooling") })
   end)
 
   it("flashes a tile once as its ability comes off cooldown, and not when its tiles change", function()
@@ -1912,10 +1915,10 @@ describe("cooldownbar", function()
     assert.is_true(g.update(tiles, 0))
     assert.is_nil(label("Asphyxiate"))
     assert.are.same({ w = 250, h = 20 }, { w = g.bounds.w, h = g.bounds.h })
-    -- With nothing cooling the list is empty, keeps one bar's room, and its steps write nothing.
+    -- With nothing cooling the list hides, keeps one bar's room, and its steps write nothing.
     tiles[2] = readyTiles(2)[2]
     assert.is_false(g.update(tiles, 0))
-    assert.is_nil(label("Sunshine"))
+    assert.is_true(g.layer.hidden)
     fake.writes = 0
     g.step(0.3, 0.02)
     assert.are.equal(0, fake.writes)

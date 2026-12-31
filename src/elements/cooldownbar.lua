@@ -91,7 +91,7 @@ end
 
 -- Shows the cooling abilities among models as timer bars on list, a src/elements/timerlist, x pixels into its layer, in
 -- their looks, a src/elements/tilelooks, and by shown, what the bar draws by. settings is a table filled again on each
--- call. Returns whether the bounds or origin moved.
+-- call. Returns whether the bounds or origin moved and how many bars it shows.
 local function showList(list, settings, models, shown, looks, x)
   local n = 0
   for i, model in ipairs(models) do
@@ -111,7 +111,7 @@ local function showList(list, settings, models, shown, looks, x)
   s.background, s.border = styles.background, styles.border
   s.x, s.y, s.capacity, s.since = x, 0, math.max(1, #models), shown.since
   s.text.name, s.text.time, s.text.stacks = styles.name, styles.seconds, styles.count
-  return list.show(n, s)
+  return list.show(n, s), n
 end
 
 -- A cooldown bar on root, showing nothing until its first update. Hovering a tile shows its src/ui/tooltip, with the
@@ -210,14 +210,16 @@ function cooldownbar.create(root, tooltip, describe, artOf)
     pool.hover.clear()
   end
 
-  -- Shows the current models that are cooling as timer bars, centred on the icons' axis at any width. Returns whether
-  -- the bounds or origin moved.
+  -- Shows the current models that are cooling as timer bars, centred on the icons' axis at any width, and hides the
+  -- bar while none is. Returns whether the bounds or origin moved.
   local function updateList()
     hideTiles()
     list = list or timerlist.create(bar)
     barSettings.width = bar.width()
     local x = (grid(0).roomW - barSettings.width) // 2
-    return showList(list, barSettings, current, shown, looks, x)
+    local moved, n = showList(list, barSettings, current, shown, looks, x)
+    set(layer, "hidden", n == 0)
+    return moved
   end
 
   -- Hides the bar in place of an update, keeping the room of room tiles, or for nil none, which leaves a point in the
@@ -266,10 +268,10 @@ function cooldownbar.create(root, tooltip, describe, artOf)
 
   -- Shows src/track/cooldowns tile models read since seconds after the server tick. global is the global cooldown
   -- running then, or nil: { start, remaining, length, still }, start telling one from the next and still holding its
-  -- wipe in place. Returns whether bounds changed.
+  -- wipe in place. With none to draw, as while all are ready on a bar of those on cooldown, it hides in its place.
+  -- Returns whether bounds changed.
   function bar.update(models, since, global)
     bar.inUse, kept = true, nil
-    set(layer, "hidden", false)
     current = models
     shown.since, shown.global = since or 0, global
     local display, shownBuffs = shown.display, bar.shownBuffs
@@ -283,11 +285,9 @@ function cooldownbar.create(root, tooltip, describe, artOf)
     local g = sized(#models)
     pool.need(looks.needs(models))
     count, moving = pool.build(#models), false
-    -- The ability last marked queued.
-    local queued = false
-    if count < #models then
-      g = sized(count)
-    end
+    -- The ability last marked queued, and whether no tile shows.
+    local queued, bare = false, true
+    g = count < #models and sized(count) or g
     layout.widen(g, looks.reach(models, count))
     for _, each in pairs(pool.layers or NONE) do
       draw.size(each, g.layerW, g.layerH)
@@ -302,7 +302,7 @@ function cooldownbar.create(root, tooltip, describe, artOf)
         -- A bar that shows only ready tiles still flashes one as it appears.
         parts.cooling = model ~= nil and not model.ready and shownBy(model) or nil
       else
-        parts.visible = true
+        parts.visible, bare = true, false
         parts.x, parts.y = layout.at(g, i)
         -- An ability with two tiles, as a conjure and its command are, is marked queued once.
         parts.queued = model.queued == true and model.acting ~= queued
@@ -318,6 +318,7 @@ function cooldownbar.create(root, tooltip, describe, artOf)
         moving = moving or cooldowntile.moves(parts)
       end
     end
+    set(layer, "hidden", bare)
     flash.forget(upkeeps, models, count, "key")
     if pool.hover.index ~= nil then
       showTooltip(pool.hover.index)

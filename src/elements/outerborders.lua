@@ -1,7 +1,7 @@
 -- The outer borders round the HUD's elements: a src/elements/gameframe behind each element that has a border of
 -- src/settings/outerborder's. Elements keep their size, and are placed as they are with no borders, then moved apart by
 -- the room their borders take, so an anchor's gap is the space between two borders. Bars in line, stacked at one width,
--- take none, and share a border where theirs would meet, which src/elements/view's place moves with the first of them.
+-- take none, and share a border where theirs would meet, which goes round those of them that show.
 local bardefs = require("src/settings/bardefs")
 local draw = require("src/ui/draw")
 local gameframe = require("src/elements/gameframe")
@@ -201,32 +201,46 @@ function outerborders.spread(elements, anchors, resolved, against, onto)
   end
 end
 
--- Draws the borders of elements, by name, placed at resolved, src/lib/layout positions. One that others are drawn in
--- has names, which lists those.
+-- Draws the border of element, which is placed at at, round those of parts, { layers, boxes }, that show. The boxes are
+-- from where at is. While none shows it is built round the first, ready for one to.
+local function goRound(element, at, parts)
+  local box
+  for i, each in ipairs(parts.boxes) do
+    if draw.shows(parts.layers[i]) then
+      box = box and round(box, each) or each
+    end
+  end
+  box = box or parts.boxes[1]
+  element.frame.fit({ x = box.x - at.x, y = box.y - at.y, w = box.w, h = box.h }, element.outer, element.titled)
+  element.frame.place(at)
+end
+
+-- Draws the borders of elements, by name, placed at resolved, src/lib/layout positions. Each goes round what shows of
+-- the elements in it, and shrinks and grows as they hide and show. One that others are drawn in has names, which lists
+-- those.
 function outerborders.draw(elements, resolved)
-  -- What each element with a border draws it round, and the layers it shows with.
-  local held, layers = {}, {}
+  -- What each border goes round, by the element whose it is, as goRound takes it.
+  local held = {}
   for name, element in pairs(elements) do
-    if element.outerBox ~= nil then
+    if element.outerBox ~= nil and not element.bare then
       local owner = ownerOf(element)
-      local b, at = heldOf(element), resolved[name]
-      local box = { x = at.x + b.x, y = at.y + b.y, w = b.w, h = b.h }
-      held[owner] = held[owner] and round(held[owner], box) or box
-      layers[owner] = layers[owner] or {}
       for _, each in ipairs(element.names and element.names() or { name }) do
-        layers[owner][#layers[owner] + 1] = not element.bare and elements[each].layer or nil
+        local b, at, parts = heldOf(elements[each]), resolved[each], held[owner] or { layers = {}, boxes = {} }
+        held[owner] = parts
+        parts.layers[#parts.layers + 1] = elements[each].layer
+        parts.boxes[#parts.boxes + 1] = { x = at.x + b.x, y = at.y + b.y, w = b.w, h = b.h }
       end
     end
   end
   for name, element in pairs(elements) do
-    local box = held[element]
-    if box ~= nil then
+    local parts = held[element]
+    if parts ~= nil then
       element.frame = element.frame or gameframe.create(draw.behind(element.layer))
-      box.x, box.y = box.x - resolved[name].x, box.y - resolved[name].y
-      element.frame.fit(box, element.outer, element.titled)
-    end
-    if element.frame ~= nil then
-      draw.showWith(element.frame.layer, layers[element] or NONE)
+      draw.showWith(element.frame.layer, parts.layers, function()
+        goRound(element, resolved[name], parts)
+      end)
+    elseif element.frame ~= nil then
+      draw.showWith(element.frame.layer, NONE)
     end
   end
 end
