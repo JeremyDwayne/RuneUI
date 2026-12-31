@@ -18,7 +18,7 @@ local templates = require("src/settings/templates")
 local setupwindow = {}
 
 setupwindow.W = 664
-setupwindow.H = 412
+setupwindow.H = 454
 local CONTENT_W = setupwindow.W - 2 * popupwindow.BORDER
 local CONTENT_H = setupwindow.H - popupwindow.TITLE_H - popupwindow.BORDER
 local PAD = 14
@@ -34,12 +34,13 @@ local CHOICE_H, CHOICE_STEP, NOTE_X = 36, 42, 138
 -- The side of a look's swatch, with its edges, the gap between two, the side of the one that is picked, and how far
 -- from the end of their choice they end.
 local SWATCH, SWATCH_GAP, OWN_SWATCH, SWATCH_INSET = 18, 2, 26, 9
-local BUTTON_H, BUTTON_Y = 28, 332
+local BUTTON_H, BUTTON_Y = 28, 374
 local TIP_H, TIP_STEP = 30, 32
 
 local SAMPLE = "The HUD below shows a sample fight. A padlock marks what this character has not unlocked, which stays "
   .. "off your HUD until it is."
 local FIGHTING = "You are in a fight, so the HUD below shows your own. A sample fight takes its place once it ends."
+local NOTHING = "Blank shows nothing until you turn on what you want in the options."
 local TOO_BIG = "Part of the HUD is off your screen"
 local EASIEST = "Blue and orange are the easiest to tell apart with red-green colour blindness."
 -- What to do, then what it opens or shows.
@@ -121,9 +122,9 @@ STEPS[1] = function(content, deps)
       show(picks.profile ~= nil)
     end
   end
-  local about = text(content, SAMPLE, PAD, 260, WIDTH, 36, COLOURS.mutedText)
+  local about = text(content, SAMPLE, PAD, 302, WIDTH, 36, COLOURS.mutedText)
   -- The slider sits under the dropdown, which is as far inside its choice at the right as it is above and below.
-  local inset, sizeY = (CHOICE_H - controls.H) // 2, 299
+  local inset, sizeY = (CHOICE_H - controls.H) // 2, 341
   local controlX = RIGHT - inset - slider.W
   text(content, "HUD scale", PAD, sizeY, 80, slider.H, COLOURS.accent)
   local tooBig = text(content, TOO_BIG, PAD + 86, sizeY, controlX - PAD - 86, slider.H)
@@ -146,7 +147,8 @@ STEPS[1] = function(content, deps)
     for _, show in ipairs(shows) do
       show()
     end
-    draw.set(about, "content", deps.sampling() and SAMPLE or FIGHTING)
+    local blank = picks.profile == nil and picks.template == templates.BLANK
+    draw.set(about, "content", blank and NOTHING or deps.sampling() and SAMPLE or FIGHTING)
     draw.set(tooBig, "hidden", deps.fits())
     size.show(saved.hudScale())
     draw.set(forward, "label", picks.profile ~= nil and "Use profile" or "Next")
